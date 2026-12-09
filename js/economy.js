@@ -151,3 +151,9 @@ function updateEra(){
   markAll();
  }
 }
+/* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
+/* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
+if (typeof module !== 'undefined' && module.exports) {
+  Object.assign(globalThis, { toolMult, minerYields, produce, consume, autoCraftTick, buildTick, researchTick, updateEra });
+  module.exports = { toolMult, minerYields, produce, consume, autoCraftTick, buildTick, researchTick, updateEra };
+}

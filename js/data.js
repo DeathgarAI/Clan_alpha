@@ -300,3 +300,19 @@ const AI_EVENTS=[
  {id:"feast",w:3,run:e=>{if(e.food>e.pop*5){e.food-=e.pop*2;e.stability+=8;return"устроил пир — народ един"}return"отложил пир до лучших времён"}},
  {id:"wolves",w:3,run:e=>{if(e.warriors>=2){e.stability+=2;return"отбил волчью стаю"}e.pop=Math.max(1,e.pop-1);e.stability-=4;return"потерял ребёнка от волков"}}
 ];
+/* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
+/* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
+if (typeof module !== 'undefined' && module.exports) {
+  Object.assign(globalThis, {
+    RES, FOOD_ORDER, FOOD_JOBS, RECIPES, SKILLS, JOBS, BUILDINGS, TECHS,
+    AI_PATH, ERAS, ERA_GATES, STAGES, REGIONS, NAME_POOLS, NAMES_M, NAMES_F,
+    SET_NAMES, TRAITS, EPITHETS, MOTTOS, ALIENS, SEASONS, SEASON_I, DIFF,
+    DYN_COLORS, LOGCATS, EVOLVE_LVL, TICK_MS, SAVE_KEY, AI_EVENTS, smult
+  });
+  module.exports = {
+    RES, FOOD_ORDER, FOOD_JOBS, RECIPES, SKILLS, JOBS, BUILDINGS, TECHS,
+    AI_PATH, ERAS, ERA_GATES, STAGES, REGIONS, NAME_POOLS, NAMES_M, NAMES_F,
+    SET_NAMES, TRAITS, EPITHETS, MOTTOS, ALIENS, SEASONS, SEASON_I, DIFF,
+    DYN_COLORS, LOGCATS, EVOLVE_LVL, TICK_MS, SAVE_KEY, AI_EVENTS, smult
+  };
+}

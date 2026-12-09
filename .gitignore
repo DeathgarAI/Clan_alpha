@@ -1,0 +1,12 @@
+# Зависимости Node.js (Vitest и прочие пакеты)
+node_modules/
+
+# Логи и кэш
+npm-debug.log*
+.vitest/
+coverage/
+
+# Системные файлы и настройки редактора
+.DS_Store
+Thumbs.db
+.vscode/

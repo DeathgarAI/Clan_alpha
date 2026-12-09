@@ -50,3 +50,9 @@ const SFX={
  error:()=>tone(140,.14,"square",.08),
  launch:()=>{noiseHit(.9,250,.3);tone(60,1.2,"sawtooth",.12,0,220)}
 };
+/* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
+/* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
+if (typeof module !== 'undefined' && module.exports) {
+  Object.assign(globalThis, { AU, audioInit, droneEra, tone, noiseHit, SFX });
+  module.exports = { AU, audioInit, droneEra, tone, noiseHit, SFX };
+}

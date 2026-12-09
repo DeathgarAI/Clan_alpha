@@ -65,3 +65,42 @@ function toast(msg,type="info",icon){
  setTimeout(()=>{t.classList.add("out");setTimeout(()=>t.remove(),320)},4200);
 }
 function floaty(el,txt){const r=el.getBoundingClientRect();const f=document.createElement("div");f.className="floaty";f.textContent=txt;f.style.left=(r.left+r.width/2-14)+"px";f.style.top=(r.top-6)+"px";document.body.append(f);setTimeout(()=>f.remove(),1000)}
+
+/* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) ===
+ *
+ * ВАЖНО про S: в начале файла стоит "let S=null". В браузере (через <script>)
+ * это глобальная лексическая переменная — её видят все скрипты. В CommonJS
+ * (vitest, require) let остаётся ЛОКАЛЬНОЙ переменной модуля, и через
+ * globalThis.S её не поменять. Поэтому здесь мы связываем локальную S с
+ * globalThis.S через accessor: когда тест делает globalThis.S = newObj,
+ * локальная S в util.js обновляется через setter, и все функции её видят.
+ * В браузере блок пропускается — let S остаётся как была.
+ */
+/* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
+if (typeof module !== 'undefined' && module.exports) {
+  Object.defineProperty(globalThis, 'S', {
+    get() { return S; },
+    set(v) { S = v; },
+    configurable: true,
+    enumerable: true
+  });
+  Object.assign(globalThis, {
+    $, rnd, irnd, pick, chance, clamp, esc, fmt, fmt1,
+    stock, addRes, canPay, pay, foodUnits, removeFood,
+    byId, alive, ruler, age, lvl, jlvl, kidsOf, spouseOf,
+    popTotal, realmPop, submittedPop, eraAvg, bcount, has,
+    jobUnlocked, recUnlocked, namedWorkers, workersOf, assigned,
+    housingCap, rulingDyn, submitted, knMult, stageBasePop,
+    warHeat, prestige, militaryPower, defensePower, log, toast, floaty
+  });
+  module.exports = {
+    $, rnd, irnd, pick, chance, clamp, esc, fmt, fmt1,
+    stock, addRes, canPay, pay, foodUnits, removeFood,
+    byId, alive, ruler, age, lvl, jlvl, kidsOf, spouseOf,
+    popTotal, realmPop, submittedPop, eraAvg, bcount, has,
+    jobUnlocked, recUnlocked, namedWorkers, workersOf, assigned,
+    housingCap, rulingDyn, submitted, knMult, stageBasePop,
+    warHeat, prestige, militaryPower, defensePower,
+    get S() { return S; }, set S(v) { S = v; }
+  };
+}

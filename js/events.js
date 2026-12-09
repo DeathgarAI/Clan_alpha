@@ -87,3 +87,9 @@ function resolveChoice(i){
  ev.ch[i].fx(pd.vars||{});
  markAll();renderAll();
 }
+/* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
+/* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
+if (typeof module !== 'undefined' && module.exports) {
+  Object.assign(globalThis, { EVENTS, triggerEventById, maybeEvent, resolveChoice });
+  module.exports = { EVENTS, triggerEventById, maybeEvent, resolveChoice };
+}

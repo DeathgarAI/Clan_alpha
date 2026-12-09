@@ -189,3 +189,12 @@ function entAction(id,act){
  }
  markAll();renderAll();
 }
+/* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
+/* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
+if (typeof module !== 'undefined' && module.exports) {
+  Object.assign(globalThis, {
+    aiWeapon, aiTechIdx, genEntity, genRegion, aiTick, knMultAI,
+    worldTick, warsTick, entAction
+  });
+  module.exports = { aiWeapon, aiTechIdx, knMultAI };
+}

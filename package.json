@@ -1,0 +1,27 @@
+{
+  "name": "clan_alpha",
+  "version": "1.0.0",
+  "description": "A strategy game with deeply developed mechanics for developing a settlement from the stone age to a space empire.",
+  "main": "index.js",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:ui": "vitest --ui"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Xilleet/Clan_alpha.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/Xilleet/Clan_alpha/issues"
+  },
+  "homepage": "https://github.com/Xilleet/Clan_alpha#readme",
+  "devDependencies": {
+    "jsdom": "^31.0.1",
+    "vitest": "^5.1.2"
+  }
+}

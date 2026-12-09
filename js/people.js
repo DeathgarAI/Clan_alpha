@@ -207,3 +207,17 @@ function crown(p,fromDyn){
  toast(`Правит ${p.name}${a<16?" (регентство)":""}`,"ok","👑");SFX.win();
  closeModal();markAll();renderAll();save(true);
 }
+/* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
+/* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
+if (typeof module !== 'undefined' && module.exports) {
+  Object.assign(globalThis, {
+    newPerson, inheritBirth, jobForSkill, foundDynasty, foundCadet,
+    isCloseKin, heirPresumptive, autoJobFor, assignApprentices, mentorPass,
+    birthRoll, cadetBirths, familyYear, killPerson, yearlyPeople,
+    heirCandidates, crown
+  });
+  module.exports = {
+    newPerson, inheritBirth, jobForSkill, isCloseKin, heirPresumptive,
+    autoJobFor, heirCandidates
+  };
+}
