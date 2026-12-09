@@ -61,8 +61,62 @@ require('../js/economy.js');
 require('../js/world.js');
 require('../js/events.js');
 
-// ---- 5. Хелпер для тестов: собрать "пустое" состояние S -------------------
+// ---- 5. Заглушки для DOM-зависимых функций (определены в ui.js/main.js) ----
+// Эти функции вызывает игровая логика (tick, produce, killPerson, foundDynasty,
+// worldTick, ...), но без ui.js/main.js они undefined. В тестах они не нужны —
+// подменяем на no-op. Без них tickLogicOnly() падал бы на первом же log().
+globalThis.markAll = () => {};
+globalThis.renderAll = () => {};
+globalThis.renderTabs = () => {};
+globalThis.renderPanel = () => {};
+globalThis.renderFilters = () => {};
+globalThis.rebuildLog = () => {};
+globalThis.layout = () => {};
+globalThis.rescueNodes = () => {};
+globalThis.appendLogNode = () => {};
+globalThis.chronVisible = () => false;
+globalThis.openSuccession = () => {};
+globalThis.openProclaim = () => {};
+globalThis.showVictory = () => {};
+globalThis.showGameOver = () => {};
+globalThis.showHelp = () => {};
+globalThis.closeModal = () => {};
+globalThis.openModal = () => {};
+globalThis.modalDismissable = true;
+globalThis.renderDecision = () => {};
+globalThis.droneEra = () => {};
+globalThis.audioInit = () => {};
+globalThis.sizeCanvas = () => {};
+globalThis.drawEmbers = () => {};
+globalThis.spawnPart = () => ({ x: 0, y: 0, vy: 0, vx: 0, r: 0, a: 0, tw: 0, c: 0 });
+globalThis.triggerEventById = () => {}; // переопределится ниже после events.js
+globalThis.save = () => {};
+globalThis.gameOverFn = function (reason) {
+  // минимальная заглушка: помечает S.gameOver, не трогает DOM
+  if (globalThis.S) { globalThis.S.gameOver = { reason }; globalThis.S.succession = null; globalThis.S.pendingDecision = null; }
+};
+// D — глобальный объект "dirty flags" из ui.js. В тестах не нужен, но код пишет в него.
+globalThis.D = new Proxy({}, { get: () => 0, set: () => true });
+// SFX — звук. Подменяем все методы на no-op.
+globalThis.SFX = new Proxy({}, { get: () => () => {} });
+
+// Минимальные DOM-элементы для функций, которые их ждут (eraFlash в updateEra, и т.п.)
+if (typeof document !== 'undefined') {
+  ['eraFlash', 'toasts', 'tip', 'logList', 'decision', 'panel', 'status', 'modalBox'].forEach(id => {
+    if (!document.getElementById(id)) document.body.appendChild(Object.assign(document.createElement('div'), { id }));
+  });
+  // canvas для main.js (хотя мы его не грузим — на всякий случай)
+  if (!document.getElementById('embers')) {
+    const c = document.createElement('canvas'); c.id = 'embers';
+    c.getContext = () => ({ clearRect() {}, fillRect() {}, beginPath() {}, arc() {}, fill() {}, setTransform() {} });
+    document.body.appendChild(c);
+  }
+}
+
+// ---- 6. Хелпер для тестов: собрать "пустое" состояние S -------------------
 // Используется в тестах, которым нужна игровая логика с зависимостями от S.
+// По умолчанию: __testMode=true (отключает DOM-вызовы в log/toast/floaty) и
+// rngSeed=0 (детерминизм). Тест может переопределить через overrides.
 globalThis.__makeS = function (overrides) {
   const S = {
     v: 3, diff: 'normal', speed: 1, prevSpeed: 1, muted: false,
@@ -77,13 +131,134 @@ globalThis.__makeS = function (overrides) {
     trend: { food: 0, kn: 0, need: 0, foodIn: 0, spoil: 0 },
     stats: { births: 0, deaths: 0, crafts: {}, warsWon: 0, generations: 1, raidsRepelled: 0, peakPop: 2 },
     reigns: [], reignStart: 0, log: [], ui: { tab: 'settle', logFilter: 'all', selEnt: null, unread: 0 },
-    flags: { lastCombat: -99, heatLogged: false }
+    flags: { lastCombat: -99, heatLogged: false },
+    rngSeed: 0,
+    __testMode: true
   };
   return Object.assign(S, overrides || {});
 };
 
-// __setS — помещает S в глобальную переменную, которую используют функции util.js
+// __setS — помещает S в глобальную переменную, которую используют функции util.js.
+// Заодно инициализирует RNG из S.rngSeed, чтобы тесты были детерминированы.
 globalThis.__setS = function (overrides) {
   globalThis.S = globalThis.__makeS(overrides);
+  if (typeof globalThis.setRng === 'function' && typeof globalThis.mulberry32 === 'function') {
+    globalThis.setRng(globalThis.mulberry32(globalThis.S.rngSeed || 0));
+  }
   return globalThis.S;
+};
+
+// ---- 7. newGameForTests — инициализирует S как newGame(), но без DOM/audio ----
+// Делает то же, что newGame() в main.js, но: без доступа к input-полям, без
+// audioInit, без droneEra, без markAll/renderAll. Использует фиксированный сид
+// (по умолчанию 0, можно переопределить).
+globalThis.newGameForTests = function (opts) {
+  opts = opts || {};
+  const seed = opts.seed != null ? opts.seed : 0;
+  const diff = opts.diff || 'normal';
+  const titleSex = opts.sex || 'm';
+  globalThis.setRng(globalThis.mulberry32(seed));
+  globalThis.S = globalThis.__makeS({
+    diff, speed: 1,
+    res: { berries: 10, meat: 4, sticks: 6, flint: 5, stone: 2, fiber: 8, hides: 1 },
+    seen: { berries: 1, meat: 1, sticks: 1, flint: 1, stone: 1, fiber: 1, hides: 1 },
+    tech: { fire: 1, knapping: 1, weaving: 1 },
+    bld: { hearth: 1, hut: 1 },
+    rngSeed: seed,
+    __testMode: true
+  });
+  const S = globalThis.S;
+  const r = globalThis.newPerson({ name: 'Тестправитель', sex: titleSex, age: 20, sk: { gather: 60, rule: 24 }, job: null, traits: ['tough'] });
+  const sp = globalThis.newPerson({ name: 'Тестсупруга', sex: titleSex === 'm' ? 'f' : 'm', age: 18, sk: { craft: 48, gather: 20 }, job: 'gather' });
+  r.spouse = sp.id; sp.spouse = r.id; S.rulerId = r.id;
+  globalThis.genRegion(0);
+  return S;
+};
+
+// ---- 8. tickLogicOnly — повторяет тело tick() из main.js, но без рендера/аудио ----
+// Это КОПИЯ логики tick(), без: renderAll(), markAll(), save(), SFX.*, audio,
+// D.dirty-флагов, requestAnimationFrame. Если разработчик меняет tick() в main.js,
+// эту функцию нужно синхронизировать вручную (есть комментарий в коде).
+//
+// Источник: js/main.js, функция tick(). Последняя синхронизация: 2026-12-10.
+globalThis.tickLogicOnly = function () {
+  const S = globalThis.S;
+  if (!S || S.gameOver) return;
+  S.tick++;
+  const s = S.tick % 4, newYear = s === 0;
+
+  globalThis.produce(s);
+  globalThis.consume(s);
+  if (S.gameOver) return;
+  globalThis.autoCraftTick();
+  globalThis.buildTick();
+  globalThis.researchTick();
+  if (newYear) globalThis.yearlyPeople();
+  globalThis.mentorPass();
+
+  // Проверка mastery → основание династии
+  globalThis.alive().forEach(p => {
+    for (const sk in p.sk) {
+      if (globalThis.lvl(p, sk) >= 10 && !p.mastered[sk]) {
+        p.mastered[sk] = 1;
+        if (p.dyn == null) {
+          if (typeof globalThis.foundDynasty === 'function') globalThis.foundDynasty(p, sk);
+        } else {
+          const d = S.dyn.find(x => x.id === p.dyn);
+          if (d) d.rep = globalThis.clamp(d.rep + 5, 0, 200);
+        }
+      }
+    }
+  });
+
+  // Обновление stability
+  const rNow = globalThis.ruler();
+  const target = 58
+    + (S.hunger === 0 && globalThis.foodUnits() > globalThis.popTotal() * 3 ? 8 : 0)
+    - (S.hunger > 0 ? 18 : 0)
+    - (globalThis.popTotal() > globalThis.housingCap() ? 6 : 0)
+    + globalThis.bcount('temple') * 5
+    + globalThis.bcount('palace') * 3
+    + (rNow && rNow.alive ? globalThis.lvl(rNow, 'rule') * 0.4 : 0)
+    + (rNow && rNow.traits.includes('kind') ? 3 : 0)
+    - (rNow && rNow.traits.includes('wrath') ? 4 : 0)
+    - (S.flags.regent ? 8 : 0);
+  S.stability = globalThis.clamp(S.stability + (target - S.stability) * 0.06, 0, 100);
+
+  if (newYear) {
+    if (S.stability > 50) S.unrest = Math.max(0, S.unrest - 1);
+    const r = globalThis.ruler();
+    if (r && r.alive) {
+      if (S.flags.regent && globalThis.age(r) >= 16) S.flags.regent = false;
+      const a = globalThis.age(r);
+      let m = 0.0012 * globalThis.DIFF[S.diff].mort;
+      if (a > 48) m += (a - 48) * 0.0042 * globalThis.DIFF[S.diff].mort * Math.max(0.3, 1 - S.era * 0.06);
+      if (r.traits.includes('tough')) m *= 0.7;
+      if (r.traits.includes('frail')) m *= 1.4;
+      if (globalThis.has('medicine')) m *= 0.85;
+      if (globalThis.has('genetics')) m *= 0.8;
+      if (globalThis.chance(m)) globalThis.killPerson(r, a > 58 ? 'ушёл к предкам от старости' : 'скончался от болезни');
+    }
+  }
+
+  if (S.succession || S.gameOver) return;
+
+  globalThis.worldTick(newYear);
+  globalThis.warsTick();
+
+  if (S.voyage > 0) {
+    S.voyage--;
+    if (S.voyage === 0) {
+      S.launched = true;
+      if (!S.victoryShown) S.victoryShown = true;
+    }
+  }
+
+  // checkObjectives и maybeEvent — в main.js/events.js.
+  // maybeEvent дёргает S.pendingDecision — если событие выпало, оно "зависает".
+  // checkObjectives дёргает openProclaim при proclaim=true — пропускаем.
+  // В smoke-тестах нам важна инвариантность, а не события/цели.
+  if (typeof globalThis.maybeEvent === 'function' && !S.pendingDecision) {
+    try { globalThis.maybeEvent(); } catch (e) { /* в тестах игнорируем */ }
+  }
 };

@@ -301,7 +301,6 @@ const AI_EVENTS=[
  {id:"wolves",w:3,run:e=>{if(e.warriors>=2){e.stability+=2;return"отбил волчью стаю"}e.pop=Math.max(1,e.pop-1);e.stability-=4;return"потерял ребёнка от волков"}}
 ];
 /* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
-/* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
 if (typeof module !== 'undefined' && module.exports) {
   Object.assign(globalThis, {
     RES, FOOD_ORDER, FOOD_JOBS, RECIPES, SKILLS, JOBS, BUILDINGS, TECHS,

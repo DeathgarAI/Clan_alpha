@@ -1,8 +1,30 @@
 "use strict";
 /* ============================ УТИЛИТЫ И СОСТОЯНИЕ ============================ */
 const $=id=>document.getElementById(id);
-const rnd=Math.random,irnd=n=>Math.floor(rnd()*n),pick=a=>a[irnd(a.length)];
-const chance=p=>rnd()<p;
+
+/* --- Сидируемый ГПСЧ (mulberry32) -------------------------------------------
+ * По умолчанию _rng = Math.random — поведение в браузере НЕ меняется.
+ * setRng(fn) подменяет генератор: её вызывает newGame() с mulberry32(seed),
+ * чтобы игра была воспроизводимой при сохранении/загрузке и в тестах.
+ * getRng() — текущая функция (нужна для подмены в тестах).
+ */
+function mulberry32(seed){
+  let a=seed>>>0;
+  return function(){
+    a|=0;a=(a+0x6D2B79F5)|0;
+    let t=Math.imul(a^(a>>>15),1|a);
+    t=(t+Math.imul(t^(t>>>7),61|t))^t;
+    return ((t^(t>>>14))>>>0)/4294967296;
+  };
+}
+let _rng=Math.random;
+function setRng(rng){_rng=rng}
+function getRng(){return _rng}
+const rnd=()=>_rng();
+const irnd=n=>Math.floor(_rng()*n);
+const pick=a=>a[irnd(a.length)];
+const chance=p=>_rng()<p;
+
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 function fmt(n){n=Math.floor(n);if(n>=1e9)return(n/1e9).toFixed(1)+"Млрд";if(n>=1e6)return(n/1e6).toFixed(1)+"М";if(n>=1e4)return(n/1e3).toFixed(1)+"к";return String(n)}
@@ -53,18 +75,20 @@ function militaryPower(){
 }
 const defensePower=()=>militaryPower()+bcount("walls")*8+Math.min(10,stock("armor"))*4+S.stage*3+2;
 function log(cat,icon,html){
+ if(S&&S.__testMode){S.log.push({y:Math.floor(S.tick/4)+1,s:S.tick%4,cat,icon,html});if(S.log.length>160)S.log.shift();return}
  const y=Math.floor(S.tick/4)+1,s=S.tick%4;
  const e={y,s,cat,icon,html};S.log.push(e);if(S.log.length>160)S.log.shift();
  appendLogNode(e);
  if(!chronVisible()){S.ui.unread=(S.ui.unread||0)+1;D.tabs=1}
 }
 function toast(msg,type="info",icon){
+ if(S&&S.__testMode)return;
  const t=document.createElement("div");t.className="toast t-"+type;
  t.innerHTML=`<span>${icon||({ok:"✅",bad:"⚠️",warn:"🔶",info:"✦"}[type])}</span><span>${msg}</span>`;
  $("toasts").append(t);while($("toasts").children.length>4)$("toasts").firstChild.remove();
  setTimeout(()=>{t.classList.add("out");setTimeout(()=>t.remove(),320)},4200);
 }
-function floaty(el,txt){const r=el.getBoundingClientRect();const f=document.createElement("div");f.className="floaty";f.textContent=txt;f.style.left=(r.left+r.width/2-14)+"px";f.style.top=(r.top-6)+"px";document.body.append(f);setTimeout(()=>f.remove(),1000)}
+function floaty(el,txt){if(S&&S.__testMode)return;const r=el.getBoundingClientRect();const f=document.createElement("div");f.className="floaty";f.textContent=txt;f.style.left=(r.left+r.width/2-14)+"px";f.style.top=(r.top-6)+"px";document.body.append(f);setTimeout(()=>f.remove(),1000)}
 
 /* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) ===
  *
@@ -85,7 +109,7 @@ if (typeof module !== 'undefined' && module.exports) {
     enumerable: true
   });
   Object.assign(globalThis, {
-    $, rnd, irnd, pick, chance, clamp, esc, fmt, fmt1,
+    $, mulberry32, setRng, getRng, rnd, irnd, pick, chance, clamp, esc, fmt, fmt1,
     stock, addRes, canPay, pay, foodUnits, removeFood,
     byId, alive, ruler, age, lvl, jlvl, kidsOf, spouseOf,
     popTotal, realmPop, submittedPop, eraAvg, bcount, has,
@@ -94,7 +118,7 @@ if (typeof module !== 'undefined' && module.exports) {
     warHeat, prestige, militaryPower, defensePower, log, toast, floaty
   });
   module.exports = {
-    $, rnd, irnd, pick, chance, clamp, esc, fmt, fmt1,
+    $, mulberry32, setRng, getRng, rnd, irnd, pick, chance, clamp, esc, fmt, fmt1,
     stock, addRes, canPay, pay, foodUnits, removeFood,
     byId, alive, ruler, age, lvl, jlvl, kidsOf, spouseOf,
     popTotal, realmPop, submittedPop, eraAvg, bcount, has,

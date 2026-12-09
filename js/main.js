@@ -14,7 +14,8 @@ function newGame(){
   trend:{food:0,kn:0,need:0,foodIn:0,spoil:0},
   stats:{births:0,deaths:0,crafts:{},warsWon:0,generations:1,raidsRepelled:0,peakPop:2},
   reigns:[],reignStart:0,log:[],ui:{tab:"settle",logFilter:"all",selEnt:null,unread:0},
-  flags:{lastCombat:-99,heatLogged:false}};
+  flags:{lastCombat:-99,heatLogged:false},rngSeed:((Date.now()^Math.floor(Math.random()*1e9))>>>0),__testMode:false};
+ setRng(mulberry32(S.rngSeed));
  const r=newPerson({name:nm,sex:titleSex,age:20,sk:{gather:60,rule:24},job:null,traits:[pick(["tough","wise","farsight","kind","lucky"])]});
  const sp=newPerson({name:pick(titleSex==="m"?NAMES_F:NAMES_M),sex:titleSex==="m"?"f":"m",age:18,sk:{craft:48,gather:20},job:"gather"});
  r.spouse=sp.id;sp.spouse=r.id;S.rulerId=r.id;
@@ -30,10 +31,11 @@ function newGame(){
  markAll();renderFilters();layout();renderAll();save(true);
 }
 function save(silent){if(!S)return;try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));if(!silent)toast("Летопись сохранена","ok","💾");$("saveDot").classList.add("flash");setTimeout(()=>$("saveDot").classList.remove("flash"),900)}catch(e){}}
-function loadSave(){try{const raw=localStorage.getItem(SAVE_KEY);if(!raw)return false;const d=JSON.parse(raw);if(!d||d.v!==3||!d.people)return false;S=d;S.ui.unread=0;return true}catch(e){return false}}
+function loadSave(){try{const raw=localStorage.getItem(SAVE_KEY);if(!raw)return false;const d=JSON.parse(raw);if(!d||d.v!==3||!d.people)return false;S=d;S.ui.unread=0;if(S.rngSeed!=null){setRng(mulberry32(S.rngSeed))}return true}catch(e){return false}}
 function resumeGame(){
  $("title").classList.add("hidden");$("app").classList.add("on");
  document.body.dataset.era=String(S.era);
+ if(S.rngSeed!=null)setRng(mulberry32(S.rngSeed));
  audioInit();if(AU.ctx&&AU.ctx.state==="suspended")AU.ctx.resume();droneEra(S.era);
  $("muteBtn").textContent=S.muted?"🔇":"🔊";
  document.querySelectorAll(".spd").forEach(b=>b.classList.toggle("sel",+b.dataset.id===S.speed));
