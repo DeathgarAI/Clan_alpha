@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>РОД — от кремня до звёзд</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Unicase:wght@700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-era="0">
+<canvas id="embers"></canvas>
+<div id="grain"></div>
+<div id="eraFlash"></div>
+
+<div id="title">
+ <div class="t-wrap">
+  <div class="t-kicker">текстовая летопись бесконечного развития</div>
+  <h1 class="t-title">РОД</h1>
+  <div class="t-sub">ОТ КРЕМНЯ ДО ЗВЁЗД</div>
+  <p class="t-lede">Двое у костра — весь ваш народ. Вы — смертный правитель, и века переживут вас. Мастера рождают династии, дети наследуют случайную долю мастерства, а соседние племена начинают равными вам и думают сами. Пройдите путь от каменного топора до войн между расами за далёкие звёзды.</p>
+  <div class="t-pillars">
+   <div class="t-pill"><b>👑</b><em>Смертный правитель</em><span>Старость, болезнь и бунт оборвут правление. Наследник избирается из всего рода — кроме тех, кто ушёл и основал свой.</span></div>
+   <div class="t-pill"><b>🏛️</b><em>Живые династии</em><span>Рода рождаются от мастерства. Дети в 20–25 лет вьют семьи и могут отделиться в свой род со специализацией.</span></div>
+   <div class="t-pill"><b>🧬</b><em>Наследие 0–50%</em><span>Доля мастерства случайна. Ребёнок-ученик забирает 30% опыта учителя; наставник 70+ отдаёт 50% своего.</span></div>
+   <div class="t-pill"><b>🌍</b><em>Равный старт, живой мир</em><span>Все племена начинают как вы: двое у костра. ИИ сам выбирает, как кормить, учиться и воевать — и встречает те же беды.</span></div>
+   <div class="t-pill"><b>🔨</b><em>Честные цепочки</em><span>Топор = остриё + палка + верёвка. Война кует воинов втрое быстрее мирного времени.</span></div>
+  </div>
+  <div class="t-panel">
+   <div class="t-diffs" id="diffs">
+    <button class="diff" data-a="diff" data-id="soft"><b>🕊️ Летописец</b><span>Мягкий мир: меньше смертей, быстрее знания</span></button>
+    <button class="diff sel" data-a="diff" data-id="normal"><b>🔥 Вождь</b><span>Честный баланс эпохи и судьбы</span></button>
+    <button class="diff" data-a="diff" data-id="hard"><b>💀 Выживание</b><span>Суровая зима, злые соседи, хрупкая жизнь</span></button>
+   </div>
+   <div class="t-names">
+    <div class="t-field"><label>Правитель</label><input id="inName" maxlength="18" value=""><button class="icon-btn" data-a="diceRuler" aria-label="Случайное имя">🎲</button></div>
+    <div class="t-field"><label>Пол</label><span class="seg" id="sexSeg"><button data-a="sex" data-id="m" class="sel">♂</button><button data-a="sex" data-id="f">♀</button></span></div>
+    <div class="t-field"><label>Поселение</label><input id="inSet" maxlength="22" value=""><button class="icon-btn" data-a="diceSet" aria-label="Случайное название">🎲</button></div>
+   </div>
+   <button class="btn btn-p" id="btnStart" data-a="start">🔥 РАЗЖЕЧЬ КОСТЁР</button>
+   <div class="t-cont" id="contWrap" style="display:none"><button class="btn" data-a="cont" id="btnCont">📜 Продолжить летопись</button></div>
+  </div>
+  <div class="t-foot">Автосохранение каждый год · Пробел — пауза · 1–4 — скорость · M — звук · Всё начинается с двух человек</div>
+ </div>
+</div>
+
+<div id="app">
+ <header>
+  <div><div class="h-brand">РОД</div><div class="h-set" id="hSet"></div></div>
+  <span class="badge" id="eraBadge"></span>
+  <span class="badge" id="stageBadge"></span>
+  <span class="h-date"><span id="dateTxt"></span><span id="seasonBar"><i></i></span></span>
+  <div class="h-right">
+   <span id="saveDot">✦</span>
+   <span class="speed-seg" id="speedSeg">
+    <button class="spd" data-a="speed" data-id="0" aria-label="Пауза">⏸</button>
+    <button class="spd sel" data-a="speed" data-id="1">1×</button>
+    <button class="spd" data-a="speed" data-id="2">2×</button>
+    <button class="spd" data-a="speed" data-id="4">4×</button>
+    <button class="spd" data-a="speed" data-id="8">8×</button>
+   </span>
+   <button class="icon-btn" id="muteBtn" data-a="mute" aria-label="Звук">🔊</button>
+   <span class="menu-wrap">
+    <button class="icon-btn" data-a="menu" aria-label="Меню">⚙️</button>
+    <span class="menu-drop" id="menuDrop">
+     <button data-a="save">💾 Сохранить сейчас</button>
+     <button data-a="help">📖 Кодекс мира</button>
+     <button data-a="restart">🔁 Начать заново</button>
+    </span>
+   </span>
+  </div>
+ </header>
+ <div id="status"></div>
+ <div id="miniRuler"></div>
+ <div id="main">
+  <aside id="leftHome"><div id="rulerCard" class="card"></div><div id="objCard" class="card"></div></aside>
+  <section id="center">
+   <nav class="tabs" id="tabs"></nav>
+   <div id="decision"></div>
+   <div id="panel"></div>
+  </section>
+  <aside id="chronHome">
+   <div id="chronicle">
+    <div class="ch-head"><div class="ch-title">🕯️ Летопись</div><div class="ch-filters" id="chFilters"></div></div>
+    <div id="logList"></div>
+   </div>
+  </aside>
+ </div>
+</div>
+
+<div id="modalRoot"><div class="modal-box" id="modalBox" role="dialog" aria-modal="true"></div></div>
+<div id="toasts"></div>
+<div id="tip"></div>
+
+<!-- Классические скрипты (без модулей) — работает и с file://. Порядок важен: данные → утилиты → системы → UI → точка входа. -->
+<script src="js/data.js"></script>
+<script src="js/util.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/people.js"></script>
+<script src="js/economy.js"></script>
+<script src="js/world.js"></script>
+<script src="js/events.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
