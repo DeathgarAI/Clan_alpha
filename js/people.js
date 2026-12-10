@@ -221,6 +221,18 @@ function mentorPass() {
   }
 }
 function birthRoll() {
+  if (popTotal() >= housingCap()) {
+    if (!S.flags.noHouseBirthWarn) {
+      S.flags.noHouseBirthWarn = 1;
+      log(
+        "people",
+        "🏠",
+        "В поселении нет свободного жилья — дети пока не рождаются.",
+      );
+    }
+    return;
+  }
+  S.flags.noHouseBirthWarn = 0;
   const r = ruler();
   if (!r || !r.alive) return;
   const sp = spouseOf(r);
@@ -277,6 +289,7 @@ function cadetBirths() {
         age(p) <= 42,
     )
     .forEach((m) => {
+      if (popTotal() >= housingCap()) return;
       const f = spouseOf(m);
       if (!f || !f.alive || f.id === S.rulerId) return;
       if (foodUnits() < popTotal() * 1.5 || !chance(0.16)) return;
@@ -469,7 +482,8 @@ function yearlyPeople() {
   const secure = foodUnits() > popTotal() * 2;
   const growth = (secure ? 0.022 : 0.004) + (has("colonies") ? 0.01 : 0);
   const g = S.demo.a * growth;
-  S.demo.a += Math.floor(g) + (chance(g % 1) ? 1 : 0);
+  const freeRooms = Math.max(0, housingCap() - popTotal());
+  S.demo.a += Math.min(freeRooms, Math.floor(g) + (chance(g % 1) ? 1 : 0));
   const up = Math.floor(S.demo.c / 14);
   S.demo.c -= up;
   S.demo.a += up;

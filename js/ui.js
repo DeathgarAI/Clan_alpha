@@ -190,23 +190,37 @@ function renderTabs() {
   }
 }
 function renderDecision() {
-  const key = S.pendingDecision
-    ? S.pendingDecision.eid + JSON.stringify(S.pendingDecision.vars || {})
+  const pd = S.pendingDecision;
+  const ev = pd ? EVENTS.find((e) => e.id === pd.eid) : null;
+  const vars = pd ? pd.vars || {} : {};
+  const visSig = ev
+    ? ev.ch
+        .map(
+          (c) =>
+            `${!c.cond || c.cond(vars) ? 1 : 0}:${c.disabled && c.disabled(vars) ? 1 : 0}:${typeof c.h === "function" ? c.h(vars) : c.h}`,
+        )
+        .join("|")
     : "";
+  const key = pd ? pd.eid + JSON.stringify(vars) + "#" + visSig : "";
   if (key === lastDecisionKey) return;
   lastDecisionKey = key;
   const el = $("decision");
-  if (!S.pendingDecision) {
+  if (!pd || !ev) {
     el.innerHTML = "";
     return;
   }
-  const ev = EVENTS.find((e) => e.id === S.pendingDecision.eid);
-  if (!ev) {
-    el.innerHTML = "";
-    return;
-  }
-  const vars = S.pendingDecision.vars || {};
-  el.innerHTML = `<div class="decision"><div class="timefreeze">⏸ ВРЕМЯ ЗАМЕРЛО — ТРЕБУЕТСЯ РЕШЕНИЕ</div><h3>${ev.icon} ${ev.title}${ev.wiki ? ` <button class="wiki-q" data-wl="${ev.wiki}" title="Открыть статью в Кодексе">?</button>` : ""}</h3><p>${ev.text(vars)}</p><div class="dec-choices">${ev.ch.map((c, i) => `<button class="btn ${i === 0 ? "btn-p" : ""}" data-a="choice" data-i="${i}">${c.t}<small>${c.h}</small></button>`).join("")}</div></div>`;
+  const visCh = ev.ch
+    .map((c, i) => ({ c, i }))
+    .filter(({ c }) => !c.cond || c.cond(vars));
+  const firstOk = visCh.find(({ c }) => !(c.disabled && c.disabled(vars)));
+  el.innerHTML = `<div class="decision"><div class="timefreeze">⏸ ВРЕМЯ ОСТАНОВЛЕНО — ТРЕБУЕТСЯ РЕШЕНИЕ</div><h3>${ev.icon} ${ev.title}${ev.wiki ? ` <button class="wiki-q" data-wl="${ev.wiki}" title="Открыть статью в Кодексе">?</button>` : ""}</h3><p>${ev.text(vars)}</p><div class="dec-choices">${visCh
+    .map(({ c, i }) => {
+      const dis = c.disabled ? c.disabled(vars) : false;
+      const t = typeof c.t === "function" ? c.t(vars) : c.t;
+      const h = typeof c.h === "function" ? c.h(vars) : c.h;
+      return `<button class="btn ${firstOk && firstOk.i === i ? "btn-p" : ""}" data-a="choice" data-i="${i}" ${dis ? "disabled" : ""}>${t}<small>${h}</small></button>`;
+    })
+    .join("")}</div></div>`;
 }
 function renderPanel(force) {
   const t = S.ui.tab,
@@ -970,7 +984,14 @@ function drawMap() {
 }
 
 function showTipAt(cx, cy, html) {
+  if (typeof getPref === "function" && getPref("tipMode") === "off") {
+    hideTip();
+    return;
+  }
+  cancelShowTip();
+  resetTipLock();
   const tip = $("tip");
+  tip.classList.remove("has-wiki");
   tip.innerHTML = html;
   tip.style.display = "block";
   let x = clamp(cx + 14, 8, window.innerWidth - 300),
@@ -1044,7 +1065,7 @@ function jobEstimate(j, w) {
         BUILDINGS[S.queue[0].id].n +
         ` · ×${constructCoeff().toFixed(2)}`
       : "ожидает строек";
-  if (j === "healer") out = "🌿 лечение: +" + w.count * 3;
+  if (j === "healer") out = "🌿 лечение: +" + (1 + w.count * (has("medicine") ? 3 : 1.5)).toFixed(1) + "/сез";
   if (j === "herder") out += " · возврат зверя в угодья";
   return out || JOBS[j].note || "—";
 }
@@ -1438,6 +1459,14 @@ function openSettingsModal() {
    <div><b>🎵 Фоновая музыка</b><div class="hint">Мягкие генеративные мелодии эпох</div></div>
    <input type="checkbox" data-ch="pref" data-pref="music" ${p.music !== false ? "checked" : ""}>
   </label>
+  <div class="set-row">
+   <div><b>💬 Всплывающие подсказки</b><div class="hint">Подсказки при наведении на показатели, карточки и кнопки</div></div>
+   <select data-ch="pref" data-pref="tipMode">
+    <option value="off" ${p.tipMode === "off" ? "selected" : ""}>Откл</option>
+    <option value="important" ${p.tipMode === "important" ? "selected" : ""}>Самые важные</option>
+    <option value="all" ${!p.tipMode || p.tipMode === "all" ? "selected" : ""}>Вкл все</option>
+   </select>
+  </div>
   <label class="set-row set-chk">
    <div><b>💡 Советы Хранителя</b><div class="hint">Контекстные подсказки по ходу развития</div></div>
    <input type="checkbox" data-ch="prefAdv" ${!adv.off ? "checked" : ""}>
@@ -1596,104 +1625,14 @@ function renderFilters() {
     .join("");
 }
 const tip = $("tip");
-function hideTip() {
-  cancelHideTip();
-  tip.style.display = "none";
-  tipSourceEl = null;
-}
-/* === Расширенные tooltip'ы с поддержкой wiki-ссылок ====================
- * Элемент может нести атрибут data-wiki="category:key" — тогда в подсказке
- * внизу появится кнопка «📖 Открыть в кодексе», ведущая в wiki.js.
- * Сам tip делается pointer-events:auto и обрабатывает mouseenter/mouseleave,
- * чтобы пользователь мог дойти до ссылки. Скрываем с задержкой 220 мс,
- * чистой, если мышь вернулась на источник или на сам tip.
- * ====================================================================== */
-let tipHideTimer = null;
+let tipShowTimer = null;
+let tipLockTimer = null;
+let tipLocked = false;
+let tipPendingEl = null;
 let tipSourceEl = null;
-function scheduleHideTip() {
-  if (tipHideTimer) clearTimeout(tipHideTimer);
-  tipHideTimer = setTimeout(() => {
-    tip.style.display = "none";
-    tipHideTimer = null;
-    tipSourceEl = null;
-  }, 220);
-}
-function cancelHideTip() {
-  if (tipHideTimer) {
-    clearTimeout(tipHideTimer);
-    tipHideTimer = null;
-  }
-}
-function showTipFor(el) {
-  const inTut = typeof tutActive !== "undefined" && tutActive;
-  if (!el || !el.isConnected) {
-  hideTip();
-  return;
-  }
-  if (inTut) {
-    const step = typeof TUT_STEPS !== "undefined" && TUT_STEPS[tutIndex];
-    const targ = step && step.target;
-    if (!targ || !el.closest(targ)) {
-      hideTip();
-      return;
-    }
-  }
-  cancelHideTip();
-  tipSourceEl = el;
-  let html = el.dataset.tip || "";
-  const wk = el.dataset.wiki;
-  let hasWikiLink = false;
-  if (wk && !inTut && typeof WIKI !== "undefined") {
-    const [c, k] = wk.split(":");
-    const C = WIKI[c],
-      A = C && C.articles[k];
-    if (A) {
-      html += `<div class="tip-wiki"><a data-wl="${wk}" title="Открыть в Кодексе">📖 ${esc(A.title)} →</a></div>`;
-      hasWikiLink = true;
-    }
-  }
-  tip.innerHTML = html;
-  tip.style.display = "block";
-  tip.classList.toggle("has-wiki", hasWikiLink);
-  const r = el.getBoundingClientRect();
-  const tipW = tip.offsetWidth || 290;
-  let x = clamp(
-    r.left + r.width / 2 - tipW / 2,
-    8,
-    window.innerWidth - tipW - 12,
-  );
-  let y = r.bottom + 8;
-  if (y + (tip.offsetHeight || 80) + 12 > window.innerHeight)
-    y = r.top - (tip.offsetHeight || 80) - 8;
-  if (y < 8) y = 8;
-  tip.style.left = x + "px";
-  tip.style.top = y + "px";
-  // Бинд кликов по wiki-ссылкам внутри tip
-  tip.querySelectorAll("[data-wl]").forEach((a) => {
-    a.onclick = (ev) => {
-      ev.preventDefault();
-      const [cc, kk] = a.dataset.wl.split(":");
-      if (typeof openWiki === "function") {
-        openWiki(cc, kk);
-        hideTip();
-      }
-    };
-  });
-}
-document.addEventListener("mouseover", (e) => {
-  const el = e.target.closest("[data-tip]");
-  if (!el) {
-    if (!tipSourceEl) hideTip();
-    return;
-  }
-  showTipFor(el);
-});
-document.addEventListener("mouseout", (e) => {
-  const el = e.target.closest("[data-tip]");
-  if (el) scheduleHideTip();
-});
-tip.addEventListener("mouseenter", cancelHideTip);
-tip.addEventListener("mouseleave", scheduleHideTip);
+
+const TIP_SHOW_DELAY = 250;
+const TIP_LOCK_DELAY = 220;
 
 const SCROLL_KEYS = new Set([
   "ArrowUp",
@@ -1706,25 +1645,204 @@ const SCROLL_KEYS = new Set([
   "End",
 ]);
 
-function dismissTipOnScroll() {
-  hideTip();
-  // Сбрасываем «залипший» CSS :hover, если курсор не двигался
-  if (!document.body.classList.contains("is-scrolling")) {
-    document.body.classList.add("is-scrolling");
+function cancelShowTip() {
+  if (tipShowTimer) {
+    clearTimeout(tipShowTimer);
+    tipShowTimer = null;
   }
+  tipPendingEl = null;
 }
 
-document.addEventListener("pointermove", () => {
-  document.body.classList.remove("is-scrolling");
-}, { passive: true });
+function resetTipLock() {
+  if (tipLockTimer) {
+    clearTimeout(tipLockTimer);
+    tipLockTimer = null;
+  }
+  tipLocked = false;
+  tip.classList.remove("tip-locking", "tip-locked");
+}
+
+function hideTip() {
+  cancelShowTip();
+  resetTipLock();
+  tip.style.display = "none";
+  tip.classList.remove("has-wiki");
+  tipSourceEl = null;
+}
+
+function isImportantTip(el) {
+  if (!el) return false;
+  if (el.dataset.tipImp === "1") return true;
+  if (el.closest("#status") || el.closest("header")) return true;
+  if (
+    el.classList.contains("stat-alert") ||
+    el.classList.contains("stat-inf") ||
+    el.classList.contains("lack") ||
+    el.classList.contains("blocked") ||
+    el.classList.contains("locked") ||
+    el.classList.contains("warn") ||
+    el.classList.contains("bad")
+  ) {
+    return true;
+  }
+  if (el.matches('[data-a="ent"], [data-a="toggleAmb"], .diff')) return true;
+  return false;
+}
+
+function canShowTipFor(el) {
+  if (!el || !el.isConnected) return false;
+  const mode = typeof getPref === "function" ? getPref("tipMode") : "all";
+  if (mode === "off") return false;
+  if (mode === "important" && !isImportantTip(el)) return false;
+  const inTut = typeof tutActive !== "undefined" && tutActive;
+  if (inTut) {
+    const step = typeof TUT_STEPS !== "undefined" && TUT_STEPS[tutIndex];
+    const targ = step && step.target;
+    if (!targ || !el.closest(targ)) return false;
+  }
+  return true;
+}
+
+function showTipFor(el) {
+  if (!canShowTipFor(el)) {
+    hideTip();
+    return;
+  }
+  if (el === tipSourceEl && tip.style.display === "block") return;
+
+  resetTipLock();
+  tipSourceEl = el;
+  const inTut = typeof tutActive !== "undefined" && tutActive;
+  let html = el.dataset.tip || "";
+  const wk = el.dataset.wiki;
+  let hasWikiLink = false;
+  if (wk && !inTut && typeof WIKI !== "undefined") {
+    const [c, k] = wk.split(":");
+    const C = WIKI[c],
+      A = C && C.articles[k];
+    if (A) {
+      html += `<div class="tip-wiki"><a data-wl="${wk}" title="Открыть в Кодексе">📖 ${esc(A.title)} →</a></div>`;
+      hasWikiLink = true;
+    }
+  }
+  html += `<div class="tip-lockbar"><i></i></div>`;
+
+  tip.innerHTML = html;
+  tip.style.display = "block";
+  tip.classList.toggle("has-wiki", hasWikiLink);
+
+  const r = el.getBoundingClientRect();
+  const tipW = tip.offsetWidth || 290;
+  let x = clamp(
+    r.left + r.width / 2 - tipW / 2,
+    8,
+    window.innerWidth - tipW - 12,
+  );
+  let y = r.bottom + 8;
+  let pos = "below";
+  if (y + (tip.offsetHeight || 80) + 12 > window.innerHeight) {
+    y = r.top - (tip.offsetHeight || 80) - 8;
+    pos = "above";
+  }
+  if (y < 8) y = 8;
+  tip.dataset.pos = pos;
+  tip.style.left = x + "px";
+  tip.style.top = y + "px";
+
+  // Появляется полупрозрачной (.tip-locking), через 220мс становится чёткой (.tip-locked)
+  void tip.offsetWidth;
+  tip.classList.add("tip-locking");
+  tipLockTimer = setTimeout(() => {
+    tipLockTimer = null;
+    if (tip.style.display === "block" && tipSourceEl === el) {
+      tipLocked = true;
+      tip.classList.remove("tip-locking");
+      tip.classList.add("tip-locked");
+    }
+  }, TIP_LOCK_DELAY);
+
+  tip.querySelectorAll("[data-wl]").forEach((a) => {
+    a.onclick = (ev) => {
+      ev.preventDefault();
+      const [cc, kk] = a.dataset.wl.split(":");
+      if (typeof openWiki === "function") {
+        openWiki(cc, kk);
+        hideTip();
+      }
+    };
+  });
+}
+
+function scheduleShowTip(el) {
+  if (!canShowTipFor(el)) return;
+  if (el === tipSourceEl && tip.style.display === "block") return;
+  if (el === tipPendingEl && tipShowTimer) return;
+
+  // Если перешли на другой элемент — старую подсказку и прошлый таймер сразу сбрасываем
+  hideTip();
+  tipPendingEl = el;
+  tipShowTimer = setTimeout(() => {
+    tipShowTimer = null;
+    const target = tipPendingEl;
+    tipPendingEl = null;
+    if (!target || !target.isConnected) return;
+    if (typeof pointerHeld !== "undefined" && pointerHeld) return;
+    showTipFor(target);
+  }, TIP_SHOW_DELAY);
+}
+
+document.addEventListener("mouseover", (e) => {
+  const el = e.target.closest("[data-tip]");
+  if (!el) return;
+  scheduleShowTip(el);
+});
+
+document.addEventListener("mouseout", (e) => {
+  const el = e.target.closest("[data-tip]");
+  if (!el) return;
+  const rel = e.relatedTarget;
+  // Курсор переместился на дочерний элемент внутри той же карточки — ничего не сбрасываем
+  if (rel && el.contains(rel)) return;
+
+  if (el === tipPendingEl) cancelShowTip();
+
+  if (el === tipSourceEl) {
+    if (tipLocked && rel && tip.contains(rel)) return;
+    hideTip();
+  }
+});
+
+tip.addEventListener("mouseleave", (e) => {
+  const rel = e.relatedTarget;
+  if (rel && tipSourceEl && tipSourceEl.contains(rel)) return;
+  hideTip();
+});
+
+// Клик мимо залоченной подсказки сразу её закрывает (и отменяет ожидающий дебаунс)
+document.addEventListener("pointerdown", (e) => {
+  if (!tip.contains(e.target)) hideTip();
+});
+
+function dismissTipOnScroll() {
+  hideTip();
+  document.body.classList.add("is-scrolling");
+}
+
+document.addEventListener(
+  "pointermove",
+  () => {
+    document.body.classList.remove("is-scrolling");
+  },
+  { passive: true },
+);
 
 document.addEventListener("scroll", dismissTipOnScroll, true);
-
-// На случай прокрутки, когда курсор завис над самим #tip.has-wiki
-// (на #mapCanvas колесо зуммирует карту — при зуме подсказку тоже уместно скрыть)
 document.addEventListener("wheel", dismissTipOnScroll, { passive: true });
-
 document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && tip.style.display === "block") {
+    hideTip();
+    return;
+  }
   if (!SCROLL_KEYS.has(e.key)) return;
   if (
     e.target.tagName === "INPUT" ||

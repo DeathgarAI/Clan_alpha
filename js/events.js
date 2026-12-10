@@ -1,4 +1,68 @@
 "use strict";
+
+function wolfRaidStock(minLoss = 5, maxLoss = 10, protectTools = false) {
+  const basePool = [
+    "hides",
+    "leather",
+    "berries",
+    "fish",
+    "grain",
+    "flour",
+    "bread",
+    "cheese",
+    "herbs",
+    "fiber",
+    "sticks",
+    "cord",
+  ];
+  const toolPool = ["basket", "net", "trap", "clothes", "axe", "spear"];
+  const pool = (protectTools ? basePool : basePool.concat(toolPool)).filter(
+    (k) => Math.floor(stock(k)) >= 1,
+  );
+  if (!pool.length) return [];
+  let left = minLoss + irnd(maxLoss - minLoss + 1);
+  const lost = {};
+  let guard = 0;
+  while (left > 0 && pool.length && guard++ < 24) {
+    const idx = irnd(pool.length);
+    const k = pool[idx];
+    const have = Math.floor(stock(k));
+    if (have <= 0) {
+      pool.splice(idx, 1);
+      continue;
+    }
+    const take = Math.min(have, left, 2 + irnd(4));
+    addRes(k, -take);
+    lost[k] = (lost[k] || 0) + take;
+    left -= take;
+    if (Math.floor(stock(k)) < 1) pool.splice(idx, 1);
+  }
+  return Object.entries(lost).map(
+    ([k, v]) => `${RES[k][1]} ${RES[k][0]} ×${v}`,
+  );
+}
+
+function wolfInflictInjury(shielded = false, note = "") {
+  let candidates = alive().filter((p) => age(p) >= 12);
+  if (!candidates.length) candidates = alive();
+  if (!candidates.length) return;
+  const nonRuler = candidates.filter((p) => p.id !== S.rulerId);
+  const victim = pick(
+    nonRuler.length && chance(0.75) ? nonRuler : candidates,
+  );
+  let dmg = 25 + irnd(21); // 25..45
+  if (shielded) dmg = Math.max(10, Math.round(dmg * 0.5));
+  const prevHp = victim.health;
+  victim.health = Math.max(5, Math.round(prevHp - dmg)); // защита от мгновенной смерти
+  const actualDmg = Math.max(1, Math.round(prevHp - victim.health));
+  log(
+    "people",
+    "🐺",
+    `${note ? note + " " : ""}<b>${esc(victim.name)}</b> ${victim.sex === "f" ? "получила" : "получил"} рану от волков (−${actualDmg} ❤️).`,
+  );
+  triggerEventById("wolfInjury", { pid: victim.id, dmg: actualDmg });
+}
+
 const EVENTS = [
   {
     id: "wanderers",
@@ -181,7 +245,10 @@ const EVENTS = [
     cond: () => S.era < 4,
     title: "Волчья стая",
     icon: "🐺",
-    text: () => "Голодные волки кружат у хижин.",
+    text: () =>
+      stock("meat") >= 8
+        ? "Голодные волки кружат у хижин."
+        : "Голодные волки кружат у хижин, а мяса для откупа в запасах нет.",
     ch: [
       {
         t: "Отогнать от логова",
@@ -191,21 +258,227 @@ const EVENTS = [
             const rd = rulingDyn();
             if (rd) rd.rep += 4;
             S.stability = clamp(S.stability + 3, 0, 100);
-            stockAnimals(-0);
+            namedWorkers("warrior").forEach(
+              (p) => (p.sk.war = (p.sk.war || 0) + 8),
+            );
             log("war", "🐺", "Воины отогнали волчью стаю.");
-          } else {
+          } else if (S.demo.c > 0) {
             S.demo.c = Math.max(0, S.demo.c - 1);
             S.stability = clamp(S.stability - 5, 0, 100);
             log("people", "💀", "Волки утащили ребёнка.");
+          } else {
+            const kids = alive().filter((p) => age(p) < 12);
+            if (kids.length && chance(0.4)) {
+              const v = pick(kids);
+              S.stability = clamp(S.stability - 5, 0, 100);
+              killPerson(
+                v,
+                v.sex === "f" ? "утащена волками" : "утащен волками",
+              );
+            } else {
+              S.stability = clamp(S.stability - 4, 0, 100);
+              wolfInflictInjury(false, "Без воинов люди бросились врассыпную:");
+            }
           }
         },
       },
       {
         t: "Откупиться мясом",
-        h: "−8 мяса",
+        h: () =>
+          stock("meat") >= 8 ? "−8 🍖 мяса" : "Нет мяса (нужно 8 🍖)",
+        disabled: () => stock("meat") < 8,
         fx: () => {
+          if (stock("meat") < 8) return;
           addRes("meat", -8);
           log("people", "🐺", "Стая отступила, получив добычу.");
+        },
+      },
+      {
+        t: "Отгонять факелами и палками",
+        cond: () => stock("meat") < 8,
+        h: () => {
+          const parts = ["Без мяса — риск травмы или потерь"];
+          if (has("dog")) parts.push("🐕 псы +30%");
+          if (stock("spear") >= 1 || bcount("walls") > 0)
+            parts.push("🔱/🧱 защита");
+          return parts.join(" · ");
+        },
+        fx: () => {
+          if (has("dog") && chance(0.3)) {
+            S.stability = clamp(S.stability + 2, 0, 100);
+            log(
+              "people",
+              "🐕",
+              "Псы подняли громкий лай и помогли отбить волчью стаю без потерь.",
+            );
+            return;
+          }
+          const shielded = stock("spear") >= 1 || bcount("walls") > 0;
+          if (chance(0.5)) {
+            wolfInflictInjury(shielded);
+          } else {
+            const lost = wolfRaidStock(5, 10, shielded);
+            if (lost.length) {
+              S.stability = clamp(S.stability - 2, 0, 100);
+              log(
+                "people",
+                "📦",
+                `Отгоняя волков, люди упустили часть запасов: ${lost.join(", ")}.`,
+              );
+            } else {
+              // Случай В: склад пуст — стая набрасывается на людей
+              S.stability = clamp(S.stability - 4, 0, 100);
+              wolfInflictInjury(
+                shielded,
+                "На складе не оказалось припасов, и волки бросились на людей:",
+              );
+            }
+          }
+        },
+      },
+    ],
+  },
+  {
+    id: "wolfInjury",
+    w: 0,
+    cond: () => false,
+    title: "Рваная рана",
+    icon: "🩹",
+    wiki: "jobs:healer",
+    text: (v) => {
+      const p = byId(v.pid);
+      if (!p || !p.alive) return "Раненый не дождался помощи.";
+      return `Волки тяжело ранили <b>${esc(p.name)}</b> (−${v.dmg} ❤️, осталось ${Math.round(p.health)}/100). Без помощи рана может воспалиться.`;
+    },
+    ch: [
+      {
+        t: "Лечить у целителя с травами",
+        h: () => {
+          const h = workersOf("healer");
+          if (h.count === 0) return "Нет назначенного целителя";
+          if (stock("herbs") < 2) return "Не хватает трав (нужно 2 🌿)";
+          const pct = Math.round(
+            clamp(0.45 + h.avg * 0.08 + (has("medicine") ? 0.25 : 0), 0.45, 0.95) *
+              100,
+          );
+          return `−2 🌿 травы · шанс успеха ${pct}%`;
+        },
+        disabled: () => workersOf("healer").count === 0 || stock("herbs") < 2,
+        fx: (v) => {
+          const p = byId(v.pid);
+          if (!p || !p.alive) return;
+          if (workersOf("healer").count === 0 || stock("herbs") < 2) return;
+          addRes("herbs", -2);
+          const h = workersOf("healer");
+          const pSuccess = clamp(
+            0.45 + h.avg * 0.08 + (has("medicine") ? 0.25 : 0),
+            0.45,
+            0.95,
+          );
+          namedWorkers("healer").forEach(
+            (hl) => (hl.sk.heal = (hl.sk.heal || 0) + 15),
+          );
+          if (chance(pSuccess)) {
+            const heal = 18 + Math.round(h.avg * 2) + (has("medicine") ? 8 : 0);
+            p.health = clamp(p.health + heal, 0, 100);
+            log(
+              "people",
+              "🌿",
+              `Целители промыли рану и поставили <b>${esc(p.name)}</b> на ноги (+${heal} ❤️).`,
+            );
+          } else {
+            p.health = clamp(p.health - 10, 0, 100);
+            log(
+              "people",
+              "🤒",
+              `Несмотря на травы, рана у <b>${esc(p.name)}</b> воспалилась (−10 ❤️).`,
+            );
+            if (p.health <= 0)
+              killPerson(
+                p,
+                p.sex === "f"
+                  ? "скончалась от волчьей раны"
+                  : "скончался от волчьей раны",
+              );
+          }
+        },
+      },
+      {
+        t: "Перевязать своими силами",
+        cond: () => stock("cloth") >= 1 || stock("fiber") >= 2,
+        h: () =>
+          stock("cloth") >= 1
+            ? "−1 🧵 ткань · шанс 55%"
+            : "−2 🍃 волокно · шанс 45%",
+        fx: (v) => {
+          const p = byId(v.pid);
+          if (!p || !p.alive) return;
+          const useCloth = stock("cloth") >= 1;
+          if (useCloth) addRes("cloth", -1);
+          else if (stock("fiber") >= 2) addRes("fiber", -2);
+          else return;
+          if (chance(useCloth ? 0.55 : 0.45)) {
+            p.health = clamp(p.health + 10, 0, 100);
+            log(
+              "people",
+              "🩹",
+              `Повязка остановила кровь: <b>${esc(p.name)}</b> идёт на поправку (+10 ❤️).`,
+            );
+          } else {
+            p.health = clamp(p.health - 12, 0, 100);
+            log(
+              "people",
+              "🤒",
+              `Повязка не уберегла от жара — состояние <b>${esc(p.name)}</b> ухудшилось (−12 ❤️).`,
+            );
+            if (p.health <= 0)
+              killPerson(
+                p,
+                p.sex === "f"
+                  ? "скончалась от волчьей раны"
+                  : "скончался от волчьей раны",
+              );
+          }
+        },
+      },
+      {
+        t: "Прижечь огнём и ждать",
+        h: (v) => {
+          const p = byId(v.pid);
+          return p && p.traits.includes("tough")
+            ? "Без затрат · черта «Крепкий» поможет"
+            : "Без затрат · высокий риск жара (−15 ❤️)";
+        },
+        fx: (v) => {
+          const p = byId(v.pid);
+          if (!p || !p.alive) return;
+          const baseOk = p.traits.includes("tough")
+            ? 0.65
+            : p.traits.includes("frail")
+              ? 0.2
+              : 0.35;
+          if (chance(baseOk)) {
+            p.health = clamp(p.health + 4, 0, 100);
+            log(
+              "people",
+              "🔥",
+              `Прижигание помогло: <b>${esc(p.name)}</b> переносит рану на ногах (+4 ❤️).`,
+            );
+          } else {
+            p.health = clamp(p.health - 15, 0, 100);
+            log(
+              "people",
+              "🤒",
+              `Начался сильный жар — состояние <b>${esc(p.name)}</b> ухудшилось (−15 ❤️).`,
+            );
+            if (p.health <= 0)
+              killPerson(
+                p,
+                p.sex === "f"
+                  ? "скончалась от заражения крови"
+                  : "скончался от заражения крови",
+              );
+          }
         },
       },
     ],
@@ -941,10 +1214,12 @@ function resolveChoice(i) {
   const pd = S.pendingDecision;
   if (!pd) return;
   const ev = EVENTS.find((e) => e.id === pd.eid);
-  if (!ev) return;
+  if (!ev || !ev.ch[i]) return;
+  const vars = pd.vars || {};
+  if (ev.ch[i].disabled && ev.ch[i].disabled(vars)) return;
   S.pendingDecision = null;
   $("decision").innerHTML = "";
-  ev.ch[i].fx(pd.vars || {});
+  ev.ch[i].fx(vars);
   rebuildTerritory();
   markAll();
   renderAll();

@@ -2243,15 +2243,63 @@ header::after {
 }
 
 /* ============================ TOOLTIP С WIKI ============================ */
+/*todo: возможно будет потом добавить ползунок в настройках с реальной работой на отсечку времени появления подсказки/дебаунса*/
 #tip {
   pointer-events: none;
   max-width: 300px;
+  padding-bottom: 12px;
+  opacity: 1;
+  transition: opacity 0.14s ease;
 }
-#tip.has-wiki {
+#tip.tip-locking {
+  opacity: 0.72;
+}
+#tip.tip-locked {
+  opacity: 1;
   pointer-events: auto;
+  border-color: var(--acc1);
+  box-shadow:
+    0 12px 44px rgba(0, 0, 0, 0.75),
+    0 0 0 1px var(--acc1);
 }
-#tip.has-wiki:hover {
-  display: block !important;
+/* Невидимый мостик над 8px-зазором между элементом и подсказкой,
+   чтобы при переводе мыши на залоченную подсказку она не пропала в зазоре */
+#tip.tip-locked::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 12px;
+}
+#tip.tip-locked[data-pos="below"]::before {
+  top: -12px;
+}
+#tip.tip-locked[data-pos="above"]::before {
+  bottom: -12px;
+}
+.tip-lockbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 0 0 10px 10px;
+  overflow: hidden;
+}
+.tip-lockbar i {
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--acc1), var(--acc2));
+}
+#tip.tip-locking .tip-lockbar i {
+  width: 100%;
+  transition: width 0.22s linear;
+}
+#tip.tip-locked .tip-lockbar i {
+  width: 100%;
+  background: var(--ok);
 }
 .tip-wiki {
   margin-top: 8px;
@@ -2730,7 +2778,7 @@ header::after {
   cursor: pointer;
   flex-shrink: 0;
 }
-
+/* Снятие залипшего :hover при скролле без движения мыши */
 body.is-scrolling #panel *,
 body.is-scrolling #leftHome *,
 body.is-scrolling #chronicle *,

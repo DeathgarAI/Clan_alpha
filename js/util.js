@@ -282,6 +282,7 @@ const DEFAULT_PREFS = {
   pauseCrisis: false,
   sfx: true,
   music: true,
+  tipMode: "all", // "off" | "important" | "all"
 };
 function loadPrefs() {
   try {

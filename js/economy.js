@@ -271,8 +271,7 @@ function produce(s) {
   const healers = workersOf("healer");
   alive().forEach((p) => {
     p.health = clamp(
-      p.health +
-        (healers.count > 0 ? healers.count * (has("medicine") ? 2 : 1) : 1),
+      p.health + 1 + healers.count * (has("medicine") ? 3 : 1.5),
       0,
       100,
     );
