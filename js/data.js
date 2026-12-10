@@ -1178,7 +1178,7 @@ const BUILDINGS = {
     time: 10,
     t: "mining",
     max: 5,
-    d: "+50% к добыче шахтёров",
+    d: "+50% к добыче шахтёров за каждую шахту",
   },
   forge: {
     n: "Кузница",
@@ -1205,7 +1205,7 @@ const BUILDINGS = {
     time: 12,
     t: "sail_t",
     max: 2,
-    d: "+50% к выгоде торговли",
+    d: "+50% к выгоде торговли за каждый порт",
   },
   library: {
     n: "Библиотека",
@@ -1802,7 +1802,8 @@ const LOGCATS = {
   event: ["События", "🔮"],
   sys: ["Летопись", "🕯️"],
 };
-const EVOLVE_LVL = 1000,
+// Снижено с 1000 до 25 (если нужно иначе - скажи)
+const EVOLVE_LVL = 25,
   TICK_MS = 2400,
   SAVE_KEY = "rod_chronicle_v4";
 const AI_EVENTS = [

@@ -87,10 +87,12 @@ const ruler = () => (S.rulerId != null ? byId(S.rulerId) : null);
 const age = (p) => Math.floor((S.tick - p.birth) / 4);
 const lvl = (p, sk) => Math.floor((p.sk[sk] || 0) / 12);
 function jlvl(p, j) {
-  const sk = JOBS[j].sk;
+  let sk = JOBS[j].sk;
   let l = lvl(p, sk);
-  const ev = SKILLS[sk][2];
-  if (ev) l = Math.max(l, lvl(p, ev));
+  while (SKILLS[sk] && SKILLS[sk][2]) {
+    sk = SKILLS[sk][2];
+    l = Math.max(l, lvl(p, sk));
+  }
   return l;
 }
 const kidsOf = (id) =>

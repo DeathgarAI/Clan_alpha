@@ -210,9 +210,9 @@ function mentorPass() {
         if (!target || !target.alive)
           target = namedWorkers(j).sort((a, b) => age(a) - age(b))[0];
         if (target) {
-          const sk = JOBS[j].sk,
-            ev = SKILLS[sk][2];
-          const tsk = ev && lvl(target, ev) > 0 ? ev : sk;
+          let tsk = JOBS[j].sk;
+          while (SKILLS[tsk] && SKILLS[tsk][2] && target.sk[SKILLS[tsk][2]] != null)
+            tsk = SKILLS[tsk][2];
           target.sk[tsk] = (target.sk[tsk] || 0) + g;
           m.apprenticeName = target.name;
           target.mentorName = m.name;

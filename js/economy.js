@@ -16,14 +16,15 @@ function toolMult(job) {
     if (has("aqueduct")) m *= 1.1;
   }
   if (job === "herder") m *= 1 + 0.3 * Math.min(2, bcount("pen"));
-  if (job === "miner" && bcount("mine") > 0) m *= 1.5;
+  if (job === "miner" && bcount("mine") > 0)
+    m *= 1 + 0.5 * Math.min(5, bcount("mine"));
   if (job === "sailor") {
     m *= 1 + 0.2 * Math.min(3, stock("sail"));
-    if (bcount("port")) m *= 1.5;
+    if (bcount("port") > 0) m *= 1 + 0.5 * Math.min(2, bcount("port"));
   }
   m *= 1 + 0.15 * Math.min(2, bcount("power"));
   if (has("robotics")) m *= 1.2;
-  m *= DIFF[S.diff].food;
+  if (FOOD_JOBS.includes(job)) m *= DIFF[S.diff].food;
   if (S.flags.regent) m *= 0.85;
   return m;
 }
@@ -94,11 +95,18 @@ function produce(s) {
           foodIn += a.meat;
           S.trend.huntMeat += a.meat;
           S.trend.killed++;
-          if (chance((a.danger * 0.12) / Math.max(1, stock("spear")))) {
-            const hunter = pick(
-              w.named.length ? w.named : alive().filter((p) => age(p) >= 12),
-            );
-            if (hunter) {
+          if (
+            chance(
+              (a.danger * 0.12) /
+                (1 + Math.min(3, stock("spear") / Math.max(1, w.count))),
+            )
+          ) {
+            const aliveHunters = w.named.filter((p) => p.alive);
+            if (
+              aliveHunters.length &&
+              chance(aliveHunters.length / Math.max(1, w.count))
+            ) {
+              const hunter = pick(aliveHunters);
               hunter.health -= 18 + irnd(18);
               log(
                 "people",
@@ -110,6 +118,17 @@ function produce(s) {
                   hunter,
                   hunter.sex === "f" ? "погибла на охоте" : "погиб на охоте",
                 );
+            } else if (S.demo.a > 0 && chance(0.25)) {
+              S.demo.a--;
+              if ((S.jobs.hunt || 0) > 0) S.jobs.hunt--;
+              S.stats.deaths++;
+              log(
+                "people",
+                "💀",
+                `Охотник погиб на охоте (${a.n}).`,
+              );
+              D.people = 1;
+              D.status = 1;
             }
           }
         }
@@ -183,14 +202,16 @@ function produce(s) {
       knIn += k;
     }
     w.named.forEach((p) => {
-      const ev = SKILLS[def.sk][2],
-        sk = ev && lvl(p, ev) > 0 ? ev : def.sk;
+      let sk = def.sk;
+      while (SKILLS[sk] && SKILLS[sk][2] && p.sk[SKILLS[sk][2]] != null)
+        sk = SKILLS[sk][2];
       let g = 3 + rnd() * 3;
       if (j === "warrior") g *= heat;
       const ch = p.childApprentice != null ? byId(p.childApprentice) : null;
       if (ch && ch.alive && age(ch) < 16) {
-        const cev = SKILLS[JOBS[j].sk][2];
-        const csk = cev && lvl(ch, cev) > 0 ? cev : JOBS[j].sk;
+        let csk = JOBS[j].sk;
+        while (SKILLS[csk] && SKILLS[csk][2] && ch.sk[SKILLS[csk][2]] != null)
+          csk = SKILLS[csk][2];
         ch.sk[csk] = (ch.sk[csk] || 0) + g * 0.3;
         g *= 0.7;
       }
@@ -210,7 +231,7 @@ function produce(s) {
     knIn += 0.2 + (r.traits.includes("wise") ? 0.4 : 0);
     r.sk.rule = (r.sk.rule || 0) + 1.5;
   }
-  knIn += 0.1 + popTotal() * 0.008;
+  knIn += 0.1 + Math.min(2, popTotal() * 0.008);
   knIn *= knMult() * DIFF[S.diff].kn;
   if (r && r.alive && r.traits.includes("farsight")) knIn *= 1.15;
   knIn *= 1 + 0.05 * Math.min(10, stock("book"));
@@ -226,7 +247,7 @@ function produce(s) {
     (has("ocean") ? 1.3 : 1) *
     (has("roads") ? 1.1 : 1) *
     (1 + 0.2 * Math.min(3, stock("sail"))) *
-    (bcount("port") ? 1.5 : 1);
+    (1 + 0.5 * Math.min(2, bcount("port")));
   S.world.ents.forEach((e) => {
     if (e.status === "trade") {
       addRes(e.spec, 0.5 * tradeMult);
@@ -251,11 +272,14 @@ function produce(s) {
   });
   foodIn += tributeFood;
   knIn += tributeKn;
-  addRes("meat", tributeFood);
+  if (tributeFood > 0) {
+    addRes("meat", (tributeFood * 0.5) / RES.meat[4]);
+    addRes("grain", (tributeFood * 0.5) / RES.grain[4]);
+  }
   const spoilMult =
     1 -
     Math.min(
-      0.6,
+      0.85,
       bcount("store") * 0.1 +
         bcount("hearth") * 0.05 +
         Math.min(4, stock("basket")) * 0.02 +
@@ -270,23 +294,79 @@ function produce(s) {
   }
   const healers = workersOf("healer");
   alive().forEach((p) => {
-    p.health = clamp(
-      p.health + 1 + healers.count * (has("medicine") ? 3 : 1.5),
-      0,
-      100,
-    );
+    p.health = clamp(p.health + 1, 0, 100);
   });
+  if (healers.count > 0) {
+    const wounded = alive()
+      .filter((p) => p.health < 100)
+      .sort((a, b) => a.health - b.health)
+      .slice(0, Math.round(healers.count * 2));
+    const baseBonus = has("medicine") ? 4 : 2;
+    const maxBonus = Math.min(8, baseBonus * skillMult(healers.avg));
+    wounded.forEach((p) => {
+      let healAmt = 0.5;
+      if (stock("herbs") >= 0.5) {
+        addRes("herbs", -0.5);
+        healAmt = maxBonus;
+      }
+      p.health = clamp(p.health + healAmt, 0, 100);
+    });
+  }
+  toolWearTick(s, heat);
   S.trend.food = foodIn - spoil;
   S.trend.kn = knIn;
   S.trend.foodIn = foodIn;
   S.trend.spoil = spoil;
+}
+
+
+function toolWearTick(s, heat) {
+  const wear = (id, prob) => {
+    if (stock(id) >= 1 && prob > 0 && chance(Math.min(0.9, prob)))
+      addRes(id, -1);
+  };
+  const axeUsers = workersOf("wood").count + workersOf("knap").count;
+  if (axeUsers > 0) {
+    wear("axe", 0.02 * Math.min(axeUsers, stock("axe")));
+    wear("bronzetool", 0.01 * Math.min(axeUsers, stock("bronzetool") * 2));
+  }
+  const hunters = workersOf("hunt").count;
+  if (hunters > 0) wear("spear", 0.03 * Math.min(hunters, stock("spear")));
+  const fishers = workersOf("fish").count;
+  if (fishers > 0) wear("net", 0.03 * Math.min(fishers, stock("net")));
+  const farmers = workersOf("farmer").count;
+  if (farmers > 0) wear("plow", 0.015 * Math.min(farmers, stock("plow")));
+  const sailors = workersOf("sailor").count;
+  if (sailors > 0) wear("sail", 0.015 * Math.min(sailors, stock("sail")));
+  if (stock("trap") >= 1) wear("trap", 0.02 * Math.min(6, stock("trap")));
+  if (foodUnits() > 0) {
+    wear("basket", 0.008 * Math.min(4, stock("basket")));
+    wear("pot", 0.004 * Math.min(4, stock("pot")));
+  }
+  if (heat > 1 && workersOf("warrior").count > 0) {
+    const wc = workersOf("warrior").count;
+    for (const wId of ["musket", "steelsword", "bronzesword", "spear"]) {
+      if (stock(wId) >= 1) {
+        wear(wId, 0.03 * Math.min(wc, stock(wId)));
+        break;
+      }
+    }
+    wear("armor", 0.02 * Math.min(wc, stock("armor")));
+  }
 }
 function consume(s) {
   let need = 0;
   alive().forEach((p) => (need += age(p) < 12 ? 0.5 : 1));
   need += S.demo.a + S.demo.e + S.demo.c * 0.5;
   const clothed = stock("clothes") >= popTotal() * 0.3;
-  if (s === 3) need *= clothed ? 1.1 : 1.3;
+  if (s === 3) {
+    need *= clothed ? 1.1 : 1.3;
+    if (stock("clothes") >= 1) {
+      const w = Math.min(stock("clothes"), popTotal() * 0.01);
+      const lost = Math.floor(w) + (chance(w % 1) ? 1 : 0);
+      if (lost > 0) addRes("clothes", -lost);
+    }
+  }
   S.trend.need = need;
   const lacked = !removeFood(need);
   S.trend.food -= need;
@@ -333,13 +413,14 @@ function autoToolTarget(id) {
   if (id === "sharp" || id === "cord") return 4;
   if (id === "axe")
     return Math.max(
-      1,
-      workersOf("wood").count + workersOf("knap").count - stock("bronzetool") * 2,
+      stock("bronzetool") > 0 ? 0 : 1,
+      (workersOf("wood").count + workersOf("knap").count) * 2 -
+        stock("bronzetool") * 2,
     );
   if (id === "spear")
     return Math.max(1, workersOf("hunt").count + workersOf("warrior").count);
   if (id === "net")
-    return T && T.water ? Math.min(8, workersOf("fish").count * 2) : 0;
+    return T && T.water ? workersOf("fish").count * 4 : 0;
   if (id === "clothes") return Math.ceil(popTotal() * 0.35);
   return getAutoLimit(id);
 }
@@ -354,7 +435,9 @@ function runAutoRecipe(r, targetLim, rawMin, runsCap, job) {
     addRes(r.o, r.q);
     S.stats.crafts[r.o] = (S.stats.crafts[r.o] || 0) + r.q;
     namedWorkers(job).forEach((p) => {
-      const sk = JOBS[job].sk;
+      let sk = JOBS[job].sk;
+      while (SKILLS[sk] && SKILLS[sk][2] && p.sk[SKILLS[sk][2]] != null)
+        sk = SKILLS[sk][2];
       p.sk[sk] = (p.sk[sk] || 0) + 1.5;
     });
   }
@@ -478,11 +561,16 @@ function autoWorkersTick(s) {
       S.autoMem.borrowedBuildersList.length > 0
     ) {
       S.autoMem.borrowedBuildersList.forEach((item) => {
-        const back = Math.min(item.n, S.jobs.builder || 0);
-        if (back > 0) {
-          S.jobs.builder -= back;
-          if (item.from !== "_free")
-            S.jobs[item.from] = (S.jobs[item.from] || 0) + back;
+        const fromBld = Math.min(item.n, S.jobs.builder || 0);
+        if (fromBld > 0) S.jobs.builder -= fromBld;
+        if (item.from !== "_free") {
+          const fromFree = Math.min(
+            item.n - fromBld,
+            assigned().abstractFree,
+          );
+          const totalBack = fromBld + fromFree;
+          if (totalBack > 0)
+            S.jobs[item.from] = (S.jobs[item.from] || 0) + totalBack;
         }
       });
       S.autoMem.borrowedBuildersList = [];
@@ -519,11 +607,12 @@ function autoWorkersTick(s) {
       S.autoMem.winterShifts.length > 0
     ) {
       S.autoMem.winterShifts.forEach((item) => {
-        const back = Math.min(item.n, S.jobs[item.to] || 0);
-        if (back > 0) {
-          S.jobs[item.to] -= back;
-          S.jobs[item.from] = (S.jobs[item.from] || 0) + back;
-        }
+        const fromJob = Math.min(item.n, S.jobs[item.to] || 0);
+        if (fromJob > 0) S.jobs[item.to] -= fromJob;
+        const fromFree = Math.min(item.n - fromJob, assigned().abstractFree);
+        const totalBack = fromJob + fromFree;
+        if (totalBack > 0)
+          S.jobs[item.from] = (S.jobs[item.from] || 0) + totalBack;
       });
       S.autoMem.winterShifts = [];
     }
@@ -588,10 +677,18 @@ function autoWorkersTick(s) {
   }
 }
 function buildTick() {
-  if (!S.queue.length) return;
+  if (!S.queue.length) {
+    S.trend.buildSpeed = 0;
+    return;
+  }
   const b = workersOf("builder");
-  let speed =
-    (b.count > 0 ? b.count * skillMult(b.avg) : 0.35) * constructCoeff();
+  const base =
+    b.count > 0 ? b.count * skillMult(b.avg) : has("construction") ? 0 : 0.35;
+  if (base <= 0) {
+    S.trend.buildSpeed = 0;
+    return;
+  }
+  let speed = base * constructCoeff();
   speed *= 1 + 0.15 * Math.min(3, stock("wheel"));
   const q = S.queue[0];
   q.left -= speed;
@@ -866,6 +963,7 @@ if (typeof module !== "undefined" && module.exports) {
     autoWorkersTick,
     autoHousingTick,
     autoEvolveTick,
+    toolWearTick,
   });
   module.exports = {
     toolMult,
@@ -888,5 +986,6 @@ if (typeof module !== "undefined" && module.exports) {
     autoWorkersTick,
     autoHousingTick,
     autoEvolveTick,
+    toolWearTick,
   };
 }

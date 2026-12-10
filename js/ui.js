@@ -141,7 +141,10 @@ function renderObjs() {
       [cur, max] = o.p(),
       pct = clamp((cur / max) * 100, 0, 100),
       isCur = i === S.objIndex;
-    const showTab = isCur && o.tab && (S.ui.tab !== o.tab || (o.tabOverlay && S.ui.overlay !== o.tabOverlay));
+    const showTab =
+      isCur &&
+      o.tab &&
+      (S.ui.tab !== o.tab || (o.tabOverlay && S.ui.overlay !== o.tabOverlay));
     html += `<div class="obj ${i > S.objIndex ? "next" : ""}"><div class="obj-t"><span>${o.icon}</span><span>${o.t}</span></div><div class="hint">${o.d}</div><div class="meter"><i style="width:${pct}%"></i></div><div class="hint mono" style="margin-top:3px">${fmt(cur)} / ${fmt(max)}</div>`;
     if (isCur && o.tip) html += `<div class="obj-tip">${o.tip}</div>`;
     if (isCur && (showTab || o.wiki))
@@ -384,7 +387,8 @@ function viewSettle() {
       .map((q, i) => {
         const b = BUILDINGS[q.id];
         const pct = clamp((1 - q.left / b.time) * 100, 0, 100);
-        return `<div class="queue-item">${b.i} <b>${b.n}</b><span class="meter"><i style="width:${pct}%"></i></span><span class="mono hint">${Math.max(0, q.left).toFixed(1)} сез.</span>${i === 0 ? `<button class="btn btn-s" data-a="cancelBuild" data-i="${i}">✕</button>` : ""}</div>`;
+        const stalled = i === 0 && has("construction") && workersOf("builder").count === 0;
+        return `<div class="queue-item">${b.i} <b>${b.n}</b><span class="meter"><i style="width:${pct}%"></i></span><span class="mono hint">${stalled ? '<span class="warn">⏸ нужен строитель</span>' : Math.max(0, q.left).toFixed(1) + " сез."}</span>${i === 0 ? `<button class="btn btn-s" data-a="cancelBuild" data-i="${i}">✕</button>` : ""}</div>`;
       })
       .join("");
   html += `<div class="grid-cards">`;
@@ -464,26 +468,79 @@ function diplomacyCardHtml() {
         );
       if (!subSt) {
         if (e.status !== "war") {
-          A("gift", "🎁 Дар", "−" + (10 + S.stage * 5) + " пищи", foodUnits() < 10 + S.stage * 5);
-          if (e.status === "trade") A("untrade", "🚫 Разорвать", "Остановить обмен", false);
-          else A("trade", "⚖️ Торговля", "+отношения", e.rel < 0 || e.status === "ally");
-          A("ally", "🕊️ Союз", "Отношения ≥ 50", e.rel < 50 || e.status === "ally");
+          A(
+            "gift",
+            "🎁 Дар",
+            "−" + (10 + S.stage * 5) + " пищи",
+            foodUnits() < 10 + S.stage * 5,
+          );
+          if (e.status === "trade")
+            A("untrade", "🚫 Разорвать", "Остановить обмен", false);
+          else
+            A(
+              "trade",
+              "⚖️ Торговля",
+              "+отношения",
+              e.rel < 0 || e.status === "ally",
+            );
+          A(
+            "ally",
+            "🕊️ Союз",
+            "Отношения ≥ 50",
+            e.rel < 50 || e.status === "ally",
+          );
           A("vassal", "👑 Старшинство", "+земли и дань", e.rel < 20, "btn-g");
-          A("assimilate", "🤝 Ассимилировать", "+земли мирно", e.rel < 60, "btn-g");
+          A(
+            "assimilate",
+            "🤝 Ассимилировать",
+            "+земли мирно",
+            e.rel < 60,
+            "btn-g",
+          );
           const r = ruler();
-          A("marry", "💞 Брак", "Правитель без супруга", !r || r.spouse != null);
-          if (typeof autoUnlocked === "function" && autoUnlocked("autoDiplomacy").ok) {
-            const isAmb = S.autoCfg && Array.isArray(S.autoCfg.ambassadors) && S.autoCfg.ambassadors.includes(e.id);
+          A(
+            "marry",
+            "💞 Брак",
+            "Правитель без супруга",
+            !r || r.spouse != null,
+          );
+          if (
+            typeof autoUnlocked === "function" &&
+            autoUnlocked("autoDiplomacy").ok
+          ) {
+            const isAmb =
+              S.autoCfg &&
+              Array.isArray(S.autoCfg.ambassadors) &&
+              S.autoCfg.ambassadors.includes(e.id);
             acts.push(
               `<button class="btn btn-s ${isAmb ? "btn-p" : ""}" data-a="toggleAmb" data-id="${e.id}" data-tip="Послы раз в год укрепляют отношения дарами (до 65)">${isAmb ? "🕊️ Посол: ВКЛ" : "🕊️ Посол"}</button>`,
             );
           }
-          A("raid", "🗡️ Набег", "Добыча; воины +опыт", workersOf("warrior").count === 0, "btn-d");
-          A("war", "⚔️ ВОЙНА", "Победа отдаст вам их земли", workersOf("warrior").count === 0, "btn-d");
+          A(
+            "raid",
+            "🗡️ Набег",
+            "Добыча; воины +опыт",
+            workersOf("warrior").count === 0,
+            "btn-d",
+          );
+          A(
+            "war",
+            "⚔️ ВОЙНА",
+            "Победа отдаст вам их земли",
+            workersOf("warrior").count === 0,
+            "btn-d",
+          );
         } else {
           A("peace", "🏳️ Мир", "Закончить без победы", false);
           if (e.leads) A("unlead", "🏕️ Вернуться", "Уйти с передовой", false);
-          else A("lead", "👑 Возглавить", "+3 к счёту/сез., риск для жизни", false, "btn-d");
+          else
+            A(
+              "lead",
+              "👑 Возглавить",
+              "+3 к счёту/сез., риск для жизни",
+              false,
+              "btn-d",
+            );
         }
       } else {
         html += `<div class="hint ok" style="margin-top:6px">Их земли теперь часть вашей зоны добычи.</div>`;
@@ -569,7 +626,8 @@ function mapSubPanelHtml() {
   if (S.ui.overlay === "diplomacy") {
     html += `<div class="region-chips">${S.world.ents.map((e) => `<button class="rchip ${S.ui.selEnt === e.id ? "sel" : ""}" data-a="selEnt" data-id="${e.id}">${e.status === "wild" ? "❔ ???" : STAGES[Math.min(e.stage, 10)][2] + " " + esc(e.name)}</button>`).join("")}</div>`;
     html += diplomacyCardHtml();
-    if (S.ui.selTile && S.ui.selEnt == null) html += `<div id="tileInfo">${tileInfoHtml()}</div>`;
+    if (S.ui.selTile && S.ui.selEnt == null)
+      html += `<div id="tileInfo">${tileInfoHtml()}</div>`;
   } else {
     html += `<div id="tileInfo">${tileInfoHtml()}</div>`;
   }
@@ -612,11 +670,26 @@ function viewMap() {
      : `${Object.keys(TERRAIN)
          .filter((k) =>
            m.space
-             ? ["void", "planet", "asteroid", "gas", "star", "water"].includes(k)
-             : ["water", "forest", "grass", "hill", "mount", "marsh", "sand"].includes(k),
+             ? ["void", "planet", "asteroid", "gas", "star", "water"].includes(
+                 k,
+               )
+             : [
+                 "water",
+                 "forest",
+                 "grass",
+                 "hill",
+                 "mount",
+                 "marsh",
+                 "sand",
+               ].includes(k),
          )
-         .map((k) => `<span><i style="background:${TERRAIN[k].c}"></i>${TERRAIN[k].i} ${TERRAIN[k].n}</span>`)
-         .join("")}<span><i style="background:var(--acc1)"></i>👑 ваше</span><span><i style="background:var(--bad)"></i>⚔️ война</span>`
+         .map(
+           (k) =>
+             `<span><i style="background:${TERRAIN[k].c}"></i>${TERRAIN[k].i} ${TERRAIN[k].n}</span>`,
+         )
+         .join(
+           "",
+         )}<span><i style="background:var(--acc1)"></i>👑 ваше</span><span><i style="background:var(--bad)"></i>⚔️ война</span>`
  }</div>
  <div id="mapSubPanel">${mapSubPanelHtml()}</div>`;
 }
@@ -851,7 +924,11 @@ function drawMap() {
       heat = clamp(fishSum(t) / 500, 0, 1);
       col = "#7de8ff";
     } else if (ov === "min") {
-      heat = clamp(Object.values(t.min).reduce((s, v) => s + v, 0) / 1600, 0, 1);
+      heat = clamp(
+        Object.values(t.min).reduce((s, v) => s + v, 0) / 1600,
+        0,
+        1,
+      );
       col = "#e8a13c";
     }
     if (col && heat > 0.02) {
@@ -911,7 +988,8 @@ function drawMap() {
     ctx.stroke();
     if (e.status === "war" || (dip && e.status === "wild")) {
       const pulse =
-        (Math.sin(performance.now() / (e.status === "war" ? 300 : 650)) + 1) / 2;
+        (Math.sin(performance.now() / (e.status === "war" ? 300 : 650)) + 1) /
+        2;
       ctx.beginPath();
       ctx.arc(x, y, r + 3 + pulse * 4, 0, 7);
       ctx.strokeStyle =
@@ -1010,7 +1088,7 @@ function evoChip(p, sk) {
     const t = TECHS.find((x) => x[0] === et);
     return `<span class="hint" data-tip="Эволюция: ${EVOLVE_LVL}-й уровень и знание «${t ? t[1] : ""}»">🧬 🔒 ${lvl(p, sk)}/${EVOLVE_LVL}</span>`;
   }
-  if (lvl(p, sk) >= EVOLVE_LVL && lvl(p, ev) < 1) return "";
+  if (p.sk[ev] != null || lvl(p, sk) >= EVOLVE_LVL) return "";
   return `<span class="hint" data-tip="До эволюции в «${SKILLS[ev][0]}»">🧬 ${Math.min(lvl(p, sk), EVOLVE_LVL)}/${EVOLVE_LVL}</span>`;
 }
 function jobEstimate(j, w) {
@@ -1065,7 +1143,12 @@ function jobEstimate(j, w) {
         BUILDINGS[S.queue[0].id].n +
         ` · ×${constructCoeff().toFixed(2)}`
       : "ожидает строек";
-  if (j === "healer") out = "🌿 лечение: +" + (1 + w.count * (has("medicine") ? 3 : 1.5)).toFixed(1) + "/сез";
+  if (j === "healer") {
+    const perPat = Math.min(8, (has("medicine") ? 4 : 2) * skillMult(w.avg));
+    out = w.count > 0
+      ? `🌿 до ${w.count * 2} ран. (+${perPat.toFixed(1)} ❤️, 0.5🌿)`
+      : `🌿 +${perPat.toFixed(1)} ❤️/ран. (0.5🌿)`;
+  }
   if (j === "herder") out += " · возврат зверя в угодья";
   return out || JOBS[j].note || "—";
 }
@@ -1108,7 +1191,7 @@ function viewPeople() {
       for (const sk in SKILLS) {
         const ev = SKILLS[sk][2],
           et = SKILLS[sk][3];
-        if (ev && et && has(et) && lvl(p, sk) >= EVOLVE_LVL && lvl(p, ev) < 1) {
+        if (ev && et && has(et) && p.sk[ev] == null && lvl(p, sk) >= EVOLVE_LVL) {
           evo = `<button class="btn btn-g btn-s" data-a="evolve" data-id="${p.id}" data-sk="${sk}" style="margin-top:7px">🧬 ${SKILLS[sk][0]} → ${SKILLS[ev][0]}</button>`;
           break;
         }
@@ -1117,7 +1200,7 @@ function viewPeople() {
       html += `<div class="person-card"><div class="p-head"><div class="p-ava">${esc(p.name[0])}</div><div><b>${isR ? "👑 " : p.sex === "m" ? "♂ " : "♀ "}${esc(p.name)}</b><div class="hint">${a} лет ${a >= 70 ? "· наставник" : a < 12 ? "· ребёнок" : ""} ${dyn ? `· <span style="color:${dyn.color}">${dyn.name}</span>` : ""}</div></div></div>
   ${p.inheritShare != null && a < 16 ? `<div class="hint">🧬 наследие ${Math.round(p.inheritShare * 100)}%</div>` : ""}
   ${sp && sp.alive ? `<div class="hint">💞 ${esc(sp.name)}</div>` : ""}
-  ${top.map((sk) => `<div class="skillbar"><span data-tip="Опыт ${Math.round(p.sk[sk])} · +${lvl(p, sk) * 5}% к добыче" data-wiki="skills:${sk}">${SKILLS[sk][1]} ${SKILLS[sk][0]}</span><span class="meter"><i style="width:${clamp(lvl(p, sk) / 10, 0, 100)}%"></i></span><b>${lvl(p, sk)}</b>${evoChip(p, sk)}</div>`).join("") || `<div class="hint">Навыки ещё спят</div>`}
+  ${top.map((sk) => `<div class="skillbar"><span data-tip="Опыт ${Math.round(p.sk[sk])} · +${lvl(p, sk) * 5}% к добыче" data-wiki="skills:${sk}">${SKILLS[sk][1]} ${SKILLS[sk][0]}</span><span class="meter"><i style="width:${clamp((lvl(p, sk) / EVOLVE_LVL) * 100, 0, 100)}%"></i></span><b>${lvl(p, sk)}</b>${evoChip(p, sk)}</div>`).join("") || `<div class="hint">Навыки ещё спят</div>`}
   <div class="traits">${p.traits.map((t) => `<span class="chip" data-tip="${TRAITS[t][1]}" data-wiki="traits:${t}">${TRAITS[t][0]}</span>`).join("")}
   ${p.apprenticeOf != null ? `<span class="chip inf" data-tip="30% опыта учителя идёт ребёнку">🎓 ${esc(p.mentorName || "")}</span>` : ""}
   ${p.childApprentice != null ? `<span class="chip warn" data-tip="Учитель копит опыт на 30% медленнее">🧒 ученик</span>` : ""}

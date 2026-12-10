@@ -932,7 +932,9 @@ document.addEventListener("click", (e) => {
           namedWorkers(job).sort((x, y) => jlvl(y, job) - jlvl(x, job))[0] ||
           alive().find((x) => x.id !== S.rulerId && age(x) >= 12);
         if (p) {
-          const sk = JOBS[job].sk;
+          let sk = JOBS[job].sk;
+          while (SKILLS[sk] && SKILLS[sk][2] && p.sk[SKILLS[sk][2]] != null)
+            sk = SKILLS[sk][2];
           p.sk[sk] = (p.sk[sk] || 0) + 6;
         }
       }
@@ -1056,7 +1058,7 @@ document.addEventListener("click", (e) => {
     case "evolve": {
       const p = byId(+el.dataset.id),
         sk = el.dataset.sk;
-      if (p && SKILLS[sk] && SKILLS[sk][2] && lvl(p, sk) >= EVOLVE_LVL) {
+      if (p && SKILLS[sk] && SKILLS[sk][2] && p.sk[SKILLS[sk][2]] == null && lvl(p, sk) >= EVOLVE_LVL) {
         const ev = SKILLS[sk][2];
         p.sk[ev] = 0;
         log(
