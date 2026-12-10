@@ -19,19 +19,19 @@
   <div class="t-kicker">текстовая летопись бесконечного развития</div>
   <h1 class="t-title">РОД</h1>
   <div class="t-sub">ОТ КРЕМНЯ ДО ЗВЁЗД</div>
-  <p class="t-lede">Двое у костра — весь ваш народ. Вы — смертный правитель, и века переживут вас. Мастера рождают династии, дети наследуют случайную долю мастерства, а соседние племена начинают равными вам и думают сами. Пройдите путь от каменного топора до войн между расами за далёкие звёзды.</p>
+  <p class="t-lede">Двое у костра на случайной земле: реки, озёра, леса и звериные тропы. Лес кончается без посадки, зверь — без разведения, рыба — без зарыбления. Только собирательство и рыбная вода кормят всегда. Расширяйте владения — и карта отдалится от костра до галактики.</p>
   <div class="t-pillars">
-   <div class="t-pill"><b>👑</b><em>Смертный правитель</em><span>Старость, болезнь и бунт оборвут правление. Наследник избирается из всего рода — кроме тех, кто ушёл и основал свой.</span></div>
-   <div class="t-pill"><b>🏛️</b><em>Живые династии</em><span>Рода рождаются от мастерства. Дети в 20–25 лет вьют семьи и могут отделиться в свой род со специализацией.</span></div>
-   <div class="t-pill"><b>🧬</b><em>Наследие 0–50%</em><span>Доля мастерства случайна. Ребёнок-ученик забирает 30% опыта учителя; наставник 70+ отдаёт 50% своего.</span></div>
-   <div class="t-pill"><b>🌍</b><em>Равный старт, живой мир</em><span>Все племена начинают как вы: двое у костра. ИИ сам выбирает, как кормить, учиться и воевать — и встречает те же беды.</span></div>
-   <div class="t-pill"><b>🔨</b><em>Честные цепочки</em><span>Топор = остриё + палка + верёвка. Война кует воинов втрое быстрее мирного времени.</span></div>
+   <div class="t-pill"><b>🗺️</b><em>Живая карта</em><span>Каждый этап — новый масштаб. Вся прежняя земля становится зоной добычи со своими запасами.</span></div>
+   <div class="t-pill"><b>🦌</b><em>Конечный мир</em><span>Деревья, зверь и рыба исчерпаемы. Лесопосадки, загоны и пруды — путь к возобновлению.</span></div>
+   <div class="t-pill"><b>🐟</b><em>Вода решает</em><span>Нет водоёма во владениях — нет рыбалки, пока не присвоите чужой берег.</span></div>
+   <div class="t-pill"><b>🧬</b><em>Наследие 0–50%</em><span>Ученик-ребёнок берёт 30% опыта учителя, наставник 70+ отдаёт 50%. Профессия эволюционирует на 1000-м уровне.</span></div>
+   <div class="t-pill"><b>⚒️</b><em>Честная цена</em><span>Постройка стоит около 16 сезонов труда одного рабочего. Каменное дело ускоряет стройку.</span></div>
   </div>
   <div class="t-panel">
    <div class="t-diffs" id="diffs">
-    <button class="diff" data-a="diff" data-id="soft"><b>🕊️ Летописец</b><span>Мягкий мир: меньше смертей, быстрее знания</span></button>
-    <button class="diff sel" data-a="diff" data-id="normal"><b>🔥 Вождь</b><span>Честный баланс эпохи и судьбы</span></button>
-    <button class="diff" data-a="diff" data-id="hard"><b>💀 Выживание</b><span>Суровая зима, злые соседи, хрупкая жизнь</span></button>
+    <button class="diff" data-a="diff" data-id="soft" data-tip="Мягкий мир: смертность ×0.55, знания ×1.4" data-wiki="basics:difficulty"><b>🕊️ Летописец</b><span>Мягкий мир: меньше смертей, быстрее знания</span></button>
+    <button class="diff sel" data-a="diff" data-id="normal" data-tip="Честный баланс: все коэффициенты 1.0" data-wiki="basics:difficulty"><b>🔥 Вождь</b><span>Честный баланс эпохи и судьбы</span></button>
+    <button class="diff" data-a="diff" data-id="hard" data-tip="Сурово: смертность ×1.5, соседи ×1.5 агрессивнее" data-wiki="basics:difficulty"><b>💀 Выживание</b><span>Суровая зима, злые соседи, хрупкая жизнь</span></button>
    </div>
    <div class="t-names">
     <div class="t-field"><label>Правитель</label><input id="inName" maxlength="18" value=""><button class="icon-btn" data-a="diceRuler" aria-label="Случайное имя">🎲</button></div>
@@ -41,15 +41,15 @@
    <button class="btn btn-p" id="btnStart" data-a="start">🔥 РАЗЖЕЧЬ КОСТЁР</button>
    <div class="t-cont" id="contWrap" style="display:none"><button class="btn" data-a="cont" id="btnCont">📜 Продолжить летопись</button></div>
   </div>
-  <div class="t-foot">Автосохранение каждый год · Пробел — пауза · 1–4 — скорость · M — звук · Всё начинается с двух человек</div>
+  <div class="t-foot">Автосохранение каждый год · Пробел — пауза · 1–4 — скорость · M — звук · Карта: колесо — масштаб, перетаскивание — обзор</div>
  </div>
 </div>
 
 <div id="app">
  <header>
   <div><div class="h-brand">РОД</div><div class="h-set" id="hSet"></div></div>
-  <span class="badge" id="eraBadge"></span>
-  <span class="badge" id="stageBadge"></span>
+  <span class="badge" id="eraBadge" data-tip="Эпоха развития. Жми для статьи в Кодексе" data-wiki="eras:0"></span>
+  <span class="badge" id="stageBadge" data-tip="Текущий строй и титул правителя. Жми для статьи в Кодексе" data-wiki="stages:0"></span>
   <span class="h-date"><span id="dateTxt"></span><span id="seasonBar"><i></i></span></span>
   <div class="h-right">
    <span id="saveDot">✦</span>
@@ -66,6 +66,8 @@
     <span class="menu-drop" id="menuDrop">
      <button data-a="save">💾 Сохранить сейчас</button>
      <button data-a="help">📖 Кодекс мира</button>
+     <button data-a="tutorialMenu">🎓 Обучение</button>
+     <button data-a="advisorMenu">💡 Советы Хранителя</button>
      <button data-a="restart">🔁 Начать заново</button>
     </span>
    </span>
@@ -78,6 +80,7 @@
   <section id="center">
    <nav class="tabs" id="tabs"></nav>
    <div id="decision"></div>
+   <div id="advisor"></div>
    <div id="panel"></div>
   </section>
   <aside id="chronHome">
@@ -93,15 +96,17 @@
 <div id="toasts"></div>
 <div id="tip"></div>
 
-<!-- Классические скрипты (без модулей) — работает и с file://. Порядок важен: данные → утилиты → системы → UI → точка входа. -->
 <script src="js/data.js"></script>
 <script src="js/util.js"></script>
 <script src="js/audio.js"></script>
+<script src="js/map.js"></script>
 <script src="js/people.js"></script>
 <script src="js/economy.js"></script>
 <script src="js/world.js"></script>
 <script src="js/events.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/tutorial.js"></script>
+<script src="js/wiki.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

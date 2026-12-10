@@ -1,5 +1,4 @@
 "use strict";
-/* ============================ ЗВУК ============================ */
 const AU={ctx:null,master:null,drone:[],ready:false,roots:[73.4,82.4,87.3,98,110,98,104,110,123.5,130.8,146.8,164.8]};
 function audioInit(){
  if(AU.ready)return;
@@ -48,5 +47,13 @@ const SFX={
  win:()=>{[523,659,784].forEach((f,i)=>tone(f,.35,"sine",.12,i*.11))},
  stage:()=>{[392,523,659,784,1046].forEach((f,i)=>tone(f,.5,"triangle",.13,i*.13))},
  error:()=>tone(140,.14,"square",.08),
+ chop:()=>{noiseHit(.09,600,.24);tone(150,.12,"triangle",.07,.02)},
+ splash:()=>{noiseHit(.14,1800,.16);tone(420,.14,"sine",.06,0,700)},
  launch:()=>{noiseHit(.9,250,.3);tone(60,1.2,"sawtooth",.12,0,220)}
 };
+/* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
+/* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
+if (typeof module !== 'undefined' && module.exports) {
+  Object.assign(globalThis, { AU, audioInit, droneEra, tone, noiseHit, SFX });
+  module.exports = { AU, audioInit, droneEra, tone, noiseHit, SFX };
+}
