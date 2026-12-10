@@ -280,6 +280,7 @@ const DEFAULT_PREFS = {
   pauseEra: true,
   pauseWar: true,
   pauseCrisis: false,
+  sfx: true,
   music: true,
 };
 function loadPrefs() {

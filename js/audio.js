@@ -6,6 +6,7 @@ const AU = {
   drone: [],
   ready: false,
   musicTimer: null,
+  sfxBus: null,
   lastStep: 2,
   roots: [73.4, 82.4, 87.3, 98, 110, 98, 104, 110, 123.5, 130.8, 146.8, 164.8],
 };
@@ -18,6 +19,10 @@ function audioInit() {
     AU.master = AU.ctx.createGain();
     AU.master.gain.value = S && S.muted ? 0 : 0.5;
     AU.master.connect(AU.ctx.destination);
+    const sfxOn = typeof getPref !== "function" || getPref("sfx") !== false;
+    AU.sfxBus = AU.ctx.createGain();
+    AU.sfxBus.gain.value = sfxOn ? 1 : 0;
+    AU.sfxBus.connect(AU.master);
     const len = AU.ctx.sampleRate * 2;
     const crack = AU.ctx.createBuffer(1, len, AU.ctx.sampleRate);
     const cd = crack.getChannelData(0);
@@ -34,7 +39,7 @@ function audioInit() {
     cg.gain.value = 0.07;
     cs.connect(bp);
     bp.connect(cg);
-    cg.connect(AU.master);
+    cg.connect(AU.sfxBus);
     cs.start();
     const wind = AU.ctx.createBuffer(1, len, AU.ctx.sampleRate);
     const wd = wind.getChannelData(0);
@@ -53,7 +58,7 @@ function audioInit() {
     wg.gain.value = 0.05;
     ws.connect(lf);
     lf.connect(wg);
-    wg.connect(AU.master);
+    wg.connect(AU.sfxBus);
     ws.start();
     const lfo = AU.ctx.createOscillator();
     lfo.frequency.value = 0.07;
@@ -73,7 +78,7 @@ function audioInit() {
       f.frequency.value = 520;
       o.connect(f);
       f.connect(g);
-      g.connect(AU.master);
+      g.connect(AU.sfxBus);
       o.start();
       AU.drone.push(o);
     });
@@ -112,6 +117,14 @@ function setMusicEnabled(on) {
     AU.musicBus.gain.setTargetAtTime(on ? 0.55 : 0, AU.ctx.currentTime, 0.15);
   } catch (e) {}
 }
+
+function setSfxEnabled(on) {
+  if (!AU.ready || !AU.sfxBus || !AU.ctx) return;
+  try {
+    AU.sfxBus.gain.setTargetAtTime(on ? 1 : 0, AU.ctx.currentTime, 0.08);
+  } catch (e) {}
+}
+
 function playMusicNote(freq, dur = 3.2, vol = 0.08, delay = 0, pad = false) {
   if (!AU.ready || !AU.musicBus || !AU.ctx) return;
   try {
@@ -220,6 +233,7 @@ function droneEra(e) {
 }
 function tone(f, dur, type = "sine", vol = 0.15, delay = 0, glide) {
   if (!AU.ready || (S && S.muted)) return;
+  if (typeof getPref === "function" && getPref("sfx") === false) return;
   try {
     const t = AU.ctx.currentTime + delay;
     const o = AU.ctx.createOscillator();
@@ -238,6 +252,7 @@ function tone(f, dur, type = "sine", vol = 0.15, delay = 0, glide) {
 }
 function noiseHit(dur = 0.08, freq = 900, vol = 0.2, delay = 0) {
   if (!AU.ready || (S && S.muted)) return;
+  if (typeof getPref === "function" && getPref("sfx") === false) return;
   try {
     const t = AU.ctx.currentTime + delay;
     const len = Math.floor(AU.ctx.sampleRate * dur);
@@ -321,6 +336,7 @@ if (typeof module !== "undefined" && module.exports) {
     noiseHit,
     SFX,
     setMusicEnabled,
+    setSfxEnabled,
   });
   module.exports = {
     AU,
@@ -330,5 +346,6 @@ if (typeof module !== "undefined" && module.exports) {
     noiseHit,
     SFX,
     setMusicEnabled,
+    setSfxEnabled,
   };
 }

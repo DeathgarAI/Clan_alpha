@@ -783,6 +783,8 @@ document.addEventListener("click", (e) => {
     case "resetPrefs":
       if (typeof resetPrefs === "function") {
         resetPrefs();
+        if (typeof setMusicEnabled === "function") setMusicEnabled(true);
+        if (typeof setSfxEnabled === "function") setSfxEnabled(true);
         if (typeof openSettingsModal === "function") openSettingsModal();
         toast("Настройки сброшены", "info", "🎛️");
       }
@@ -1082,14 +1084,11 @@ document.addEventListener("change", (e) => {
   if (el.dataset.ch === "pref" && typeof setPref === "function") {
     const val = el.type === "checkbox" ? el.checked : el.value;
     setPref(el.dataset.pref, val);
-    SFX.click();
     if (el.dataset.pref === "music" && typeof setMusicEnabled === "function")
       setMusicEnabled(val);
-  }
-  if (el.dataset.ch === "prefMute") {
-    S.muted = !el.checked;
-    if (AU.master) AU.master.gain.value = S.muted ? 0 : 0.5;
-    $("muteBtn").textContent = S.muted ? "🔇" : "🔊";
+    if (el.dataset.pref === "sfx" && typeof setSfxEnabled === "function")
+      setSfxEnabled(val);
+    SFX.click();
   }
   if (el.dataset.ch === "prefAdv" && typeof loadAdvisorState === "function") {
     const st = loadAdvisorState();

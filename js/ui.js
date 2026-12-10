@@ -1426,7 +1426,7 @@ function openSettingsModal() {
   </label>
   <label class="set-row set-chk">
    <div><b>🔊 Звук в игре</b><div class="hint">Костёр, ветер и звуковые эффекты</div></div>
-   <input type="checkbox" data-ch="prefMute" ${S && !S.muted ? "checked" : ""}>
+   <input type="checkbox" data-ch="pref" data-pref="sfx" ${p.sfx !== false ? "checked" : ""}>
   </label>
   <label class="set-row set-chk">
    <div><b>🎵 Фоновая музыка</b><div class="hint">Мягкие генеративные мелодии эпох</div></div>
