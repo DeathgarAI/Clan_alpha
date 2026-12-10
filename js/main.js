@@ -5,7 +5,7 @@ function newGame(){
  const st=esc($("inSet").value.trim())||pick(SET_NAMES);
  S={v:4,diff:titleDiff,speed:1,prevSpeed:1,muted:false,tick:0,era:0,stage:0,setName:st,
   res:{berries:10,meat:4,sticks:6,flint:5,stone:2,fiber:8,hides:1},seen:{berries:1,meat:1,sticks:1,flint:1,stone:1,fiber:1,hides:1},
-  knowledge:0,research:null,resProg:{},tech:{fire:1,knapping:1,weaving:1},jobs:{},demo:{a:0,c:0,e:0},
+  knowledge:0,research:null,resQueue:[],resProg:{},tech:{fire:1,knapping:1,weaving:1},jobs:{},demo:{a:0,c:0,e:0},
   people:[],nextId:1,rulerId:null,dyn:[],nextDyn:1,bld:{hearth:1,hut:1},queue:[],auto:{},
   map:null,lands:[],world:{region:0,ents:[]},warScore:{},holdings:[],stability:62,hunger:0,unrest:0,objIndex:0,
   proclaimReady:false,pendingProclaim:false,pendingDecision:null,succession:null,gameOver:null,
@@ -49,7 +49,7 @@ function newGame(){
  }
 }
 function save(silent){if(!S)return;try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));if(!silent)toast("Летопись сохранена","ok","💾");$("saveDot").classList.add("flash");setTimeout(()=>$("saveDot").classList.remove("flash"),900)}catch(e){}}
-function loadSave(){try{const raw=localStorage.getItem(SAVE_KEY);if(!raw)return false;const d=JSON.parse(raw);if(!d||d.v!==4||!d.map)return false;S=d;S.ui.unread=0;rebuildTerritory();return true}catch(e){return false}}
+function loadSave(){try{const raw=localStorage.getItem(SAVE_KEY);if(!raw)return false;const d=JSON.parse(raw);if(!d||d.v!==4||!d.map)return false;S=d;if(!Array.isArray(S.resQueue))S.resQueue=[];S.ui.unread=0;rebuildTerritory();return true}catch(e){return false}}
 function resumeGame(){
  $("title").classList.add("hidden");$("app").classList.add("on");
  document.body.dataset.era=String(S.era);
@@ -103,20 +103,26 @@ function tick(){
 }
 function objDesc(i){
  const base=[
-  {t:"Костёр должен гореть",d:"Запасите 15 единиц пищи",p:()=>[Math.min(15,foodUnits()),15],rw:{kn:5},icon:"🍖"},
-  {t:"Первый инструмент",d:"Создайте каменный топор: остриё + палка + верёвка",p:()=>[Math.min(1,S.stats.crafts.axe||0),1],rw:{kn:5,res:{flint:3}},icon:"🔨"},
-  {t:"Шесть душ",d:"Народ должен вырасти до 6 человек",p:()=>[Math.min(6,popTotal()),6],rw:{res:{meat:15}},icon:"👥"},
-  {t:"Имя в веках",d:"Пусть кто-то достигнет мастерства (ур. 10) и оснуёт род",p:()=>[Math.min(1,S.dyn.length),1],rw:{kn:10},icon:"🏛️"},
-  {t:"Соседи и вода",d:"Разведайте все племена Колыбели",p:()=>[S.world.ents.filter(e=>e.status!=="wild").length,S.world.ents.length],rw:{kn:10},icon:"🧭"},
-  {t:"Колыбель объединена",d:"Покорите, ассимилируйте или подчините все племена региона",p:()=>[submitted().length,S.world.ents.length],rw:{},icon:"⛺",proclaim:true}
+  {t:"Костёр должен гореть",d:"Запасите 15 единиц пищи",p:()=>[Math.min(15,foodUnits()),15],rw:{kn:5},icon:"🍖",
+   tip:"Ягоды во вкладке «Народ» собираются круглый год. Если во владениях есть водоём — поставьте рыбаков.",tab:"people",tabLabel:"👥 В «Народ»",wiki:"mechanics:food"},
+  {t:"Первый инструмент",d:"Создайте каменный топор: остриё + палка + верёвка",p:()=>[Math.min(1,S.stats.crafts.axe||0),1],rw:{kn:5,res:{flint:3}},icon:"🔨",
+   tip:"Цепочка: Кремень → Остриё, Волокно → Верёвка, затем Палки + Остриё + Верёвка → Топор.",tab:"craft",tabLabel:"⚒️ В «Мастерскую»",wiki:"resources:axe"},
+  {t:"Шесть душ",d:"Народ должен вырасти до 6 человек",p:()=>[Math.min(6,popTotal()),6],rw:{res:{meat:15}},icon:"👥",
+   tip:"Для роста населения нужен стабильный запас еды и свободные места — постройте новую хижину.",tab:"settle",tabLabel:"🏕️ В «Поселение»",wiki:"buildings:hut"},
+  {t:"Имя в веках",d:"Пусть кто-то достигнет мастерства (ур. 10) и оснуёт род",p:()=>[Math.min(1,S.dyn.length),1],rw:{kn:10},icon:"🏛️",
+   tip:"Не меняйте жителям работу без нужды: пусть развивают один навык до 10-го уровня.",tab:"people",tabLabel:"👥 В «Народ»",wiki:"mechanics:dynasty"},
+  {t:"Соседи и вода",d:"Разведайте все племена Колыбели",p:()=>[S.world.ents.filter(e=>e.status!=="wild").length,S.world.ents.length],rw:{kn:10},icon:"🧭",
+   tip:"Откройте вкладку «Мир», выбирайте неизвестные племена (❔) и отправляйте разведку.",tab:"world",tabLabel:"🌍 В «Мир»",wiki:"mechanics:exploration"},
+  {t:"Колыбель объединена",d:"Покорите, ассимилируйте или подчините все племена региона",p:()=>[submitted().length,S.world.ents.length],rw:{},icon:"⛺",proclaim:true,
+   tip:"Соседей можно покорить войной, сделать вассалами или мирно ассимилировать при хороших отношениях.",tab:"world",tabLabel:"🌍 В «Мир»",wiki:"world:proclaim"}
  ];
  if(i<6)return base[i];
  const s=1+Math.floor((i-6)/3),j=(i-6)%3;
  const stName=STAGES[Math.min(s+1,10)][0]||("Держава Предела-"+(s+1-10));
- if(j===0){const target=Math.round(25*Math.pow(3.1,s-1));return{t:"Народ державы",d:`Под вашей властью — не менее ${fmt(target)} душ`,p:()=>[Math.min(target,realmPop()),target],rw:{kn:15*s},icon:"👥"}}
- if(j===1){const e=Math.min(s+1,11);return{t:"Век не ждёт",d:`Достигните эпохи: ${ERAS[e][0]}`,p:()=>[Math.min(e,S.era),e],rw:{kn:10*s},icon:ERAS[e][1]}}
+ if(j===0){const target=Math.round(25*Math.pow(3.1,s-1));return{t:"Народ державы",d:`Под вашей властью — не менее ${fmt(target)} душ`,p:()=>[Math.min(target,realmPop()),target],rw:{kn:15*s},icon:"👥",tip:"Стройте жильё и присоединяйте соседние земли через войну, вассалитет или ассимиляцию.",wiki:"world:proclaim"}}
+ if(j===1){const e=Math.min(s+1,11);return{t:"Век не ждёт",d:`Достигните эпохи: ${ERAS[e][0]}`,p:()=>[Math.min(e,S.era),e],rw:{kn:10*s},icon:ERAS[e][1],tip:"Откройте ключевую технологию этой эпохи во вкладке «Знания».",tab:"tech",tabLabel:"📚 В «Знания»",wiki:"eras:"+e}}
  const extra=s+1===8;
- return{t:"Провозгласить: "+stName,d:`Объедините регион${extra?" и запустите Ковчег":""}`,p:()=>{const sub=submitted().length,tot=S.world.ents.length,ok=extra?(S.launched?1:0):1;return[sub+ok,tot+(extra?1:0)]},rw:{},icon:STAGES[Math.min(s+1,10)][2],proclaim:true};
+ return{t:"Провозгласить: "+stName,d:`Объедините регион${extra?" и запустите Ковчег":""}`,p:()=>{const sub=submitted().length,tot=S.world.ents.length,ok=extra?(S.launched?1:0):1;return[sub+ok,tot+(extra?1:0)]},rw:{},icon:STAGES[Math.min(s+1,10)][2],proclaim:true,tip:extra?"Объедините всех соседей, постройте Космодром и запустите Ковчег.":"Объедините все земли региона (покорение, вассалитет или ассимиляция).",tab:"world",tabLabel:"🌍 В «Мир»",wiki:extra?"world:victory":"world:proclaim"};
 }
 function checkObjectives(){
  let guard=0;
@@ -188,8 +194,8 @@ document.addEventListener("click",e=>{
   case "save":save();break;
   case "help":showHelp();break;
   case "tutorialMenu":{if(!S)break;$("menuDrop").classList.remove("on");openModal(`<h2>🎓 Обучение</h2><p class="lede">Пройти обучение заново? На время показа игра будет поставлена на паузу.</p><div style="display:flex;gap:10px;justify-content:center"><button class="btn btn-p" data-a="tutorialMenuYes">Начать обучение</button><button class="btn" data-a="modalClose">Отмена</button></div>`);break}
-  case "advisorMenu":if(typeof openAdvisorSettings==="function")openAdvisorSettings();break;
   case "tutorialMenuYes":closeModal();startTutorial();break;
+  case "advisorMenu":if(typeof openAdvisorSettings==="function")openAdvisorSettings();break;
   case "welcomeTutorial":closeModal();startTutorial();break;
   case "welcomeSkip":closeModal();markOnboarded();toast("Пробел — снять паузу · 1–4 — скорость · M — звук","info","⏸");break;
   case "tutorialNext":{if(!tutActive)break;tutIndex++;if(tutIndex>=TUT_STEPS.length){endTutorial(false)}else renderTutorialStep();break}
@@ -211,7 +217,11 @@ document.addEventListener("click",e=>{
     const p=namedWorkers(job).sort((x,y)=>jlvl(y,job)-jlvl(x,job))[0]||alive().find(x=>x.id!==S.rulerId&&age(x)>=12);
     if(p){const sk=JOBS[job].sk;p.sk[sk]=(p.sk[sk]||0)+6}}
    if(made>0){floaty(el,"+"+made+" "+RES[r.o][1]);SFX.craft();log("people",RES[r.o][1],`Создано: <b>${RES[r.o][0]}</b> ×${made}.`);checkObjectives();markAll();renderAll()}else SFX.error();break}
-  case "research":{const id=el.dataset.id,t=TECHS.find(x=>x[0]===id);if(!t||has(id)||(t[4]&&!has(t[4])))break;S.research=id;SFX.click();markAll();renderAll();break}
+  case "research":{if(queueTech(el.dataset.id,false)){SFX.click();markAll();renderAll()}else SFX.error();break}
+  case "researchChain":{if(queueTech(el.dataset.id,true)){SFX.click();markAll();renderAll()}else SFX.error();break}
+  case "unqueueTech":{const dropped=unqueueTech(el.dataset.id);if(dropped>0)toast("Снято вместе с зависимыми в очереди","info","🔗");SFX.click();markAll();renderAll();break}
+  case "moveQueueTech":{if(moveQueueTech(el.dataset.id,+el.dataset.dir)){SFX.click();markAll();renderAll()}else SFX.error();break}
+  case "clearTechQueue":{clearTechQueue();SFX.click();markAll();renderAll();break}
   case "pour":{if(!S.research||S.knowledge<1)break;const t=TECHS.find(x=>x[0]===S.research);const need=t[3]-(S.resProg[S.research]||0);const pour=Math.min(S.knowledge,Math.max(0,need));S.knowledge-=pour;S.resProg[S.research]=(S.resProg[S.research]||0)+pour;floaty(el,"⚡+"+Math.round(pour));researchTick();markAll();renderAll();break}
   case "build":{const b=BUILDINGS[el.dataset.id];if(!b||S.queue.length>=3||bcount(el.dataset.id)>=b.max)break;if(pay(b.cost)){S.queue.push({id:el.dataset.id,left:b.time});log("people","🏗️",`Заложено строительство: ${b.n} (примерно ${b.time} сез.).`);SFX.craft();markAll();renderAll()}else SFX.error();break}
   case "cancelBuild":{const q=S.queue[+el.dataset.i];if(q){const b=BUILDINGS[q.id];for(const k in b.cost)addRes(k,b.cost[k]*.5);S.queue.splice(+el.dataset.i,1);toast("Стройка отменена","info");markAll();renderAll()}break}

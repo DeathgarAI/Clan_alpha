@@ -2,7 +2,7 @@
 const D={};
 function markAll(){["status","ruler","obj","people","craft","tech","world","rod","settle","tabs","map"].forEach(k=>D[k]=1)}
 const chronVisible=()=>window.innerWidth>1280||(S&&S.ui.tab==="log");
-let pointerHeld=false,lastDecisionKey="";
+let pointerHeld=false,lastDecisionKey="",lastObjHtml="",lastTabsHtml="";
 document.addEventListener("pointerdown",()=>pointerHeld=true);
 document.addEventListener("pointerup",()=>pointerHeld=false);
 document.addEventListener("pointercancel",()=>pointerHeld=false);
@@ -14,9 +14,18 @@ function appendLogNode(e){
  list.prepend(d);while(list.children.length>200)list.lastChild.remove();
 }
 function rebuildLog(){const l=$("logList");l.innerHTML="";const f=S.ui.logFilter;const arr=S.log.filter(e=>f==="all"||e.cat===f).slice(-120);for(let i=arr.length-1;i>=0;i--){const e=arr[i];const d=document.createElement("div");d.className="log-entry c-"+e.cat;d.style.animation="none";d.innerHTML=`<span class="li">${e.icon}</span><span><span class="lt">Год ${e.y} · ${SEASONS[e.s]}</span>${e.html}</span>`;l.append(d)}}
-function renderAll(){if(!S)return;renderStatus();renderRuler();renderMini();renderObjs();if(D.tabs){renderTabs();D.tabs=0}renderDecision();renderPanel(false);if(S.ui.tab==="map")drawMap();if(typeof renderAdvisor==="function")renderAdvisor()}
+function renderAll(){
+ if(!S)return;
+ renderStatus();renderRuler();renderMini();renderObjs();
+ renderTabs();D.tabs=0;
+ renderDecision();renderPanel(false);
+ if(S.ui.tab==="map")drawMap();
+ if(typeof renderAdvisor==="function")renderAdvisor();
+}
 function renderStatus(){
  const f=foodUnits(),trend=S.trend.food||0,house=popTotal(),cap=housingCap(),idle=assigned();
+ const idleSum=idle.abstractFree+idle.namedIdle;
+ const techIdle=!S.research&&S.era<11&&TECHS.some(t=>t[3]>0&&!has(t[0])&&(!t[4]||has(t[4])));
  $("hSet").textContent=S.setName;
  $("eraBadge").innerHTML=`${ERAS[S.era][1]} ${ERAS[S.era][0]}`;
  $("eraBadge").dataset.wiki=`eras:${S.era}`;
@@ -32,11 +41,11 @@ function renderStatus(){
  <span class="stat" data-tip="Деревья во владениях. Без лесопосадок запасы иссякнут" data-wiki="mechanics:gather">🌲 <b>${fmt(T?T.trees:0)}</b></span>
  <span class="stat" data-tip="Численность зверя во владениях" data-wiki="mechanics:gather">🦌 <b>${fmt(T?T.animalTotal:0)}</b></span>
  <span class="stat" data-tip="${T&&T.water?"Рыба в водоёмах владений":"Во владениях нет водоёма — рыбалка недоступна"}" data-wiki="mechanics:water">🐟 <b>${T&&T.water?fmt(T.fishTotal):"—"}</b></span>
- <span class="stat" data-tip="Знания: население даёт ×${knMult().toFixed(2)}" data-wiki="mechanics:knowledge">📚 <b>${fmt(S.knowledge)}</b><span class="trend-up">${fmt1(S.trend.kn||0)}</span></span>
+ <span class="stat ${techIdle?"stat-inf":""}" data-a="tab" data-id="tech" style="cursor:pointer" data-tip="${techIdle?"<b>Исследование не выбрано!</b> Нажмите, чтобы перейти в «Знания»":"Знания: население даёт ×"+knMult().toFixed(2)}" data-wiki="mechanics:knowledge">📚 <b>${fmt(S.knowledge)}</b><span class="trend-up">${fmt1(S.trend.kn||0)}</span></span>
  <span class="stat" data-tip="Согласие народа. При падении ниже 30 возможен бунт" data-wiki="mechanics:stability">⚖️ <span class="meter ${stabCls}"><i style="width:${S.stability}%"></i></span><b>${Math.round(S.stability)}</b></span>
- <span class="stat ${house>cap?"bad":""}" data-tip="Жильё: ${fmt(house)}/${fmt(cap)}" data-wiki="buildings:hut">🏠 <b>${fmt(house)}/${fmt(cap)}</b></span>
+ <span class="stat ${house>cap?"bad":""}" data-a="tab" data-id="settle" style="cursor:pointer" data-tip="Жильё: ${fmt(house)}/${fmt(cap)}. Нажмите, чтобы открыть «Поселение»" data-wiki="buildings:hut">🏠 <b>${fmt(house)}/${fmt(cap)}</b></span>
  <span class="stat" data-tip="Военная мощь / оборона" data-wiki="mechanics:war">⚔️ <b>${militaryPower().toFixed(1)}/${defensePower().toFixed(1)}</b>${warHeat()>1?' 🔥':""}</span>
- <span class="stat" data-tip="Праздные руки — свободные работники без дела">💤 <b>${idle.abstractFree+idle.namedIdle}</b></span>${quick}`;
+ <span class="stat ${S.tick>=2&&idleSum>0?"stat-alert":""}" data-a="tab" data-id="people" style="cursor:pointer" data-tip="Праздные руки — свободные работники без дела. Нажмите, чтобы назначить">💤 <b>${idleSum}</b></span>${quick}`;
 }
 function renderRuler(){
  const r=ruler(),el=$("rulerCard");
@@ -56,16 +65,32 @@ function renderRuler(){
 }
 function renderMini(){const r=ruler();if(!r)return;const h=heirCandidates()[0];$("miniRuler").innerHTML=`<b class="serif" style="color:var(--acc1)">${esc(r.name)}</b><span>${age(r)} лет</span><span>❤️ ${Math.round(r.health)}</span><span>🌲${fmt(T?T.trees:0)} 🦌${fmt(T?T.animalTotal:0)} 🐟${T&&T.water?fmt(T.fishTotal):"—"}</span><span>${h?"👑 "+esc(h.name):"<span class='bad'>нет наследника</span>"}</span>`}
 function renderObjs(){
- let html=`<div class="sect" style="margin-top:0">🎯 Путь рода</div>`;
- for(let i=S.objIndex;i<S.objIndex+2;i++){const o=objDesc(i);const[cur,max]=o.p();const pct=clamp(cur/max*100,0,100);
-  html+=`<div class="obj ${i>S.objIndex?"next":""}"><div class="obj-t"><span>${o.icon}</span><span>${o.t}</span></div><div class="hint">${o.d}</div><div class="meter"><i style="width:${pct}%"></i></div><div class="hint mono" style="margin-top:3px">${fmt(cur)} / ${fmt(max)}</div></div>`}
- $("objCard").innerHTML=html;
+ let html=`<div class="sect" style="margin-top:0">🎯 Путь рода <button class="wiki-q" data-wl="basics:objectives" title="О целях и развитии">?</button></div>`;
+ for(let i=S.objIndex;i<S.objIndex+2;i++){
+  const o=objDesc(i),[cur,max]=o.p(),pct=clamp(cur/max*100,0,100),isCur=i===S.objIndex;
+  const showTab=isCur&&o.tab&&S.ui.tab!==o.tab;
+  html+=`<div class="obj ${i>S.objIndex?"next":""}"><div class="obj-t"><span>${o.icon}</span><span>${o.t}</span></div><div class="hint">${o.d}</div><div class="meter"><i style="width:${pct}%"></i></div><div class="hint mono" style="margin-top:3px">${fmt(cur)} / ${fmt(max)}</div>`;
+  if(isCur&&o.tip)html+=`<div class="obj-tip">${o.tip}</div>`;
+  if(isCur&&(showTab||o.wiki))html+=`<div class="obj-links">${showTab?`<button class="btn btn-s" data-a="tab" data-id="${o.tab}">${o.tabLabel}</button>`:""}${o.wiki?`<button class="btn btn-s" data-wl="${o.wiki}">📖 Подробнее</button>`:""}</div>`;
+  html+=`</div>`;
+ }
+ if(html!==lastObjHtml){$("objCard").innerHTML=html;lastObjHtml=html}
 }
 const TABS=[["settle","🏕️ Поселение"],["map","🗺️ Карта"],["people","👥 Народ"],["craft","⚒️ Мастерская"],["tech","📚 Знания"],["world","🌍 Мир"],["rod","🏛️ Род"]];
 function renderTabs(){
- let html=TABS.map(([id,n])=>`<button class="tab ${S.ui.tab===id?"sel":""}" data-a="tab" data-id="${id}">${n}</button>`).join("");
+ const idle=assigned(),idleSum=idle.abstractFree+idle.namedIdle;
+ const techAlert=!S.research&&S.era<11&&TECHS.some(t=>t[3]>0&&!has(t[0])&&(!t[4]||has(t[4])));
+ const pplAlert=S.tick>=2&&idleSum>0;
+ const worldAlert=!!S.proclaimReady;
+ let html=TABS.map(([id,n])=>{
+  let dot="";
+  if(id==="tech"&&techAlert)dot=`<span class="t-dot t-dot-inf" title="Исследование не выбрано"></span>`;
+  if(id==="people"&&pplAlert)dot=`<span class="t-dot" title="Есть свободные работники: ${idleSum}"></span>`;
+  if(id==="world"&&worldAlert)dot=`<span class="t-dot t-dot-gold" title="Готово провозглашение!"></span>`;
+  return`<button class="tab ${S.ui.tab===id?"sel":""}" data-a="tab" data-id="${id}">${n}${dot}</button>`;
+ }).join("");
  if(window.innerWidth<=1280){const u=S.ui.unread||0;html+=`<button class="tab ${S.ui.tab==="log"?"sel":""}" data-a="tab" data-id="log">🕯️ Летопись${u?`<span class="nbadge">${u>99?"99+":u}</span>`:""}</button>`}
- $("tabs").innerHTML=html;
+ if(html!==lastTabsHtml){$("tabs").innerHTML=html;lastTabsHtml=html}
 }
 function renderDecision(){
  const key=S.pendingDecision?S.pendingDecision.eid+JSON.stringify(S.pendingDecision.vars||{}):"";
@@ -74,7 +99,7 @@ function renderDecision(){
  if(!S.pendingDecision){el.innerHTML="";return}
  const ev=EVENTS.find(e=>e.id===S.pendingDecision.eid);if(!ev){el.innerHTML="";return}
  const vars=S.pendingDecision.vars||{};
- el.innerHTML=`<div class="decision"><div class="timefreeze">⏸ ВРЕМЯ ЗАМЕРЛО — ТРЕБУЕТСЯ РЕШЕНИЕ</div><h3>${ev.icon} ${ev.title}</h3><p>${ev.text(vars)}</p><div class="dec-choices">${ev.ch.map((c,i)=>`<button class="btn ${i===0?"btn-p":""}" data-a="choice" data-i="${i}">${c.t}<small>${c.h}</small></button>`).join("")}</div></div>`;
+ el.innerHTML=`<div class="decision"><div class="timefreeze">⏸ ВРЕМЯ ЗАМЕРЛО — ТРЕБУЕТСЯ РЕШЕНИЕ</div><h3>${ev.icon} ${ev.title}${ev.wiki?` <button class="wiki-q" data-wl="${ev.wiki}" title="Открыть статью в Кодексе">?</button>`:""}</h3><p>${ev.text(vars)}</p><div class="dec-choices">${ev.ch.map((c,i)=>`<button class="btn ${i===0?"btn-p":""}" data-a="choice" data-i="${i}">${c.t}<small>${c.h}</small></button>`).join("")}</div></div>`;
 }
 function renderPanel(force){
  const t=S.ui.tab,key=t==="log"?"tabs":t;
@@ -92,8 +117,8 @@ function renderPanel(force){
  else if(t==="rod")p.innerHTML=`<div id="rodTop"></div>`+viewRod();
  else if(t==="log"){p.innerHTML=`<div id="logDock"></div>`;S.ui.unread=0;renderTabs()}
  mountNodes();hideTip();
+ if(force){renderObjs();if(typeof renderAdvisor==="function")renderAdvisor()}
  if(t==="map"){bindMapCanvas();drawMap();renderTileInfo()}
- if(typeof renderAdvisor==="function")renderAdvisor();
 }
 function rescueNodes(){
  const rc=$("rulerCard"),oc=$("objCard"),ch=$("chronicle");
@@ -105,7 +130,7 @@ function mountNodes(){
  if(window.innerWidth<=920&&S.ui.tab==="rod"){const d=$("rodTop");if(d){d.style.display="flex";d.style.flexDirection="column";d.style.gap="12px";d.style.marginBottom="14px";d.append($("rulerCard"));d.append($("objCard"))}}
  if(window.innerWidth<=1280&&S.ui.tab==="log"){const d=$("logDock");if(d){d.style.height="calc(100vh - 250px)";d.style.display="flex";d.style.flexDirection="column";d.append($("chronicle"));$("chronicle").style.flex="1";rebuildLog()}}
 }
-function layout(){renderTabs();renderPanel(true)}
+function layout(){lastObjHtml="";lastTabsHtml="";renderTabs();renderObjs();renderPanel(true)}
 function resChips(cost){return Object.keys(cost).map(k=>`<span class="chip ${stock(k)<cost[k]?"lack":""}" data-tip="<b>${RES[k][0]}</b><br>${RES[k][5]}">${RES[k][1]} ${fmt(stock(k))}/${fmt(cost[k])}</span>`).join("")}
 function territoryCard(){
  const a=T||{trees:0,animalTotal:0,fishTotal:0,water:false,min:{},owned:0,area:0};
@@ -122,13 +147,13 @@ function territoryCard(){
  </div>`;
 }
 function viewSettle(){
- let html=`<div class="sect" style="margin-top:0">${STAGES[Math.min(S.stage,10)][2]} ${esc(S.setName)}</div>
+ let html=`<div class="sect" style="margin-top:0">${STAGES[Math.min(S.stage,10)][2]} ${esc(S.setName)} <button class="wiki-q" data-wl="stages:${Math.min(S.stage,STAGES.length-1)}" title="О текущем строе">?</button></div>
  <p class="hint">${S.stage<STAGES.length?STAGES[S.stage][0]:"Держава Предела"} · регион «${REGIONS[Math.min(S.world.region,REGIONS.length-1)]||"Предел-"+S.world.region}» · население державы: ${fmt(realmPop())} · престиж: ${Math.round(prestige())}</p>`;
  if(S.proclaimReady)html+=`<div class="proclaim-banner"><button class="btn btn-p" data-a="proclaimOpen">👑 Провозгласить: ${nextStageName()}!</button></div>`;
  if(bcount("launchpad")>0){const note=S.launched?"Ковчег у звёзд":S.voyage>0?"В пути ("+S.voyage+" сез.)":stock("ark")>=1?"Готов к старту":"Нужен Ковчег";
   html+=`<div class="card" style="margin:10px 0;border-color:var(--acc2)"><b>🌠 Космодром</b> <span class="hint">${note}</span> <button class="btn btn-p btn-s" data-a="launch" ${S.launched||S.voyage>0||stock("ark")<1?"disabled":""}>🛸 Запустить</button></div>`}
  html+=territoryCard();
- html+=`<div class="sect">⚖️ Баланс сезона</div><table class="prod-table">
+ html+=`<div class="sect">⚖️ Баланс сезона <button class="wiki-q" data-wl="mechanics:food" title="О пище и балансе">?</button></div><table class="prod-table">
  <tr><td>🍖 Добыча пищи</td><td class="ok">+${(S.trend.foodIn||0).toFixed(1)}</td></tr>
  <tr><td>🏹 в т. ч. охота (добыто: ${S.trend.killed||0})</td><td>${(S.trend.huntMeat||0).toFixed(1)}</td></tr>
  <tr><td>🎣 в т. ч. рыбалка (улов: ${S.trend.caught||0})</td><td>${(S.trend.fishMeat||0).toFixed(1)}</td></tr>
@@ -154,7 +179,7 @@ function viewSettle(){
 const OVERLAYS=[["own","Владения"],["trees","Деревья"],["animals","Зверь"],["fish","Рыба"],["min","Порода"]];
 function viewMap(){
  const m=S.map;
- let html=`<div class="sect" style="margin-top:0">🗺️ ${REGIONS[Math.min(m.stage,REGIONS.length-1)]||"Предел-"+m.stage}</div>
+ let html=`<div class="sect" style="margin-top:0">🗺️ ${REGIONS[Math.min(m.stage,REGIONS.length-1)]||"Предел-"+m.stage} <button class="wiki-q" data-wl="world:map" title="О карте и масштабе">?</button></div>
  <p class="hint">Масштаб растёт по мере развития: ${m.size}×${m.size} уч., сторона клетки — ${mapScaleLabel(m.stage)}. При переходе на новый этап вся прежняя земля становится зоной добычи.</p>
  <div class="map-toolbar">${OVERLAYS.map(([k,n])=>`<button class="ov-chip ${S.ui.overlay===k?"sel":""}" data-a="overlay" data-id="${k}">${n}</button>`).join("")}
  <span class="hint" style="margin-left:auto">колесо — масштаб · перетаскивание — обзор · клик — участок</span></div>
@@ -327,7 +352,7 @@ function jobEstimate(j,w){
 }
 function viewPeople(){
  const idle=assigned();
- let html=`<div class="sect" style="margin-top:0">👥 Народ — ${fmt(popTotal())} душ</div>
+ let html=`<div class="sect" style="margin-top:0">👥 Народ — ${fmt(popTotal())} душ <button class="wiki-q" data-wl="mechanics:legacy" title="О навыках и наследии">?</button></div>
  <p class="hint">Добыча: база 100% и <b>+5% за уровень</b> навыка. Дети наследуют от 0 до 50% опыта. Ребёнок-ученик получает 30% опыта учителя, а наставник старше 70 лет отдаёт 50%. Эволюция профессии — на ${EVOLVE_LVL}-м уровне.</p>
  <div style="display:flex;gap:8px;margin:10px 0;flex-wrap:wrap"><button class="btn btn-s" data-a="distribute">🧭 Распределить разумно</button><span class="hint">Без дела: ${idle.abstractFree+idle.namedIdle}</span></div>`;
  for(const j in JOBS){
@@ -367,7 +392,7 @@ function viewPeople(){
 }
 function viewCraft(){
  const cats=["Инструменты","Материалы","Пища","Оружие","Машины","Космос"];
- let html=`<div class="sect" style="margin-top:0">⚒️ Мастерская</div><p class="hint">Каждый предмет собирается из отдельных компонентов. Автоматическое производство работает при наличии нужной постройки.</p>`;
+ let html=`<div class="sect" style="margin-top:0">⚒️ Мастерская <button class="wiki-q" data-wl="resources:cat_tool" title="Об инструментах и ремёслах">?</button></div><p class="hint">Каждый предмет собирается из отдельных компонентов. Автоматическое производство работает при наличии нужной постройки.</p>`;
  cats.forEach(cat=>{
   const rs=RECIPES.filter(r=>{if(r.cat!==cat)return false;if(recUnlocked(r)||!r.t)return true;const t=TECHS.find(x=>x[0]===r.t);return t&&t[2]<=S.era+1});
   if(!rs.length)return;
@@ -381,17 +406,53 @@ function viewCraft(){
  return html;
 }
 function viewTech(){
- let html=`<div class="sect" style="margin-top:0">📚 Знания</div><p class="hint">Население даёт множитель ×${knMult().toFixed(2)} к науке. Лес, зверь и рыба исчерпаемы — возобновить их помогут лесопосадки, одомашнивание и разведение рыбы.</p>`;
- if(S.research){const t=TECHS.find(x=>x[0]===S.research),prog=S.resProg[S.research]||0,pct=clamp(prog/t[3]*100,0,100),left=Math.max(0,(t[3]-prog)/Math.max(.1,S.trend.kn||.1));
-  html+=`<div class="card" style="border-color:var(--acc1);margin-top:10px"><b>${t[1]}</b> <span class="hint">${t[5]}</span><div class="meter" style="margin:8px 0"><i style="width:${pct}%"></i></div>
-  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="mono hint">${fmt(Math.round(prog))}/${fmt(t[3])} · ≈${Math.ceil(left)} сез.</span><button class="btn btn-s" data-a="pour" ${S.knowledge<1?"disabled":""}>⚡ Ускорить (${fmt(S.knowledge)} 📚)</button></div></div>`}
- else html+=`<p class="hint" style="margin-top:8px">Исследование не выбрано — накоплено ${fmt(S.knowledge)} 📚.</p>`;
+ const q=Array.isArray(S.resQueue)?S.resQueue:[];
+ const inChain=id=>S.research===id||q.includes(id);
+ let html=`<div class="sect" style="margin-top:0">📚 Знания <button class="wiki-q" data-wl="mechanics:knowledge" title="О науке и знаниях">?</button></div><p class="hint">Население даёт множитель ×${knMult().toFixed(2)} к науке. Лес, зверь и рыба исчерпаемы — возобновить их помогут лесопосадки, одомашнивание и разведение рыбы.</p>`;
+ if(S.research){
+  const t=TECHS.find(x=>x[0]===S.research),prog=S.resProg[S.research]||0,pct=clamp(prog/t[3]*100,0,100),rate=Math.max(.1,S.trend.kn||.1),left=Math.max(0,(t[3]-prog)/rate);
+  let totalNeed=Math.max(0,t[3]-prog);
+  q.forEach(qid=>{const qt=TECHS.find(x=>x[0]===qid);if(qt)totalNeed+=Math.max(0,qt[3]-(S.resProg[qid]||0))});
+  html+=`<div class="card" style="border-color:var(--acc1);margin-top:10px">
+   <div style="display:flex;align-items:center;gap:8px"><b>${t[1]}</b> <span class="hint">${t[5]}</span><button class="btn btn-s" style="margin-left:auto" data-a="unqueueTech" data-id="${t[0]}" title="Отменить исследование">✕</button></div>
+   <div class="meter" style="margin:8px 0"><i style="width:${pct}%"></i></div>
+   <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+    <span class="mono hint">${fmt(Math.round(prog))}/${fmt(t[3])} · ≈${Math.ceil(left)} сез.${q.length?` (цепочка ≈${Math.ceil(totalNeed/rate)} сез.)`:""}</span>
+    <button class="btn btn-s" data-a="pour" ${S.knowledge<1?"disabled":""}>⚡ Ускорить (${fmt(S.knowledge)} 📚)</button>
+   </div>`;
+  if(q.length){
+   html+=`<div class="tech-queue"><div class="tq-head"><span class="hint">🔗 Очередь исследований (${q.length}):</span>${q.length>1?`<button class="tq-clear" data-a="clearTechQueue">Очистить</button>`:""}</div>`;
+   q.forEach((qid,idx)=>{
+    const qt=TECHS.find(x=>x[0]===qid);if(!qt)return;
+    const prevId=idx===0?S.research:q[idx-1];
+    const canUp=idx===0?(!qt[4]||has(qt[4])):(qt[4]!==prevId);
+    const nextId=q[idx+1],nt=nextId?TECHS.find(x=>x[0]===nextId):null;
+    const canDown=idx<q.length-1&&(!nt||nt[4]!==qid);
+    html+=`<div class="tq-item"><span class="tq-num">${idx+1}</span><span class="tq-name">${qt[1]}</span><span class="mono hint">📚 ${fmt(qt[3])}</span>
+     <span class="tq-btns"><button class="tq-btn" data-a="moveQueueTech" data-id="${qid}" data-dir="-1" ${canUp?"":"disabled"} title="Выше в очереди">▲</button><button class="tq-btn" data-a="moveQueueTech" data-id="${qid}" data-dir="1" ${canDown?"":"disabled"} title="Ниже в очереди">▼</button><button class="tq-btn" data-a="unqueueTech" data-id="${qid}" title="Убрать из очереди">✕</button></span></div>`;
+   });
+   html+=`</div>`;
+  }
+  html+=`</div>`;
+ }else html+=`<p class="hint" style="margin-top:8px">Исследование не выбрано — накоплено ${fmt(S.knowledge)} 📚. Выберите одну технологию или сразу цепочку.</p>`;
  for(let e=0;e<=Math.min(11,S.era+1);e++){
   html+=`<div class="sect">${ERAS[e][1]} ${ERAS[e][0]} ${e>S.era?"<span class='hint'>(впереди)</span>":""}</div><div class="grid-cards">`;
-  TECHS.filter(t=>t[2]===e).forEach(t=>{const[id,n,era,cost,req,desc]=t,known=has(id),active=S.research===id,reqOk=!req||has(req),prog=S.resProg[id]||0;
-   html+=`<div class="tech-card ${known?"known":""} ${active?"active":""} ${!known&&!reqOk?"locked":""}" data-tip="<b>${n}</b><br>${desc}" data-wiki="techs:${id}"><b style="font-size:13px">${n}</b><div class="hint" style="margin:3px 0 6px">${desc}</div>
-   ${known?`<span class="tag" style="color:var(--ok)">изучено</span>`:!reqOk?`<div class="lockline">🔒 ${TECHS.find(x=>x[0]===req)[1]}</div>`:cost===0?`<span class="tag">дар предков</span>`:`<div style="display:flex;align-items:center;gap:8px"><span class="tech-cost">📚 ${fmt(cost)}${prog>0?" ("+fmt(Math.round(prog))+")":""}</span><button class="btn btn-s ${active?"":"btn-p"}" data-a="research" data-id="${id}" ${active?"disabled":""}>${active?"Изучается…":"Изучать"}</button></div>`}</div>`});
-  html+=`</div>`}
+  TECHS.filter(t=>t[2]===e).forEach(t=>{
+   const[id,n,era,cost,req,desc]=t,known=has(id),active=S.research===id,qIdx=q.indexOf(id),queued=qIdx>=0;
+   const reqOk=!req||has(req)||inChain(req),prog=S.resProg[id]||0;
+   const chain=techPrereqChain(id).filter(cid=>!has(cid)&&!inChain(cid));
+   const reqTech=req?TECHS.find(x=>x[0]===req):null;
+   html+=`<div class="tech-card ${known?"known":""} ${active?"active":""} ${queued?"queued":""} ${!known&&!reqOk?"locked":""}" data-tip="<b>${n}</b><br>${desc}" data-wiki="techs:${id}"><b style="font-size:13px">${n}</b><div class="hint" style="margin:3px 0 6px">${desc}</div>`;
+   if(known)html+=`<span class="tag" style="color:var(--ok)">изучено</span>`;
+   else if(cost===0)html+=`<span class="tag">дар предков</span>`;
+   else if(active)html+=`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tech-cost">📚 ${fmt(Math.round(prog))}/${fmt(cost)}</span><span class="tag">изучается…</span><button class="btn btn-s" data-a="unqueueTech" data-id="${id}" title="Отменить">✕</button></div>`;
+   else if(queued)html+=`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tech-cost">📚 ${fmt(cost)}${prog>0?" ("+fmt(Math.round(prog))+")":""}</span><span class="tag">в очереди #${qIdx+1}</span><button class="btn btn-s" data-a="unqueueTech" data-id="${id}" title="Убрать из очереди">✕</button></div>`;
+   else if(reqOk)html+=`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tech-cost">📚 ${fmt(cost)}${prog>0?" ("+fmt(Math.round(prog))+")":""}</span><button class="btn btn-s ${S.research?"":"btn-p"}" data-a="research" data-id="${id}">${S.research?"+ В цепочку":"Изучать"}</button></div>`;
+   else html+=`<div class="lockline" style="margin-bottom:6px">🔒 ${reqTech?reqTech[1]:""}</div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tech-cost">📚 ${fmt(cost)}</span>${chain.length>1?`<button class="btn btn-s" data-a="researchChain" data-id="${id}" title="Поставить в очередь всю цепочку: ${esc(chain.map(c=>(TECHS.find(x=>x[0]===c)||[,c])[1]).join(" → "))}">🔗 Цепочкой (${chain.length})</button>`:""}</div>`;
+   html+=`</div>`;
+  });
+  html+=`</div>`;
+ }
  return html;
 }
 function worldSVG(){
@@ -413,7 +474,7 @@ function worldSVG(){
 const AI_STRAT={food:["🍖","Кормить народ"],learn:["📚","Учиться"],arm:["⚔️","Копить воинов"],grow:["🏗️","Расти"],calm:["🕊️","Успокоить народ"]};
 function viewWorld(){
  const sub=submitted().length,tot=S.world.ents.length;
- let html=`<div class="sect" style="margin-top:0">🌍 ${REGIONS[Math.min(S.world.region,REGIONS.length-1)]||"Предел-"+S.world.region}</div>
+ let html=`<div class="sect" style="margin-top:0">🌍 ${REGIONS[Math.min(S.world.region,REGIONS.length-1)]||"Предел-"+S.world.region} <button class="wiki-q" data-wl="world:neighbors" title="О соседях и дипломатии">?</button></div>
  <p class="hint">Объединено: ${sub}/${tot} · престиж: ${Math.round(prestige())}. Покорение передаёт земли соседей в вашу зону добычи вместе с водоёмами.</p>
  <div class="map-wrap">${worldSVG()}</div>
  <div class="region-chips">${S.world.ents.map(e=>`<button class="rchip ${S.ui.selEnt===e.id?"sel":""}" data-a="selEnt" data-id="${e.id}">${e.status==="wild"?"❔ ???":STAGES[Math.min(e.stage,10)][2]+" "+esc(e.name)}</button>`).join("")}</div>`;
@@ -464,7 +525,7 @@ function dynCard(d){
 }
 function viewRod(){
  const r=ruler(),rd=rulingDyn();
- let html=`<div class="sect" style="margin-top:0">🏛️ Род и память</div>`;
+ let html=`<div class="sect" style="margin-top:0">🏛️ Род и память <button class="wiki-q" data-wl="mechanics:dynasty" title="О родах и престолонаследии">?</button></div>`;
  html+=rd?dynCard(rd):`<div class="card"><b>Безымянный род</b><p class="hint">Род возникает, когда кто-либо из жителей достигает 10-го уровня мастерства.</p></div>`;
  html+=`<div class="sect">⚖️ Закон престола</div><p class="hint">Наследник избирается среди всех членов рода; отделившиеся в собственную ветвь не учитываются.</p>`;
  if(r){const kids=kidsOf(r.id);
@@ -485,7 +546,13 @@ function viewRod(){
 }
 let modalDismissable=true;
 function openModal(html,dismissable=true){modalDismissable=dismissable;$("modalBox").innerHTML=html;$("modalRoot").classList.add("on")}
-function closeModal(){$("modalRoot").classList.remove("on")}
+function closeModal(){
+ $("modalRoot").classList.remove("on");
+ if(typeof S!=="undefined"&&S&&!S.gameOver){
+  if(S.succession){openSuccession(S.succession.cause);return}
+  if(S.pendingProclaim){openProclaim();return}
+ }
+}
 function openSuccession(cause){
  const deadR=byId(S.rulerId),heirs=heirCandidates(),r=byId(S.rulerId);
  let html=`<h2 class="bad">⚱️ Трон осиротел</h2><p class="lede">${esc(deadR?deadR.name:"Правитель")} ${esc(cause)}.</p>`;
@@ -503,6 +570,7 @@ function openSuccession(cause){
    html+=`</div>`;
   }else{gameOverFn("Род прервался, и никто не оказался достоин костра власти.");return}
  }
+ html+=`<div style="text-align:center;margin-top:12px"><button class="btn btn-s" data-wl="mechanics:dynasty">📖 О наследовании и регентстве</button></div>`;
  openModal(html,false);
 }
 function openProclaim(){
@@ -510,7 +578,8 @@ function openProclaim(){
  <div style="font-size:44px;margin:10px 0">${STAGES[Math.min(S.stage+1,10)][2]}</div>
  <div class="big">${esc(S.setName)} —<br>${nextStageName()}</div>
  <p class="lede" style="margin-top:12px">Вся прежняя земля станет зоной добычи (деревьев: ${fmt(T?T.trees:0)}, зверя: ${fmt(T?T.animalTotal:0)}, рыбы: ${T&&T.water?fmt(T.fishTotal):0}). Карта отдалится — откроются новый масштаб и новые народы.</p>
- <button class="btn btn-p" data-a="proclaim" style="font-size:16px;padding:13px 30px">👑 ПРОВОЗГЛАСИТЬ</button></div>`,false);
+ <button class="btn btn-p" data-a="proclaim" style="font-size:16px;padding:13px 30px">👑 ПРОВОЗГЛАСИТЬ</button>
+ <div style="margin-top:10px"><button class="btn btn-s" data-wl="world:proclaim">📖 Что изменится при провозглашении?</button></div></div>`,false);
 }
 function showGameOver(){
  const st=S.stats;
@@ -549,12 +618,6 @@ let tipHideTimer = null;
 let tipSourceEl = null;
 function scheduleHideTip(){ if (tipHideTimer) clearTimeout(tipHideTimer); tipHideTimer = setTimeout(()=>{ tip.style.display="none"; tipHideTimer=null; tipSourceEl=null; }, 220); }
 function cancelHideTip(){ if (tipHideTimer){ clearTimeout(tipHideTimer); tipHideTimer=null; } }
-function hideTip(){
-  cancelHideTip();
-  tip.style.display="none";
-  tipSourceEl=null;
-}
-
 function showTipFor(el){
   const inTut = typeof tutActive !== "undefined" && tutActive;
   if (inTut){
@@ -586,6 +649,7 @@ function showTipFor(el){
   if (y < 8) y = 8;
   tip.style.left = x + "px";
   tip.style.top = y + "px";
+  // Бинд кликов по wiki-ссылкам внутри tip
   tip.querySelectorAll("[data-wl]").forEach(a => {
     a.onclick = ev => {
       ev.preventDefault();

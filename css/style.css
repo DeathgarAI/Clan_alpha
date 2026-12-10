@@ -3,7 +3,7 @@
   --ink:#f2e9dc;--muted:#a89a8a;--dim:#6f6355;
   --acc1:#ff9d45;--acc2:#ff5c33;
   --ok:#6fd66f;--warn:#ffc24d;--bad:#ff5c5c;--inf:#59c8ff;--gold:#e8b64c;--vio:#b98cff;
-  --water:#2f7fb5;--forest:#2f6b34;--grass:#7d8a3a;--hill:#8a6a3c;--mount:#7c7a76;--marsh:#3d7a6c;--sand:#c2a濃;
+  --water:#2f7fb5;--forest:#2f6b34;--grass:#7d8a3a;--hill:#8a6a3c;--mount:#7c7a76;--marsh:#3d7a6c;--sand:#c2a86e;
   --line:rgba(255,157,69,.22);--line2:rgba(255,157,69,.4);--glow:rgba(255,120,50,.14);
   --fd:'Cormorant Unicase',Georgia,serif;--fb:'IBM Plex Sans',system-ui,sans-serif;--fm:'IBM Plex Mono',ui-monospace,monospace;--r:14px;
 }
@@ -330,7 +330,7 @@ header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px
 .wiki-head h2{margin:0;flex-shrink:0}
 .wiki-head input{flex:1;margin:0 0 0 auto;max-width:280px}
 .wiki-main{flex:1;display:grid;grid-template-columns:230px minmax(0,1fr);gap:14px;min-height:0}
-.wiki-sidebar{overflow-y:auto;padding-right:4px;border-right:1px solid var(--line);padding-right:10px}
+.wiki-sidebar{overflow-y:auto;border-right:1px solid var(--line);padding-right:10px}
 .wiki-cat{margin-bottom:6px}
 .wiki-cat-h{display:flex;align-items:center;gap:7px;padding:7px 9px;border-radius:9px;background:rgba(0,0,0,.22);border:1px solid var(--line);font-size:12.5px;font-weight:600;color:var(--ink);cursor:pointer;transition:all .15s}
 .wiki-cat-h:hover{background:var(--glow)}
@@ -371,3 +371,30 @@ header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px
 .adv-actions{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
 .adv-off{margin-left:auto;font-size:11px;color:var(--muted);text-decoration:underline dotted;padding:3px 4px}
 .adv-off:hover{color:var(--warn)}
+
+/* ============================ ГИД, КНОПКИ КОДЕКСА И АЛЕРТЫ ============================ */
+.obj-tip{margin-top:6px;font-size:11px;line-height:1.4;color:#d8ccbd;background:rgba(0,0,0,.22);border-left:2px solid var(--acc1);padding:5px 8px;border-radius:0 7px 7px 0}
+.obj-links{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+.wiki-q{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;font-family:var(--fm);font-size:11px;font-weight:700;color:var(--acc1);background:rgba(255,157,69,.12);border:1px solid var(--line2);flex-shrink:0;transition:all .15s}
+.wiki-q:hover{background:var(--glow);border-color:var(--acc1);transform:scale(1.08)}
+.tab .t-dot{position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--acc1);box-shadow:0 0 8px var(--acc1)}
+.tab .t-dot.t-dot-inf{background:var(--inf);box-shadow:0 0 8px var(--inf)}
+.tab .t-dot.t-dot-gold{background:var(--gold);box-shadow:0 0 10px var(--gold);animation:pulse 1.5s infinite}
+.stat.stat-alert{border-color:rgba(255,157,69,.6);background:rgba(255,157,69,.12)}
+.stat.stat-inf{border-color:rgba(89,200,255,.55);background:rgba(89,200,255,.1)}
+.wiki-tip{background:linear-gradient(135deg,rgba(255,157,69,.11),rgba(0,0,0,.24));border:1px solid var(--line2);border-left:3px solid var(--acc1);border-radius:10px;padding:10px 12px;margin-bottom:13px;font-size:13px;line-height:1.5;color:#efe5d6}
+
+/* ============================ ОЧЕРЕДЬ ИССЛЕДОВАНИЙ ============================ */
+.tech-card.queued{border-color:rgba(89,200,255,.55);box-shadow:0 0 0 1px rgba(89,200,255,.25)}
+.tech-card.locked:hover{opacity:.85}
+.tech-queue{margin-top:10px;padding-top:9px;border-top:1px dashed var(--line)}
+.tq-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.tq-clear{font-size:11px;color:var(--muted);text-decoration:underline dotted}
+.tq-clear:hover{color:var(--bad)}
+.tq-item{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:8px;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.06);margin-bottom:4px;font-size:12px}
+.tq-num{width:18px;height:18px;border-radius:50%;background:rgba(89,200,255,.16);color:var(--inf);font-family:var(--fm);font-size:10.5px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+.tq-name{font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tq-btns{display:inline-flex;gap:3px;flex-shrink:0}
+.tq-btn{width:22px;height:22px;border-radius:6px;border:1px solid var(--line);background:rgba(0,0,0,.3);font-size:10px;color:var(--muted);display:inline-flex;align-items:center;justify-content:center}
+.tq-btn:hover:not(:disabled){color:var(--ink);border-color:var(--line2);background:var(--glow)}
+.tq-btn:disabled{opacity:.25;cursor:not-allowed}
