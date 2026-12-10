@@ -1626,6 +1626,10 @@ function cancelHideTip() {
 }
 function showTipFor(el) {
   const inTut = typeof tutActive !== "undefined" && tutActive;
+  if (!el || !el.isConnected) {
+  hideTip();
+  return;
+  }
   if (inTut) {
     const step = typeof TUT_STEPS !== "undefined" && TUT_STEPS[tutIndex];
     const targ = step && step.target;
@@ -1690,10 +1694,44 @@ document.addEventListener("mouseout", (e) => {
 });
 tip.addEventListener("mouseenter", cancelHideTip);
 tip.addEventListener("mouseleave", scheduleHideTip);
-document.addEventListener(
-  "scroll",
-  () => {
-    if (tip.style.display === "block" && tipSourceEl) showTipFor(tipSourceEl);
-  },
-  true,
-);
+
+const SCROLL_KEYS = new Set([
+  "ArrowUp",
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+  "PageUp",
+  "PageDown",
+  "Home",
+  "End",
+]);
+
+function dismissTipOnScroll() {
+  hideTip();
+  // Сбрасываем «залипший» CSS :hover, если курсор не двигался
+  if (!document.body.classList.contains("is-scrolling")) {
+    document.body.classList.add("is-scrolling");
+  }
+}
+
+document.addEventListener("pointermove", () => {
+  document.body.classList.remove("is-scrolling");
+}, { passive: true });
+
+document.addEventListener("scroll", dismissTipOnScroll, true);
+
+// На случай прокрутки, когда курсор завис над самим #tip.has-wiki
+// (на #mapCanvas колесо зуммирует карту — при зуме подсказку тоже уместно скрыть)
+document.addEventListener("wheel", dismissTipOnScroll, { passive: true });
+
+document.addEventListener("keydown", (e) => {
+  if (!SCROLL_KEYS.has(e.key)) return;
+  if (
+    e.target.tagName === "INPUT" ||
+    e.target.tagName === "SELECT" ||
+    e.target.tagName === "TEXTAREA"
+  ) {
+    return;
+  }
+  dismissTipOnScroll();
+});
