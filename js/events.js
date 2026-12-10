@@ -433,7 +433,7 @@ const EVENTS = [
         fx: () => {
           FOOD_ORDER.forEach((f) => addRes(f, -stock(f) * 0.3));
           for (const k in S.res)
-            if (RES[k] && RES[k][3] !== "food") addRes(k, -stock(k) * 0.15);
+            if (RES[k] && RES[k][2] !== "food") addRes(k, -stock(k) * 0.15);
           S.stability = 45;
           S.unrest = 0;
           log("rod", "🤝", "Заключён худой мир с толпой.");

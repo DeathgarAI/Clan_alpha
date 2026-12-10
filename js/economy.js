@@ -160,7 +160,7 @@ function produce(s) {
       for (const r in y) {
         const amt = y[r] * power;
         addRes(r, amt);
-        if (RES[r][3] === "food") foodIn += amt * RES[r][4];
+        if (RES[r][2] === "food") foodIn += amt * RES[r][4];
       }
       if (bcount("pen") > 0) stockAnimals(power * 0.6);
     } else {
@@ -168,7 +168,7 @@ function produce(s) {
       for (const r in y) {
         const amt = y[r] * power;
         addRes(r, amt);
-        if (RES[r][3] === "food") foodIn += amt * RES[r][4];
+        if (RES[r][2] === "food") foodIn += amt * RES[r][4];
       }
     }
     if (def.kn) {

@@ -85,7 +85,7 @@ function renderStatus() {
     S.stability > 55 ? "m-ok" : S.stability > 30 ? "m-warn" : "m-bad";
   let quick = "";
   Object.keys(S.seen)
-    .filter((k) => RES[k] && RES[k][3] !== "food" && stock(k) >= 1)
+    .filter((k) => RES[k] && RES[k][2] !== "food" && stock(k) >= 1)
     .sort((a, b) => stock(b) - stock(a))
     .slice(0, 5)
     .forEach((k) => {
@@ -350,7 +350,7 @@ function viewSettle() {
     .filter((k) => RES[k])
     .sort(
       (a, b) =>
-        (RES[a][3] === "food" ? 0 : 1) - (RES[b][3] === "food" ? 0 : 1) ||
+        (RES[a][2] === "food" ? 0 : 1) - (RES[b][2] === "food" ? 0 : 1) ||
         stock(b) - stock(a),
     )
     .forEach((k) => {
