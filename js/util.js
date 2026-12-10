@@ -106,6 +106,34 @@ function toast(msg,type="info",icon){
 }
 function floaty(el,txt){if(S&&S.__testMode)return;const r=el.getBoundingClientRect();const f=document.createElement("div");f.className="floaty";f.textContent=txt;f.style.left=(r.left+r.width/2-14)+"px";f.style.top=(r.top-6)+"px";document.body.append(f);setTimeout(()=>f.remove(),1000)}
 
+const PREFS_KEY="rod_prefs_v1";
+const DEFAULT_PREFS={pauseTech:"chain",pauseBuild:"off",pauseEra:true,pauseWar:true,pauseCrisis:false};
+function loadPrefs(){
+ try{
+  const raw=localStorage.getItem(PREFS_KEY);
+  if(raw){const d=JSON.parse(raw);if(d&&typeof d==="object")return Object.assign({},DEFAULT_PREFS,d)}
+ }catch(e){}
+ return Object.assign({},DEFAULT_PREFS);
+}
+function savePrefs(p){try{localStorage.setItem(PREFS_KEY,JSON.stringify(p))}catch(e){}}
+function getPref(k){return loadPrefs()[k]}
+function setPref(k,v){const p=loadPrefs();p[k]=v;savePrefs(p);return p}
+function resetPrefs(){const p=Object.assign({},DEFAULT_PREFS);savePrefs(p);return p}
+function maybeAutoPause(kind,msg){
+ if(!S||S.__testMode||S.speed===0)return;
+ if(typeof tutActive!=="undefined"&&tutActive)return;
+ const p=loadPrefs();
+ let hit=false;
+ if(kind==="techEach")hit=p.pauseTech==="each";
+ else if(kind==="techChain")hit=p.pauseTech==="chain";
+ else if(kind==="buildEach")hit=p.pauseBuild==="each";
+ else if(kind==="buildChain")hit=p.pauseBuild==="chain";
+ else if(kind==="era")hit=!!p.pauseEra;
+ else if(kind==="war")hit=!!p.pauseWar;
+ else if(kind==="crisis")hit=!!p.pauseCrisis;
+ if(hit&&typeof pauseGame==="function")pauseGame(msg);
+}
+
 /* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) ===
  *
  * ВАЖНО про S: в начале файла стоит "let S=null". В браузере (через <script>)
@@ -131,7 +159,8 @@ if (typeof module !== 'undefined' && module.exports) {
     popTotal, realmPop, submittedPop, eraAvg, bcount, has,
     skillMult, jobUnlocked, jobReady, recUnlocked, namedWorkers, workersOf, assigned,
     housingCap, rulingDyn, submitted, knMult, stageBasePop,
-    warHeat, prestige, militaryPower, defensePower, log, toast, floaty
+    warHeat, prestige, militaryPower, defensePower, log, toast, floaty,
+    PREFS_KEY, DEFAULT_PREFS, loadPrefs, savePrefs, getPref, setPref, resetPrefs, maybeAutoPause
   });
   module.exports = {
     $, mulberry32, setRng, getRng, rnd, irnd, pick, chance, clamp, esc, fmt, fmt1,
@@ -141,6 +170,7 @@ if (typeof module !== 'undefined' && module.exports) {
     skillMult, jobUnlocked, jobReady, recUnlocked, namedWorkers, workersOf, assigned,
     housingCap, rulingDyn, submitted, knMult, stageBasePop,
     warHeat, prestige, militaryPower, defensePower,
+    PREFS_KEY, DEFAULT_PREFS, loadPrefs, savePrefs, getPref, setPref, resetPrefs, maybeAutoPause,
     get S() { return S; }, set S(v) { S = v; }
   };
 }

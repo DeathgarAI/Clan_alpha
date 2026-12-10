@@ -136,6 +136,7 @@ function consume(s){
   S.hunger++;S.stability=clamp(S.stability-4,0,100);
   alive().forEach(p=>p.health=clamp(p.health-5,0,100));
   if(S.hunger===1)log("people","🍽️","<b class='bad'>Голод.</b> Пищи не хватило — в народе растёт недовольство правителем.");
+  if(S.hunger===1&&typeof maybeAutoPause==="function")maybeAutoPause("crisis","Автопауза: в поселении начался голод!");
   const r=ruler();if(r&&r.alive&&r.health<=0)killPerson(r,r.sex==="f"?"угасла от голода":"угас от голода");
  }else S.hunger=0;
  if(popTotal()<=0){gameOverFn("Народ вымер. Последний костёр погас над пустой землёй.");return}
@@ -163,6 +164,10 @@ function buildTick(){
   const def=BUILDINGS[q.id];
   log("people",def.i,`Построено: <b>${def.n}</b>. ${def.d}.`);
   toast(`Построено: ${def.n}`,"ok",def.i);SFX.craft();D.settle=1;
+  if(typeof maybeAutoPause==="function"){
+  maybeAutoPause("buildEach",`Автопауза: построено «${def.n}»`);
+  if(S.queue.length===0)maybeAutoPause("buildChain",`Автопауза: очередь стройки завершена (${def.n})`);
+}
  }
 }
 /* ---- ОЧЕРЕДЬ ИССЛЕДОВАНИЙ (ЦЕПОЧКА ТЕХНОЛОГИЙ) ---- */
@@ -250,7 +255,9 @@ function clearTechQueue(){S.resQueue=[]}
 function researchTick(){
  const inc=S.trend.kn||0;
  if(S.research){
+  const hadQueue=Array.isArray(S.resQueue)&&S.resQueue.length>0;
   let overflow=inc,guard=0;
+  const finished=[];
   while(S.research&&guard++<8){
    S.resProg[S.research]=(S.resProg[S.research]||0)+overflow;
    overflow=0;
@@ -260,6 +267,7 @@ function researchTick(){
     overflow=S.resProg[S.research]-t[3];
     S.resProg[S.research]=t[3];
     S.tech[S.research]=1;
+    finished.push(t[1]);
     log("tech","📚",`<b>Знание обретено: ${t[1]}.</b> ${t[5]}`);
     toast(`Открыто: ${t[1]}`,"ok","📚");SFX.tech();
     S.research=null;updateEra();
@@ -274,6 +282,11 @@ function researchTick(){
    }else break;
   }
   if(overflow>0&&!S.research)S.knowledge+=overflow;
+  if(finished.length&&typeof maybeAutoPause==="function"){
+   const lastTech=finished[finished.length-1];
+   maybeAutoPause("techEach",`Автопауза: изучено «${lastTech}»`);
+   if(!S.research)maybeAutoPause("techChain",hadQueue||finished.length>1?`Автопауза: цепочка исследований завершена (${lastTech})`:`Автопауза: изучено «${lastTech}»`);
+  }
  }else S.knowledge+=inc;
 }
 function updateEra(){
@@ -283,6 +296,7 @@ function updateEra(){
   const f=$("eraFlash");f.classList.remove("go");void f.offsetWidth;f.classList.add("go");
   log("sys","🌅",`<b class="gold">ВЕКА ПЕРЕМЕНИЛИСЬ. Наступает ${ERAS[e][0]}.</b>`);
   toast(`Новая эпоха: ${ERAS[e][0]} ${ERAS[e][1]}`,"ok","🌅");SFX.stage();
+  if(typeof maybeAutoPause==="function")maybeAutoPause("era",`Автопауза: наступила новая эпоха — ${ERAS[e][0]}`);
   if(has("satellite_t"))S.world.ents.forEach(x=>{if(x.status==="wild")x.status="scouted"});
   markAll();
  }

@@ -100,11 +100,14 @@ function worldTick(newYear){
     if(victims.length&&chance(.4)){const v=pick(victims);v.health-=35;if(v.health<=0)killPerson(v,v.sex==="f"?"пала при набеге":"пал при набеге")}
     log("war","🔥",`<b class="bad">Набег!</b> Воины земли <b>${esc(e.name)}</b>${hungry?" от голода":""} сожгли часть запасов.`);
     toast(`Набег: ${e.name}`,"bad","🔥");SFX.raid();D.world=1;
+    if(typeof maybeAutoPause==="function")maybeAutoPause("war",`Автопауза: набег соседа (${e.name})!`);
    }
   }
   if(e.rel<-45&&chance(.01*e.personality.aggr)&&e.mil>def*.7&&e.status!=="trade"&&e.status!=="ally"){
    e.status="war";S.warScore[e.id]=0;
-   log("war","⚔️",`<b class="bad">Война! Соседи (${esc(e.name)}) идут на вас походом!</b>`);toast(`Война: ${e.name}`,"bad","⚔️");SFX.war();D.world=1;
+   log("war","⚔️",`<b class="bad">Война! Соседи (${esc(e.name)}) идут на вас походом!</b>`);
+   toast(`Война: ${e.name}`,"bad","⚔️");SFX.war();D.world=1;
+   if(typeof maybeAutoPause==="function")maybeAutoPause("war",`Автопауза: ${e.name} объявляет войну!`);
   }
   if(newYear)e.rel=clamp(e.rel+(e.status==="ally"?.5:0)+(ruler()&&ruler().traits.includes("kind")?.3:0)-(e.personality.aggr>.6?.5:0),-100,100);
  });

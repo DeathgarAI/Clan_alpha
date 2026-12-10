@@ -62,6 +62,13 @@ function resumeGame(){
 }
 function goTitle(){S=null;T=null;$("app").classList.remove("on");$("title").classList.remove("hidden");$("contWrap").style.display="none";document.body.dataset.era="0";$("inName").value=pick(titleSex==="m"?NAMES_M:NAMES_F);$("inSet").value=pick(SET_NAMES);closeModal()}
 function gameOverFn(reason){S.gameOver={reason};S.succession=null;S.pendingDecision=null;S.pendingProclaim=false;save(true);showGameOver()}
+function pauseGame(reason){
+ if(!S||S.__testMode||S.speed===0)return;
+ S.prevSpeed=S.speed;
+ S.speed=0;
+ document.querySelectorAll(".spd").forEach(b=>b.classList.toggle("sel",+b.dataset.id===0));
+ if(reason)toast(reason,"info","⏸");
+}
 function tick(){
  if(!S||S.gameOver)return;
  S.tick++;
@@ -76,6 +83,9 @@ function tick(){
  const rNow=ruler();
  const target=58+(S.hunger===0&&foodUnits()>popTotal()*3?8:0)-(S.hunger>0?18:0)-(popTotal()>housingCap()?6:0)+bcount("temple")*5+bcount("palace")*3+(rNow&&rNow.alive?lvl(rNow,"rule")*.4:0)+(rNow&&rNow.traits.includes("kind")?3:0)-(rNow&&rNow.traits.includes("wrath")?4:0)-(S.flags.regent?8:0);
  S.stability=clamp(S.stability+(target-S.stability)*.06,0,100);
+ if(S.stability<30){
+ if(!S.flags.lowStabWarned){S.flags.lowStabWarned=true;if(typeof maybeAutoPause==="function")maybeAutoPause("crisis","Автопауза: согласие ниже 30 — риск бунта!")}
+ }else if(S.stability>=35)S.flags.lowStabWarned=false;
  if(newYear){
   if(S.stability>50)S.unrest=Math.max(0,S.unrest-1);
   const r=ruler();
@@ -196,6 +206,8 @@ document.addEventListener("click",e=>{
   case "tutorialMenu":{if(!S)break;$("menuDrop").classList.remove("on");openModal(`<h2>🎓 Обучение</h2><p class="lede">Пройти обучение заново? На время показа игра будет поставлена на паузу.</p><div style="display:flex;gap:10px;justify-content:center"><button class="btn btn-p" data-a="tutorialMenuYes">Начать обучение</button><button class="btn" data-a="modalClose">Отмена</button></div>`);break}
   case "tutorialMenuYes":closeModal();startTutorial();break;
   case "advisorMenu":if(typeof openAdvisorSettings==="function")openAdvisorSettings();break;
+  case "settingsMenu":if(typeof openSettingsModal==="function")openSettingsModal();break;
+  case "resetPrefs":if(typeof resetPrefs==="function"){resetPrefs();if(typeof openSettingsModal==="function")openSettingsModal();toast("Настройки сброшены","info","🎛️")}break;
   case "welcomeTutorial":closeModal();startTutorial();break;
   case "welcomeSkip":closeModal();markOnboarded();toast("Пробел — снять паузу · 1–4 — скорость · M — звук","info","⏸");break;
   case "tutorialNext":{if(!tutActive)break;tutIndex++;if(tutIndex>=TUT_STEPS.length){endTutorial(false)}else renderTutorialStep();break}
@@ -239,6 +251,17 @@ document.addEventListener("change",e=>{
  const el=e.target.closest("[data-ch]");if(!el||!S)return;
  if(el.dataset.ch==="job"){const p=byId(+el.dataset.id);if(p){p.job=el.value||null;p.mentorName=null;markAll();renderAll()}}
  if(el.dataset.ch==="auto"){S.auto[el.dataset.id]=el.checked;SFX.click()}
+ if(el.dataset.ch==="pref"&&typeof setPref==="function"){
+  const val=el.type==="checkbox"?el.checked:el.value;
+  setPref(el.dataset.pref,val);SFX.click();
+ }
+ if(el.dataset.ch==="prefMute"){
+  S.muted=!el.checked;if(AU.master)AU.master.gain.value=S.muted?0:.5;$("muteBtn").textContent=S.muted?"🔇":"🔊";
+ }
+ if(el.dataset.ch==="prefAdv"&&typeof loadAdvisorState==="function"){
+  const st=loadAdvisorState();st.off=!el.checked;saveAdvisorState(st);
+  if(typeof renderAdvisor==="function")renderAdvisor();SFX.click();
+ }
 });
 document.addEventListener("keydown",e=>{
  if(e.target.tagName==="INPUT"||e.target.tagName==="SELECT"||e.target.tagName==="TEXTAREA"){if(e.key==="Enter"&&!$("title").classList.contains("hidden"))newGame();return}
@@ -271,7 +294,8 @@ function frame(now){
  const dt=Math.min(250,now-last);last=now;
  if(S&&!S.gameOver){
   const blocked=S.pendingDecision||S.succession||S.pendingProclaim||$("modalRoot").classList.contains("on")||document.hidden;
-  if(!blocked&&S.speed>0){acc+=dt*S.speed;let guard=0;while(acc>=TICK_MS&&guard++<6){acc-=TICK_MS;tick();if(!S||S.pendingDecision||S.succession||S.gameOver||S.pendingProclaim){acc=0;break}}}
+  if(!blocked&&S.speed>0){acc+=dt*S.speed;let guard=0;while(acc>=TICK_MS&&guard++<6){acc-=TICK_MS;tick();
+    if(!S||S.speed===0||S.pendingDecision||S.succession||S.gameOver||S.pendingProclaim){acc=0;break}
   const bar=$("seasonBar").firstElementChild;if(bar)bar.style.width=(clamp(acc/TICK_MS,0,1)*100)+"%";
   if(S.ui.tab==="map"){mapAcc+=dt;if(mapAcc>110){mapAcc=0;drawMap()}}
  }
@@ -285,4 +309,4 @@ window.addEventListener("beforeunload",()=>{if(S&&!S.gameOver)save(true)});
  $("inName").value=pick(NAMES_M);$("inSet").value=pick(SET_NAMES);
  try{const raw=localStorage.getItem(SAVE_KEY);if(raw){const d=JSON.parse(raw);if(d&&d.v===4&&d.map){$("contWrap").style.display="block";$("btnCont").innerHTML=`📜 Продолжить: год ${Math.floor(d.tick/4)+1} · ${ERAS[d.era][0]} · ${esc(d.setName)}`}}}catch(e){}
  renderFilters();sizeCanvas();requestAnimationFrame(frame);
-})();
+})();}}

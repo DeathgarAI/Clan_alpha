@@ -503,19 +503,19 @@ const WIKI = {
 let wikiCurrent = { cat: "basics", key: "controls" };
 let wikiSearch = "";
 
-function openWiki(cat, key){
-  if (cat && WIKI[cat] && WIKI[cat].articles[key]){
+function openWiki(cat, key) {
+  if (cat && WIKI[cat] && WIKI[cat].articles[key]) {
     wikiCurrent = { cat, key };
-  } else if (!wikiCurrent || !WIKI[wikiCurrent.cat] || !WIKI[wikiCurrent.cat].articles[wikiCurrent.key]){
+  } else if (!wikiCurrent || !WIKI[wikiCurrent.cat] || !WIKI[wikiCurrent.cat].articles[wikiCurrent.key]) {
     wikiCurrent = { cat: "basics", key: "controls" };
   }
   wikiSearch = "";
   renderWiki();
 }
 
-function closeWiki(){ closeModal(); }
+function closeWiki() { closeModal(); }
 
-function renderWiki(){
+function renderWiki() {
   const cats = Object.keys(WIKI);
   let sidebar = "";
   cats.forEach(c => {
@@ -549,18 +549,18 @@ function renderWiki(){
 
   // Бинды
   const si = $("wikiSearch");
-  if (si){
+  if (si) {
     si.addEventListener("input", e => { wikiSearch = e.target.value; renderWikiSearch(); });
     si.focus();
   }
   // Обработчики кликов по сайдбару — на стадии делегирования
 }
 
-function renderWikiSearch(){
+function renderWikiSearch() {
   const q = wikiSearch.trim().toLowerCase();
   const sidebar = $("wikiSidebar");
   if (!sidebar) return;
-  if (!q){
+  if (!q) {
     renderWiki();
     return;
   }
@@ -585,10 +585,10 @@ function renderWikiSearch(){
 
 document.addEventListener("click", e => {
   const open = e.target.closest("[data-wiki-open]");
-  if (open){
+  if (open) {
     e.preventDefault();
     const [c, k] = open.dataset.wikiOpen.split(":");
-    if (WIKI[c] && WIKI[c].articles[k]){
+    if (WIKI[c] && WIKI[c].articles[k]) {
       wikiCurrent = { cat: c, key: k };
       wikiSearch = "";
       renderWiki();
@@ -596,10 +596,10 @@ document.addEventListener("click", e => {
     return;
   }
   const cat = e.target.closest("[data-wiki-cat]");
-  if (cat){
+  if (cat) {
     const c = cat.dataset.wikiCat;
-    if (WIKI[c]){
-      if (wikiCurrent.cat === c){
+    if (WIKI[c]) {
+      if (wikiCurrent.cat === c) {
         // уже открыт
       } else {
         wikiCurrent = { cat: c, key: Object.keys(WIKI[c].articles)[0] };
@@ -610,10 +610,10 @@ document.addEventListener("click", e => {
     return;
   }
   const wl = e.target.closest("[data-wl]");
-  if (wl){
+  if (wl) {
     e.preventDefault();
     const [c, k] = wl.dataset.wl.split(":");
-    if (WIKI[c] && WIKI[c].articles[k]){
+    if (WIKI[c] && WIKI[c].articles[k]) {
       wikiCurrent = { cat: c, key: k };
       wikiSearch = "";
       renderWiki();
