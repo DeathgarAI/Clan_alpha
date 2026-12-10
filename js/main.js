@@ -1227,58 +1227,60 @@ function frame(now) {
           acc = 0;
           break;
         }
-        const bar = $("seasonBar").firstElementChild;
-        if (bar) bar.style.width = clamp(acc / TICK_MS, 0, 1) * 100 + "%";
-        if (S.ui.tab === "map") {
-          mapAcc += dt;
-          if (mapAcc > 110) {
-            mapAcc = 0;
-            drawMap();
-          }
+      }
+      const bar = $("seasonBar").firstElementChild;
+      if (bar) bar.style.width = clamp(acc / TICK_MS, 0, 1) * 100 + "%";
+      if (S && S.ui.tab === "map") {
+        mapAcc += dt;
+        if (mapAcc > 110) {
+          mapAcc = 0;
+          drawMap();
         }
       }
-      drawEmbers(dt);
-      requestAnimationFrame(frame);
     }
-    window.matchMedia("(max-width:1280px)").addEventListener("change", () => {
-      if (S) {
-        rescueNodes();
-        D.tabs = 1;
-        renderTabs();
-        renderPanel(true);
-      }
-    });
-    window.matchMedia("(max-width:920px)").addEventListener("change", () => {
-      if (S) {
-        rescueNodes();
-        D.tabs = 1;
-        renderTabs();
-        renderPanel(true);
-      }
-    });
-    document.addEventListener("visibilitychange", () => {
-      last = performance.now();
-    });
-    window.addEventListener("beforeunload", () => {
-      if (S && !S.gameOver) save(true);
-    });
-    (function boot() {
-      $("inName").value = pick(NAMES_M);
-      $("inSet").value = pick(SET_NAMES);
-      try {
-        const raw = localStorage.getItem(SAVE_KEY);
-        if (raw) {
-          const d = JSON.parse(raw);
-          if (d && d.v === 4 && d.map) {
-            $("contWrap").style.display = "block";
-            $("btnCont").innerHTML =
-              `📜 Продолжить: год ${Math.floor(d.tick / 4) + 1} · ${ERAS[d.era][0]} · ${esc(d.setName)}`;
-          }
-        }
-      } catch (e) {}
-      renderFilters();
-      sizeCanvas();
-      requestAnimationFrame(frame);
-    })();
   }
+  drawEmbers(dt);
+  requestAnimationFrame(frame);
 }
+
+window.matchMedia("(max-width:1280px)").addEventListener("change", () => {
+  if (S) {
+    rescueNodes();
+    D.tabs = 1;
+    renderTabs();
+    renderPanel(true);
+  }
+});
+window.matchMedia("(max-width:920px)").addEventListener("change", () => {
+  if (S) {
+    rescueNodes();
+    D.tabs = 1;
+    renderTabs();
+    renderPanel(true);
+  }
+});
+document.addEventListener("visibilitychange", () => {
+  last = performance.now();
+});
+window.addEventListener("beforeunload", () => {
+  if (S && !S.gameOver) save(true);
+});
+
+(function boot() {
+  $("inName").value = pick(NAMES_M);
+  $("inSet").value = pick(SET_NAMES);
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw) {
+      const d = JSON.parse(raw);
+      if (d && d.v === 4 && d.map) {
+        $("contWrap").style.display = "block";
+        $("btnCont").innerHTML =
+          `📜 Продолжить: год ${Math.floor(d.tick / 4) + 1} · ${ERAS[d.era][0]} · ${esc(d.setName)}`;
+      }
+    }
+  } catch (e) {}
+  renderFilters();
+  sizeCanvas();
+  requestAnimationFrame(frame);
+})();
