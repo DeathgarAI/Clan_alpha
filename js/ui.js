@@ -8,7 +8,6 @@ function markAll() {
     "people",
     "craft",
     "tech",
-    "world",
     "rod",
     "settle",
     "tabs",
@@ -142,11 +141,11 @@ function renderObjs() {
       [cur, max] = o.p(),
       pct = clamp((cur / max) * 100, 0, 100),
       isCur = i === S.objIndex;
-    const showTab = isCur && o.tab && S.ui.tab !== o.tab;
+    const showTab = isCur && o.tab && (S.ui.tab !== o.tab || (o.tabOverlay && S.ui.overlay !== o.tabOverlay));
     html += `<div class="obj ${i > S.objIndex ? "next" : ""}"><div class="obj-t"><span>${o.icon}</span><span>${o.t}</span></div><div class="hint">${o.d}</div><div class="meter"><i style="width:${pct}%"></i></div><div class="hint mono" style="margin-top:3px">${fmt(cur)} / ${fmt(max)}</div>`;
     if (isCur && o.tip) html += `<div class="obj-tip">${o.tip}</div>`;
     if (isCur && (showTab || o.wiki))
-      html += `<div class="obj-links">${showTab ? `<button class="btn btn-s" data-a="tab" data-id="${o.tab}">${o.tabLabel}</button>` : ""}${o.wiki ? `<button class="btn btn-s" data-wl="${o.wiki}">📖 Подробнее</button>` : ""}</div>`;
+      html += `<div class="obj-links">${showTab ? `<button class="btn btn-s" data-a="tab" data-id="${o.tab}" ${o.tabOverlay ? `data-overlay="${o.tabOverlay}"` : ""}>${o.tabLabel}</button>` : ""}${o.wiki ? `<button class="btn btn-s" data-wl="${o.wiki}">📖 Подробнее</button>` : ""}</div>`;
     html += `</div>`;
   }
   if (html !== lastObjHtml) {
@@ -156,11 +155,10 @@ function renderObjs() {
 }
 const TABS = [
   ["settle", "🏕️ Поселение"],
-  ["map", "🗺️ Карта"],
+  ["map", "🗺️ Карта мира"],
   ["people", "👥 Народ"],
   ["craft", "⚒️ Мастерская"],
   ["tech", "📚 Знания"],
-  ["world", "🌍 Мир"],
   ["rod", "🏛️ Род"],
 ];
 function renderTabs() {
@@ -178,7 +176,7 @@ function renderTabs() {
       dot = `<span class="t-dot t-dot-inf" title="Исследование не выбрано"></span>`;
     if (id === "people" && pplAlert)
       dot = `<span class="t-dot" title="Есть свободные работники: ${idleSum}"></span>`;
-    if (id === "world" && worldAlert)
+    if (id === "map" && worldAlert)
       dot = `<span class="t-dot t-dot-gold" title="Готово провозглашение!"></span>`;
     return `<button class="tab ${S.ui.tab === id ? "sel" : ""}" data-a="tab" data-id="${id}">${n}${dot}</button>`;
   }).join("");
@@ -213,7 +211,7 @@ function renderDecision() {
 function renderPanel(force) {
   const t = S.ui.tab,
     key = t === "log" ? "tabs" : t;
-  if (!force && !D[key]) return;
+  if (!force && !D[key] && !(t === "map" && D.world)) return;
   const ae = document.activeElement;
   if (
     !force &&
@@ -221,14 +219,25 @@ function renderPanel(force) {
   )
     return;
   D[key] = 0;
+  if (t === "map") D.world = 0;
+  if (t === "map" && !force && $("mapCanvas")) {
+    const mh = $("mapHeader"),
+      ms = $("mapScale"),
+      sub = $("mapSubPanel");
+    if (mh) mh.innerHTML = mapHeaderHtml();
+    if (ms)
+      ms.textContent = `${mapScaleLabel(S.map.stage)} · под контролем ${T ? T.owned : 0}/${S.map.size * S.map.size}`;
+    if (sub) sub.innerHTML = mapSubPanelHtml();
+    drawMap();
+    return;
+  }
   rescueNodes();
   const p = $("panel");
   if (t === "settle") p.innerHTML = viewSettle();
-  else if (t === "map") p.innerHTML = viewMap();
+  else if (t === "map" || t === "world") p.innerHTML = viewMap();
   else if (t === "people") p.innerHTML = viewPeople();
   else if (t === "craft") p.innerHTML = viewCraft();
   else if (t === "tech") p.innerHTML = viewTech();
-  else if (t === "world") p.innerHTML = viewWorld();
   else if (t === "rod") p.innerHTML = `<div id="rodTop"></div>` + viewRod();
   else if (t === "log") {
     p.innerHTML = `<div id="logDock"></div>`;
@@ -241,10 +250,9 @@ function renderPanel(force) {
     renderObjs();
     if (typeof renderAdvisor === "function") renderAdvisor();
   }
-  if (t === "map") {
+  if (t === "map" || t === "world") {
     bindMapCanvas();
     drawMap();
-    renderTileInfo();
   }
 }
 function rescueNodes() {
@@ -378,59 +386,119 @@ function viewSettle() {
   }
   return html + `</div>`;
 }
+
 /* ---------- КАРТА ---------- */
 const OVERLAYS = [
-  ["own", "Владения"],
-  ["trees", "Деревья"],
-  ["animals", "Зверь"],
-  ["fish", "Рыба"],
-  ["min", "Порода"],
+  ["own", "👑 Владения"],
+  ["diplomacy", "🕊️ Дипломатия"],
+  ["trees", "🌲 Деревья"],
+  ["animals", "🦌 Зверь"],
+  ["fish", "🐟 Рыба"],
+  ["min", "⛏️ Порода"],
 ];
-function viewMap() {
-  const m = S.map;
+
+function entStatusColor(status) {
+  if (status === "war") return "#ff5c5c";
+  if (["conquered", "assimilated", "vassal"].includes(status)) return "#6fd66f";
+  if (status === "ally") return "#8fd6a0";
+  if (status === "trade") return "#59c8ff";
+  if (status === "wild") return "#8a7f72";
+  return "#ffc24d";
+}
+
+function mapHeaderHtml() {
+  const m = S.map,
+    sub = submitted().length,
+    tot = S.world.ents.length;
   let html = `<div class="sect" style="margin-top:0">🗺️ ${REGIONS[Math.min(m.stage, REGIONS.length - 1)] || "Предел-" + m.stage} <button class="wiki-q" data-wl="world:map" title="О карте и масштабе">?</button></div>
- <p class="hint">Масштаб растёт по мере развития: ${m.size}×${m.size} уч., сторона клетки — ${mapScaleLabel(m.stage)}. При переходе на новый этап вся прежняя земля становится зоной добычи.</p>
- <div class="map-toolbar">${OVERLAYS.map(([k, n]) => `<button class="ov-chip ${S.ui.overlay === k ? "sel" : ""}" data-a="overlay" data-id="${k}">${n}</button>`).join("")}
- <span class="hint" style="margin-left:auto">колесо — масштаб · перетаскивание — обзор · клик — участок</span></div>
- <div class="map-shell"><canvas id="mapCanvas"></canvas>
-  <div class="map-zoom"><button data-a="zoom" data-id="in" aria-label="Приблизить">+</button><button data-a="zoom" data-id="out" aria-label="Отдалить">−</button><button data-a="zoom" data-id="fit" aria-label="Вписать">⤢</button></div>
-  <div class="map-scale">${mapScaleLabel(m.stage)} · под контролем ${T ? T.owned : 0}/${m.size * m.size}</div>
- </div>
- <div class="map-legend">${Object.keys(TERRAIN)
-   .filter((k) =>
-     m.space
-       ? ["void", "planet", "asteroid", "gas", "star", "water"].includes(k)
-       : [
-           "water",
-           "forest",
-           "grass",
-           "hill",
-           "mount",
-           "marsh",
-           "sand",
-         ].includes(k),
-   )
-   .map(
-     (k) =>
-       `<span><i style="background:${TERRAIN[k].c}"></i>${TERRAIN[k].i} ${TERRAIN[k].n}</span>`,
-   )
-   .join("")}
- <span><i style="background:var(--acc1)"></i>👑 ваше</span><span><i style="background:var(--bad)"></i>⚔️ война</span></div>
- <div id="tileInfo"></div>
- <div class="sect">🏞️ Прежние земли (${S.lands.length})</div>`;
-  if (!S.lands.length)
-    html += `<p class="hint">Пока это первая земля рода. При провозглашении нового строя вся она целиком войдёт в зону добычи.</p>`;
-  else
-    html += S.lands
-      .slice()
-      .reverse()
-      .map(
-        (l) =>
-          `<div class="land-row"><b>${esc(l.name)}</b><span class="hint">${l.area} уч. · строй ${l.stage}</span><span class="chip">🌲 ${fmt(l.trees)}</span><span class="chip">🦌 ${fmt(animalSum(l))}</span><span class="chip ${l.water ? "" : "lack"}">🐟 ${l.water ? fmt(fishSum(l)) : "—"}</span></div>`,
-      )
-      .join("");
+ <p class="hint">Масштаб: ${m.size}×${m.size} уч. (клетка — ${mapScaleLabel(m.stage)}) · объединено соседей: <b>${sub}/${tot}</b> · престиж: <b>${Math.round(prestige())}</b></p>`;
+  if (S.proclaimReady)
+    html += `<div class="proclaim-banner"><button class="btn btn-p" data-a="proclaimOpen">👑 Провозгласить: ${nextStageName()}!</button></div>`;
   return html;
 }
+
+function diplomacyCardHtml() {
+  const e = S.world.ents.find((x) => x.id === S.ui.selEnt);
+  if (e) {
+    const known = e.status !== "wild",
+      subSt = ["conquered", "assimilated", "vassal"].includes(e.status);
+    const stNames = {
+      wild: "Неизвестны",
+      scouted: "Разведаны",
+      trade: "Торговля",
+      ally: "Союз",
+      war: "ВОЙНА",
+      vassal: "Вассал",
+      conquered: "Покорены",
+      assimilated: "Ассимилированы",
+    };
+    let html = `<div class="card"><div class="rec-head"><span class="ri">${known ? STAGES[Math.min(e.stage, 10)][2] : "❔"}</span><b class="serif" style="font-size:18px">${known ? esc(e.name) : "Неизвестный участок / племя"}</b><span class="tag" style="margin-left:auto">${stNames[e.status]}</span></div>`;
+    if (known) {
+      const st = AI_STRAT[e.strategy] || AI_STRAT.grow;
+      html += `<div class="hint">${e.race !== "люди" ? "👽 " + e.race + " · " : ""}${STAGES[Math.min(e.stage, 10)][0]} · ${fmt(e.pop)} душ · ${ERAS[e.era][0]}${e.laggard ? " · <span class='warn'>отстают в развитии</span>" : ""}</div>
+   <div class="hint">👑 ${esc(e.rulerName)}, ${e.rulerAge} · ⚖️ ${Math.round(e.stability)} · 🍖 ${fmt(e.food)} · ⚔️ ${e.mil.toFixed(1)} · координаты ${e.mx}:${e.my}</div>
+   <div class="ai-mind"><span class="chip">${st[0]} ${st[1]}</span><span class="chip">🌲 ${fmt(e.biome.trees)}</span><span class="chip">🦌 ${fmt(e.biome.animals)}</span><span class="chip ${e.biome.water ? "" : "lack"}">🐟 ${e.biome.water ? fmt(e.biome.fish) : "нет воды"}</span></div>
+   <div class="hint" style="margin-top:6px">Отношения: <b>${Math.round(e.rel)}</b></div><div class="relbar"><i style="left:${(e.rel + 100) / 2}%"></i></div>`;
+      if (e.status === "war") {
+        const sc = S.warScore[e.id] || 0;
+        html += `<div class="hint">Ход войны: <b class="${sc >= 0 ? "ok" : "bad"}">${Math.round(sc)}</b>/100</div><div class="meter ${sc >= 0 ? "m-ok" : "m-bad"}"><i style="width:${clamp(((sc + 60) / 160) * 100, 0, 100)}%"></i></div>`;
+      }
+      const acts = [];
+      const A = (d, l, t, dis, c) =>
+        acts.push(
+          `<button class="btn btn-s ${c || ""}" data-a="ent" data-id="${e.id}" data-do="${d}" ${dis ? "disabled" : ""} data-tip="${t}">${l}</button>`,
+        );
+      if (!subSt) {
+        if (e.status !== "war") {
+          A("gift", "🎁 Дар", "−" + (10 + S.stage * 5) + " пищи", foodUnits() < 10 + S.stage * 5);
+          if (e.status === "trade") A("untrade", "🚫 Разорвать", "Остановить обмен", false);
+          else A("trade", "⚖️ Торговля", "+отношения", e.rel < 0 || e.status === "ally");
+          A("ally", "🕊️ Союз", "Отношения ≥ 50", e.rel < 50 || e.status === "ally");
+          A("vassal", "👑 Старшинство", "+земли и дань", e.rel < 20, "btn-g");
+          A("assimilate", "🤝 Ассимилировать", "+земли мирно", e.rel < 60, "btn-g");
+          const r = ruler();
+          A("marry", "💞 Брак", "Правитель без супруга", !r || r.spouse != null);
+          A("raid", "🗡️ Набег", "Добыча; воины +опыт", workersOf("warrior").count === 0, "btn-d");
+          A("war", "⚔️ ВОЙНА", "Победа отдаст вам их земли", workersOf("warrior").count === 0, "btn-d");
+        } else {
+          A("peace", "🏳️ Мир", "Закончить без победы", false);
+          if (e.leads) A("unlead", "🏕️ Вернуться", "Уйти с передовой", false);
+          else A("lead", "👑 Возглавить", "+3 к счёту/сез., риск для жизни", false, "btn-d");
+        }
+      } else {
+        html += `<div class="hint ok" style="margin-top:6px">Их земли теперь часть вашей зоны добычи.</div>`;
+      }
+      html += `<div class="ent-actions">${acts.join("")}</div>`;
+    } else {
+      html += `<p class="hint">Земли (${e.mx}:${e.my}) скрыты туманом неизвестности. Отправьте разведчиков, чтобы открыть дипломатию и торговлю.</p>
+      <div class="ent-actions"><button class="btn btn-s btn-p" data-a="ent" data-id="${e.id}" data-do="scout">🧭 Разведать (${has("ocean") ? 3 : 5} пищи)</button></div>`;
+    }
+    return html + `</div>`;
+  }
+
+  const sel = S.ui.selTile;
+  if (sel) {
+    const t = tileAt(sel.x, sel.y);
+    if (t && !t.owned) {
+      const tr = TERRAIN[t.terr];
+      const nearWild = nearestEntToTile(t.x, t.y, true);
+      const nearAny = nearWild || nearestEntToTile(t.x, t.y, false);
+      let extra = "";
+      if (nearWild) {
+        extra = `<div class="ent-actions">
+          <button class="btn btn-s btn-p" data-a="ent" data-id="${nearWild.id}" data-do="scout">🧭 Разведать ближайшее племя (${has("ocean") ? 3 : 5} пищи)</button>
+          <button class="btn btn-s" data-a="selEnt" data-id="${nearWild.id}">❔ Перейти к метке (${nearWild.mx}:${nearWild.my})</button>
+        </div>`;
+      } else if (nearAny) {
+        extra = `<div class="ent-actions"><button class="btn btn-s" data-a="selEnt" data-id="${nearAny.id}">🕊️ Ближайший народ: ${esc(nearAny.name)}</button></div>`;
+      }
+      return `<div class="card"><div class="rec-head"><span class="ri">❔</span><b>Неизвестные / чужие земли · ${t.x}:${t.y}</b><span class="tag" style="margin-left:auto">${tr.i} ${tr.n}</span></div>
+        <p class="hint">На самой клетке нет стоянки, но вы можете разведать ближайшее племя или выбрать народ из списка выше.</p>${extra}</div>`;
+    }
+  }
+  return `<p class="hint">Нажмите на любую метку ❔ или народ на карте (либо выберите выше), чтобы разведать земли, торговать или начать войну.</p>`;
+}
+
 function ttxTable(map, defs, isFish) {
   const keys = Object.keys(map).filter((k) => defs[k]);
   if (!keys.length)
@@ -444,27 +512,25 @@ function ttxTable(map, defs, isFish) {
    })
    .join("")}</table>`;
 }
-function renderTileInfo() {
-  const el = $("tileInfo");
-  if (!el) return;
+
+function tileInfoHtml() {
   const sel = S.ui.selTile;
-  if (sel == null) {
-    el.innerHTML = `<p class="hint" style="margin-top:10px">Выберите участок на карте, чтобы увидеть его запасы и особенности добычи.</p>`;
-    return;
-  }
+  if (sel == null)
+    return `<p class="hint" style="margin-top:10px">Выберите участок на карте, чтобы увидеть его запасы и особенности добычи.</p>`;
   const t = tileAt(sel.x, sel.y);
-  if (!t) {
-    el.innerHTML = "";
-    return;
-  }
+  if (!t) return "";
   const tr = TERRAIN[t.terr];
   const owner = t.owned
     ? "<span class='tag' style='color:var(--ok)'>ваши владения</span>"
     : "<span class='tag'>чужая земля</span>";
-  const ent = S.world.ents.find((e) => e.mx === t.x && e.my === t.y);
+  const ent = entAtTile(t.x, t.y, false);
   let html = `<div class="card" style="margin-top:11px"><div class="rec-head"><span class="ri">${tr.i}</span>${tr.n} · ${t.x}:${t.y} ${owner}${t.river ? ' <span class="tag">река</span>' : ""}${t.lake ? ' <span class="tag">озеро</span>' : ""}</div>`;
-  if (ent)
-    html += `<div class="hint">${STAGES[Math.min(ent.stage, 10)][2]} Здесь живёт народ <b>${esc(ent.name)}</b> (численность: ${fmt(ent.pop)}).</div>`;
+  if (ent) {
+    html += `<div class="hint" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+      <span>${ent.status === "wild" ? "❔ Здесь замечено неизвестное племя." : `${STAGES[Math.min(ent.stage, 10)][2]} Здесь живёт народ <b>${esc(ent.name)}</b> (численность: ${fmt(ent.pop)}).`}</span>
+      <button class="btn btn-s btn-p" data-a="openEntDip" data-id="${ent.id}">${ent.status === "wild" ? "🧭 Разведать / Дипломатия" : "🕊️ Дипломатия"}</button>
+    </div>`;
+  }
   html += `<div class="tile-grid">
   <div class="res-chip"><span class="ri">🌲</span>Деревья<b>${Math.floor(t.trees)}/${Math.floor(t.treesMax)}</b></div>
   <div class="res-chip"><span class="ri">🍓</span>Ягодники<b>${t.berryCap.toFixed(1)}/сез</b></div>
@@ -475,10 +541,85 @@ function renderTileInfo() {
     html += `<div class="chain" style="margin-top:9px">${mins.map((k) => `<span class="chip">${RES[k][1]} ${RES[k][0]} ${fmt(t.min[k])}</span>`).join("")}</div>`;
   html += `<div class="sect" style="font-size:14px">🦌 Дичь и особенности охоты</div>${ttxTable(t.animals, ANIMALS, false)}`;
   html += `<div class="sect" style="font-size:14px">🐟 Рыба и особенности лова</div>${t.water ? ttxTable(t.fish, fishTable(), true) : '<p class="hint">Водоёма нет — ловить нечего.</p>'}`;
-  html += `</div>`;
-  el.innerHTML = html;
+  return html + `</div>`;
 }
+
+function mapSubPanelHtml() {
+  let html = "";
+  if (S.ui.overlay === "diplomacy") {
+    html += `<div class="region-chips">${S.world.ents.map((e) => `<button class="rchip ${S.ui.selEnt === e.id ? "sel" : ""}" data-a="selEnt" data-id="${e.id}">${e.status === "wild" ? "❔ ???" : STAGES[Math.min(e.stage, 10)][2] + " " + esc(e.name)}</button>`).join("")}</div>`;
+    html += diplomacyCardHtml();
+    if (S.ui.selTile && S.ui.selEnt == null) html += `<div id="tileInfo">${tileInfoHtml()}</div>`;
+  } else {
+    html += `<div id="tileInfo">${tileInfoHtml()}</div>`;
+  }
+  html += `<div class="sect">🏞️ Прежние земли (${S.lands.length})</div>`;
+  if (!S.lands.length)
+    html += `<p class="hint">Пока это первая земля рода. При провозглашении нового строя вся она целиком войдёт в зону добычи.</p>`;
+  else
+    html += S.lands
+      .slice()
+      .reverse()
+      .map(
+        (l) =>
+          `<div class="land-row"><b>${esc(l.name)}</b><span class="hint">${l.area} уч. · строй ${l.stage}</span><span class="chip">🌲 ${fmt(l.trees)}</span><span class="chip">🦌 ${fmt(animalSum(l))}</span><span class="chip ${l.water ? "" : "lack"}">🐟 ${l.water ? fmt(fishSum(l)) : "—"}</span></div>`,
+      )
+      .join("");
+  return html;
+}
+
+function renderMapSubPanel() {
+  const sub = $("mapSubPanel");
+  if (sub) sub.innerHTML = mapSubPanelHtml();
+}
+
+function renderTileInfo() {
+  renderMapSubPanel();
+}
+
+function viewMap() {
+  const m = S.map;
+  return `<div id="mapHeader">${mapHeaderHtml()}</div>
+ <div class="map-toolbar">${OVERLAYS.map(([k, n]) => `<button class="ov-chip ${S.ui.overlay === k ? "sel" : ""}" data-a="overlay" data-id="${k}">${n}</button>`).join("")}
+ <span class="hint" style="margin-left:auto">колесо — масштаб · перетаскивание — обзор · клик — ${S.ui.overlay === "diplomacy" ? "разведка/дипломатия" : "участок"}</span></div>
+ <div class="map-shell"><canvas id="mapCanvas"></canvas>
+  <div class="map-zoom"><button data-a="zoom" data-id="in" aria-label="Приблизить">+</button><button data-a="zoom" data-id="out" aria-label="Отдалить">−</button><button data-a="zoom" data-id="fit" aria-label="Вписать">⤢</button></div>
+  <div class="map-scale" id="mapScale">${mapScaleLabel(m.stage)} · под контролем ${T ? T.owned : 0}/${m.size * m.size}</div>
+ </div>
+ <div class="map-legend">${
+   S.ui.overlay === "diplomacy"
+     ? `<span><i style="background:var(--acc1)"></i>👑 вы</span><span><i style="background:#8a7f72"></i>❔ неизвестны</span><span><i style="background:#ffc24d"></i>🧭 разведаны</span><span><i style="background:#59c8ff"></i>⚖️ торговля</span><span><i style="background:#8fd6a0"></i>🕊️ союз</span><span><i style="background:#6fd66f"></i>🤝 подчинены</span><span><i style="background:#ff5c5c"></i>⚔️ война</span>`
+     : `${Object.keys(TERRAIN)
+         .filter((k) =>
+           m.space
+             ? ["void", "planet", "asteroid", "gas", "star", "water"].includes(k)
+             : ["water", "forest", "grass", "hill", "mount", "marsh", "sand"].includes(k),
+         )
+         .map((k) => `<span><i style="background:${TERRAIN[k].c}"></i>${TERRAIN[k].i} ${TERRAIN[k].n}</span>`)
+         .join("")}<span><i style="background:var(--acc1)"></i>👑 ваше</span><span><i style="background:var(--bad)"></i>⚔️ война</span>`
+ }</div>
+ <div id="mapSubPanel">${mapSubPanelHtml()}</div>`;
+}
+
 let mapDrag = null;
+function mapEntAt(px, py) {
+  const g = mapGeom();
+  if (!g || !S || !S.world) return null;
+  const r = Math.max(10, Math.min(18, g.cs * 0.55));
+  let best = null,
+    bestD = Infinity;
+  S.world.ents.forEach((e) => {
+    const ex = g.ox + (e.mx + 0.5) * g.cs,
+      ey = g.oy + (e.my + 0.5) * g.cs;
+    const d = Math.hypot(px - ex, py - ey);
+    if (d <= r && d < bestD) {
+      best = e;
+      bestD = d;
+    }
+  });
+  return best;
+}
+
 function bindMapCanvas() {
   const cv = $("mapCanvas");
   if (!cv || cv.dataset.bound) return;
@@ -505,24 +646,67 @@ function bindMapCanvas() {
       drawMap();
       return;
     }
+    const ent = mapEntAt(p.x, p.y);
     const t = mapTileAt(p.x, p.y);
+    if (ent) {
+      if (ent.status === "wild") {
+        showTipAt(
+          e.clientX,
+          e.clientY,
+          `<b>❔ Неизвестный участок / племя</b><br><span class="dim">клик — разведать земли</span>`,
+        );
+      } else {
+        showTipAt(
+          e.clientX,
+          e.clientY,
+          `<b>${STAGES[Math.min(ent.stage, 10)][2]} ${esc(ent.name)}</b><br>Народ: ${fmt(ent.pop)} · отн. ${Math.round(ent.rel)}<br><span class="dim">клик — дипломатия</span>`,
+        );
+      }
+      return;
+    }
     if (t) {
       const tr = TERRAIN[t.terr];
-      showTipAt(
-        e.clientX,
-        e.clientY,
-        `<b>${tr.i} ${tr.n}</b> ${t.owned ? "· ваше" : "· чужое"}<br>🌲 ${Math.floor(t.trees)} · 🦌 ${Math.floor(animalSum(t))} · 🐟 ${t.water ? Math.floor(fishSum(t)) : "—"}<br><span class="dim">клик — подробности</span>`,
-      );
+      if (S.ui.overlay === "diplomacy" && !t.owned) {
+        const inf = entAtTile(t.x, t.y, true);
+        showTipAt(
+          e.clientX,
+          e.clientY,
+          inf
+            ? `<b>${STAGES[Math.min(inf.stage, 10)][2]} Владения «${esc(inf.name)}»</b><br><span class="dim">клик — дипломатия</span>`
+            : `<b>❔ Неизвестные земли</b> (${tr.i} ${tr.n})<br><span class="dim">клик — осмотреть / разведать</span>`,
+        );
+      } else {
+        showTipAt(
+          e.clientX,
+          e.clientY,
+          `<b>${tr.i} ${tr.n}</b> ${t.owned ? "· ваше" : "· чужое"}<br>🌲 ${Math.floor(t.trees)} · 🦌 ${Math.floor(animalSum(t))} · 🐟 ${t.water ? Math.floor(fishSum(t)) : "—"}<br><span class="dim">клик — подробности</span>`,
+        );
+      }
     } else hideTip();
   });
   cv.addEventListener("pointerup", (e) => {
     cv.classList.remove("drag");
     if (mapDrag && mapDrag.moved < 6) {
       const p = pos(e);
+      const entHit = mapEntAt(p.x, p.y);
       const t = mapTileAt(p.x, p.y);
-      if (t) {
+      if (S.ui.overlay === "diplomacy") {
+        if (entHit) {
+          S.ui.selEnt = entHit.id;
+          S.ui.selTile = { x: entHit.mx, y: entHit.my };
+        } else if (t) {
+          S.ui.selTile = { x: t.x, y: t.y };
+          const ent = entAtTile(t.x, t.y, true);
+          S.ui.selEnt = ent ? ent.id : null;
+        }
+        renderMapSubPanel();
+        drawMap();
+        SFX.click();
+      } else if (t) {
         S.ui.selTile = { x: t.x, y: t.y };
-        renderTileInfo();
+        const ent = entHit || entAtTile(t.x, t.y, false);
+        if (ent) S.ui.selEnt = ent.id;
+        renderMapSubPanel();
         drawMap();
         SFX.click();
       }
@@ -546,6 +730,7 @@ function bindMapCanvas() {
     { passive: false },
   );
 }
+
 function mapGeom() {
   const cv = $("mapCanvas");
   if (!cv) return null;
@@ -559,6 +744,7 @@ function mapGeom() {
     oy = (h - cs * m.size) / 2 + v.oy;
   return { w, h, cs, ox, oy };
 }
+
 function mapTileAt(px, py) {
   const g = mapGeom();
   if (!g) return null;
@@ -566,6 +752,7 @@ function mapTileAt(px, py) {
     y = Math.floor((py - g.oy) / g.cs);
   return tileAt(x, y);
 }
+
 function zoomMap(f, px, py) {
   const g = mapGeom();
   if (!g) return;
@@ -583,6 +770,7 @@ function zoomMap(f, px, py) {
   v.z = nz;
   drawMap();
 }
+
 function drawMap() {
   const cv = $("mapCanvas");
   if (!cv || !S || !S.map) return;
@@ -602,8 +790,10 @@ function drawMap() {
     acc = cs.getPropertyValue("--acc1").trim() || "#ff9d45",
     acc2 = cs.getPropertyValue("--acc2").trim() || "#ff5c33";
   const m = S.map,
-    ov = S.ui.overlay;
+    ov = S.ui.overlay,
+    dip = ov === "diplomacy";
   const maxTrees = Math.max(1, ...m.tiles.map((t) => t.treesMax));
+
   for (let i = 0; i < m.tiles.length; i++) {
     const t = m.tiles[i],
       x = g.ox + t.x * g.cs,
@@ -611,9 +801,24 @@ function drawMap() {
     if (x + g.cs < 0 || y + g.cs < 0 || x > w || y > h) continue;
     const tr = TERRAIN[t.terr];
     ctx.fillStyle = tr.c;
-    ctx.globalAlpha = t.owned ? 1 : 0.5;
+    ctx.globalAlpha = t.owned ? 1 : dip ? 0.36 : 0.5;
     ctx.fillRect(x, y, g.cs + 0.5, g.cs + 0.5);
     ctx.globalAlpha = 1;
+
+    if (dip && !t.owned) {
+      const inf = entAtTile(t.x, t.y, true);
+      if (inf) {
+        ctx.fillStyle = entStatusColor(inf.status);
+        ctx.globalAlpha = 0.24;
+        ctx.fillRect(x, y, g.cs + 0.5, g.cs + 0.5);
+        ctx.globalAlpha = 0.65;
+        ctx.strokeStyle = entStatusColor(inf.status);
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x + 0.5, y + 0.5, g.cs - 1, g.cs - 1);
+        ctx.globalAlpha = 1;
+      }
+    }
+
     let heat = 0,
       col = null;
     if (ov === "trees" && t.treesMax > 0) {
@@ -626,11 +831,7 @@ function drawMap() {
       heat = clamp(fishSum(t) / 500, 0, 1);
       col = "#7de8ff";
     } else if (ov === "min") {
-      heat = clamp(
-        Object.values(t.min).reduce((s, v) => s + v, 0) / 1600,
-        0,
-        1,
-      );
+      heat = clamp(Object.values(t.min).reduce((s, v) => s + v, 0) / 1600, 0, 1);
       col = "#e8a13c";
     }
     if (col && heat > 0.02) {
@@ -641,7 +842,7 @@ function drawMap() {
     }
     if (t.owned) {
       ctx.strokeStyle = acc;
-      ctx.globalAlpha = 0.55;
+      ctx.globalAlpha = dip ? 0.75 : 0.55;
       ctx.lineWidth = 1;
       ctx.strokeRect(x + 0.5, y + 0.5, g.cs - 1, g.cs - 1);
       ctx.globalAlpha = 1;
@@ -653,37 +854,50 @@ function drawMap() {
       ctx.fillText(t.river ? "〰" : "◍", x + g.cs / 2, y + g.cs * 0.68);
     }
   }
-  /* племена */
+
+  const cx = g.ox + (m.cx + 0.5) * g.cs,
+    cy = g.oy + (m.cy + 0.5) * g.cs;
+
+  S.world.ents.forEach((e) => {
+    const sub = ["conquered", "assimilated", "vassal"].includes(e.status);
+    if (!dip && e.status !== "war") return;
+    if (!["trade", "ally", "war"].includes(e.status) && !sub) return;
+    const x = g.ox + (e.mx + 0.5) * g.cs,
+      y = g.oy + (e.my + 0.5) * g.cs;
+    ctx.save();
+    ctx.beginPath();
+    ctx.setLineDash(sub ? [] : [5, 5]);
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(x, y);
+    ctx.strokeStyle = entStatusColor(e.status);
+    ctx.globalAlpha = e.status === "war" ? 0.75 : 0.55;
+    ctx.lineWidth = e.status === "war" ? 2 : 1.5;
+    ctx.stroke();
+    ctx.restore();
+  });
+
   S.world.ents.forEach((e) => {
     const x = g.ox + (e.mx + 0.5) * g.cs,
       y = g.oy + (e.my + 0.5) * g.cs;
     if (x < -20 || y < -20 || x > w + 20 || y > h + 20) return;
-    const sub = ["conquered", "assimilated", "vassal"].includes(e.status);
-    const col =
-      e.status === "war"
-        ? "#ff5c5c"
-        : sub
-          ? "#6fd66f"
-          : e.status === "ally"
-            ? "#8fd6a0"
-            : e.status === "trade"
-              ? "#59c8ff"
-              : e.status === "wild"
-                ? "#8a7f72"
-                : "#ffc24d";
-    const r = Math.max(5, Math.min(13, g.cs * 0.42));
+    const col = entStatusColor(e.status);
+    const r = Math.max(dip ? 7 : 5, Math.min(14, g.cs * (dip ? 0.48 : 0.42)));
     ctx.beginPath();
     ctx.arc(x, y, r, 0, 7);
-    ctx.fillStyle = "rgba(8,5,3,.82)";
+    ctx.fillStyle = "rgba(8,5,3,.86)";
     ctx.fill();
     ctx.lineWidth = 2;
     ctx.strokeStyle = col;
     ctx.stroke();
-    if (e.status === "war") {
-      const pulse = (Math.sin(performance.now() / 300) + 1) / 2;
+    if (e.status === "war" || (dip && e.status === "wild")) {
+      const pulse =
+        (Math.sin(performance.now() / (e.status === "war" ? 300 : 650)) + 1) / 2;
       ctx.beginPath();
       ctx.arc(x, y, r + 3 + pulse * 4, 0, 7);
-      ctx.strokeStyle = "rgba(255,92,92," + (0.5 - pulse * 0.35) + ")";
+      ctx.strokeStyle =
+        e.status === "war"
+          ? `rgba(255,92,92,${0.55 - pulse * 0.35})`
+          : `rgba(255,194,77,${0.45 - pulse * 0.25})`;
       ctx.lineWidth = 1.5;
       ctx.stroke();
     }
@@ -693,10 +907,16 @@ function drawMap() {
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(
-        e.status === "wild" ? "?" : STAGES[Math.min(e.stage, 10)][2],
+        e.status === "wild" ? "❔" : STAGES[Math.min(e.stage, 10)][2],
         x,
         y + 0.5,
       );
+    }
+    if (dip && g.cs > 24 && e.status !== "wild") {
+      ctx.fillStyle = "#f2e9dc";
+      ctx.font = "10px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(e.name.slice(0, 14), x, y + r + 11);
     }
     if (S.ui.selEnt === e.id) {
       ctx.beginPath();
@@ -706,9 +926,7 @@ function drawMap() {
       ctx.stroke();
     }
   });
-  /* столица */
-  const cx = g.ox + (m.cx + 0.5) * g.cs,
-    cy = g.oy + (m.cy + 0.5) * g.cs;
+
   const pr = Math.max(8, Math.min(16, g.cs * 0.6));
   const pulse = (Math.sin(performance.now() / 700) + 1) / 2;
   ctx.beginPath();
@@ -728,7 +946,7 @@ function drawMap() {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText("👑", cx, cy + 1);
-  /* выбор участка */
+
   if (S.ui.selTile) {
     const t = tileAt(S.ui.selTile.x, S.ui.selTile.y);
     if (t) {
@@ -744,6 +962,7 @@ function drawMap() {
   }
   ctx.textBaseline = "alphabetic";
 }
+
 function showTipAt(cx, cy, html) {
   const tip = $("tip");
   tip.innerHTML = html;
@@ -754,6 +973,7 @@ function showTipAt(cx, cy, html) {
   tip.style.left = x + "px";
   tip.style.top = Math.max(8, y) + "px";
 }
+
 /* ---------- НАРОД ---------- */
 function evoChip(p, sk) {
   const ev = SKILLS[sk][2];
@@ -994,43 +1214,7 @@ function viewTech() {
   }
   return html;
 }
-function worldSVG() {
-  const cx = 230,
-    cy = 160,
-    rings = [62, 102, 142];
-  let svg = `<svg viewBox="0 0 460 320" role="img" aria-label="Карта региона"><defs><radialGradient id="coreG"><stop offset="0%" stop-color="var(--acc1)"/><stop offset="100%" stop-color="var(--acc2)"/></radialGradient></defs>`;
-  rings.forEach(
-    (r) =>
-      (svg += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--line)" stroke-dasharray="3 6"/>`),
-  );
-  S.world.ents.forEach((e) => {
-    const R = rings[(e.dist - 1) % 3],
-      x = cx + Math.cos(e.angle) * R,
-      y = cy + Math.sin(e.angle) * R * 0.82;
-    const sub = ["conquered", "assimilated", "vassal"].includes(e.status);
-    const col =
-      e.status === "war"
-        ? "var(--bad)"
-        : sub
-          ? "var(--ok)"
-          : e.status === "ally"
-            ? "#8fd6a0"
-            : e.status === "trade"
-              ? "var(--inf)"
-              : e.status === "wild"
-                ? "var(--dim)"
-                : "var(--warn)";
-    if (e.status === "trade" || sub || e.status === "ally")
-      svg += `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="${col}" stroke-width="1" stroke-dasharray="4 4" opacity=".55"/>`;
-    const rr = 8 + Math.min(9, Math.sqrt(e.pop) / 7),
-      sel = S.ui.selEnt === e.id;
-    svg += `<g class="ent-node" data-a="selEnt" data-id="${e.id}">${sel ? `<circle cx="${x}" cy="${y}" r="${rr + 5}" fill="none" stroke="var(--acc2)" stroke-width="2"/>` : ""}
-  <circle class="main" cx="${x}" cy="${y}" r="${rr}" fill="rgba(0,0,0,.5)" stroke="${col}" stroke-width="2"/><text x="${x}" y="${y + 4}" text-anchor="middle" font-size="11">${e.status === "wild" ? "❔" : STAGES[Math.min(e.stage, 10)][2]}</text>
-  <text x="${x}" y="${y + rr + 12}" text-anchor="middle" font-size="8.5" fill="var(--muted)">${e.status === "wild" ? "???" : esc(e.name.slice(0, 16))}</text></g>`;
-  });
-  svg += `<circle cx="${cx}" cy="${cy}" r="15" fill="url(#coreG)"/><text x="${cx}" y="${cy + 5}" text-anchor="middle" font-size="13">👑</text><text x="${cx}" y="${cy + 30}" text-anchor="middle" font-size="9.5" fill="var(--ink)" font-weight="bold">${esc(S.setName.slice(0, 20))}</text></svg>`;
-  return svg;
-}
+
 const AI_STRAT = {
   food: ["🍖", "Кормить народ"],
   learn: ["📚", "Учиться"],
@@ -1038,119 +1222,7 @@ const AI_STRAT = {
   grow: ["🏗️", "Расти"],
   calm: ["🕊️", "Успокоить народ"],
 };
-function viewWorld() {
-  const sub = submitted().length,
-    tot = S.world.ents.length;
-  let html = `<div class="sect" style="margin-top:0">🌍 ${REGIONS[Math.min(S.world.region, REGIONS.length - 1)] || "Предел-" + S.world.region} <button class="wiki-q" data-wl="world:neighbors" title="О соседях и дипломатии">?</button></div>
- <p class="hint">Объединено: ${sub}/${tot} · престиж: ${Math.round(prestige())}. Покорение передаёт земли соседей в вашу зону добычи вместе с водоёмами.</p>
- <div class="map-wrap">${worldSVG()}</div>
- <div class="region-chips">${S.world.ents.map((e) => `<button class="rchip ${S.ui.selEnt === e.id ? "sel" : ""}" data-a="selEnt" data-id="${e.id}">${e.status === "wild" ? "❔ ???" : STAGES[Math.min(e.stage, 10)][2] + " " + esc(e.name)}</button>`).join("")}</div>`;
-  const e = S.world.ents.find((x) => x.id === S.ui.selEnt);
-  if (e) {
-    const known = e.status !== "wild",
-      subSt = ["conquered", "assimilated", "vassal"].includes(e.status);
-    const stNames = {
-      wild: "Неизвестны",
-      scouted: "Разведаны",
-      trade: "Торговля",
-      ally: "Союз",
-      war: "ВОЙНА",
-      vassal: "Вассал",
-      conquered: "Покорены",
-      assimilated: "Ассимилированы",
-    };
-    html += `<div class="card"><div class="rec-head"><span class="ri">${known ? STAGES[Math.min(e.stage, 10)][2] : "❔"}</span><b class="serif" style="font-size:18px">${known ? esc(e.name) : "Неизвестное племя"}</b><span class="tag" style="margin-left:auto">${stNames[e.status]}</span></div>`;
-    if (known) {
-      const st = AI_STRAT[e.strategy] || AI_STRAT.grow;
-      html += `<div class="hint">${e.race !== "люди" ? "👽 " + e.race + " · " : ""}${STAGES[Math.min(e.stage, 10)][0]} · ${fmt(e.pop)} душ · ${ERAS[e.era][0]}${e.laggard ? " · <span class='warn'>отстают в развитии</span>" : ""}</div>
-   <div class="hint">👑 ${esc(e.rulerName)}, ${e.rulerAge} · ⚖️ ${Math.round(e.stability)} · 🍖 ${fmt(e.food)} · ⚔️ ${e.mil.toFixed(1)}</div>
-   <div class="ai-mind"><span class="chip">${st[0]} ${st[1]}</span><span class="chip">🌲 ${fmt(e.biome.trees)}</span><span class="chip">🦌 ${fmt(e.biome.animals)}</span><span class="chip ${e.biome.water ? "" : "lack"}">🐟 ${e.biome.water ? fmt(e.biome.fish) : "нет воды"}</span></div>
-   <div class="hint" style="margin-top:6px">Отношения: <b>${Math.round(e.rel)}</b></div><div class="relbar"><i style="left:${(e.rel + 100) / 2}%"></i></div>`;
-      if (e.status === "war") {
-        const sc = S.warScore[e.id] || 0;
-        html += `<div class="hint">Ход войны: <b class="${sc >= 0 ? "ok" : "bad"}">${Math.round(sc)}</b>/100</div><div class="meter ${sc >= 0 ? "m-ok" : "m-bad"}"><i style="width:${clamp(((sc + 60) / 160) * 100, 0, 100)}%"></i></div>`;
-      }
-      const acts = [];
-      const A = (d, l, t, dis, c) =>
-        acts.push(
-          `<button class="btn btn-s ${c || ""}" data-a="ent" data-id="${e.id}" data-do="${d}" ${dis ? "disabled" : ""} data-tip="${t}">${l}</button>`,
-        );
-      if (!subSt) {
-        if (e.status !== "war") {
-          A(
-            "gift",
-            "🎁 Дар",
-            "−" + (10 + S.stage * 5) + " пищи",
-            foodUnits() < 10 + S.stage * 5,
-          );
-          if (e.status === "trade")
-            A("untrade", "🚫 Разорвать", "Остановить обмен", false);
-          else
-            A(
-              "trade",
-              "⚖️ Торговля",
-              "+отношения",
-              e.rel < 0 || e.status === "ally",
-            );
-          A(
-            "ally",
-            "🕊️ Союз",
-            "Отношения ≥ 50",
-            e.rel < 50 || e.status === "ally",
-          );
-          A("vassal", "👑 Старшинство", "+земли и дань", e.rel < 20, "btn-g");
-          A(
-            "assimilate",
-            "🤝 Ассимилировать",
-            "+земли мирно",
-            e.rel < 60,
-            "btn-g",
-          );
-          const r = ruler();
-          A(
-            "marry",
-            "💞 Брак",
-            "Правитель без супруга",
-            !r || r.spouse != null,
-          );
-          A(
-            "raid",
-            "🗡️ Набег",
-            "Добыча; воины +опыт",
-            workersOf("warrior").count === 0,
-            "btn-d",
-          );
-          A(
-            "war",
-            "⚔️ ВОЙНА",
-            "Победа отдаст вам их земли",
-            workersOf("warrior").count === 0,
-            "btn-d",
-          );
-        } else {
-          A("peace", "🏳️ Мир", "Закончить без победы", false);
-          if (e.leads) A("unlead", "🏕️ Вернуться", "Уйти с передовой", false);
-          else
-            A(
-              "lead",
-              "👑 Возглавить",
-              "+3 к счёту/сез., риск для жизни",
-              false,
-              "btn-d",
-            );
-        }
-      } else
-        html += `<div class="hint ok" style="margin-top:6px">Их земли теперь часть вашей зоны добычи.</div>`;
-      html += `<div class="ent-actions">${acts.join("")}</div>`;
-    } else
-      html += `<p class="hint">Земли скрыты туманом неизвестности.</p><div class="ent-actions"><button class="btn btn-s btn-p" data-a="ent" data-id="${e.id}" data-do="scout">🧭 Разведать (${has("ocean") ? 3 : 5} пищи)</button></div>`;
-    html += `</div>`;
-  } else
-    html += `<p class="hint">Выберите народ. Каждый сосед самостоятельно добывает пищу, развивается и истощает свои угодья, как и вы.</p>`;
-  if (S.proclaimReady)
-    html += `<div style="margin-top:12px"><button class="btn btn-p" data-a="proclaimOpen">👑 Провозгласить ${nextStageName()}!</button></div>`;
-  return html;
-}
+
 function dynCard(d) {
   const mem = alive().filter((p) => p.dyn === d.id),
     rd = rulingDyn();

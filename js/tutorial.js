@@ -396,8 +396,9 @@ const ADVISOR_TIPS = [
     title: "Первые соседи на карте",
     text: "Разведка открыла соседний народ. С ним можно торговать, заключить союз или подчинить себе. Чтобы провозгласить новый строй, нужно объединить всех соседей в регионе.",
     wiki: "world:neighbors",
-    tab: "world",
-    tabLabel: "🌍 В «Мир»",
+    tab: "map",
+    tabOverlay: "diplomacy",
+    tabLabel: "🕊️ В «Дипломатию»",
     cond: () =>
       S.world &&
       S.world.ents.some(
@@ -519,7 +520,11 @@ function renderAdvisor() {
   const el = ensureAdvisorEl();
   if (!el) return;
 
-  const showTabBtn = tipDef.tab && S.ui && S.ui.tab !== tipDef.tab;
+  const showTabBtn =
+    tipDef.tab &&
+    S.ui &&
+    (S.ui.tab !== tipDef.tab ||
+      (tipDef.tabOverlay && S.ui.overlay !== tipDef.tabOverlay));
   el.innerHTML = `<div class="advisor">
     <div class="adv-head">
       <span class="adv-tag">🕯️ Совет Хранителя</span>
@@ -529,7 +534,7 @@ function renderAdvisor() {
     <p>${esc(tipDef.text)}</p>
     <div class="adv-actions">
       <button class="btn btn-p btn-s" data-adv="dismiss">✓ Понятно</button>
-      ${showTabBtn ? `<button class="btn btn-s" data-adv="tab" data-tab="${tipDef.tab}">${tipDef.tabLabel}</button>` : ""}
+      ${showTabBtn ? `<button class="btn btn-s" data-adv="tab" data-tab="${tipDef.tab}" data-overlay="${tipDef.tabOverlay || ""}">${tipDef.tabLabel}</button>` : ""}
       ${tipDef.wiki ? `<button class="btn btn-s" data-wl="${tipDef.wiki}">📖 Подробнее в Кодексе</button>` : ""}
       <button class="adv-off" data-adv="off">Отключить советы</button>
     </div>
@@ -604,6 +609,7 @@ document.addEventListener("click", (e) => {
     const tab = adv.dataset.tab;
     if (S && tab) {
       S.ui.tab = tab;
+      if (adv.dataset.overlay) S.ui.overlay = adv.dataset.overlay;
       if (tab === "log") S.ui.unread = 0;
       D.tabs = 1;
       renderTabs();

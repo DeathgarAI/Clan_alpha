@@ -327,6 +327,28 @@ function maybeAutoPause(kind, msg) {
   if (hit && typeof pauseGame === "function") pauseGame(msg);
 }
 
+// Миграция сохранений
+
+const VALID_OVERLAYS = ["own", "diplomacy", "trees", "animals", "fish", "min"];
+
+function migrateSave(d) {
+  if (!d || typeof d !== "object" || d.v !== 4 || !d.map) return null;
+  if (!Array.isArray(d.resQueue)) d.resQueue = [];
+  if (!Array.isArray(d.holdings)) d.holdings = [];
+  if (!Array.isArray(d.lands)) d.lands = [];
+  if (!d.warScore || typeof d.warScore !== "object") d.warScore = {};
+  if (!d.ui || typeof d.ui !== "object") d.ui = {};
+
+  if (d.ui.tab === "world") {
+    d.ui.tab = "map";
+    d.ui.overlay = "diplomacy";
+  }
+  if (!VALID_OVERLAYS.includes(d.ui.overlay)) d.ui.overlay = "own";
+  if (!d.ui.mv || typeof d.ui.mv !== "object") d.ui.mv = { z: 1, ox: 0, oy: 0 };
+  d.ui.unread = 0;
+  return d;
+}
+
 /* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) ===
  *
  * ВАЖНО про S: в начале файла стоит "let S=null". В браузере (через <script>)
@@ -409,6 +431,7 @@ if (typeof module !== "undefined" && module.exports) {
     setPref,
     resetPrefs,
     maybeAutoPause,
+    migrateSave,
   });
   module.exports = {
     $,
@@ -467,6 +490,7 @@ if (typeof module !== "undefined" && module.exports) {
     setPref,
     resetPrefs,
     maybeAutoPause,
+    migrateSave,
     get S() {
       return S;
     },

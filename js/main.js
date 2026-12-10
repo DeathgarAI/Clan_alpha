@@ -191,11 +191,9 @@ function loadSave() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return false;
-    const d = JSON.parse(raw);
-    if (!d || d.v !== 4 || !d.map) return false;
+    const d = migrateSave(JSON.parse(raw));
+    if (!d) return false;
     S = d;
-    if (!Array.isArray(S.resQueue)) S.resQueue = [];
-    S.ui.unread = 0;
     rebuildTerritory();
     return true;
   } catch (e) {
@@ -439,9 +437,10 @@ function objDesc(i) {
       ],
       rw: { kn: 10 },
       icon: "🧭",
-      tip: "Откройте вкладку «Мир», выбирайте неизвестные племена (❔) и отправляйте разведку.",
-      tab: "world",
-      tabLabel: "🌍 В «Мир»",
+      tip: "Откройте «Карту мира» → «Дипломатия», выбирайте неизвестные участки (❔) и отправляйте разведку.",
+      tab: "map",
+      tabOverlay: "diplomacy",
+      tabLabel: "🕊️ В «Дипломатию»",
       wiki: "mechanics:exploration",
     },
     {
@@ -452,8 +451,9 @@ function objDesc(i) {
       icon: "⛺",
       proclaim: true,
       tip: "Соседей можно покорить войной, сделать вассалами или мирно ассимилировать при хороших отношениях.",
-      tab: "world",
-      tabLabel: "🌍 В «Мир»",
+      tab: "map",
+      tabOverlay: "diplomacy",
+      tabLabel: "🕊️ В «Дипломатию»",
       wiki: "world:proclaim",
     },
   ];
@@ -504,8 +504,9 @@ function objDesc(i) {
     tip: extra
       ? "Объедините всех соседей, постройте Космодром и запустите Ковчег."
       : "Объедините все земли региона (покорение, вассалитет или ассимиляция).",
-    tab: "world",
-    tabLabel: "🌍 В «Мир»",
+    tab: "map",
+    tabOverlay: "diplomacy",
+    tabLabel: "🕊️ В «Дипломатию»",
     wiki: extra ? "world:victory" : "world:proclaim",
   };
 }
@@ -686,16 +687,32 @@ document.addEventListener("click", (e) => {
       if (loadSave()) resumeGame();
       else toast("Летопись не найдена", "warn");
       break;
-    case "tab":
-      S.ui.tab = el.dataset.id;
-      if (el.dataset.id === "log") S.ui.unread = 0;
+    case "tab": {
+      if (el.dataset.id === "world") {
+        S.ui.tab = "map";
+        S.ui.overlay = "diplomacy";
+      } else {
+        S.ui.tab = el.dataset.id;
+        if (el.dataset.overlay) S.ui.overlay = el.dataset.overlay;
+      }
+      if (S.ui.tab === "log") S.ui.unread = 0;
       D.tabs = 1;
       renderTabs();
       renderPanel(true);
       SFX.click();
       break;
+    }
     case "overlay":
       S.ui.overlay = el.dataset.id;
+      D.map = 1;
+      renderPanel(true);
+      SFX.click();
+      break;
+    case "openEntDip":
+      S.ui.tab = "map";
+      S.ui.overlay = "diplomacy";
+      S.ui.selEnt = +el.dataset.id;
+      markAll();
       renderPanel(true);
       SFX.click();
       break;
@@ -1016,12 +1033,15 @@ document.addEventListener("click", (e) => {
       }
       break;
     }
-    case "selEnt":
+    case "selEnt": {
+      const ent = S.world.ents.find((x) => x.id === +el.dataset.id);
       S.ui.selEnt = +el.dataset.id;
+      if (ent) S.ui.selTile = { x: ent.mx, y: ent.my };
       markAll();
       renderPanel(true);
       SFX.click();
       break;
+    }
     case "ent":
       entAction(+el.dataset.id, el.dataset.do);
       break;

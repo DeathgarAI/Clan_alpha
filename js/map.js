@@ -362,7 +362,7 @@ function claimRadius(cx, cy, r) {
 }
 function claimTerritory(e) {
   const before = T ? T.water : false;
-  const gained = claimRadius(e.mx, e.my, 1 + Math.min(3, e.stage));
+  const gained = claimRadius(e.mx, e.my, entClaimRadius(e));
   rebuildTerritory();
   if (!before && T.water) {
     log(
@@ -728,6 +728,48 @@ function biomeOf(x, y, r) {
     }
   return b;
 }
+
+// Поиск племён и зон влияния по координатам карты
+
+const entClaimRadius = (e) => 1 + Math.min(3, e ? e.stage : 0);
+
+function entAtTile(x, y, includeInfluence = false) {
+  if (!S || !S.world || !Array.isArray(S.world.ents)) return null;
+  const exact = S.world.ents.find((e) => e.mx === x && e.my === y);
+  if (exact) return exact;
+  if (!includeInfluence) return null;
+  let best = null,
+    bestD = Infinity;
+  S.world.ents.forEach((e) => {
+    if (e.status === "wild") return; // неизвестные не раскрывают зону вокруг себя
+    const dx = Math.abs(e.mx - x),
+      dy = Math.abs(e.my - y);
+    if (dx <= 1 && dy <= 1) {
+      const d = dx * dx + dy * dy;
+      if (d < bestD) {
+        best = e;
+        bestD = d;
+      }
+    }
+  });
+  return best;
+}
+
+function nearestEntToTile(x, y, onlyWild = false) {
+  if (!S || !S.world || !Array.isArray(S.world.ents)) return null;
+  let best = null,
+    bestD = Infinity;
+  S.world.ents.forEach((e) => {
+    if (onlyWild && e.status !== "wild") return;
+    const d = Math.hypot(e.mx - x, e.my - y);
+    if (d < bestD) {
+      best = e;
+      bestD = d;
+    }
+  });
+  return best;
+}
+
 /* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
 /* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
 if (typeof module !== "undefined" && module.exports) {
@@ -744,6 +786,9 @@ if (typeof module !== "undefined" && module.exports) {
   });
   Object.assign(globalThis, {
     mulberry,
+    entClaimRadius,
+    entAtTile,
+    nearestEntToTile,
     noiseGrid,
     emptyCell,
     makeTile,
@@ -771,6 +816,9 @@ if (typeof module !== "undefined" && module.exports) {
   });
   module.exports = {
     mulberry,
+    entClaimRadius,
+    entAtTile,
+    nearestEntToTile,
     noiseGrid,
     emptyCell,
     makeTile,
