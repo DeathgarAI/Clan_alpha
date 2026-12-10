@@ -51,13 +51,15 @@ let S = null;
 const skillMult = (l) => 1 + l * 0.05;
 const stock = (id) => (S ? S.res[id] || 0 : 0);
 function addRes(id, n) {
-  if (!S.res[id]) S.res[id] = 0;
+  if (!id || (typeof RES !== "undefined" && !RES[id])) return;
+  if (!Number.isFinite(n)) return;
+  if (!Number.isFinite(S.res[id])) S.res[id] = 0;
   S.res[id] += n;
   if (S.res[id] > 0.05) S.seen[id] = 1;
   if (S.res[id] < 0) S.res[id] = 0;
 }
 function canPay(cost) {
-  for (const k in cost) if (stock(k) < cost[k] - 1e-6) return false;
+  for (const k in cost) if (stock(k) < cost[k]) return false;
   return true;
 }
 function pay(cost) {
@@ -455,11 +457,50 @@ function applyAutoPreset(mode) {
 
 function migrateSave(d) {
   if (!d || typeof d !== "object" || d.v !== 4 || !d.map) return null;
+  if (!d.demo || typeof d.demo !== "object") d.demo = { a: 0, c: 0, e: 0 };
+  d.demo.a = Math.max(0, Math.floor(Number(d.demo.a) || 0));
+  d.demo.c = Math.max(0, Math.floor(Number(d.demo.c) || 0));
+  d.demo.e = Math.max(0, Math.floor(Number(d.demo.e) || 0));
+  if (!d.res || typeof d.res !== "object") d.res = {};
+  for (const k in d.res) {
+    if (typeof RES !== "undefined" && !RES[k]) delete d.res[k];
+    else if (!Number.isFinite(d.res[k]) || d.res[k] < 0) d.res[k] = 0;
+  }
+  if (!Number.isFinite(d.knowledge) || d.knowledge < 0) d.knowledge = 0;
+  if (!d.resProg || typeof d.resProg !== "object") d.resProg = {};
+  if (!d.tech || typeof d.tech !== "object")
+    d.tech = { fire: 1, knapping: 1, weaving: 1 };
+  if (!d.seen || typeof d.seen !== "object") d.seen = {};
+  if (!d.jobs || typeof d.jobs !== "object") d.jobs = {};
+  if (!d.bld || typeof d.bld !== "object") d.bld = {};
+  if (!Array.isArray(d.queue)) d.queue = [];
+  if (!d.trend || typeof d.trend !== "object") d.trend = {};
+  if (!d.flags || typeof d.flags !== "object") d.flags = {};
+  if (!d.regenUsed || typeof d.regenUsed !== "object") d.regenUsed = {};
+  if (!d.stats || typeof d.stats !== "object") d.stats = {};
+  if (!d.stats.crafts || typeof d.stats.crafts !== "object")
+    d.stats.crafts = {};
+  if (!Number.isFinite(d.stats.births)) d.stats.births = 0;
+  if (!Number.isFinite(d.stats.deaths)) d.stats.deaths = 0;
+  if (!Number.isFinite(d.stats.warsWon)) d.stats.warsWon = 0;
+  if (!Number.isFinite(d.stats.generations)) d.stats.generations = 1;
+  if (!Number.isFinite(d.stats.raidsRepelled)) d.stats.raidsRepelled = 0;
+  if (!Number.isFinite(d.stats.peakPop)) d.stats.peakPop = 0;
   if (!Array.isArray(d.resQueue)) d.resQueue = [];
   if (!Array.isArray(d.holdings)) d.holdings = [];
   if (!Array.isArray(d.lands)) d.lands = [];
   if (!d.warScore || typeof d.warScore !== "object") d.warScore = {};
   if (!d.ui || typeof d.ui !== "object") d.ui = {};
+  if (d.world && Array.isArray(d.world.ents)) {
+    d.world.ents.forEach((e) => {
+      if (e && (!e.spec || (typeof RES !== "undefined" && !RES[e.spec])))
+        e.spec = "flint";
+    });
+  }
+  d.holdings.forEach((h) => {
+    if (h && (!h.spec || (typeof RES !== "undefined" && !RES[h.spec])))
+      h.spec = "flint";
+  });
 
   if (d.ui.tab === "world") {
     d.ui.tab = "map";

@@ -535,17 +535,22 @@ function huntOnce(successMult, minKeep = 0) {
   if (!chance(p)) return { miss: true, sp };
   const arr = T.idx["a:" + sp];
   if (!arr || !arr.length) return null;
-  for (let tries = 0; tries < 6; tries++) {
-    const c = pick(arr);
-    if ((c.animals[sp] || 0) >= 1 + minKeep) {
-      c.animals[sp] -= 1;
-      T.animals[sp] -= 1;
-      T.animalTotal -= 1;
-      if (T.animals[sp] < 1) delete T.animals[sp];
-      return { sp, cell: c };
-    }
-  }
-  return null;
+  const sorted = arr
+    .filter((c) => (c.animals[sp] || 0) >= 1)
+    .sort((x, y) => (y.animals[sp] || 0) - (x.animals[sp] || 0));
+  if (!sorted.length) return null;
+  const req = 1 + minKeep;
+  let pool = sorted.filter((c) => (c.animals[sp] || 0) >= req);
+  if (!pool.length && minKeep > 1)
+    pool = sorted.filter((c) => (c.animals[sp] || 0) >= 2);
+  if (!pool.length && minKeep === 0) pool = sorted;
+  if (!pool.length) return null;
+  const c = pool[0];
+  c.animals[sp] -= 1;
+  T.animals[sp] -= 1;
+  T.animalTotal -= 1;
+  if (T.animals[sp] < 1) delete T.animals[sp];
+  return { sp, cell: c };
 }
 
 function fishOnce(successMult, minKeep = 0) {
@@ -558,17 +563,22 @@ function fishOnce(successMult, minKeep = 0) {
   if (!chance(p)) return { miss: true, sp };
   const arr = T.idx["f:" + sp];
   if (!arr || !arr.length) return null;
-  for (let tries = 0; tries < 6; tries++) {
-    const c = pick(arr);
-    if ((c.fish[sp] || 0) >= 1 + minKeep) {
-      c.fish[sp] -= 1;
-      T.fish[sp] -= 1;
-      T.fishTotal -= 1;
-      if (T.fish[sp] < 1) delete T.fish[sp];
-      return { sp, cell: c };
-    }
-  }
-  return null;
+  const sorted = arr
+    .filter((c) => (c.fish[sp] || 0) >= 1)
+    .sort((x, y) => (y.fish[sp] || 0) - (x.fish[sp] || 0));
+  if (!sorted.length) return null;
+  const req = 1 + minKeep;
+  let pool = sorted.filter((c) => (c.fish[sp] || 0) >= req);
+  if (!pool.length && minKeep > 1)
+    pool = sorted.filter((c) => (c.fish[sp] || 0) >= 2);
+  if (!pool.length && minKeep === 0) pool = sorted;
+  if (!pool.length) return null;
+  const c = pool[0];
+  c.fish[sp] -= 1;
+  T.fish[sp] -= 1;
+  T.fishTotal -= 1;
+  if (T.fish[sp] < 1) delete T.fish[sp];
+  return { sp, cell: c };
 }
 function plantTrees(n) {
   const cells = T.cells.filter((c) => c.treesMax > 0);
@@ -634,7 +644,7 @@ function regenCell(c) {
     const cap = c.animalCap[k] || ANIMALS[k].cap,
       a = ANIMALS[k];
     let v = c.animals[k];
-    if (v >= 2) v = Math.min(cap, v * (1 + a.regen * (1 - v / cap)));
+    if (v >= 1) v = Math.min(cap, v * (1 + a.regen * (1 - v / cap)));
     else if (v > 0) v = Math.max(0, v - 0.25);
     c.animals[k] = v;
   }
@@ -644,7 +654,7 @@ function regenCell(c) {
       f = ft[k] || FISH[k];
     if (!f) continue;
     let v = c.fish[k];
-    if (v >= 2) v = Math.min(cap, v * (1 + f.regen * (1 - v / cap)));
+    if (v >= 1) v = Math.min(cap, v * (1 + f.regen * (1 - v / cap)));
     else if (v > 0) v = Math.max(0, v - 0.2);
     c.fish[k] = v;
   }

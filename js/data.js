@@ -1159,7 +1159,7 @@ const BUILDINGS = {
     cost: { wood: 50, cord: 12, sticks: 24 },
     time: 8,
     t: "domestication",
-    max: 5,
+    max: 2,
     d: "+30% пастухам (до 2 загонов), возврат зверя",
   },
   field: {
@@ -1168,7 +1168,7 @@ const BUILDINGS = {
     cost: { sticks: 30, clay: 8, fiber: 20 },
     time: 6,
     t: "farming",
-    max: 6,
+    max: 3,
     d: "+25% земледельцам (до 3 полей)",
   },
   mine: {
@@ -1258,7 +1258,7 @@ const BUILDINGS = {
     cost: { turbine: 4, steel: 34, wire: 20, stone: 40 },
     time: 18,
     t: "electricity",
-    max: 3,
+    max: 2,
     d: "+15% к производству (до 2 станций)",
   },
   launchpad: {

@@ -218,22 +218,54 @@ const EVENTS = [
       },
       {
         t: "Отправить охотников",
-        h: "Мясо, риск",
+        h: "Добыча мяса, но и риск травмы в мороз",
         fx: () => {
-          let got = 0;
+          let got = 0,
+            misses = 0;
           for (let i = 0; i < 4; i++) {
-            const r = huntOnce(1.2);
+            const r = huntOnce(0.75);
             if (r && !r.miss) {
               got += ANIMALS[r.sp].meat;
               addRes("meat", ANIMALS[r.sp].meat);
               addRes("hides", ANIMALS[r.sp].hide);
-            }
+            } else misses++;
           }
           log(
             "people",
             "🍖",
-            `Зимняя охота принесла ${got.toFixed(0)} ед. мяса.`,
+            got > 0
+              ? `Зимняя охота принесла ${got.toFixed(0)} ед. мяса.`
+              : "Охотники вернулись из пурги с пустыми руками.",
           );
+          if (misses > 0 && chance(0.35)) {
+            const hunters = namedWorkers("hunt");
+            const pool = hunters.length
+              ? hunters
+              : alive().filter((p) => p.id !== S.rulerId && age(p) >= 12);
+            if (pool.length) {
+              const v = pick(pool);
+              const dmg = 18 + irnd(18);
+              v.health -= dmg;
+              S.stability = clamp(S.stability - 2, 0, 100);
+              log(
+                "people",
+                "🥶",
+                `Лютый мороз на охоте: <b>${esc(v.name)}</b> ${v.sex === "f" ? "обморозилась" : "обморозился"} (−${dmg} ❤️).`,
+              );
+              if (v.health <= 0)
+                killPerson(
+                  v,
+                  v.sex === "f"
+                    ? "замёрзла на зимней охоте"
+                    : "замёрз на зимней охоте",
+                );
+            } else if (S.demo.a > 0 && chance(0.25)) {
+              S.demo.a--;
+              S.stats.deaths++;
+              S.stability = clamp(S.stability - 2, 0, 100);
+              log("people", "💀", "Один из охотников не вернулся из метели.");
+            }
+          }
         },
       },
     ],
@@ -252,16 +284,39 @@ const EVENTS = [
     ch: [
       {
         t: "Отогнать от логова",
-        h: "Нужны воины",
+        h: () =>
+          workersOf("warrior").count > 0
+            ? "Шанс отбить без потерь (выше с отрядом и копьями)"
+            : "Нет воинов — высокий риск потерь!",
         fx: () => {
-          if (workersOf("warrior").count > 0) {
-            const rd = rulingDyn();
-            if (rd) rd.rep += 4;
-            S.stability = clamp(S.stability + 3, 0, 100);
-            namedWorkers("warrior").forEach(
-              (p) => (p.sk.war = (p.sk.war || 0) + 8),
+          const wc = workersOf("warrior").count;
+          if (wc > 0) {
+            const winP = clamp(
+              0.45 +
+                wc * 0.15 +
+                (stock("spear") >= 1 ? 0.1 : 0) +
+                (has("dog") ? 0.1 : 0),
+              0.5,
+              0.92,
             );
-            log("war", "🐺", "Воины отогнали волчью стаю.");
+            if (chance(winP)) {
+              const rd = rulingDyn();
+              if (rd) rd.rep = clamp(rd.rep + 2, 0, 200);
+              S.stability = clamp(S.stability + 2, 0, 100);
+              namedWorkers("warrior").forEach(
+                (p) => (p.sk.war = (p.sk.war || 0) + 4),
+              );
+              log("war", "🐺", "Воины отогнали волчью стаю.");
+            } else {
+              namedWorkers("warrior").forEach(
+                (p) => (p.sk.war = (p.sk.war || 0) + 2),
+              );
+              S.stability = clamp(S.stability - 3, 0, 100);
+              wolfInflictInjury(
+                stock("spear") >= 1 || bcount("walls") > 0,
+                "Воины не удержали стаю, и звери прорвались:",
+              );
+            }
           } else if (S.demo.c > 0) {
             S.demo.c = Math.max(0, S.demo.c - 1);
             S.stability = clamp(S.stability - 5, 0, 100);

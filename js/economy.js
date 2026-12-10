@@ -241,56 +241,54 @@ function produce(s) {
   let tributeFood = 0,
     tributeKn = 0;
   const tradeMult =
-    (has("coin") ? 1.25 : 1) *
-    (has("banking") ? 1.5 : 1) *
-    (has("trireme") ? 1.3 : 1) *
-    (has("ocean") ? 1.3 : 1) *
-    (has("roads") ? 1.1 : 1) *
-    (1 + 0.2 * Math.min(3, stock("sail"))) *
-    (1 + 0.5 * Math.min(2, bcount("port")));
+    1 +
+    (has("coin") ? 0.25 : 0) +
+    (has("banking") ? 0.5 : 0) +
+    (has("trireme") ? 0.3 : 0) +
+    (has("ocean") ? 0.3 : 0) +
+    (has("roads") ? 0.1 : 0) +
+    0.2 * Math.min(3, stock("sail")) +
+    0.5 * Math.min(2, bcount("port"));
+  let tradeN = 0,
+    subN = 0,
+    holdN = 0;
+  const specGain = {};
+  const addSpec = (id, amt) => {
+    if (id && RES[id]) specGain[id] = (specGain[id] || 0) + amt;
+  };
   S.world.ents.forEach((e) => {
     if (e.status === "trade") {
-      addRes(e.spec, 0.5 * tradeMult);
-      tributeFood += 0.4 * tradeMult;
-      tributeKn += 0.15;
+      const dim = 1 / (1 + 0.2 * tradeN++);
+      addSpec(e.spec, 0.5 * tradeMult * dim);
+      tributeFood += 0.4 * tradeMult * dim;
+      tributeKn += 0.15 * dim;
       e.rel = clamp(e.rel + 0.3, -100, 100);
     }
     if (["vassal", "conquered", "assimilated"].includes(e.status)) {
+      const dim = 1 / (1 + 0.2 * subN++);
       const m =
         (has("feudalism") ? 1.3 : 1) *
         (has("railway") ? 1.3 : 1) *
         (has("moon") ? 1.5 : 1);
-      tributeFood += (e.stage + 1) * 0.6 * m;
-      addRes(e.spec, 0.35 * m);
-      tributeKn += (e.stage + 1) * 0.12 * m;
+      tributeFood += (e.stage + 1) * 0.6 * m * dim;
+      addSpec(e.spec, 0.35 * m * dim);
+      tributeKn += (e.stage + 1) * 0.12 * m * dim;
     }
   });
   S.holdings.forEach((h) => {
-    tributeFood += (h.stage + 1) * 0.5;
-    tributeKn += (h.stage + 1) * 0.1;
-    addRes(h.spec, 0.3);
+    const dim = 1 / (1 + 0.15 * holdN++);
+    tributeFood += (h.stage + 1) * 0.5 * dim;
+    tributeKn += (h.stage + 1) * 0.1 * dim;
+    addSpec(h.spec, 0.3 * dim);
   });
+  tributeFood = Math.min(50, tributeFood);
+  tributeKn = Math.min(12, tributeKn);
+  for (const k in specGain) addRes(k, Math.min(6, specGain[k]));
   foodIn += tributeFood;
   knIn += tributeKn;
   if (tributeFood > 0) {
     addRes("meat", (tributeFood * 0.5) / RES.meat[4]);
     addRes("grain", (tributeFood * 0.5) / RES.grain[4]);
-  }
-  const spoilMult =
-    1 -
-    Math.min(
-      0.85,
-      bcount("store") * 0.1 +
-        bcount("hearth") * 0.05 +
-        Math.min(4, stock("basket")) * 0.02 +
-        Math.min(4, stock("pot")) * 0.03 +
-        (has("drying") ? 0.1 : 0),
-    );
-  let spoil = 0;
-  for (const f of FOOD_ORDER) {
-    const loss = ((stock(f) * RES[f][3]) / 100) * spoilMult;
-    addRes(f, -loss);
-    spoil += loss * RES[f][4];
   }
   const healers = workersOf("healer");
   alive().forEach((p) => {
@@ -313,10 +311,10 @@ function produce(s) {
     });
   }
   toolWearTick(s, heat);
-  S.trend.food = foodIn - spoil;
+  S.trend.food = foodIn;
   S.trend.kn = knIn;
   S.trend.foodIn = foodIn;
-  S.trend.spoil = spoil;
+  S.trend.spoil = 0;
 }
 
 
@@ -354,9 +352,32 @@ function toolWearTick(s, heat) {
     wear("armor", 0.02 * Math.min(wc, stock("armor")));
   }
 }
+function applySpoilage() {
+  const spoilMult =
+    1 -
+    Math.min(
+      0.85,
+      bcount("store") * 0.1 +
+        bcount("hearth") * 0.05 +
+        Math.min(4, stock("basket")) * 0.02 +
+        Math.min(4, stock("pot")) * 0.03 +
+        (has("drying") ? 0.1 : 0),
+    );
+  let spoil = 0;
+  for (const f of FOOD_ORDER) {
+    const loss = ((stock(f) * RES[f][3]) / 100) * spoilMult;
+    addRes(f, -loss);
+    spoil += loss * RES[f][4];
+  }
+  return spoil;
+}
 function consume(s) {
   let need = 0;
   alive().forEach((p) => (need += age(p) < 12 ? 0.5 : 1));
+  if (!S.demo || typeof S.demo !== "object") S.demo = { a: 0, c: 0, e: 0 };
+  S.demo.a = Math.max(0, Number(S.demo.a) || 0);
+  S.demo.c = Math.max(0, Number(S.demo.c) || 0);
+  S.demo.e = Math.max(0, Number(S.demo.e) || 0);
   need += S.demo.a + S.demo.e + S.demo.c * 0.5;
   const clothed = stock("clothes") >= popTotal() * 0.3;
   if (s === 3) {
@@ -367,9 +388,14 @@ function consume(s) {
       if (lost > 0) addRes("clothes", -lost);
     }
   }
+  if (!Number.isFinite(need) || need < 0) need = 0;
   S.trend.need = need;
+  const beforeFood = foodUnits();
   const lacked = !removeFood(need);
-  S.trend.food -= need;
+  S.trend.food -= beforeFood - foodUnits();
+  const spoil = applySpoilage();
+  S.trend.spoil = spoil;
+  S.trend.food -= spoil;
   if (lacked) {
     S.hunger++;
     S.stability = clamp(S.stability - 4, 0, 100);
@@ -658,12 +684,49 @@ function autoWorkersTick(s) {
       return JOBS[mode] && jobReady(mode).ok ? mode : null;
     };
 
-    let guard = 0;
-    while (ab > 0 && guard++ < 50) {
-      const j = pickJob();
-      if (!j) break;
-      S.jobs[j] = (S.jobs[j] || 0) + 1;
-      ab--;
+    if (ab > 0) {
+      const needFoodNow =
+        mode === "balanced" &&
+        ((S.trend.food || 0) < 0 ||
+          foodUnits() < (S.trend.need || popTotal()) * 4);
+      if (mode !== "balanced" || needFoodNow) {
+        const j = pickJob();
+        if (j) S.jobs[j] = (S.jobs[j] || 0) + ab;
+      } else {
+        const rot = [
+          "gather",
+          "wood",
+          "knap",
+          "craft",
+          "farmer",
+          "miner",
+          "scientist",
+          "keeper",
+        ]
+          .filter((j) => jobReady(j).ok)
+          .sort((a, b) => (S.jobs[a] || 0) - (S.jobs[b] || 0));
+        if (rot.length) {
+          for (let i = 0; i < rot.length && ab > 0; i++) {
+            const cur = S.jobs[rot[i]] || 0;
+            const nxt = i + 1 < rot.length ? S.jobs[rot[i + 1]] || 0 : Infinity;
+            const diff = nxt - cur;
+            if (diff === 0) continue;
+            const width = i + 1;
+            const needAll = diff * width;
+            if (ab >= needAll) {
+              for (let k = 0; k <= i; k++)
+                S.jobs[rot[k]] = (S.jobs[rot[k]] || 0) + diff;
+              ab -= needAll;
+            } else {
+              const q = Math.floor(ab / width),
+                r = ab % width;
+              for (let k = 0; k <= i; k++)
+                S.jobs[rot[k]] = (S.jobs[rot[k]] || 0) + q + (k < r ? 1 : 0);
+              ab = 0;
+            }
+          }
+        }
+      }
     }
 
     // Именованные свободные взрослые (кроме правителя)
@@ -853,7 +916,9 @@ function clearTechQueue() {
 }
 
 function researchTick() {
-  const inc = S.trend.kn || 0;
+  if (!Number.isFinite(S.knowledge) || S.knowledge < 0) S.knowledge = 0;
+  if (!S.resProg || typeof S.resProg !== "object") S.resProg = {};
+  const inc = Number.isFinite(S.trend && S.trend.kn) ? S.trend.kn : 0;
   if (S.research) {
     const hadQueue = Array.isArray(S.resQueue) && S.resQueue.length > 0;
     let overflow = inc,
