@@ -527,7 +527,7 @@ function pickWeighted(map) {
   }
   return null;
 }
-function huntOnce(successMult) {
+function huntOnce(successMult, minKeep = 0) {
   const sp = pickWeighted(T.animals);
   if (!sp) return null;
   const a = ANIMALS[sp];
@@ -537,7 +537,7 @@ function huntOnce(successMult) {
   if (!arr || !arr.length) return null;
   for (let tries = 0; tries < 6; tries++) {
     const c = pick(arr);
-    if ((c.animals[sp] || 0) >= 1) {
+    if ((c.animals[sp] || 0) >= 1 + minKeep) {
       c.animals[sp] -= 1;
       T.animals[sp] -= 1;
       T.animalTotal -= 1;
@@ -547,7 +547,8 @@ function huntOnce(successMult) {
   }
   return null;
 }
-function fishOnce(successMult) {
+
+function fishOnce(successMult, minKeep = 0) {
   const sp = pickWeighted(T.fish);
   if (!sp) return null;
   const ft = fishTable(),
@@ -559,7 +560,7 @@ function fishOnce(successMult) {
   if (!arr || !arr.length) return null;
   for (let tries = 0; tries < 6; tries++) {
     const c = pick(arr);
-    if ((c.fish[sp] || 0) >= 1) {
+    if ((c.fish[sp] || 0) >= 1 + minKeep) {
       c.fish[sp] -= 1;
       T.fish[sp] -= 1;
       T.fishTotal -= 1;

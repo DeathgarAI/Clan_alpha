@@ -1,0 +1,103 @@
+function toggleAmbassador(id) {
+  if (!S) return false;
+  if (typeof ensureAutoCfg === "function") ensureAutoCfg(S);
+  const arr = S.autoCfg.ambassadors;
+  const idx = arr.indexOf(id);
+  if (idx >= 0) {
+    arr.splice(idx, 1);
+    return false;
+  }
+  arr.push(id);
+  return true;
+}
+
+function autoWorldTick(newYear) {
+  if (!S || !S.world || !Array.isArray(S.world.ents)) return;
+  if (!S.autoCfg || !S.autoCfg.master) return;
+
+  // 1. Служба разведки (по 1 неизвестному племени за сезон при запасе еды)
+  if (typeof isAutoOn === "function" && isAutoOn("autoScout")) {
+    const target = S.world.ents.find((e) => e.status === "wild");
+    if (target) {
+      const cost = has("ocean") ? 3 : 5;
+      const safeFood = Math.max(cost + 10, (S.trend.need || popTotal()) * 2.5);
+      if (foodUnits() >= safeFood) {
+        removeFood(cost);
+        target.status = "scouted";
+        S.knowledge += 2;
+        log(
+          "world",
+          "🧭",
+          `Служба разведки: открыт народ <b>${esc(target.name)}</b> (жителей: ${fmt(target.pop)}).`,
+        );
+        D.world = 1;
+        D.map = 1;
+      }
+    }
+  }
+
+  // 2. Послы (раз в год, сближение с отмеченными соседями до отношений 65)
+  if (newYear && typeof isAutoOn === "function" && isAutoOn("autoDiplomacy")) {
+    const validTarget = (e) =>
+      e &&
+      e.status !== "wild" &&
+      e.status !== "war" &&
+      !["conquered", "assimilated", "vassal"].includes(e.status);
+
+    if (Array.isArray(S.autoCfg.ambassadors)) {
+      S.autoCfg.ambassadors = S.autoCfg.ambassadors.filter((id) =>
+        validTarget(S.world.ents.find((x) => x.id === id)),
+      );
+    }
+
+    let targets = [];
+    if (S.autoCfg.ambassadors && S.autoCfg.ambassadors.length > 0) {
+      targets = S.autoCfg.ambassadors
+        .map((id) => S.world.ents.find((x) => x.id === id))
+        .filter(validTarget);
+    } else {
+      const best = S.world.ents
+        .filter((e) => validTarget(e) && e.rel < 65)
+        .sort((a, b) => b.rel - a.rel)[0];
+      if (best) targets = [best];
+    }
+
+    let sent = 0;
+    for (const e of targets) {
+      if (sent >= 2) break;
+      if (e.status === "scouted" && e.rel >= 0) {
+        e.status = "trade";
+        log("world", "🤝", `Послы открыли торговлю: <b>${esc(e.name)}</b>.`);
+        D.world = 1;
+        D.map = 1;
+      }
+      if (e.rel < 65) {
+        const cost = 10 + S.stage * 5;
+        const safeFood = Math.max(cost * 2, (S.trend.need || popTotal()) * 4);
+        if (foodUnits() < safeFood) break;
+        removeFood(cost);
+        e.rel = clamp(e.rel + 8, -100, 100);
+        sent++;
+        log(
+          "world",
+          "🕊️",
+          `Послы укрепили отношения с народом <b>${esc(e.name)}</b> (${Math.round(e.rel)}).`,
+        );
+        D.world = 1;
+      }
+    }
+  }
+}
+
+/* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
+/* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
+if (typeof module !== "undefined" && module.exports) {
+  Object.assign(globalThis, {
+    toggleAmbassador, 
+    autoWorldTick,
+  });
+  module.exports = {
+    toggleAmbassador,
+    autoWorldTick,
+  };
+}

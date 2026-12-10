@@ -84,6 +84,11 @@ const TUT_STEPS = [
     done: "Исследование запущено!",
   },
   {
+    target: '[data-a="menu"]',
+    title: "Настройки и автоматизация",
+    text: "В меню (⚙️) находятся «Настройки» (автопауза, музыка, звук) и панель «🤖 Автоматизация». Вы сами выбираете стиль игры: делать всё самому, включить только страховку ресурсов и готовку или делегировать рутину по мере роста державы.",
+  },
+  {
     target: ".speed-seg",
     title: "Запустите время",
     waitFor:
@@ -619,3 +624,10 @@ document.addEventListener("click", (e) => {
     }
   }
 });
+
+/* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
+/* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
+if (typeof module !== "undefined" && module.exports) {
+  Object.assign(globalThis, { TUT_STEPS, ADVISOR_TIPS });
+  module.exports = { TUT_STEPS, ADVISOR_TIPS };
+}

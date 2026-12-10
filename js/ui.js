@@ -458,6 +458,12 @@ function diplomacyCardHtml() {
           A("assimilate", "🤝 Ассимилировать", "+земли мирно", e.rel < 60, "btn-g");
           const r = ruler();
           A("marry", "💞 Брак", "Правитель без супруга", !r || r.spouse != null);
+          if (typeof autoUnlocked === "function" && autoUnlocked("autoDiplomacy").ok) {
+            const isAmb = S.autoCfg && Array.isArray(S.autoCfg.ambassadors) && S.autoCfg.ambassadors.includes(e.id);
+            acts.push(
+              `<button class="btn btn-s ${isAmb ? "btn-p" : ""}" data-a="toggleAmb" data-id="${e.id}" data-tip="Послы раз в год укрепляют отношения дарами (до 65)">${isAmb ? "🕊️ Посол: ВКЛ" : "🕊️ Посол"}</button>`,
+            );
+          }
           A("raid", "🗡️ Набег", "Добыча; воины +опыт", workersOf("warrior").count === 0, "btn-d");
           A("war", "⚔️ ВОЙНА", "Победа отдаст вам их земли", workersOf("warrior").count === 0, "btn-d");
         } else {
@@ -1134,7 +1140,7 @@ function viewCraft() {
    ${
      un
        ? `<div class="rec-actions"><button class="btn btn-s ${afford ? "btn-p" : ""}" data-a="craft" data-id="${r.o}" data-n="1" ${afford ? "" : "disabled"}>Создать</button><button class="btn btn-s" data-a="craft" data-id="${r.o}" data-n="5" ${afford ? "" : "disabled"}>×5</button>
-   ${r.auto ? `<label class="auto-t"><input type="checkbox" data-ch="auto" data-id="${r.o}" ${S.auto[r.o] ? "checked" : ""} ${autoOk ? "" : "disabled"}> авто</label>` : ""}</div>`
+   ${r.auto ? `<label class="auto-t"><input type="checkbox" data-ch="auto" data-id="${r.o}" ${S.auto[r.o] ? "checked" : ""} ${autoOk ? "" : "disabled"}> авто${typeof isAutoOn === "function" && isAutoOn("craftLimits") ? ` (до ${getAutoLimit(r.o)})` : ""}</label>` : ""}</div>`
        : `<div class="lockline">🔒 ${t ? t[1] : ""}${r.need && !bcount(r.need) ? " · " + BUILDINGS[r.need].n : ""}</div>`
    }</div>`;
     });
@@ -1438,10 +1444,136 @@ function openSettingsModal() {
   </label>
  </div>
  <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px">
+  <button class="btn" data-a="autoMenu">🤖 Автоматизация</button>
   <button class="btn" data-a="resetPrefs">🔄 Сбросить по умолчанию</button>
   <button class="btn btn-p" data-a="modalClose">Готово</button>
  </div>`);
 }
+
+function openAutoModal() {
+  if (!S) return;
+  if (typeof ensureAutoCfg === "function") ensureAutoCfg(S);
+  const c = S.autoCfg;
+  const masterOff = !c.master;
+  const jobOpts = Object.keys(JOBS)
+    .filter((j) => jobUnlocked(j))
+    .map(
+      (j) =>
+        `<option value="${j}" ${c.idleAssign === j ? "selected" : ""}>${JOBS[j].i} Назначать: ${JOBS[j].n}</option>`,
+    )
+    .join("");
+
+  const chkRow = (key, icon, title, desc, rerender = false) => {
+    const un = autoUnlocked(key);
+    const val = !!c[key];
+    return `<label class="set-row set-chk" style="${!un.ok || masterOff ? "opacity:.62" : ""}">
+      <div><b>${icon} ${title}</b><div class="hint">${desc}${!un.ok ? ` · <span class="warn">🔒 ${un.why}${val ? " (отмечено)" : ""}</span>` : ""}</div></div>
+      <input type="checkbox" data-ch="autoCfg" data-k="${key}" ${val ? "checked" : ""} ${!un.ok || masterOff ? "disabled" : ""} ${rerender ? 'data-rerender="1"' : ""}>
+    </label>`;
+  };
+
+  // Рецепты, для которых можно задать лимит / авто-переключение
+  const craftRecs = RECIPES.filter(
+    (r) =>
+      recUnlocked(r) &&
+      ((r.auto && bcount(r.auto) > 0) ||
+        ["flour", "bread", "cheese"].includes(r.o)),
+  );
+  const craftLimitsHtml = craftRecs.length
+    ? `<div class="grid-cards" style="margin-top:8px">${craftRecs
+        .map((r) => {
+          const out = RES[r.o];
+          const lim = getAutoLimit(r.o);
+          const isToggle = !!r.auto;
+          return `<div class="card" style="padding:8px 10px;display:flex;align-items:center;gap:8px;justify-content:space-between">
+            <span>${out[1]} <b>${out[0]}</b> <span class="hint mono">(есть ${fmt(stock(r.o))})</span></span>
+            <span style="display:flex;align-items:center;gap:6px">
+              ${isToggle ? `<input type="checkbox" data-ch="auto" data-id="${r.o}" ${S.auto[r.o] ? "checked" : ""} ${masterOff ? "disabled" : ""} title="Включить авто-производство">` : ""}
+              <input type="number" min="0" max="9999" value="${lim}" data-ch="autoLim" data-id="${r.o}" ${masterOff || !c.craftLimits ? "disabled" : ""} style="width:68px;padding:3px 6px" title="Держать до N шт.">
+            </span>
+          </div>`;
+        })
+        .join("")}</div>`
+    : `<p class="hint">Индивидуальные лимиты появятся после открытия Кузницы, Фабрики или пищевых ремёсел.</p>`;
+
+  const ambList = (S.world && Array.isArray(S.world.ents) ? S.world.ents : [])
+    .filter(
+      (e) =>
+        e.status !== "wild" &&
+        e.status !== "war" &&
+        !["conquered", "assimilated", "vassal"].includes(e.status),
+    )
+    .map((e) => {
+      const active = c.ambassadors.includes(e.id);
+      return `<button class="btn btn-s ${active ? "btn-p" : ""}" data-a="toggleAmb" data-id="${e.id}" data-modal="1" ${masterOff || !autoUnlocked("autoDiplomacy").ok ? "disabled" : ""}>${active ? "🕊️ " : ""}${esc(e.name)} (${Math.round(e.rel)})</button>`;
+    })
+    .join("");
+
+  openModal(`<h2>🤖 Автоматизация</h2>
+    <p class="lede">Настройте, какую рутину берёт на себя аппарат управления, а что вы делаете сами.</p>
+    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:12px">
+      <button class="btn btn-s" data-a="autoPreset" data-id="manual">🖐️ Всё вручную</button>
+      <button class="btn btn-s btn-p" data-a="autoPreset" data-id="balanced">⚖️ Сбалансировано</button>
+      <button class="btn btn-s" data-a="autoPreset" data-id="full">🤖 Всё на автомат</button>
+    </div>
+
+    <div class="set-list">
+      <label class="set-row set-chk" style="border-color:var(--acc1)">
+        <div><b>⚡ Главный рубильник автоматизации</b><div class="hint">Если выключено — вся автоматика спит, включая авто-крафт</div></div>
+        <input type="checkbox" data-ch="autoCfg" data-k="master" data-rerender="1" ${c.master ? "checked" : ""}>
+      </label>
+
+      <div class="sect" style="margin:10px 0 4px">👥 Народ, угодья и наука</div>
+      <div class="set-row" style="${masterOff ? "opacity:.62" : ""}">
+        <div><b>💤 Свободные руки</b><div class="hint">Куда направлять новых взрослых работников без дела</div></div>
+        <select data-ch="autoCfg" data-k="idleAssign" ${masterOff ? "disabled" : ""}>
+          <option value="off" ${c.idleAssign === "off" ? "selected" : ""}>Не трогать</option>
+          <option value="food" ${c.idleAssign === "food" ? "selected" : ""}>🍖 На добычу пищи</option>
+          <option value="balanced" ${c.idleAssign === "balanced" ? "selected" : ""}>⚖️ Сбалансировано</option>
+          ${jobOpts}
+        </select>
+      </div>
+      ${chkRow("builderReserve", "🏗️", "Резерв строителей", "Переводить до 2 рабочих на активную стройку и возвращать после")}
+      ${chkRow("winterFood", "❄️", "Зимняя страховка по еде", "Зимой при нехватке пищи временно усиливать её добычу")}
+      ${chkRow("ecoGuard", "🌲", "Бережный промысел", "Не выбивать лес (<15), зверя и рыбу (<2 в клетке) в ноль")}
+      ${chkRow("autoPourKn", "📚", "Авто-вливание знаний", "Направлять свободные знания в текущее исследование")}
+
+      <div class="sect" style="margin:10px 0 4px">⚒️ Мастерская и лимиты</div>
+      ${chkRow("craftLimits", "⚖️", "Лимиты запасов и защита сырья", "Не производить сверх цели и беречь минимальный запас сырья", true)}
+      <div class="set-row" style="${masterOff || !c.craftLimits ? "opacity:.62" : ""}">
+        <div><b>📦 Лимит по умолчанию / НЗ сырья</b><div class="hint">Целевой запас (шт.) и неприкосновенный минимум базового сырья</div></div>
+        <span style="display:flex;gap:6px;align-items:center">
+          <input type="number" min="0" max="9999" value="${c.craftLimitDef}" data-ch="autoCfg" data-k="craftLimitDef" data-rerender="1" ${masterOff || !c.craftLimits ? "disabled" : ""} style="width:68px;padding:4px 6px" title="Лимит по умолчанию">
+          <input type="number" min="0" max="500" value="${c.craftRawMin}" data-ch="autoCfg" data-k="craftRawMin" ${masterOff || !c.craftLimits ? "disabled" : ""} style="width:60px;padding:4px 6px" title="Минимум сырья">
+        </span>
+      </div>
+      ${chkRow("autoFoodCraft", "🍞", "Авто-переработка пищи", "Перемалывать зерно в муку, печь хлеб у очага и делать сыр из молока")}
+      ${chkRow("autoToolsCraft", "🔨", "Авто-поддержка инструментов", "Поддерживать корзины, горшки, ловушки, топоры, копья, сети и одежду")}
+    </div>
+
+    ${craftLimitsHtml}
+
+    <div class="set-list" style="margin-top:10px">
+      <div class="sect" style="margin:10px 0 4px">🏛️ Делегирование по мере роста</div>
+      ${chkRow("autoHousing", "🏠", "Авто-постройка хижин", "Закладывать хижину, когда жильцов становится >= мест")}
+      ${chkRow("autoEvolve", "🧬", "Авто-эволюция навыков", `Переводить навык на следующую ступень на ${EVOLVE_LVL}-м уровне`)}
+      ${chkRow("autoWarReinforce", "⚔️", "Мобилизация во время войны", "Добирать воинов из свободных рук и распускать после мира")}
+      ${chkRow("autoScout", "🧭", "Служба разведки (❔)", "Открывать по 1 неизвестному соседу за сезон при запасе еды")}
+      ${chkRow("autoDiplomacy", "🕊️", "Послы (сближение с соседями)", "Раз в год укреплять отношения дарами до 65 и открывать торговлю")}
+    </div>
+
+    ${
+      autoUnlocked("autoDiplomacy").ok
+        ? `<div style="margin-top:10px"><div class="hint" style="margin-bottom:6px">Отмеченные послы (если никто не выбран — послы работают с самым дружелюбным соседом):</div><div style="display:flex;gap:6px;flex-wrap:wrap">${ambList || '<span class="hint">Нет доступных разведанных соседей</span>'}</div></div>`
+        : ""
+    }
+
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px">
+      <button class="btn" data-a="settingsMenu">🎛️ К настройкам</button>
+      <button class="btn btn-p" data-a="modalClose">Готово</button>
+    </div>`);
+}
+
 function showHelp() {
   // Кодекс мира — теперь это полноценная вики. См. js/wiki.js → openWiki().
   if (typeof openWiki === "function") {

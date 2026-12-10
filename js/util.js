@@ -332,6 +332,124 @@ function maybeAutoPause(kind, msg) {
 
 const VALID_OVERLAYS = ["own", "diplomacy", "trees", "animals", "fish", "min"];
 
+/* === ОСНОВА СИСТЕМЫ АВТОМАТИЗАЦИИ === */
+const AUTO_DEFAULTS = {
+  master: true,           // Главный рубильник (false = всё строго вручную)
+  // Этап 2: базовая рутина
+  idleAssign: "off",      // Куда девать свободные руки (💤): "off" | "food" | "balanced" | "<jobId>"
+  builderReserve: false,  // Временно переводить 1–2 рабочих на активную стройку
+  winterFood: false,      // Зимой при минусе еды временно усиливать добычу пищи
+  ecoGuard: false,        // «Бережный промысел»: не добивать лес, дичь и рыбу в ноль
+  craftLimits: true,      // Лимиты в авто-крафте и защита минимального сырья
+  craftLimitDef: 20,      // Целевой запас по умолчанию для авто-крафта
+  craftRawMin: 6,         // Сколько базового сырья оставлять нетронутым
+  autoFoodCraft: false,   // Авто-переработка пищи (мука, хлеб, сыр)
+  autoToolsCraft: false,  // Авто-поддержание базовых инструментов (топоры/копья/сети/горшки)
+  autoPourKn: false,      // Автоматически вливать свободные знания (📚) в исследование
+  // Этап 3: делегирование по мере роста державы
+  autoHousing: false,     // Авто-постройка хижин при нехватке мест
+  autoEvolve: false,      // Авто-эволюция навыков на предельном уровне
+  autoWarReinforce: false,// Во время войны автоматически добирать воинов из свободных рук
+  autoScout: false,       // Служба разведки (по 1 неизвестному ❔ за сезон при запасе еды)
+  autoDiplomacy: false,   // Послы: постепенное сближение с отмеченными соседями
+  ambassadors: [],        // ID соседей, с которыми работают послы
+};
+
+// TODO: для баланса можно перевести условия открытия (S.stage >= ...) на конкретные технологии (has("...")).
+const AUTO_RULES = {
+  idleAssign:       { label: "Занять свободные руки работой",         cat: "people", unlock: () => true, why: "" },
+  builderReserve:   { label: "Резерв строителей на стройку",     cat: "people", unlock: () => true, why: "" },
+  winterFood:       { label: "Зимняя страховка по еде",          cat: "people", unlock: () => true, why: "" },
+  ecoGuard:         { label: "Бережный промысел",   cat: "people", unlock: () => true, why: "" },
+  craftLimits:      { label: "Лимиты и защита сырья",            cat: "craft",  unlock: () => true, why: "" },
+  autoFoodCraft:    { label: "Авто-переработка пищи",            cat: "craft",  unlock: () => true, why: "" },
+  autoToolsCraft:   { label: "Авто-поддержание инструментов",      cat: "craft",  unlock: () => true, why: "" },
+  autoPourKn:       { label: "Авто-вливание знаний в науку",     cat: "tech",   unlock: () => true, why: "" },
+  // TODO: возможно сделать открываемыми техами (construction, law, siege, writing, ocean)
+  autoHousing:      { label: "Авто-постройка хижин",             cat: "settle", unlock: () => !S || S.stage >= 1, why: "Откроется со строя «Поселение»" },
+  autoEvolve:       { label: "Авто-эволюция навыков",            cat: "people", unlock: () => !S || S.stage >= 1, why: "Откроется со строя «Поселение»" },
+  autoWarReinforce: { label: "Авто-пополнение воинов на войне",  cat: "war",    unlock: () => !S || S.stage >= 1, why: "Откроется со строя «Поселение»" },
+  autoScout:        { label: "Авто разведка (❔)",             cat: "world",  unlock: () => !S || S.stage >= 2, why: "Откроется со строя «Город»" },
+  autoDiplomacy:    { label: "Послы (сближение с соседями)",      cat: "world",  unlock: () => !S || S.stage >= 2, why: "Откроется со строя «Город»" },
+};
+
+function ensureAutoCfg(s) {
+  if (!s || typeof s !== "object") return;
+  if (!s.auto || typeof s.auto !== "object") s.auto = {};
+  if (!s.autoLim || typeof s.autoLim !== "object") s.autoLim = {};
+  if (!s.autoMem || typeof s.autoMem !== "object") s.autoMem = {};
+  s.autoCfg = Object.assign({}, AUTO_DEFAULTS, s.autoCfg || {});
+  if (!Array.isArray(s.autoCfg.ambassadors)) s.autoCfg.ambassadors = [];
+}
+
+function autoUnlocked(key) {
+  const rule = AUTO_RULES[key];
+  if (!rule) return { ok: false, why: "Неизвестная опция" };
+  const ok = !!rule.unlock();
+  return { ok, why: ok ? "" : rule.why };
+}
+
+function isAutoOn(key) {
+  if (!S || !S.autoCfg || !S.autoCfg.master) return false;
+  if (!autoUnlocked(key).ok) return false;
+  const v = S.autoCfg[key];
+  return typeof v === "string" ? v !== "off" && v !== "" : !!v;
+}
+
+function getAutoLimit(resId) {
+  if (!S || !S.autoCfg) return AUTO_DEFAULTS.craftLimitDef;
+  const v = S.autoLim && S.autoLim[resId];
+  return typeof v === "number" && v >= 0 ? v : S.autoCfg.craftLimitDef;
+}
+
+function setAutoLimit(resId, val) {
+  if (!S) return;
+  ensureAutoCfg(S);
+  const n = Math.max(0, Math.round(Number(val) || 0));
+  S.autoLim[resId] = n;
+}
+
+function applyAutoPreset(mode) {
+  if (!S) return;
+  ensureAutoCfg(S);
+  if (mode === "manual") {
+    Object.assign(S.autoCfg, AUTO_DEFAULTS, {
+      master: false,
+      craftLimits: false,
+    });
+    S.autoCfg.ambassadors = [];
+  } else if (mode === "balanced") {
+    Object.assign(S.autoCfg, AUTO_DEFAULTS, {
+      master: true,
+      idleAssign: "food",
+      builderReserve: true,
+      winterFood: true,
+      ecoGuard: true,
+      craftLimits: true,
+      autoFoodCraft: true,
+      autoPourKn: true,
+      autoHousing: true,
+    });
+  } else if (mode === "full") {
+    Object.assign(S.autoCfg, AUTO_DEFAULTS, {
+      master: true,
+      idleAssign: "balanced",
+      builderReserve: true,
+      winterFood: true,
+      ecoGuard: true,
+      craftLimits: true,
+      autoFoodCraft: true,
+      autoToolsCraft: true,
+      autoPourKn: true,
+      autoHousing: true,
+      autoEvolve: true,
+      autoWarReinforce: true,
+      autoScout: true,
+      autoDiplomacy: true,
+    });
+  }
+}
+
 function migrateSave(d) {
   if (!d || typeof d !== "object" || d.v !== 4 || !d.map) return null;
   if (!Array.isArray(d.resQueue)) d.resQueue = [];
@@ -347,6 +465,7 @@ function migrateSave(d) {
   if (!VALID_OVERLAYS.includes(d.ui.overlay)) d.ui.overlay = "own";
   if (!d.ui.mv || typeof d.ui.mv !== "object") d.ui.mv = { z: 1, ox: 0, oy: 0 };
   d.ui.unread = 0;
+  ensureAutoCfg(d);
   return d;
 }
 
@@ -433,6 +552,14 @@ if (typeof module !== "undefined" && module.exports) {
     resetPrefs,
     maybeAutoPause,
     migrateSave,
+    AUTO_DEFAULTS,
+    AUTO_RULES,
+    ensureAutoCfg,
+    autoUnlocked,
+    isAutoOn,
+    getAutoLimit,
+    setAutoLimit,
+    applyAutoPreset,
   });
   module.exports = {
     $,
@@ -492,6 +619,14 @@ if (typeof module !== "undefined" && module.exports) {
     resetPrefs,
     maybeAutoPause,
     migrateSave,
+    AUTO_DEFAULTS,
+    AUTO_RULES,
+    ensureAutoCfg,
+    autoUnlocked,
+    isAutoOn,
+    getAutoLimit,
+    setAutoLimit,
+    applyAutoPreset,
     get S() {
       return S;
     },

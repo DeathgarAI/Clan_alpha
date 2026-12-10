@@ -81,9 +81,11 @@ function produce(s) {
       sm = skillMult(w.avg);
     const power = w.count * sm * tm;
     if (j === "hunt") {
+      const eco = typeof isAutoOn === "function" && isAutoOn("ecoGuard");
       const attempts = Math.max(1, Math.round(w.count * sm));
       for (let i = 0; i < attempts; i++) {
-        const r = huntOnce(tm * sm);
+        if (eco && T.animalTotal <= 6) break;
+        const r = huntOnce(tm * sm, eco ? 2 : 0);
         if (r && !r.miss) {
           const a = ANIMALS[r.sp];
           addRes("meat", a.meat);
@@ -113,9 +115,11 @@ function produce(s) {
         }
       }
     } else if (j === "fish") {
+      const eco = typeof isAutoOn === "function" && isAutoOn("ecoGuard");
       const attempts = Math.max(1, Math.round(w.count * 3 * sm));
       for (let i = 0; i < attempts; i++) {
-        const r = fishOnce(tm * sm);
+        if (eco && T.fishTotal <= 12) break;
+        const r = fishOnce(tm * sm, eco ? 2 : 0);
         if (r && !r.miss) {
           const ft = fishTable(),
             f = ft[r.sp] || FISH[r.sp];
@@ -128,7 +132,9 @@ function produce(s) {
         }
       }
     } else if (j === "wood") {
-      const fell = takeTrees(power * 1.0);
+      const eco = typeof isAutoOn === "function" && isAutoOn("ecoGuard");
+      const maxCut = eco ? Math.max(0, T.trees - 15) : Infinity;
+      const fell = takeTrees(Math.min(power * 1.0, maxCut));
       addRes("wood", fell * 3);
       addRes("sticks", fell * 2);
       S.trend.felled += fell;
@@ -307,28 +313,280 @@ function consume(s) {
   }
   S.stats.peakPop = Math.max(S.stats.peakPop || 0, realmPop());
 }
+const RAW_RESERVE_KEYS = new Set([
+  "wood", "sticks", "flint", "stone", "clay", "fiber", "hides",
+  "coal", "sand", "copperOre", "tinOre", "ironOre", "oil", "grain",
+]);
+
+function canPayWithReserve(cost, minKeep) {
+  if (!canPay(cost)) return false;
+  if (!minKeep || minKeep <= 0) return true;
+  for (const k in cost) {
+    if (RAW_RESERVE_KEYS.has(k) && stock(k) - cost[k] < minKeep) return false;
+  }
+  return true;
+}
+
+function autoToolTarget(id) {
+  if (S && S.autoLim && typeof S.autoLim[id] === "number") return S.autoLim[id];
+  if (id === "basket" || id === "pot") return 4;
+  if (id === "trap") return 6;
+  if (id === "sharp" || id === "cord") return 4;
+  if (id === "axe")
+    return Math.max(
+      1,
+      workersOf("wood").count + workersOf("knap").count - stock("bronzetool") * 2,
+    );
+  if (id === "spear")
+    return Math.max(1, workersOf("hunt").count + workersOf("warrior").count);
+  if (id === "net")
+    return T && T.water ? Math.min(8, workersOf("fish").count * 2) : 0;
+  if (id === "clothes") return Math.ceil(popTotal() * 0.35);
+  return getAutoLimit(id);
+}
+
+function runAutoRecipe(r, targetLim, rawMin, runsCap, job) {
+  if (!r || !recUnlocked(r)) return;
+  let runs = runsCap;
+  while (runs-- > 0) {
+    if (targetLim != null && stock(r.o) >= targetLim) break;
+    if (!canPayWithReserve(r.in, rawMin)) break;
+    pay(r.in);
+    addRes(r.o, r.q);
+    S.stats.crafts[r.o] = (S.stats.crafts[r.o] || 0) + r.q;
+    namedWorkers(job).forEach((p) => {
+      const sk = JOBS[job].sk;
+      p.sk[sk] = (p.sk[sk] || 0) + 1.5;
+    });
+  }
+}
+
 function autoCraftTick() {
+  if (S.autoCfg && !S.autoCfg.master) return;
+  const useLim = typeof isAutoOn === "function" && isAutoOn("craftLimits");
+  const rawMin = useLim && S.autoCfg ? S.autoCfg.craftRawMin : 0;
   const cap = 1 + bcount("workshop") + bcount("forge") + bcount("factory");
+
+  // 1. Обычные авто-рецепты Кузницы и Фабрики (S.auto[r.o])
   RECIPES.forEach((r) => {
     if (!r.auto || !S.auto[r.o] || !recUnlocked(r) || bcount(r.auto) === 0)
       return;
-    let runs = Math.min(cap, has("conveyor") ? 4 : 2);
+    const runs = Math.min(cap, has("conveyor") ? 4 : 2);
     const job =
       r.auto === "forge"
         ? "smelter"
         : r.cat === "Машины" || r.o === "chip" || r.o === "ai"
           ? "engineer"
           : "craft";
-    while (runs-- > 0 && canPay(r.in)) {
-      pay(r.in);
-      addRes(r.o, r.q);
-      S.stats.crafts[r.o] = (S.stats.crafts[r.o] || 0) + r.q;
-      namedWorkers(job).forEach((p) => {
-        const sk = JOBS[job].sk;
-        p.sk[sk] = (p.sk[sk] || 0) + 1.5;
-      });
-    }
+    const lim = useLim ? getAutoLimit(r.o) : null;
+    runAutoRecipe(r, lim, rawMin, runs, job);
   });
+
+  // 2. Авто-переработка пищи (мука, хлеб, сыр)
+  if (typeof isAutoOn === "function" && isAutoOn("autoFoodCraft")) {
+    const foodCap = Math.min(4, 1 + bcount("hearth") + bcount("workshop"));
+    ["flour", "bread", "cheese"].forEach((id) => {
+      const r = RECIPES.find((x) => x.o === id);
+      const lim = useLim ? getAutoLimit(id) : null;
+      runAutoRecipe(r, lim, rawMin, foodCap, "craft");
+    });
+  }
+
+  // 3. Авто-поддержание базовых инструментов и полуфабрикатов
+  if (typeof isAutoOn === "function" && isAutoOn("autoToolsCraft")) {
+    const toolCap = Math.min(3, 1 + bcount("workshop"));
+    ["sharp", "cord", "basket", "pot", "trap", "net", "axe", "spear", "clothes"].forEach(
+      (id) => {
+        const r = RECIPES.find((x) => x.o === id);
+        const target = autoToolTarget(id);
+        if (target > 0) runAutoRecipe(r, target, rawMin, toolCap, "craft");
+      },
+    );
+  }
+}
+
+function pickBestFoodJob(eco, s) {
+  const order =
+    s === 3
+      ? ["fish", "herder", "gather", "hunt", "farmer"]
+      : ["fish", "herder", "farmer", "gather", "hunt"];
+  for (const j of order) {
+    if (!jobReady(j).ok) continue;
+    if (eco && j === "hunt" && T && T.animalTotal <= 10) continue;
+    if (eco && j === "fish" && T && T.fishTotal <= 20) continue;
+    return j;
+  }
+  return jobReady("gather").ok ? "gather" : null;
+}
+
+function autoWorkersTick(s) {
+  if (!S || !S.autoCfg || !S.autoCfg.master) return;
+  if (!S.autoMem) S.autoMem = {};
+  const eco = isAutoOn("ecoGuard");
+
+  // 1. При истощении леса/рыбы переводим лишних добытчиков в восстановление
+  if (eco) {
+    if (T && T.trees <= 20 && (S.jobs.wood || 0) > 0 && jobReady("forester").ok) {
+      const move = S.jobs.wood;
+      S.jobs.wood = 0;
+      S.jobs.forester = (S.jobs.forester || 0) + move;
+    }
+    if (
+      T &&
+      T.water &&
+      T.fishTotal <= 25 &&
+      (S.jobs.fish || 0) > 0 &&
+      jobReady("fishfarmer").ok
+    ) {
+      const move = S.jobs.fish;
+      S.jobs.fish = 0;
+      S.jobs.fishfarmer = (S.jobs.fishfarmer || 0) + move;
+    }
+  }
+
+  // 2. Временный резерв строителей на время активной стройки
+  if (isAutoOn("builderReserve") && jobReady("builder").ok) {
+    if (S.queue.length > 0) {
+      const list = S.autoMem.borrowedBuildersList || [];
+      const curBuilders = workersOf("builder").count;
+      let need = Math.max(0, 2 - curBuilders);
+      if (need > 0 && list.length === 0) {
+        const borrowed = [];
+        const free = assigned().abstractFree;
+        if (free > 0) {
+          const take = Math.min(need, free);
+          S.jobs.builder = (S.jobs.builder || 0) + take;
+          borrowed.push({ from: "_free", n: take });
+          need -= take;
+        }
+        const donors = ["gather", "wood", "knap", "craft"];
+        for (const d of donors) {
+          if (need <= 0) break;
+          const keep = d === "gather" ? 1 : 0;
+          const avail = Math.max(0, (S.jobs[d] || 0) - keep);
+          if (avail > 0) {
+            const take = Math.min(need, avail);
+            S.jobs[d] -= take;
+            S.jobs.builder = (S.jobs.builder || 0) + take;
+            borrowed.push({ from: d, n: take });
+            need -= take;
+          }
+        }
+        if (borrowed.length) S.autoMem.borrowedBuildersList = borrowed;
+      }
+    } else if (
+      Array.isArray(S.autoMem.borrowedBuildersList) &&
+      S.autoMem.borrowedBuildersList.length > 0
+    ) {
+      S.autoMem.borrowedBuildersList.forEach((item) => {
+        const back = Math.min(item.n, S.jobs.builder || 0);
+        if (back > 0) {
+          S.jobs.builder -= back;
+          if (item.from !== "_free")
+            S.jobs[item.from] = (S.jobs[item.from] || 0) + back;
+        }
+      });
+      S.autoMem.borrowedBuildersList = [];
+    }
+  }
+
+  // 3. Зимняя страховка по еде
+  if (isAutoOn("winterFood")) {
+    const needWinter =
+      s === 3 &&
+      ((S.trend.food || 0) < 0 ||
+        foodUnits() < (S.trend.need || popTotal()) * 5);
+    if (needWinter && (!S.autoMem.winterShifts || !S.autoMem.winterShifts.length)) {
+      const foodJob = pickBestFoodJob(eco, s);
+      if (foodJob) {
+        let shiftNeed = Math.max(1, Math.ceil(S.demo.a * 0.25));
+        const shifts = [];
+        for (const d of ["wood", "knap", "craft", "miner", "keeper"]) {
+          if (shiftNeed <= 0) break;
+          const avail = S.jobs[d] || 0;
+          if (avail > 0) {
+            const take = Math.min(shiftNeed, avail);
+            S.jobs[d] -= take;
+            S.jobs[foodJob] = (S.jobs[foodJob] || 0) + take;
+            shifts.push({ from: d, to: foodJob, n: take });
+            shiftNeed -= take;
+          }
+        }
+        if (shifts.length) S.autoMem.winterShifts = shifts;
+      }
+    } else if (
+      s !== 3 &&
+      Array.isArray(S.autoMem.winterShifts) &&
+      S.autoMem.winterShifts.length > 0
+    ) {
+      S.autoMem.winterShifts.forEach((item) => {
+        const back = Math.min(item.n, S.jobs[item.to] || 0);
+        if (back > 0) {
+          S.jobs[item.to] -= back;
+          S.jobs[item.from] = (S.jobs[item.from] || 0) + back;
+        }
+      });
+      S.autoMem.winterShifts = [];
+    }
+  }
+
+  // 3.5. Мобилизация во время войны
+  if (typeof isAutoOn === "function" && isAutoOn("autoWarReinforce")) {
+    const atWar =
+      S.world &&
+      Array.isArray(S.world.ents) &&
+      S.world.ents.some((e) => e.status === "war");
+    if (atWar && jobReady("warrior").ok) {
+      const targetWar = Math.max(2, Math.ceil(popTotal() * 0.15));
+      const curWar = workersOf("warrior").count;
+      const free = assigned().abstractFree;
+      if (curWar < targetWar && free > 0) {
+        const take = Math.min(targetWar - curWar, free);
+        S.jobs.warrior = (S.jobs.warrior || 0) + take;
+        S.autoMem.warRecruited = (S.autoMem.warRecruited || 0) + take;
+      }
+    } else if (!atWar && (S.autoMem.warRecruited || 0) > 0) {
+      const back = Math.min(S.autoMem.warRecruited, S.jobs.warrior || 0);
+      if (back > 0) S.jobs.warrior -= back;
+      S.autoMem.warRecruited = 0;
+    }
+  }
+
+  // 4. Занять свободные руки работой
+  if (isAutoOn("idleAssign")) {
+    const mode = S.autoCfg.idleAssign;
+    let ab = assigned().abstractFree;
+    const pickJob = () => {
+      if (mode === "food") return pickBestFoodJob(eco, s);
+      if (mode === "balanced") {
+        if ((S.trend.food || 0) < 0 || foodUnits() < (S.trend.need || popTotal()) * 4)
+          return pickBestFoodJob(eco, s);
+        const rot = ["gather", "wood", "knap", "craft", "farmer", "miner", "scientist", "keeper"].filter(
+          (j) => jobReady(j).ok,
+        );
+        if (!rot.length) return null;
+        return rot.sort((a, b) => (S.jobs[a] || 0) - (S.jobs[b] || 0))[0];
+      }
+      return JOBS[mode] && jobReady(mode).ok ? mode : null;
+    };
+
+    let guard = 0;
+    while (ab > 0 && guard++ < 50) {
+      const j = pickJob();
+      if (!j) break;
+      S.jobs[j] = (S.jobs[j] || 0) + 1;
+      ab--;
+    }
+
+    // Именованные свободные взрослые (кроме правителя)
+    alive().forEach((p) => {
+      if (p.id === S.rulerId || age(p) < 12 || age(p) >= 70 || p.job) return;
+      if (mode === "food") p.job = pickBestFoodJob(eco, s);
+      else if (mode === "balanced")
+        p.job = typeof autoJobFor === "function" ? autoJobFor(p) : pickBestFoodJob(eco, s);
+      else if (JOBS[mode] && jobReady(mode).ok) p.job = mode;
+    });
+  }
 }
 function buildTick() {
   if (!S.queue.length) return;
@@ -357,6 +615,47 @@ function buildTick() {
     }
   }
 }
+
+function autoHousingTick() {
+  if (typeof isAutoOn !== "function" || !isAutoOn("autoHousing")) return;
+  const hut = BUILDINGS.hut;
+  if (!hut) return;
+  if (popTotal() < housingCap()) return;
+  if (S.queue.length >= 3 || bcount("hut") >= hut.max) return;
+  if (S.queue.some((q) => q.id === "hut")) return;
+  if (pay(hut.cost)) {
+    S.queue.push({ id: "hut", left: hut.time });
+    log("people", "🏠", `Авто-жильё: заложена новая хижина (мест: ${housingCap()}, жителей: ${popTotal()}).`);
+    D.settle = 1;
+  }
+}
+
+function autoEvolveTick() {
+  if (typeof isAutoOn !== "function" || !isAutoOn("autoEvolve")) return;
+  alive().forEach((p) => {
+    for (const sk in SKILLS) {
+      const ev = SKILLS[sk][2],
+        et = SKILLS[sk][3];
+      if (
+        ev &&
+        et &&
+        has(et) &&
+        p.sk[ev] == null &&
+        lvl(p, sk) >= EVOLVE_LVL
+      ) {
+        p.sk[ev] = 0;
+        log(
+          "people",
+          "🧬",
+          `<b>${esc(p.name)}</b>: «${SKILLS[sk][0]}» → «${SKILLS[ev][0]}» с нуля.`,
+        );
+        D.people = 1;
+        break;
+      }
+    }
+  });
+}
+
 /* ---- ОЧЕРЕДЬ ИССЛЕДОВАНИЙ (ЦЕПОЧКА ТЕХНОЛОГИЙ) ---- */
 function techPrereqChain(id) {
   const chain = [],
@@ -465,13 +764,19 @@ function researchTick() {
       guard = 0;
     const finished = [];
     while (S.research && guard++ < 8) {
-      S.resProg[S.research] = (S.resProg[S.research] || 0) + overflow;
-      overflow = 0;
       const t = TECHS.find((x) => x[0] === S.research);
       if (!t) {
         S.research = null;
         break;
       }
+      let pour = 0;
+      if (S.knowledge > 0 && typeof isAutoOn === "function" && isAutoOn("autoPourKn")) {
+        const need = Math.max(0, t[3] - (S.resProg[S.research] || 0));
+        pour = Math.min(S.knowledge, need);
+        S.knowledge -= pour;
+      }
+      S.resProg[S.research] = (S.resProg[S.research] || 0) + overflow + pour;
+      overflow = 0;
       if (S.resProg[S.research] >= t[3]) {
         overflow = S.resProg[S.research] - t[3];
         S.resProg[S.research] = t[3];
@@ -556,6 +861,12 @@ if (typeof module !== "undefined" && module.exports) {
     clearTechQueue,
     researchTick,
     updateEra,
+    RAW_RESERVE_KEYS,
+    canPayWithReserve,
+    autoToolTarget,
+    autoWorkersTick,
+    autoHousingTick,
+    autoEvolveTick,
   });
   module.exports = {
     toolMult,
@@ -572,5 +883,11 @@ if (typeof module !== "undefined" && module.exports) {
     clearTechQueue,
     researchTick,
     updateEra,
+    RAW_RESERVE_KEYS,
+    canPayWithReserve,
+    autoToolTarget,
+    autoWorkersTick,
+    autoHousingTick,
+    autoEvolveTick,
   };
 }

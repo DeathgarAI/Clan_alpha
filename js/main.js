@@ -7,7 +7,7 @@ function newGame() {
   S = {
     v: 4,
     diff: titleDiff,
-    speed: 1,
+    speed: 0,
     prevSpeed: 1,
     muted: false,
     tick: 0,
@@ -47,6 +47,9 @@ function newGame() {
     bld: { hearth: 1, hut: 1 },
     queue: [],
     auto: {},
+    autoLim: {},
+    autoCfg: Object.assign({}, AUTO_DEFAULTS, { ambassadors: [] }),
+    autoMem: {},
     map: null,
     lands: [],
     world: { region: 0, ents: [] },
@@ -155,16 +158,11 @@ function newGame() {
   // localStorage (rod_onboarded_v1), а не сам сейв — так welcome покажется
   // ровно один раз, даже если игрок потом удалит сохранение.
   const firstTime = isFirstTimePlayer();
-  if (firstTime) {
-    S.speed = 0; // пауза — пусть осмотрится
-    document
-      .querySelectorAll(".spd")
-      .forEach((b) => b.classList.toggle("sel", +b.dataset.id === 0));
-  } else {
-    document
-      .querySelectorAll(".spd")
-      .forEach((b) => b.classList.toggle("sel", +b.dataset.id === 1));
-  }
+  S.speed = 0;
+  S.prevSpeed = 1;
+  document
+    .querySelectorAll(".spd")
+    .forEach((b) => b.classList.toggle("sel", +b.dataset.id === 0));
   markAll();
   renderFilters();
   layout();
@@ -172,10 +170,9 @@ function newGame() {
   save(true);
 
   if (firstTime) {
-    // Пауза для welcome + обучение выставлена выше. Welcome — модалка,
-    // она сама блокирует тики (см. frame()), но speed=0 нужен, чтобы после
-    // закрытия welcome игра не поехала, пока игрок не решит дальше.
-    setTimeout(openWelcome, 120); // чуть дать UI встать
+    setTimeout(openWelcome, 120);
+  } else {
+    toast("Игра на паузе — осмотритесь. «Пробел» или 1–4 запустят время", "info", "⏸");
   }
 }
 function save(silent) {
@@ -256,17 +253,20 @@ function tick() {
   const s = S.tick % 4,
     newYear = s === 0;
   rebuildTerritory();
+  if (typeof autoWorkersTick === "function") autoWorkersTick(s);
   produce(s);
   consume(s);
   if (S.gameOver) return;
   autoCraftTick();
   buildTick();
+  if (typeof autoHousingTick === "function") autoHousingTick();
   researchTick();
   if (newYear) {
     yearlyPeople();
     mapYear();
   }
   mentorPass();
+  if (typeof autoEvolveTick === "function") autoEvolveTick();
   alive().forEach((p) => {
     for (const sk in p.sk) {
       if (lvl(p, sk) >= 10 && !p.mastered[sk]) {
@@ -345,6 +345,7 @@ function tick() {
   }
   if (S.succession || S.gameOver) return;
   worldTick(newYear);
+  if (typeof autoWorldTick === "function") autoWorldTick(newYear);
   warsTick();
   if (S.voyage > 0) {
     S.voyage--;
@@ -753,9 +754,44 @@ document.addEventListener("click", (e) => {
       );
       break;
     }
-    case "menu":
-      $("menuDrop").classList.toggle("on");
+    case "menu": {
+      const md = $("menuDrop");
+      if (md && !md.querySelector('[data-a="autoMenu"]')) {
+        const b = document.createElement("button");
+        b.dataset.a = "autoMenu";
+        b.textContent = "🤖 Автоматизация";
+        const ref = md.querySelector('[data-a="settingsMenu"]');
+        if (ref) md.insertBefore(b, ref);
+        else md.append(b);
+      }
+      if (md) md.classList.toggle("on");
       break;
+    }
+    case "autoMenu":
+      if (typeof openAutoModal === "function") openAutoModal();
+      break;
+    case "autoPreset": {
+      if (!S || typeof applyAutoPreset !== "function") break;
+      applyAutoPreset(el.dataset.id);
+      const names = { manual: "Всё вручную", balanced: "Сбалансировано", full: "Всё на автомат" };
+      toast(`Автоматизация: ${names[el.dataset.id] || el.dataset.id}`, "info", "🤖");
+      SFX.click();
+      markAll();
+      renderAll();
+      if (typeof openAutoModal === "function") openAutoModal();
+      break;
+    }
+    case "toggleAmb": {
+      if (typeof toggleAmbassador === "function") {
+        const on = toggleAmbassador(+el.dataset.id);
+        SFX.click();
+        toast(on ? "Посол направлен" : "Посол отозван", "info", "🕊️");
+        markAll();
+        renderAll();
+        if (el.dataset.modal && typeof openAutoModal === "function") openAutoModal();
+      }
+      break;
+    }
     case "save":
       save();
       break;
@@ -1075,6 +1111,23 @@ document.addEventListener("change", (e) => {
       p.mentorName = null;
       markAll();
       renderAll();
+  if (el.dataset.ch === "autoCfg") {
+    if (typeof ensureAutoCfg === "function") ensureAutoCfg(S);
+    const k = el.dataset.k;
+    if (el.type === "checkbox") S.autoCfg[k] = el.checked;
+    else if (el.type === "number")
+      S.autoCfg[k] = Math.max(0, Math.round(Number(el.value) || 0));
+    else S.autoCfg[k] = el.value;
+    SFX.click();
+    markAll();
+    renderAll();
+    if (el.dataset.rerender && typeof openAutoModal === "function") openAutoModal();
+  }
+  if (el.dataset.ch === "autoLim") {
+    if (typeof setAutoLimit === "function") setAutoLimit(el.dataset.id, el.value);
+    markAll();
+    renderAll();
+  }
     }
   }
   if (el.dataset.ch === "auto") {
