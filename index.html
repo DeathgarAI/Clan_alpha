@@ -1,113 +1,242 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ru">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>РОД — от кремня до звёзд</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Unicase:wght@700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css">
-</head>
-<body data-era="0">
-<canvas id="embers"></canvas>
-<div id="grain"></div>
-<div id="eraFlash"></div>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>РОД — от кремня до звёзд</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Unicase:wght@700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body data-era="0">
+    <canvas id="embers"></canvas>
+    <div id="grain"></div>
+    <div id="eraFlash"></div>
 
-<div id="title">
- <div class="t-wrap">
-  <div class="t-kicker">текстовая летопись бесконечного развития</div>
-  <h1 class="t-title">РОД</h1>
-  <div class="t-sub">ОТ КРЕМНЯ ДО ЗВЁЗД</div>
-  <p class="t-lede">Двое у костра на случайной земле: реки, озёра, леса и звериные тропы. Лес кончается без посадки, зверь — без разведения, рыба — без зарыбления. Только собирательство и рыбная вода кормят всегда. Расширяйте владения — и карта отдалится от костра до галактики.</p>
-  <div class="t-pillars">
-   <div class="t-pill"><b>🗺️</b><em>Живая карта</em><span>Каждый этап — новый масштаб. Вся прежняя земля становится зоной добычи со своими запасами.</span></div>
-   <div class="t-pill"><b>🦌</b><em>Конечный мир</em><span>Деревья, зверь и рыба исчерпаемы. Лесопосадки, загоны и пруды — путь к возобновлению.</span></div>
-   <div class="t-pill"><b>🐟</b><em>Вода решает</em><span>Нет водоёма во владениях — нет рыбалки, пока не присвоите чужой берег.</span></div>
-   <div class="t-pill"><b>🧬</b><em>Наследие 0–50%</em><span>Ученик-ребёнок берёт 30% опыта учителя, наставник 70+ отдаёт 50%. Профессия эволюционирует на 1000-м уровне.</span></div>
-   <div class="t-pill"><b>⚒️</b><em>Честная цена</em><span>Постройка стоит около 16 сезонов труда одного рабочего. Каменное дело ускоряет стройку.</span></div>
-  </div>
-  <div class="t-panel">
-   <div class="t-diffs" id="diffs">
-    <button class="diff" data-a="diff" data-id="soft" data-tip="Мягкий мир: смертность ×0.55, знания ×1.4" data-wiki="basics:difficulty"><b>🕊️ Летописец</b><span>Мягкий мир: меньше смертей, быстрее знания</span></button>
-    <button class="diff sel" data-a="diff" data-id="normal" data-tip="Честный баланс: все коэффициенты 1.0" data-wiki="basics:difficulty"><b>🔥 Вождь</b><span>Честный баланс эпохи и судьбы</span></button>
-    <button class="diff" data-a="diff" data-id="hard" data-tip="Сурово: смертность ×1.5, соседи ×1.5 агрессивнее" data-wiki="basics:difficulty"><b>💀 Выживание</b><span>Суровая зима, злые соседи, хрупкая жизнь</span></button>
-   </div>
-   <div class="t-names">
-    <div class="t-field"><label>Правитель</label><input id="inName" maxlength="18" value=""><button class="icon-btn" data-a="diceRuler" aria-label="Случайное имя">🎲</button></div>
-    <div class="t-field"><label>Пол</label><span class="seg" id="sexSeg"><button data-a="sex" data-id="m" class="sel">♂</button><button data-a="sex" data-id="f">♀</button></span></div>
-    <div class="t-field"><label>Поселение</label><input id="inSet" maxlength="22" value=""><button class="icon-btn" data-a="diceSet" aria-label="Случайное название">🎲</button></div>
-   </div>
-   <button class="btn btn-p" id="btnStart" data-a="start">🔥 РАЗЖЕЧЬ КОСТЁР</button>
-   <div class="t-cont" id="contWrap" style="display:none"><button class="btn" data-a="cont" id="btnCont">📜 Продолжить летопись</button></div>
-  </div>
-  <div class="t-foot">Автосохранение каждый год · Пробел — пауза · 1–4 — скорость · M — звук · Карта: колесо — масштаб, перетаскивание — обзор</div>
- </div>
-</div>
+    <div id="title">
+      <div class="t-wrap">
+        <div class="t-kicker">текстовая летопись бесконечного развития</div>
+        <h1 class="t-title">РОД</h1>
+        <div class="t-sub">ОТ КРЕМНЯ ДО ЗВЁЗД</div>
+        <p class="t-lede">
+          Двое у костра на случайной земле: реки, озёра, леса и звериные тропы.
+          Лес кончается без посадки, зверь — без разведения, рыба — без
+          зарыбления. Только собирательство и рыбная вода кормят всегда.
+          Расширяйте владения — и карта отдалится от костра до галактики.
+        </p>
+        <div class="t-pillars">
+          <div class="t-pill">
+            <b>🗺️</b><em>Живая карта</em
+            ><span
+              >Каждый этап — новый масштаб. Вся прежняя земля становится зоной
+              добычи со своими запасами.</span
+            >
+          </div>
+          <div class="t-pill">
+            <b>🦌</b><em>Конечный мир</em
+            ><span
+              >Деревья, зверь и рыба исчерпаемы. Лесопосадки, загоны и пруды —
+              путь к возобновлению.</span
+            >
+          </div>
+          <div class="t-pill">
+            <b>🐟</b><em>Вода решает</em
+            ><span
+              >Нет водоёма во владениях — нет рыбалки, пока не присвоите чужой
+              берег.</span
+            >
+          </div>
+          <div class="t-pill">
+            <b>🧬</b><em>Наследие 0–50%</em
+            ><span
+              >Ученик-ребёнок берёт 30% опыта учителя, наставник 70+ отдаёт 50%.
+              Профессия эволюционирует на 1000-м уровне.</span
+            >
+          </div>
+          <div class="t-pill">
+            <b>⚒️</b><em>Честная цена</em
+            ><span
+              >Постройка стоит около 16 сезонов труда одного рабочего. Каменное
+              дело ускоряет стройку.</span
+            >
+          </div>
+        </div>
+        <div class="t-panel">
+          <div class="t-diffs" id="diffs">
+            <button
+              class="diff"
+              data-a="diff"
+              data-id="soft"
+              data-tip="Мягкий мир: смертность ×0.55, знания ×1.4"
+              data-wiki="basics:difficulty"
+            >
+              <b>🕊️ Летописец</b
+              ><span>Мягкий мир: меньше смертей, быстрее знания</span>
+            </button>
+            <button
+              class="diff sel"
+              data-a="diff"
+              data-id="normal"
+              data-tip="Честный баланс: все коэффициенты 1.0"
+              data-wiki="basics:difficulty"
+            >
+              <b>🔥 Вождь</b><span>Честный баланс эпохи и судьбы</span>
+            </button>
+            <button
+              class="diff"
+              data-a="diff"
+              data-id="hard"
+              data-tip="Сурово: смертность ×1.5, соседи ×1.5 агрессивнее"
+              data-wiki="basics:difficulty"
+            >
+              <b>💀 Выживание</b
+              ><span>Суровая зима, злые соседи, хрупкая жизнь</span>
+            </button>
+          </div>
+          <div class="t-names">
+            <div class="t-field">
+              <label>Правитель</label
+              ><input id="inName" maxlength="18" value="" /><button
+                class="icon-btn"
+                data-a="diceRuler"
+                aria-label="Случайное имя"
+              >
+                🎲
+              </button>
+            </div>
+            <div class="t-field">
+              <label>Пол</label
+              ><span class="seg" id="sexSeg"
+                ><button data-a="sex" data-id="m" class="sel">♂</button
+                ><button data-a="sex" data-id="f">♀</button></span
+              >
+            </div>
+            <div class="t-field">
+              <label>Поселение</label
+              ><input id="inSet" maxlength="22" value="" /><button
+                class="icon-btn"
+                data-a="diceSet"
+                aria-label="Случайное название"
+              >
+                🎲
+              </button>
+            </div>
+          </div>
+          <button class="btn btn-p" id="btnStart" data-a="start">
+            🔥 РАЗЖЕЧЬ КОСТЁР
+          </button>
+          <div class="t-cont" id="contWrap" style="display: none">
+            <button class="btn" data-a="cont" id="btnCont">
+              📜 Продолжить летопись
+            </button>
+          </div>
+        </div>
+        <div class="t-foot">
+          Автосохранение каждый год · Пробел — пауза · 1–4 — скорость · M — звук
+          · Карта: колесо — масштаб, перетаскивание — обзор
+        </div>
+      </div>
+    </div>
 
-<div id="app">
- <header>
-  <div><div class="h-brand">РОД</div><div class="h-set" id="hSet"></div></div>
-  <span class="badge" id="eraBadge" data-tip="Эпоха развития. Жми для статьи в Кодексе" data-wiki="eras:0"></span>
-  <span class="badge" id="stageBadge" data-tip="Текущий строй и титул правителя. Жми для статьи в Кодексе" data-wiki="stages:0"></span>
-  <span class="h-date"><span id="dateTxt"></span><span id="seasonBar"><i></i></span></span>
-  <div class="h-right">
-   <span id="saveDot">✦</span>
-   <span class="speed-seg" id="speedSeg">
-    <button class="spd" data-a="speed" data-id="0" aria-label="Пауза">⏸</button>
-    <button class="spd sel" data-a="speed" data-id="1">1×</button>
-    <button class="spd" data-a="speed" data-id="2">2×</button>
-    <button class="spd" data-a="speed" data-id="4">4×</button>
-    <button class="spd" data-a="speed" data-id="8">8×</button>
-   </span>
-   <button class="icon-btn" id="muteBtn" data-a="mute" aria-label="Звук">🔊</button>
-   <span class="menu-wrap">
-    <button class="icon-btn" data-a="menu" aria-label="Меню">⚙️</button>
-    <span class="menu-drop" id="menuDrop">
-     <button data-a="save">💾 Сохранить сейчас</button>
-     <button data-a="help">📖 Кодекс мира</button>
-     <button data-a="tutorialMenu">🎓 Обучение</button>
-     <button data-a="advisorMenu">💡 Советы Хранителя</button>
-     <button data-a="settingsMenu">🎛️ Настройки</button>
-     <button data-a="restart">🔁 Начать заново</button>
-    </span>
-   </span>
-  </div>
- </header>
- <div id="status"></div>
- <div id="miniRuler"></div>
- <div id="main">
-  <aside id="leftHome"><div id="rulerCard" class="card"></div><div id="objCard" class="card"></div></aside>
-  <section id="center">
-   <nav class="tabs" id="tabs"></nav>
-   <div id="decision"></div>
-   <div id="advisor"></div>
-   <div id="panel"></div>
-  </section>
-  <aside id="chronHome">
-   <div id="chronicle">
-    <div class="ch-head"><div class="ch-title">🕯️ Летопись</div><div class="ch-filters" id="chFilters"></div></div>
-    <div id="logList"></div>
-   </div>
-  </aside>
- </div>
-</div>
+    <div id="app">
+      <header>
+        <div>
+          <div class="h-brand">РОД</div>
+          <div class="h-set" id="hSet"></div>
+        </div>
+        <span
+          class="badge"
+          id="eraBadge"
+          data-tip="Эпоха развития. Жми для статьи в Кодексе"
+          data-wiki="eras:0"
+        ></span>
+        <span
+          class="badge"
+          id="stageBadge"
+          data-tip="Текущий строй и титул правителя. Жми для статьи в Кодексе"
+          data-wiki="stages:0"
+        ></span>
+        <span class="h-date"
+          ><span id="dateTxt"></span><span id="seasonBar"><i></i></span
+        ></span>
+        <div class="h-right">
+          <span id="saveDot">✦</span>
+          <span class="speed-seg" id="speedSeg">
+            <button class="spd" data-a="speed" data-id="0" aria-label="Пауза">
+              ⏸
+            </button>
+            <button class="spd sel" data-a="speed" data-id="1">1×</button>
+            <button class="spd" data-a="speed" data-id="2">2×</button>
+            <button class="spd" data-a="speed" data-id="4">4×</button>
+            <button class="spd" data-a="speed" data-id="8">8×</button>
+          </span>
+          <button class="icon-btn" id="muteBtn" data-a="mute" aria-label="Звук">
+            🔊
+          </button>
+          <span class="menu-wrap">
+            <button class="icon-btn" data-a="menu" aria-label="Меню">⚙️</button>
+            <span class="menu-drop" id="menuDrop">
+              <button data-a="save">💾 Сохранить сейчас</button>
+              <button data-a="help">📖 Кодекс мира</button>
+              <button data-a="tutorialMenu">🎓 Обучение</button>
+              <button data-a="advisorMenu">💡 Советы Хранителя</button>
+              <button data-a="settingsMenu">🎛️ Настройки</button>
+              <button data-a="restart">🔁 Начать заново</button>
+            </span>
+          </span>
+        </div>
+      </header>
+      <div id="status"></div>
+      <div id="miniRuler"></div>
+      <div id="main">
+        <aside id="leftHome">
+          <div id="rulerCard" class="card"></div>
+          <div id="objCard" class="card"></div>
+        </aside>
+        <section id="center">
+          <nav class="tabs" id="tabs"></nav>
+          <div id="decision"></div>
+          <div id="advisor"></div>
+          <div id="panel"></div>
+        </section>
+        <aside id="chronHome">
+          <div id="chronicle">
+            <div class="ch-head">
+              <div class="ch-title">🕯️ Летопись</div>
+              <div class="ch-filters" id="chFilters"></div>
+            </div>
+            <div id="logList"></div>
+          </div>
+        </aside>
+      </div>
+    </div>
 
-<div id="modalRoot"><div class="modal-box" id="modalBox" role="dialog" aria-modal="true"></div></div>
-<div id="toasts"></div>
-<div id="tip"></div>
+    <div id="modalRoot">
+      <div
+        class="modal-box"
+        id="modalBox"
+        role="dialog"
+        aria-modal="true"
+      ></div>
+    </div>
+    <div id="toasts"></div>
+    <div id="tip"></div>
 
-<script src="js/data.js"></script>
-<script src="js/util.js"></script>
-<script src="js/audio.js"></script>
-<script src="js/map.js"></script>
-<script src="js/people.js"></script>
-<script src="js/economy.js"></script>
-<script src="js/world.js"></script>
-<script src="js/events.js"></script>
-<script src="js/ui.js"></script>
-<script src="js/tutorial.js"></script>
-<script src="js/wiki.js"></script>
-<script src="js/main.js"></script>
-</body>
+    <script src="js/data.js"></script>
+    <script src="js/util.js"></script>
+    <script src="js/audio.js"></script>
+    <script src="js/map.js"></script>
+    <script src="js/people.js"></script>
+    <script src="js/economy.js"></script>
+    <script src="js/world.js"></script>
+    <script src="js/events.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/tutorial.js"></script>
+    <script src="js/wiki.js"></script>
+    <script src="js/main.js"></script>
+  </body>
 </html>

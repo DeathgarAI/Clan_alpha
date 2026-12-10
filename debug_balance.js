@@ -33,7 +33,7 @@
 
 // Загружаем тестовое окружение (оно сам всё поднимет: jsdom, моки, скрипты).
 // __dirname тут — папка debug_balance.js, то есть КОРЕНЬ проекта.
-require(__dirname + '/test/setup.js');
+require(__dirname + "/test/setup.js");
 
 const newGameForTests = globalThis.newGameForTests;
 const tickLogicOnly = globalThis.tickLogicOnly;
@@ -43,7 +43,8 @@ function run(diff, seed, ticks) {
   const S = globalThis.S;
   for (let i = 0; i < ticks; i++) tickLogicOnly();
   return {
-    diff, seed,
+    diff,
+    seed,
     deaths: S.stats.deaths,
     births: S.stats.births,
     pop: globalThis.popTotal(),
@@ -65,65 +66,158 @@ const startSeed = parseInt(process.argv[3]) || 0;
 const seeds = Array.from({ length: N }, (_, i) => i + startSeed);
 
 // Накопители для агрегатов
-const hardDeaths = [], softDeaths = [];
-const hardRates = [], softRates = [];
-let hardSurvived = 0, softSurvived = 0;
-let hardGEsoft = 0;        // сколько сидов raw deaths hard >= soft
-let hardRateGEsoft = 0;    // сколько сидов rate hard >= soft (per-tick)
+const hardDeaths = [],
+  softDeaths = [];
+const hardRates = [],
+  softRates = [];
+let hardSurvived = 0,
+  softSurvived = 0;
+let hardGEsoft = 0; // сколько сидов raw deaths hard >= soft
+let hardRateGEsoft = 0; // сколько сидов rate hard >= soft (per-tick)
 
-console.log('Сравнение soft vs hard за ' + ticks + ' тиков, ' + N + ' сидов (0..' + (N - 1) + ')');
-console.log('─'.repeat(95));
-console.log('seed  hard(d/b/rate/GO)            soft(d/b/rate/GO)            raw   rate');
-console.log('─'.repeat(95));
+console.log(
+  "Сравнение soft vs hard за " +
+    ticks +
+    " тиков, " +
+    N +
+    " сидов (0.." +
+    (N - 1) +
+    ")",
+);
+console.log("─".repeat(95));
+console.log(
+  "seed  hard(d/b/rate/GO)            soft(d/b/rate/GO)            raw   rate",
+);
+console.log("─".repeat(95));
 
 for (let idx = 0; idx < seeds.length; idx++) {
   const seed = seeds[idx];
-  const hard = run('hard', seed, ticks);
-  const soft = run('soft', seed, ticks);
-  const hardRate = hard.deaths / Math.max(1, hard.tick);   // смертей на дожитый тик
+  const hard = run("hard", seed, ticks);
+  const soft = run("soft", seed, ticks);
+  const hardRate = hard.deaths / Math.max(1, hard.tick); // смертей на дожитый тик
   const softRate = soft.deaths / Math.max(1, soft.tick);
 
-  hardDeaths.push(hard.deaths);  softDeaths.push(soft.deaths);
-  hardRates.push(hardRate);      softRates.push(softRate);
+  hardDeaths.push(hard.deaths);
+  softDeaths.push(soft.deaths);
+  hardRates.push(hardRate);
+  softRates.push(softRate);
   if (!hard.gameOver) hardSurvived++;
   if (!soft.gameOver) softSurvived++;
   if (hard.deaths >= soft.deaths) hardGEsoft++;
-  if (hardRate >= softRate)       hardRateGEsoft++;
+  if (hardRate >= softRate) hardRateGEsoft++;
 
-  if (idx < 10) {   // печать только первых 10 строк, дальше — агрегаты
+  if (idx < 10) {
+    // печать только первых 10 строк, дальше — агрегаты
     const fmt = (r) =>
       `${String(r.deaths).padStart(2)}/${String(r.births).padStart(2)}/` +
       `${(r.deaths / Math.max(1, r.tick)).toFixed(3)}/` +
-      `${r.gameOver ? 'GO@' + r.tick : 'ok'}`;
-    const raw = hard.deaths >= soft.deaths ? 'PASS' : 'FAIL';
-    const rate = hardRate >= softRate ? 'PASS' : 'FAIL';
+      `${r.gameOver ? "GO@" + r.tick : "ok"}`;
+    const raw = hard.deaths >= soft.deaths ? "PASS" : "FAIL";
+    const rate = hardRate >= softRate ? "PASS" : "FAIL";
     console.log(
       String(seed).padEnd(5) +
-      'hard(' + fmt(hard).padEnd(26) + ')  ' +
-      'soft(' + fmt(soft).padEnd(26) + ')  ' +
-      raw.padEnd(5) + rate
+        "hard(" +
+        fmt(hard).padEnd(26) +
+        ")  " +
+        "soft(" +
+        fmt(soft).padEnd(26) +
+        ")  " +
+        raw.padEnd(5) +
+        rate,
     );
   }
 }
-if (N > 10) console.log('  ... (ещё ' + (N - 10) + ' сидов, см. агрегаты ниже)');
+if (N > 10)
+  console.log("  ... (ещё " + (N - 10) + " сидов, см. агрегаты ниже)");
 
-console.log('─'.repeat(95));
+console.log("─".repeat(95));
 
-const avg = a => (a.reduce((s, v) => s + v, 0) / a.length).toFixed(3);
-const med = a => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)].toFixed(3); };
+const avg = (a) => (a.reduce((s, v) => s + v, 0) / a.length).toFixed(3);
+const med = (a) => {
+  const s = [...a].sort((x, y) => x - y);
+  return s[Math.floor(s.length / 2)].toFixed(3);
+};
 
-console.log('\n=== Агрегаты по ' + N + ' сидам ===');
-console.log('Hard: avg deaths=' + avg(hardDeaths) + ', median=' + med(hardDeaths) + ', avg rate=' + avg(hardRates) + ' death/tick, survived ' + hardSurvived + '/' + N);
-console.log('Soft: avg deaths=' + avg(softDeaths) + ', median=' + med(softDeaths) + ', avg rate=' + avg(softRates) + ' death/tick, survived ' + softSurvived + '/' + N);
-console.log('\nraw  hard.deaths >= soft.deaths:   ' + hardGEsoft + '/' + N + ' сидов (' + (100 * hardGEsoft / N).toFixed(0) + '%)');
-console.log('rate hard.death/tick >= soft:      ' + hardRateGEsoft + '/' + N + ' сидов (' + (100 * hardRateGEsoft / N).toFixed(0) + '%)');
+console.log("\n=== Агрегаты по " + N + " сидам ===");
+console.log(
+  "Hard: avg deaths=" +
+    avg(hardDeaths) +
+    ", median=" +
+    med(hardDeaths) +
+    ", avg rate=" +
+    avg(hardRates) +
+    " death/tick, survived " +
+    hardSurvived +
+    "/" +
+    N,
+);
+console.log(
+  "Soft: avg deaths=" +
+    avg(softDeaths) +
+    ", median=" +
+    med(softDeaths) +
+    ", avg rate=" +
+    avg(softRates) +
+    " death/tick, survived " +
+    softSurvived +
+    "/" +
+    N,
+);
+console.log(
+  "\nraw  hard.deaths >= soft.deaths:   " +
+    hardGEsoft +
+    "/" +
+    N +
+    " сидов (" +
+    ((100 * hardGEsoft) / N).toFixed(0) +
+    "%)",
+);
+console.log(
+  "rate hard.death/tick >= soft:      " +
+    hardRateGEsoft +
+    "/" +
+    N +
+    " сидов (" +
+    ((100 * hardRateGEsoft) / N).toFixed(0) +
+    "%)",
+);
 
-console.log('\nВывод:');
-console.log('- raw deaths: hard в среднем ' + avg(hardDeaths) + ' vs soft ' + avg(softDeaths) + '.');
-console.log('- per-tick rate: hard ' + avg(hardRates) + ' vs soft ' + avg(softRates) + ' — сравнение,');
-console.log('  не зависящее от того, на каком тике наступил game over.');
-console.log('- hard выживает ' + hardSurvived + '/' + N + ' прогонов, soft ' + softSurvived + '/' + N + '.');
-console.log('- Если rate hard >= soft в большинстве сидов — баланс смертности работает.');
-console.log('  Если raw часто FAIL, а rate PASS — проблема в раннем game over,');
-console.log('  а не в смертности. Тогда тест «hard: больше смертей» надо менять на');
-console.log('  «hard: больше смертности на тик» или «hard: меньше выживаемость».');
+console.log("\nВывод:");
+console.log(
+  "- raw deaths: hard в среднем " +
+    avg(hardDeaths) +
+    " vs soft " +
+    avg(softDeaths) +
+    ".",
+);
+console.log(
+  "- per-tick rate: hard " +
+    avg(hardRates) +
+    " vs soft " +
+    avg(softRates) +
+    " — сравнение,",
+);
+console.log("  не зависящее от того, на каком тике наступил game over.");
+console.log(
+  "- hard выживает " +
+    hardSurvived +
+    "/" +
+    N +
+    " прогонов, soft " +
+    softSurvived +
+    "/" +
+    N +
+    ".",
+);
+console.log(
+  "- Если rate hard >= soft в большинстве сидов — баланс смертности работает.",
+);
+console.log(
+  "  Если raw часто FAIL, а rate PASS — проблема в раннем game over,",
+);
+console.log(
+  "  а не в смертности. Тогда тест «hard: больше смертей» надо менять на",
+);
+console.log(
+  "  «hard: больше смертности на тик» или «hard: меньше выживаемость».",
+);

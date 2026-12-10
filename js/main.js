@@ -1,312 +1,1284 @@
 "use strict";
-let titleDiff="normal",titleSex="m";
-function newGame(){
- const nm=esc($("inName").value.trim())||pick(NAMES_M);
- const st=esc($("inSet").value.trim())||pick(SET_NAMES);
- S={v:4,diff:titleDiff,speed:1,prevSpeed:1,muted:false,tick:0,era:0,stage:0,setName:st,
-  res:{berries:10,meat:4,sticks:6,flint:5,stone:2,fiber:8,hides:1},seen:{berries:1,meat:1,sticks:1,flint:1,stone:1,fiber:1,hides:1},
-  knowledge:0,research:null,resQueue:[],resProg:{},tech:{fire:1,knapping:1,weaving:1},jobs:{},demo:{a:0,c:0,e:0},
-  people:[],nextId:1,rulerId:null,dyn:[],nextDyn:1,bld:{hearth:1,hut:1},queue:[],auto:{},
-  map:null,lands:[],world:{region:0,ents:[]},warScore:{},holdings:[],stability:62,hunger:0,unrest:0,objIndex:0,
-  proclaimReady:false,pendingProclaim:false,pendingDecision:null,succession:null,gameOver:null,
-  victoryShown:false,launched:false,voyage:0,eventCd:9,regenUsed:{},
-  trend:{food:0,kn:0,need:0,foodIn:0,spoil:0,huntMeat:0,fishMeat:0,felled:0,planted:0,caught:0,killed:0,buildSpeed:0},
-  stats:{births:0,deaths:0,crafts:{},warsWon:0,generations:1,raidsRepelled:0,peakPop:2},
-  reigns:[],reignStart:0,log:[],
-  ui:{tab:"settle",logFilter:"all",selEnt:null,selTile:null,unread:0,overlay:"own",mv:{z:1,ox:0,oy:0}},
-  flags:{lastCombat:-99,heatLogged:false},rngSeed:((Date.now()^Math.floor(Math.random()*1e9))>>>0),__testMode:false};
- setRng(mulberry32(S.rngSeed));
- const r=newPerson({name:nm,sex:titleSex,age:20,sk:{gather:60,rule:24,wood:12},job:null,traits:[pick(["tough","wise","farsight","kind","lucky"])]});
- const sp=newPerson({name:pick(titleSex==="m"?NAMES_F:NAMES_M),sex:titleSex==="m"?"f":"m",age:18,sk:{craft:48,gather:20},job:"gather"});
- r.spouse=sp.id;sp.spouse=r.id;S.rulerId=r.id;
- genMap(0);genRegion(0);rebuildTerritory();
- log("sys","🔥",`<b>Двое у костра.</b> ${esc(r.name)} и ${esc(sp.name)} — весь ваш народ.`);
- log("world","🗺️",`Земля вокруг: деревьев — ${T.trees.toFixed(0)}, дичи — ${T.animalTotal.toFixed(0)}. ${T.water?"<b class='inf'>Есть водоём — рыбалка возможна.</b>":"<b class='warn'>Водоёма во владениях нет — рыбы не будет, пока не займёте чужой берег.</b>"}`);
- log("sys","🌍","За холмами сидят у огня такие же первопроходцы. Как и вы, они будут расти, терпеть голод и истощать свои угодья.");
- $("title").classList.add("hidden");$("app").classList.add("on");
- document.body.dataset.era="0";
- audioInit();if(AU.ctx&&AU.ctx.state==="suspended")AU.ctx.resume();droneEra(0);
- $("muteBtn").textContent="🔊";
+let titleDiff = "normal",
+  titleSex = "m";
+function newGame() {
+  const nm = esc($("inName").value.trim()) || pick(NAMES_M);
+  const st = esc($("inSet").value.trim()) || pick(SET_NAMES);
+  S = {
+    v: 4,
+    diff: titleDiff,
+    speed: 1,
+    prevSpeed: 1,
+    muted: false,
+    tick: 0,
+    era: 0,
+    stage: 0,
+    setName: st,
+    res: {
+      berries: 10,
+      meat: 4,
+      sticks: 6,
+      flint: 5,
+      stone: 2,
+      fiber: 8,
+      hides: 1,
+    },
+    seen: {
+      berries: 1,
+      meat: 1,
+      sticks: 1,
+      flint: 1,
+      stone: 1,
+      fiber: 1,
+      hides: 1,
+    },
+    knowledge: 0,
+    research: null,
+    resQueue: [],
+    resProg: {},
+    tech: { fire: 1, knapping: 1, weaving: 1 },
+    jobs: {},
+    demo: { a: 0, c: 0, e: 0 },
+    people: [],
+    nextId: 1,
+    rulerId: null,
+    dyn: [],
+    nextDyn: 1,
+    bld: { hearth: 1, hut: 1 },
+    queue: [],
+    auto: {},
+    map: null,
+    lands: [],
+    world: { region: 0, ents: [] },
+    warScore: {},
+    holdings: [],
+    stability: 62,
+    hunger: 0,
+    unrest: 0,
+    objIndex: 0,
+    proclaimReady: false,
+    pendingProclaim: false,
+    pendingDecision: null,
+    succession: null,
+    gameOver: null,
+    victoryShown: false,
+    launched: false,
+    voyage: 0,
+    eventCd: 9,
+    regenUsed: {},
+    trend: {
+      food: 0,
+      kn: 0,
+      need: 0,
+      foodIn: 0,
+      spoil: 0,
+      huntMeat: 0,
+      fishMeat: 0,
+      felled: 0,
+      planted: 0,
+      caught: 0,
+      killed: 0,
+      buildSpeed: 0,
+    },
+    stats: {
+      births: 0,
+      deaths: 0,
+      crafts: {},
+      warsWon: 0,
+      generations: 1,
+      raidsRepelled: 0,
+      peakPop: 2,
+    },
+    reigns: [],
+    reignStart: 0,
+    log: [],
+    ui: {
+      tab: "settle",
+      logFilter: "all",
+      selEnt: null,
+      selTile: null,
+      unread: 0,
+      overlay: "own",
+      mv: { z: 1, ox: 0, oy: 0 },
+    },
+    flags: { lastCombat: -99, heatLogged: false },
+    rngSeed: (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0,
+    __testMode: false,
+  };
+  setRng(mulberry32(S.rngSeed));
+  const r = newPerson({
+    name: nm,
+    sex: titleSex,
+    age: 20,
+    sk: { gather: 60, rule: 24, wood: 12 },
+    job: null,
+    traits: [pick(["tough", "wise", "farsight", "kind", "lucky"])],
+  });
+  const sp = newPerson({
+    name: pick(titleSex === "m" ? NAMES_F : NAMES_M),
+    sex: titleSex === "m" ? "f" : "m",
+    age: 18,
+    sk: { craft: 48, gather: 20 },
+    job: "gather",
+  });
+  r.spouse = sp.id;
+  sp.spouse = r.id;
+  S.rulerId = r.id;
+  genMap(0);
+  genRegion(0);
+  rebuildTerritory();
+  log(
+    "sys",
+    "🔥",
+    `<b>Двое у костра.</b> ${esc(r.name)} и ${esc(sp.name)} — весь ваш народ.`,
+  );
+  log(
+    "world",
+    "🗺️",
+    `Земля вокруг: деревьев — ${T.trees.toFixed(0)}, дичи — ${T.animalTotal.toFixed(0)}. ${T.water ? "<b class='inf'>Есть водоём — рыбалка возможна.</b>" : "<b class='warn'>Водоёма во владениях нет — рыбы не будет, пока не займёте чужой берег.</b>"}`,
+  );
+  log(
+    "sys",
+    "🌍",
+    "За холмами сидят у огня такие же первопроходцы. Как и вы, они будут расти, терпеть голод и истощать свои угодья.",
+  );
+  $("title").classList.add("hidden");
+  $("app").classList.add("on");
+  document.body.dataset.era = "0";
+  audioInit();
+  if (AU.ctx && AU.ctx.state === "suspended") AU.ctx.resume();
+  droneEra(0);
+  $("muteBtn").textContent = "🔊";
 
- // === СТАРТ НА ПАУЗЕ ДЛЯ НОВИЧКОВ + WELCOME ============================
- // см. js/tutorial.js: isFirstTimePlayer() смотрит отдельный флаг в
- // localStorage (rod_onboarded_v1), а не сам сейв — так welcome покажется
- // ровно один раз, даже если игрок потом удалит сохранение.
- const firstTime = isFirstTimePlayer();
- if (firstTime){
-  S.speed = 0;                                 // пауза — пусть осмотрится
-  document.querySelectorAll(".spd").forEach(b=>b.classList.toggle("sel",+b.dataset.id===0));
- } else {
-  document.querySelectorAll(".spd").forEach(b=>b.classList.toggle("sel",+b.dataset.id===1));
- }
- markAll();renderFilters();layout();renderAll();save(true);
-
- if (firstTime){
-  // Пауза для welcome + обучение выставлена выше. Welcome — модалка,
-  // она сама блокирует тики (см. frame()), но speed=0 нужен, чтобы после
-  // закрытия welcome игра не поехала, пока игрок не решит дальше.
-  setTimeout(openWelcome, 120); // чуть дать UI встать
- }
-}
-function save(silent){if(!S)return;try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));if(!silent)toast("Летопись сохранена","ok","💾");$("saveDot").classList.add("flash");setTimeout(()=>$("saveDot").classList.remove("flash"),900)}catch(e){}}
-function loadSave(){try{const raw=localStorage.getItem(SAVE_KEY);if(!raw)return false;const d=JSON.parse(raw);if(!d||d.v!==4||!d.map)return false;S=d;if(!Array.isArray(S.resQueue))S.resQueue=[];S.ui.unread=0;rebuildTerritory();return true}catch(e){return false}}
-function resumeGame(){
- $("title").classList.add("hidden");$("app").classList.add("on");
- document.body.dataset.era=String(S.era);
- if(S.rngSeed!=null)setRng(mulberry32(S.rngSeed));
- audioInit();if(AU.ctx&&AU.ctx.state==="suspended")AU.ctx.resume();droneEra(S.era);
- $("muteBtn").textContent=S.muted?"🔇":"🔊";
- document.querySelectorAll(".spd").forEach(b=>b.classList.toggle("sel",+b.dataset.id===S.speed));
- markAll();renderFilters();layout();renderAll();rebuildLog();
- if(S.gameOver)showGameOver();else if(S.succession)openSuccession(S.succession.cause);else if(S.pendingProclaim)openProclaim();else if(S.pendingDecision)renderDecision();
-}
-function goTitle(){S=null;T=null;$("app").classList.remove("on");$("title").classList.remove("hidden");$("contWrap").style.display="none";document.body.dataset.era="0";$("inName").value=pick(titleSex==="m"?NAMES_M:NAMES_F);$("inSet").value=pick(SET_NAMES);closeModal()}
-function gameOverFn(reason){S.gameOver={reason};S.succession=null;S.pendingDecision=null;S.pendingProclaim=false;save(true);showGameOver()}
-function pauseGame(reason){
- if(!S||S.__testMode||S.speed===0)return;
- S.prevSpeed=S.speed;
- S.speed=0;
- document.querySelectorAll(".spd").forEach(b=>b.classList.toggle("sel",+b.dataset.id===0));
- if(reason)toast(reason,"info","⏸");
-}
-function tick(){
- if(!S||S.gameOver)return;
- S.tick++;
- const s=S.tick%4,newYear=s===0;
- rebuildTerritory();
- produce(s);consume(s);
- if(S.gameOver)return;
- autoCraftTick();buildTick();researchTick();
- if(newYear){yearlyPeople();mapYear()}
- mentorPass();
- alive().forEach(p=>{for(const sk in p.sk){if(lvl(p,sk)>=10&&!p.mastered[sk]){p.mastered[sk]=1;if(p.dyn==null)foundDynasty(p,sk);else{const d=S.dyn.find(x=>x.id===p.dyn);if(d){d.rep=clamp(d.rep+5,0,200);log("rod","🏛️",`${esc(p.name)} прославляет ${d.name} мастерством «${SKILLS[sk][0]}».`)}}}}});
- const rNow=ruler();
- const target=58+(S.hunger===0&&foodUnits()>popTotal()*3?8:0)-(S.hunger>0?18:0)-(popTotal()>housingCap()?6:0)+bcount("temple")*5+bcount("palace")*3+(rNow&&rNow.alive?lvl(rNow,"rule")*.4:0)+(rNow&&rNow.traits.includes("kind")?3:0)-(rNow&&rNow.traits.includes("wrath")?4:0)-(S.flags.regent?8:0);
- S.stability=clamp(S.stability+(target-S.stability)*.06,0,100);
- if(S.stability<30){
- if(!S.flags.lowStabWarned){S.flags.lowStabWarned=true;if(typeof maybeAutoPause==="function")maybeAutoPause("crisis","Автопауза: согласие ниже 30 — риск бунта!")}
- }else if(S.stability>=35)S.flags.lowStabWarned=false;
- if(newYear){
-  if(S.stability>50)S.unrest=Math.max(0,S.unrest-1);
-  const r=ruler();
-  if(r&&r.alive){
-   if(S.flags.regent&&age(r)>=16){S.flags.regent=false;log("rod","👑",`${esc(r.name)} ${r.sex==="f"?"достигла":"достиг"} совершеннолетия — регентство окончено.`)}
-   const a=age(r);let m=.0012*DIFF[S.diff].mort;
-   if(a>48)m+=(a-48)*.0042*DIFF[S.diff].mort*Math.max(.3,1-S.era*.06);
-   if(r.traits.includes("tough"))m*=.7;if(r.traits.includes("frail"))m*=1.4;
-   if(has("medicine"))m*=.85;if(has("genetics"))m*=.8;
-   if(chance(m))killPerson(r,r.sex==="f"?(a>58?"ушла к предкам от старости":"скончалась от болезни"):(a>58?"ушёл к предкам от старости":"скончался от болезни"));
+  // === СТАРТ НА ПАУЗЕ ДЛЯ НОВИЧКОВ + WELCOME ============================
+  // см. js/tutorial.js: isFirstTimePlayer() смотрит отдельный флаг в
+  // localStorage (rod_onboarded_v1), а не сам сейв — так welcome покажется
+  // ровно один раз, даже если игрок потом удалит сохранение.
+  const firstTime = isFirstTimePlayer();
+  if (firstTime) {
+    S.speed = 0; // пауза — пусть осмотрится
+    document
+      .querySelectorAll(".spd")
+      .forEach((b) => b.classList.toggle("sel", +b.dataset.id === 0));
+  } else {
+    document
+      .querySelectorAll(".spd")
+      .forEach((b) => b.classList.toggle("sel", +b.dataset.id === 1));
   }
- }
- if(S.succession||S.gameOver)return;
- worldTick(newYear);warsTick();
- if(S.voyage>0){S.voyage--;const msgs=["Ковчег набирает скорость.","Поколение родилось на борту.","Торможение у Проксимы.","Ковчег вышел на орбиту чужой звезды."];log("sys","🛸",msgs[3-S.voyage]||"Ковчег летит.");if(S.voyage===0){S.launched=true;if(!S.victoryShown){S.victoryShown=true;showVictory()}}}
- checkObjectives();maybeEvent();
- rebuildTerritory();
- if(newYear){save(true);D.people=1;D.world=1;D.rod=1}
- D.status=1;D.obj=1;D.ruler=1;D.map=1;
- if(S.ui.tab==="craft")D.craft=1;
- if(S.ui.tab==="settle")D.settle=1;
- if(S.ui.tab==="tech")D.tech=1;
- if(S.ui.tab==="people"&&newYear)D.people=1;
- renderAll();
+  markAll();
+  renderFilters();
+  layout();
+  renderAll();
+  save(true);
+
+  if (firstTime) {
+    // Пауза для welcome + обучение выставлена выше. Welcome — модалка,
+    // она сама блокирует тики (см. frame()), но speed=0 нужен, чтобы после
+    // закрытия welcome игра не поехала, пока игрок не решит дальше.
+    setTimeout(openWelcome, 120); // чуть дать UI встать
+  }
 }
-function objDesc(i){
- const base=[
-  {t:"Костёр должен гореть",d:"Запасите 15 единиц пищи",p:()=>[Math.min(15,foodUnits()),15],rw:{kn:5},icon:"🍖",
-   tip:"Ягоды во вкладке «Народ» собираются круглый год. Если во владениях есть водоём — поставьте рыбаков.",tab:"people",tabLabel:"👥 В «Народ»",wiki:"mechanics:food"},
-  {t:"Первый инструмент",d:"Создайте каменный топор: остриё + палка + верёвка",p:()=>[Math.min(1,S.stats.crafts.axe||0),1],rw:{kn:5,res:{flint:3}},icon:"🔨",
-   tip:"Цепочка: Кремень → Остриё, Волокно → Верёвка, затем Палки + Остриё + Верёвка → Топор.",tab:"craft",tabLabel:"⚒️ В «Мастерскую»",wiki:"resources:axe"},
-  {t:"Шесть душ",d:"Народ должен вырасти до 6 человек",p:()=>[Math.min(6,popTotal()),6],rw:{res:{meat:15}},icon:"👥",
-   tip:"Для роста населения нужен стабильный запас еды и свободные места — постройте новую хижину.",tab:"settle",tabLabel:"🏕️ В «Поселение»",wiki:"buildings:hut"},
-  {t:"Имя в веках",d:"Пусть кто-то достигнет мастерства (ур. 10) и оснуёт род",p:()=>[Math.min(1,S.dyn.length),1],rw:{kn:10},icon:"🏛️",
-   tip:"Не меняйте жителям работу без нужды: пусть развивают один навык до 10-го уровня.",tab:"people",tabLabel:"👥 В «Народ»",wiki:"mechanics:dynasty"},
-  {t:"Соседи и вода",d:"Разведайте все племена Колыбели",p:()=>[S.world.ents.filter(e=>e.status!=="wild").length,S.world.ents.length],rw:{kn:10},icon:"🧭",
-   tip:"Откройте вкладку «Мир», выбирайте неизвестные племена (❔) и отправляйте разведку.",tab:"world",tabLabel:"🌍 В «Мир»",wiki:"mechanics:exploration"},
-  {t:"Колыбель объединена",d:"Покорите, ассимилируйте или подчините все племена региона",p:()=>[submitted().length,S.world.ents.length],rw:{},icon:"⛺",proclaim:true,
-   tip:"Соседей можно покорить войной, сделать вассалами или мирно ассимилировать при хороших отношениях.",tab:"world",tabLabel:"🌍 В «Мир»",wiki:"world:proclaim"}
- ];
- if(i<6)return base[i];
- const s=1+Math.floor((i-6)/3),j=(i-6)%3;
- const stName=STAGES[Math.min(s+1,10)][0]||("Держава Предела-"+(s+1-10));
- if(j===0){const target=Math.round(25*Math.pow(3.1,s-1));return{t:"Народ державы",d:`Под вашей властью — не менее ${fmt(target)} душ`,p:()=>[Math.min(target,realmPop()),target],rw:{kn:15*s},icon:"👥",tip:"Стройте жильё и присоединяйте соседние земли через войну, вассалитет или ассимиляцию.",wiki:"world:proclaim"}}
- if(j===1){const e=Math.min(s+1,11);return{t:"Век не ждёт",d:`Достигните эпохи: ${ERAS[e][0]}`,p:()=>[Math.min(e,S.era),e],rw:{kn:10*s},icon:ERAS[e][1],tip:"Откройте ключевую технологию этой эпохи во вкладке «Знания».",tab:"tech",tabLabel:"📚 В «Знания»",wiki:"eras:"+e}}
- const extra=s+1===8;
- return{t:"Провозгласить: "+stName,d:`Объедините регион${extra?" и запустите Ковчег":""}`,p:()=>{const sub=submitted().length,tot=S.world.ents.length,ok=extra?(S.launched?1:0):1;return[sub+ok,tot+(extra?1:0)]},rw:{},icon:STAGES[Math.min(s+1,10)][2],proclaim:true,tip:extra?"Объедините всех соседей, постройте Космодром и запустите Ковчег.":"Объедините все земли региона (покорение, вассалитет или ассимиляция).",tab:"world",tabLabel:"🌍 В «Мир»",wiki:extra?"world:victory":"world:proclaim"};
+function save(silent) {
+  if (!S) return;
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(S));
+    if (!silent) toast("Летопись сохранена", "ok", "💾");
+    $("saveDot").classList.add("flash");
+    setTimeout(() => $("saveDot").classList.remove("flash"), 900);
+  } catch (e) {}
 }
-function checkObjectives(){
- let guard=0;
- while(!S.gameOver&&!S.pendingProclaim&&guard++<3){
-  const o=objDesc(S.objIndex);const[cur,max]=o.p();
-  if(cur>=max&&max>0){
-   if(o.rw.kn)S.knowledge+=o.rw.kn;
-   if(o.rw.res)for(const k in o.rw.res)addRes(k,o.rw.res[k]);
-   log("sys","🎯",`<b class="ok">Путь пройден: ${o.t}.</b>`);
-   toast(`Цель выполнена: ${o.t}`,"ok","🎯");SFX.win();S.objIndex++;D.obj=1;
-   if(o.proclaim){S.pendingProclaim=true;S.proclaimReady=true;openProclaim();break}
-  }else break;
- }
+function loadSave() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return false;
+    const d = JSON.parse(raw);
+    if (!d || d.v !== 4 || !d.map) return false;
+    S = d;
+    if (!Array.isArray(S.resQueue)) S.resQueue = [];
+    S.ui.unread = 0;
+    rebuildTerritory();
+    return true;
+  } catch (e) {
+    return false;
+  }
 }
-const nextStageName=()=>S.stage+1<STAGES.length?STAGES[S.stage+1][0]:"Держава Предела-"+(S.stage+1-10);
-function proclaim(){
- S.stage++;S.pendingProclaim=false;S.proclaimReady=false;
- submitted().forEach(e=>S.holdings.push({name:e.name,pop:e.pop,stage:e.stage,spec:e.spec}));
- S.holdings=S.holdings.slice(-40);
- absorbMap();
- genMap(S.stage);
- genRegion(S.stage);
- rebuildTerritory();
- S.demo.a+=15*S.stage;S.stability=clamp(S.stability+15,0,100);S.knowledge+=20*S.stage;
- const rd=rulingDyn();if(rd)rd.rep=clamp(rd.rep+20,0,200);
- S.ui.selTile=null;S.ui.mv={z:1,ox:0,oy:0};
- const nm=S.stage<STAGES.length?STAGES[S.stage][0]:"Держава Предела-"+(S.stage-10);
- log("sys","👑",`<b class="gold">${esc(S.setName)} отныне — ${nm}.</b> Карта отдалилась до ${S.map.size}×${S.map.size}. Под вашей властью — ${fmt(realmPop())} душ.`);
- toast(`${S.setName} — ${nm}!`,"ok","👑");SFX.stage();
- closeModal();markAll();renderAll();save(true);
+function resumeGame() {
+  $("title").classList.add("hidden");
+  $("app").classList.add("on");
+  document.body.dataset.era = String(S.era);
+  if (S.rngSeed != null) setRng(mulberry32(S.rngSeed));
+  audioInit();
+  if (AU.ctx && AU.ctx.state === "suspended") AU.ctx.resume();
+  droneEra(S.era);
+  $("muteBtn").textContent = S.muted ? "🔇" : "🔊";
+  document
+    .querySelectorAll(".spd")
+    .forEach((b) => b.classList.toggle("sel", +b.dataset.id === S.speed));
+  markAll();
+  renderFilters();
+  layout();
+  renderAll();
+  rebuildLog();
+  if (S.gameOver) showGameOver();
+  else if (S.succession) openSuccession(S.succession.cause);
+  else if (S.pendingProclaim) openProclaim();
+  else if (S.pendingDecision) renderDecision();
 }
-function distribute(){
- S.jobs={};
- alive().forEach(p=>{if(p.id!==S.rulerId&&age(p)>=12&&age(p)<70&&!p.job)p.job=autoJobFor(p)});
- const need=(S.trend.need||popTotal())*1.3;
- let food=0;FOOD_JOBS.forEach(j=>{if(jobReady(j).ok)food+=workersOf(j).count*3.5});
- let ab=S.demo.a;
- for(const j of ["fish","herder","farmer","gather","hunt"].filter(x=>jobReady(x).ok)){while(food<need&&ab>0){S.jobs[j]=(S.jobs[j]||0)+1;ab--;food+=3.5}}
- const prio=[["keeper",1],["healer",1],["builder",S.queue.length?2:0],["warrior",Math.ceil(popTotal()*.12)],["wood",1],["knap",1],["craft",1],["forester",has("forestry_t")?1:0],["fishfarmer",has("fishfarm_t")&&T.water?1:0],["miner",has("mining")?1:0],["smelter",has("copper_t")?1:0],["scientist",has("writing")?2:0],["engineer",has("steam_t")?1:0]];
- prio.forEach(([j,n])=>{if(!jobReady(j).ok)return;while(n-->0&&ab>0){S.jobs[j]=(S.jobs[j]||0)+1;ab--}});
- const pool=[];
- S.dyn.forEach(d=>{const n=alive().filter(p=>p.dyn===d.id&&age(p)>=12&&age(p)<70).length;if(n&&d.spec&&jobReady(d.spec).ok)for(let i=0;i<Math.ceil(n*d.specWeight*3);i++)pool.push(d.spec)});
- FOOD_JOBS.filter(j=>jobReady(j).ok).forEach(j=>{for(let i=0;i<Math.max(2,Math.ceil(popTotal()*.2));i++)pool.push(j)});
- const spread=["gather","wood","knap","craft","keeper"].filter(j=>jobReady(j).ok);
- let i=0;
- while(ab>0&&spread.length){const j=pool.length&&chance(.8)?pick(pool):spread[i%spread.length];S.jobs[j]=(S.jobs[j]||0)+1;ab--;i++}
+function goTitle() {
+  S = null;
+  T = null;
+  $("app").classList.remove("on");
+  $("title").classList.remove("hidden");
+  $("contWrap").style.display = "none";
+  document.body.dataset.era = "0";
+  $("inName").value = pick(titleSex === "m" ? NAMES_M : NAMES_F);
+  $("inSet").value = pick(SET_NAMES);
+  closeModal();
 }
-document.addEventListener("click",e=>{
- const el=e.target.closest("[data-a]");
- if(!el){$("menuDrop").classList.remove("on");return}
- const a=el.dataset.a;
- if(a!=="menu")$("menuDrop").classList.remove("on");
- switch(a){
-  case "diff":titleDiff=el.dataset.id;document.querySelectorAll(".diff").forEach(d=>d.classList.toggle("sel",d===el));SFX.click();break;
-  case "sex":titleSex=el.dataset.id;document.querySelectorAll("#sexSeg button").forEach(b=>b.classList.toggle("sel",b===el));break;
-  case "diceRuler":$("inName").value=pick(titleSex==="m"?NAMES_M:NAMES_F);break;
-  case "diceSet":$("inSet").value=pick(SET_NAMES);break;
-  case "start":{let hs=false;try{hs=!!localStorage.getItem(SAVE_KEY)}catch(x){}
-   if(hs)openModal(`<h2>Начать заново?</h2><p class="lede">Старая летопись будет утрачена.</p><div style="display:flex;gap:10px;justify-content:center"><button class="btn btn-d" data-a="startYes">Да, разжечь новый костёр</button><button class="btn" data-a="modalClose">Отмена</button></div>`);
-   else newGame();break}
-  case "startYes":closeModal();newGame();break;
-  case "cont":if(loadSave())resumeGame();else toast("Летопись не найдена","warn");break;
-  case "tab":S.ui.tab=el.dataset.id;if(el.dataset.id==="log")S.ui.unread=0;D.tabs=1;renderTabs();renderPanel(true);SFX.click();break;
-  case "overlay":S.ui.overlay=el.dataset.id;renderPanel(true);SFX.click();break;
-  case "zoom":{const g=mapGeom();if(el.dataset.id==="fit"){S.ui.mv={z:1,ox:0,oy:0};drawMap()}else zoomMap(el.dataset.id==="in"?1.25:1/1.25,g?g.w/2:null,g?g.h/2:null);SFX.click();break}
-  case "speed":{if(!S)break;const v=+el.dataset.id;if(v>0)S.prevSpeed=v;S.speed=v;document.querySelectorAll(".spd").forEach(b=>b.classList.toggle("sel",+b.dataset.id===v));SFX.click();break}
-  case "mute":{if(!S)break;S.muted=!S.muted;if(AU.master)AU.master.gain.value=S.muted?0:.5;$("muteBtn").textContent=S.muted?"🔇":"🔊";toast(S.muted?"Звук выключен":"Звук включён","info",S.muted?"🔇":"🔊");break}
-  case "menu":$("menuDrop").classList.toggle("on");break;
-  case "save":save();break;
-  case "help":showHelp();break;
-  case "tutorialMenu":{if(!S)break;$("menuDrop").classList.remove("on");openModal(`<h2>🎓 Обучение</h2><p class="lede">Пройти обучение заново? На время показа игра будет поставлена на паузу.</p><div style="display:flex;gap:10px;justify-content:center"><button class="btn btn-p" data-a="tutorialMenuYes">Начать обучение</button><button class="btn" data-a="modalClose">Отмена</button></div>`);break}
-  case "tutorialMenuYes":closeModal();startTutorial();break;
-  case "advisorMenu":if(typeof openAdvisorSettings==="function")openAdvisorSettings();break;
-  case "settingsMenu":if(typeof openSettingsModal==="function")openSettingsModal();break;
-  case "resetPrefs":if(typeof resetPrefs==="function"){resetPrefs();if(typeof openSettingsModal==="function")openSettingsModal();toast("Настройки сброшены","info","🎛️")}break;
-  case "welcomeTutorial":closeModal();startTutorial();break;
-  case "welcomeSkip":closeModal();markOnboarded();toast("Пробел — снять паузу · 1–4 — скорость · M — звук","info","⏸");break;
-  case "tutorialNext":{if(!tutActive)break;tutIndex++;if(tutIndex>=TUT_STEPS.length){endTutorial(false)}else renderTutorialStep();break}
-  case "tutorialPrev":{if(!tutActive)break;if(tutIndex>0){tutIndex--;renderTutorialStep()}break}
-  case "tutorialSkip":endTutorial(true);break;
-  case "restart":openModal(`<h2>Начать заново?</h2><p class="lede">Текущая летопись будет стёрта.</p><div style="display:flex;gap:10px;justify-content:center"><button class="btn btn-d" data-a="restartYes">Погасить и начать</button><button class="btn" data-a="modalClose">Отмена</button></div>`);break;
-  case "restartYes":try{localStorage.removeItem(SAVE_KEY)}catch(x){}goTitle();break;
-  case "goTitle":try{localStorage.removeItem(SAVE_KEY)}catch(x){}goTitle();break;
-  case "endless":closeModal();toast("Путь бесконечен.","ok","🌌");break;
-  case "modalClose":if(modalDismissable)closeModal();break;
-  case "choice":resolveChoice(+el.dataset.i);SFX.click();break;
-  case "heir":{const p=byId(+el.dataset.id);if(p)crown(p,false);break}
-  case "dyn":{const d=S.dyn.find(x=>x.id===+el.dataset.id);if(d){const mem=alive().filter(p=>p.dyn===d.id&&age(p)>=16).sort((x,y)=>(lvl(y,"rule")*3+Object.values(y.sk).reduce((s,v)=>s+v,0))-(lvl(x,"rule")*3+Object.values(x.sk).reduce((s,v)=>s+v,0)))[0];if(mem)crown(mem,true)}break}
-  case "proclaimOpen":openProclaim();break;
-  case "proclaim":proclaim();break;
-  case "craft":{const r=RECIPES.find(x=>x.o===el.dataset.id);if(!r||!recUnlocked(r))break;let n=+el.dataset.n,made=0;
-   while(n-->0&&canPay(r.in)){pay(r.in);addRes(r.o,r.q);made+=r.q;S.stats.crafts[r.o]=(S.stats.crafts[r.o]||0)+r.q;
-    const job=["copper","tin","bronze","iron","steel","glass"].includes(r.o)?"smelter":"craft";
-    const p=namedWorkers(job).sort((x,y)=>jlvl(y,job)-jlvl(x,job))[0]||alive().find(x=>x.id!==S.rulerId&&age(x)>=12);
-    if(p){const sk=JOBS[job].sk;p.sk[sk]=(p.sk[sk]||0)+6}}
-   if(made>0){floaty(el,"+"+made+" "+RES[r.o][1]);SFX.craft();log("people",RES[r.o][1],`Создано: <b>${RES[r.o][0]}</b> ×${made}.`);checkObjectives();markAll();renderAll()}else SFX.error();break}
-  case "research":{if(queueTech(el.dataset.id,false)){SFX.click();markAll();renderAll()}else SFX.error();break}
-  case "researchChain":{if(queueTech(el.dataset.id,true)){SFX.click();markAll();renderAll()}else SFX.error();break}
-  case "unqueueTech":{const dropped=unqueueTech(el.dataset.id);if(dropped>0)toast("Снято вместе с зависимыми в очереди","info","🔗");SFX.click();markAll();renderAll();break}
-  case "moveQueueTech":{if(moveQueueTech(el.dataset.id,+el.dataset.dir)){SFX.click();markAll();renderAll()}else SFX.error();break}
-  case "clearTechQueue":{clearTechQueue();SFX.click();markAll();renderAll();break}
-  case "pour":{if(!S.research||S.knowledge<1)break;const t=TECHS.find(x=>x[0]===S.research);const need=t[3]-(S.resProg[S.research]||0);const pour=Math.min(S.knowledge,Math.max(0,need));S.knowledge-=pour;S.resProg[S.research]=(S.resProg[S.research]||0)+pour;floaty(el,"⚡+"+Math.round(pour));researchTick();markAll();renderAll();break}
-  case "build":{const b=BUILDINGS[el.dataset.id];if(!b||S.queue.length>=3||bcount(el.dataset.id)>=b.max)break;if(pay(b.cost)){S.queue.push({id:el.dataset.id,left:b.time});log("people","🏗️",`Заложено строительство: ${b.n} (примерно ${b.time} сез.).`);SFX.craft();markAll();renderAll()}else SFX.error();break}
-  case "cancelBuild":{const q=S.queue[+el.dataset.i];if(q){const b=BUILDINGS[q.id];for(const k in b.cost)addRes(k,b.cost[k]*.5);S.queue.splice(+el.dataset.i,1);toast("Стройка отменена","info");markAll();renderAll()}break}
-  case "jobPlus":{const j=el.dataset.id;if(assigned().abstractFree>0&&jobReady(j).ok){S.jobs[j]=(S.jobs[j]||0)+1;SFX.click();markAll();renderAll()}else SFX.error();break}
-  case "jobMinus":{const j=el.dataset.id;if((S.jobs[j]||0)>0){S.jobs[j]--;SFX.click();markAll();renderAll()}break}
-  case "distribute":distribute();toast("Работники распределены","ok","🧭");markAll();renderAll();break;
-  case "evolve":{const p=byId(+el.dataset.id),sk=el.dataset.sk;if(p&&SKILLS[sk]&&SKILLS[sk][2]&&lvl(p,sk)>=EVOLVE_LVL){const ev=SKILLS[sk][2];p.sk[ev]=0;log("people","🧬",`<b>${esc(p.name)}</b>: «${SKILLS[sk][0]}» → «${SKILLS[ev][0]}» с нуля.`);toast(`${p.name}: ${SKILLS[ev][0]}!`,"ok","🧬");SFX.tech();markAll();renderAll()}break}
-  case "selEnt":S.ui.selEnt=+el.dataset.id;markAll();renderPanel(true);SFX.click();break;
-  case "ent":entAction(+el.dataset.id,el.dataset.do);break;
-  case "launch":{if(stock("ark")<1||S.voyage>0||S.launched)break;addRes("ark",-1);S.voyage=4;SFX.launch();log("sys","🛸","<b class='gold'>КОВЧЕГ СТАРТОВАЛ.</b>");toast("Ковчег запущен!","ok","🛸");markAll();renderAll();break}
-  case "logFilter":S.ui.logFilter=el.dataset.id;renderFilters();rebuildLog();break;
- }
+function gameOverFn(reason) {
+  S.gameOver = { reason };
+  S.succession = null;
+  S.pendingDecision = null;
+  S.pendingProclaim = false;
+  save(true);
+  showGameOver();
+}
+function pauseGame(reason) {
+  if (!S || S.__testMode || S.speed === 0) return;
+  S.prevSpeed = S.speed;
+  S.speed = 0;
+  document
+    .querySelectorAll(".spd")
+    .forEach((b) => b.classList.toggle("sel", +b.dataset.id === 0));
+  if (reason) toast(reason, "info", "⏸");
+}
+function tick() {
+  if (!S || S.gameOver) return;
+  S.tick++;
+  const s = S.tick % 4,
+    newYear = s === 0;
+  rebuildTerritory();
+  produce(s);
+  consume(s);
+  if (S.gameOver) return;
+  autoCraftTick();
+  buildTick();
+  researchTick();
+  if (newYear) {
+    yearlyPeople();
+    mapYear();
+  }
+  mentorPass();
+  alive().forEach((p) => {
+    for (const sk in p.sk) {
+      if (lvl(p, sk) >= 10 && !p.mastered[sk]) {
+        p.mastered[sk] = 1;
+        if (p.dyn == null) foundDynasty(p, sk);
+        else {
+          const d = S.dyn.find((x) => x.id === p.dyn);
+          if (d) {
+            d.rep = clamp(d.rep + 5, 0, 200);
+            log(
+              "rod",
+              "🏛️",
+              `${esc(p.name)} прославляет ${d.name} мастерством «${SKILLS[sk][0]}».`,
+            );
+          }
+        }
+      }
+    }
+  });
+  const rNow = ruler();
+  const target =
+    58 +
+    (S.hunger === 0 && foodUnits() > popTotal() * 3 ? 8 : 0) -
+    (S.hunger > 0 ? 18 : 0) -
+    (popTotal() > housingCap() ? 6 : 0) +
+    bcount("temple") * 5 +
+    bcount("palace") * 3 +
+    (rNow && rNow.alive ? lvl(rNow, "rule") * 0.4 : 0) +
+    (rNow && rNow.traits.includes("kind") ? 3 : 0) -
+    (rNow && rNow.traits.includes("wrath") ? 4 : 0) -
+    (S.flags.regent ? 8 : 0);
+  S.stability = clamp(S.stability + (target - S.stability) * 0.06, 0, 100);
+  if (S.stability < 30) {
+    if (!S.flags.lowStabWarned) {
+      S.flags.lowStabWarned = true;
+      if (typeof maybeAutoPause === "function")
+        maybeAutoPause("crisis", "Автопауза: согласие ниже 30 — риск бунта!");
+    }
+  } else if (S.stability >= 35) S.flags.lowStabWarned = false;
+  if (newYear) {
+    if (S.stability > 50) S.unrest = Math.max(0, S.unrest - 1);
+    const r = ruler();
+    if (r && r.alive) {
+      if (S.flags.regent && age(r) >= 16) {
+        S.flags.regent = false;
+        log(
+          "rod",
+          "👑",
+          `${esc(r.name)} ${r.sex === "f" ? "достигла" : "достиг"} совершеннолетия — регентство окончено.`,
+        );
+      }
+      const a = age(r);
+      let m = 0.0012 * DIFF[S.diff].mort;
+      if (a > 48)
+        m +=
+          (a - 48) *
+          0.0042 *
+          DIFF[S.diff].mort *
+          Math.max(0.3, 1 - S.era * 0.06);
+      if (r.traits.includes("tough")) m *= 0.7;
+      if (r.traits.includes("frail")) m *= 1.4;
+      if (has("medicine")) m *= 0.85;
+      if (has("genetics")) m *= 0.8;
+      if (chance(m))
+        killPerson(
+          r,
+          r.sex === "f"
+            ? a > 58
+              ? "ушла к предкам от старости"
+              : "скончалась от болезни"
+            : a > 58
+              ? "ушёл к предкам от старости"
+              : "скончался от болезни",
+        );
+    }
+  }
+  if (S.succession || S.gameOver) return;
+  worldTick(newYear);
+  warsTick();
+  if (S.voyage > 0) {
+    S.voyage--;
+    const msgs = [
+      "Ковчег набирает скорость.",
+      "Поколение родилось на борту.",
+      "Торможение у Проксимы.",
+      "Ковчег вышел на орбиту чужой звезды.",
+    ];
+    log("sys", "🛸", msgs[3 - S.voyage] || "Ковчег летит.");
+    if (S.voyage === 0) {
+      S.launched = true;
+      if (!S.victoryShown) {
+        S.victoryShown = true;
+        showVictory();
+      }
+    }
+  }
+  checkObjectives();
+  maybeEvent();
+  rebuildTerritory();
+  if (newYear) {
+    save(true);
+    D.people = 1;
+    D.world = 1;
+    D.rod = 1;
+  }
+  D.status = 1;
+  D.obj = 1;
+  D.ruler = 1;
+  D.map = 1;
+  if (S.ui.tab === "craft") D.craft = 1;
+  if (S.ui.tab === "settle") D.settle = 1;
+  if (S.ui.tab === "tech") D.tech = 1;
+  if (S.ui.tab === "people" && newYear) D.people = 1;
+  renderAll();
+}
+function objDesc(i) {
+  const base = [
+    {
+      t: "Костёр должен гореть",
+      d: "Запасите 15 единиц пищи",
+      p: () => [Math.min(15, foodUnits()), 15],
+      rw: { kn: 5 },
+      icon: "🍖",
+      tip: "Ягоды во вкладке «Народ» собираются круглый год. Если во владениях есть водоём — поставьте рыбаков.",
+      tab: "people",
+      tabLabel: "👥 В «Народ»",
+      wiki: "mechanics:food",
+    },
+    {
+      t: "Первый инструмент",
+      d: "Создайте каменный топор: остриё + палка + верёвка",
+      p: () => [Math.min(1, S.stats.crafts.axe || 0), 1],
+      rw: { kn: 5, res: { flint: 3 } },
+      icon: "🔨",
+      tip: "Цепочка: Кремень → Остриё, Волокно → Верёвка, затем Палки + Остриё + Верёвка → Топор.",
+      tab: "craft",
+      tabLabel: "⚒️ В «Мастерскую»",
+      wiki: "resources:axe",
+    },
+    {
+      t: "Шесть душ",
+      d: "Народ должен вырасти до 6 человек",
+      p: () => [Math.min(6, popTotal()), 6],
+      rw: { res: { meat: 15 } },
+      icon: "👥",
+      tip: "Для роста населения нужен стабильный запас еды и свободные места — постройте новую хижину.",
+      tab: "settle",
+      tabLabel: "🏕️ В «Поселение»",
+      wiki: "buildings:hut",
+    },
+    {
+      t: "Имя в веках",
+      d: "Пусть кто-то достигнет мастерства (ур. 10) и оснуёт род",
+      p: () => [Math.min(1, S.dyn.length), 1],
+      rw: { kn: 10 },
+      icon: "🏛️",
+      tip: "Не меняйте жителям работу без нужды: пусть развивают один навык до 10-го уровня.",
+      tab: "people",
+      tabLabel: "👥 В «Народ»",
+      wiki: "mechanics:dynasty",
+    },
+    {
+      t: "Соседи и вода",
+      d: "Разведайте все племена Колыбели",
+      p: () => [
+        S.world.ents.filter((e) => e.status !== "wild").length,
+        S.world.ents.length,
+      ],
+      rw: { kn: 10 },
+      icon: "🧭",
+      tip: "Откройте вкладку «Мир», выбирайте неизвестные племена (❔) и отправляйте разведку.",
+      tab: "world",
+      tabLabel: "🌍 В «Мир»",
+      wiki: "mechanics:exploration",
+    },
+    {
+      t: "Колыбель объединена",
+      d: "Покорите, ассимилируйте или подчините все племена региона",
+      p: () => [submitted().length, S.world.ents.length],
+      rw: {},
+      icon: "⛺",
+      proclaim: true,
+      tip: "Соседей можно покорить войной, сделать вассалами или мирно ассимилировать при хороших отношениях.",
+      tab: "world",
+      tabLabel: "🌍 В «Мир»",
+      wiki: "world:proclaim",
+    },
+  ];
+  if (i < 6) return base[i];
+  const s = 1 + Math.floor((i - 6) / 3),
+    j = (i - 6) % 3;
+  const stName =
+    STAGES[Math.min(s + 1, 10)][0] || "Держава Предела-" + (s + 1 - 10);
+  if (j === 0) {
+    const target = Math.round(25 * Math.pow(3.1, s - 1));
+    return {
+      t: "Народ державы",
+      d: `Под вашей властью — не менее ${fmt(target)} душ`,
+      p: () => [Math.min(target, realmPop()), target],
+      rw: { kn: 15 * s },
+      icon: "👥",
+      tip: "Стройте жильё и присоединяйте соседние земли через войну, вассалитет или ассимиляцию.",
+      wiki: "world:proclaim",
+    };
+  }
+  if (j === 1) {
+    const e = Math.min(s + 1, 11);
+    return {
+      t: "Век не ждёт",
+      d: `Достигните эпохи: ${ERAS[e][0]}`,
+      p: () => [Math.min(e, S.era), e],
+      rw: { kn: 10 * s },
+      icon: ERAS[e][1],
+      tip: "Откройте ключевую технологию этой эпохи во вкладке «Знания».",
+      tab: "tech",
+      tabLabel: "📚 В «Знания»",
+      wiki: "eras:" + e,
+    };
+  }
+  const extra = s + 1 === 8;
+  return {
+    t: "Провозгласить: " + stName,
+    d: `Объедините регион${extra ? " и запустите Ковчег" : ""}`,
+    p: () => {
+      const sub = submitted().length,
+        tot = S.world.ents.length,
+        ok = extra ? (S.launched ? 1 : 0) : 1;
+      return [sub + ok, tot + (extra ? 1 : 0)];
+    },
+    rw: {},
+    icon: STAGES[Math.min(s + 1, 10)][2],
+    proclaim: true,
+    tip: extra
+      ? "Объедините всех соседей, постройте Космодром и запустите Ковчег."
+      : "Объедините все земли региона (покорение, вассалитет или ассимиляция).",
+    tab: "world",
+    tabLabel: "🌍 В «Мир»",
+    wiki: extra ? "world:victory" : "world:proclaim",
+  };
+}
+function checkObjectives() {
+  let guard = 0;
+  while (!S.gameOver && !S.pendingProclaim && guard++ < 3) {
+    const o = objDesc(S.objIndex);
+    const [cur, max] = o.p();
+    if (cur >= max && max > 0) {
+      if (o.rw.kn) S.knowledge += o.rw.kn;
+      if (o.rw.res) for (const k in o.rw.res) addRes(k, o.rw.res[k]);
+      log("sys", "🎯", `<b class="ok">Путь пройден: ${o.t}.</b>`);
+      toast(`Цель выполнена: ${o.t}`, "ok", "🎯");
+      SFX.win();
+      S.objIndex++;
+      D.obj = 1;
+      if (o.proclaim) {
+        S.pendingProclaim = true;
+        S.proclaimReady = true;
+        openProclaim();
+        break;
+      }
+    } else break;
+  }
+}
+const nextStageName = () =>
+  S.stage + 1 < STAGES.length
+    ? STAGES[S.stage + 1][0]
+    : "Держава Предела-" + (S.stage + 1 - 10);
+function proclaim() {
+  S.stage++;
+  S.pendingProclaim = false;
+  S.proclaimReady = false;
+  submitted().forEach((e) =>
+    S.holdings.push({ name: e.name, pop: e.pop, stage: e.stage, spec: e.spec }),
+  );
+  S.holdings = S.holdings.slice(-40);
+  absorbMap();
+  genMap(S.stage);
+  genRegion(S.stage);
+  rebuildTerritory();
+  S.demo.a += 15 * S.stage;
+  S.stability = clamp(S.stability + 15, 0, 100);
+  S.knowledge += 20 * S.stage;
+  const rd = rulingDyn();
+  if (rd) rd.rep = clamp(rd.rep + 20, 0, 200);
+  S.ui.selTile = null;
+  S.ui.mv = { z: 1, ox: 0, oy: 0 };
+  const nm =
+    S.stage < STAGES.length
+      ? STAGES[S.stage][0]
+      : "Держава Предела-" + (S.stage - 10);
+  log(
+    "sys",
+    "👑",
+    `<b class="gold">${esc(S.setName)} отныне — ${nm}.</b> Карта отдалилась до ${S.map.size}×${S.map.size}. Под вашей властью — ${fmt(realmPop())} душ.`,
+  );
+  toast(`${S.setName} — ${nm}!`, "ok", "👑");
+  SFX.stage();
+  closeModal();
+  markAll();
+  renderAll();
+  save(true);
+}
+function distribute() {
+  S.jobs = {};
+  alive().forEach((p) => {
+    if (p.id !== S.rulerId && age(p) >= 12 && age(p) < 70 && !p.job)
+      p.job = autoJobFor(p);
+  });
+  const need = (S.trend.need || popTotal()) * 1.3;
+  let food = 0;
+  FOOD_JOBS.forEach((j) => {
+    if (jobReady(j).ok) food += workersOf(j).count * 3.5;
+  });
+  let ab = S.demo.a;
+  for (const j of ["fish", "herder", "farmer", "gather", "hunt"].filter(
+    (x) => jobReady(x).ok,
+  )) {
+    while (food < need && ab > 0) {
+      S.jobs[j] = (S.jobs[j] || 0) + 1;
+      ab--;
+      food += 3.5;
+    }
+  }
+  const prio = [
+    ["keeper", 1],
+    ["healer", 1],
+    ["builder", S.queue.length ? 2 : 0],
+    ["warrior", Math.ceil(popTotal() * 0.12)],
+    ["wood", 1],
+    ["knap", 1],
+    ["craft", 1],
+    ["forester", has("forestry_t") ? 1 : 0],
+    ["fishfarmer", has("fishfarm_t") && T.water ? 1 : 0],
+    ["miner", has("mining") ? 1 : 0],
+    ["smelter", has("copper_t") ? 1 : 0],
+    ["scientist", has("writing") ? 2 : 0],
+    ["engineer", has("steam_t") ? 1 : 0],
+  ];
+  prio.forEach(([j, n]) => {
+    if (!jobReady(j).ok) return;
+    while (n-- > 0 && ab > 0) {
+      S.jobs[j] = (S.jobs[j] || 0) + 1;
+      ab--;
+    }
+  });
+  const pool = [];
+  S.dyn.forEach((d) => {
+    const n = alive().filter(
+      (p) => p.dyn === d.id && age(p) >= 12 && age(p) < 70,
+    ).length;
+    if (n && d.spec && jobReady(d.spec).ok)
+      for (let i = 0; i < Math.ceil(n * d.specWeight * 3); i++)
+        pool.push(d.spec);
+  });
+  FOOD_JOBS.filter((j) => jobReady(j).ok).forEach((j) => {
+    for (let i = 0; i < Math.max(2, Math.ceil(popTotal() * 0.2)); i++)
+      pool.push(j);
+  });
+  const spread = ["gather", "wood", "knap", "craft", "keeper"].filter(
+    (j) => jobReady(j).ok,
+  );
+  let i = 0;
+  while (ab > 0 && spread.length) {
+    const j =
+      pool.length && chance(0.8) ? pick(pool) : spread[i % spread.length];
+    S.jobs[j] = (S.jobs[j] || 0) + 1;
+    ab--;
+    i++;
+  }
+}
+document.addEventListener("click", (e) => {
+  const el = e.target.closest("[data-a]");
+  if (!el) {
+    $("menuDrop").classList.remove("on");
+    return;
+  }
+  const a = el.dataset.a;
+  if (a !== "menu") $("menuDrop").classList.remove("on");
+  switch (a) {
+    case "diff":
+      titleDiff = el.dataset.id;
+      document
+        .querySelectorAll(".diff")
+        .forEach((d) => d.classList.toggle("sel", d === el));
+      SFX.click();
+      break;
+    case "sex":
+      titleSex = el.dataset.id;
+      document
+        .querySelectorAll("#sexSeg button")
+        .forEach((b) => b.classList.toggle("sel", b === el));
+      break;
+    case "diceRuler":
+      $("inName").value = pick(titleSex === "m" ? NAMES_M : NAMES_F);
+      break;
+    case "diceSet":
+      $("inSet").value = pick(SET_NAMES);
+      break;
+    case "start": {
+      let hs = false;
+      try {
+        hs = !!localStorage.getItem(SAVE_KEY);
+      } catch (x) {}
+      if (hs)
+        openModal(
+          `<h2>Начать заново?</h2><p class="lede">Старая летопись будет утрачена.</p><div style="display:flex;gap:10px;justify-content:center"><button class="btn btn-d" data-a="startYes">Да, разжечь новый костёр</button><button class="btn" data-a="modalClose">Отмена</button></div>`,
+        );
+      else newGame();
+      break;
+    }
+    case "startYes":
+      closeModal();
+      newGame();
+      break;
+    case "cont":
+      if (loadSave()) resumeGame();
+      else toast("Летопись не найдена", "warn");
+      break;
+    case "tab":
+      S.ui.tab = el.dataset.id;
+      if (el.dataset.id === "log") S.ui.unread = 0;
+      D.tabs = 1;
+      renderTabs();
+      renderPanel(true);
+      SFX.click();
+      break;
+    case "overlay":
+      S.ui.overlay = el.dataset.id;
+      renderPanel(true);
+      SFX.click();
+      break;
+    case "zoom": {
+      const g = mapGeom();
+      if (el.dataset.id === "fit") {
+        S.ui.mv = { z: 1, ox: 0, oy: 0 };
+        drawMap();
+      } else
+        zoomMap(
+          el.dataset.id === "in" ? 1.25 : 1 / 1.25,
+          g ? g.w / 2 : null,
+          g ? g.h / 2 : null,
+        );
+      SFX.click();
+      break;
+    }
+    case "speed": {
+      if (!S) break;
+      const v = +el.dataset.id;
+      if (v > 0) S.prevSpeed = v;
+      S.speed = v;
+      document
+        .querySelectorAll(".spd")
+        .forEach((b) => b.classList.toggle("sel", +b.dataset.id === v));
+      SFX.click();
+      break;
+    }
+    case "mute": {
+      if (!S) break;
+      S.muted = !S.muted;
+      if (AU.master) AU.master.gain.value = S.muted ? 0 : 0.5;
+      $("muteBtn").textContent = S.muted ? "🔇" : "🔊";
+      toast(
+        S.muted ? "Звук выключен" : "Звук включён",
+        "info",
+        S.muted ? "🔇" : "🔊",
+      );
+      break;
+    }
+    case "menu":
+      $("menuDrop").classList.toggle("on");
+      break;
+    case "save":
+      save();
+      break;
+    case "help":
+      showHelp();
+      break;
+    case "tutorialMenu": {
+      if (!S) break;
+      $("menuDrop").classList.remove("on");
+      openModal(
+        `<h2>🎓 Обучение</h2><p class="lede">Пройти обучение заново? На время показа игра будет поставлена на паузу.</p><div style="display:flex;gap:10px;justify-content:center"><button class="btn btn-p" data-a="tutorialMenuYes">Начать обучение</button><button class="btn" data-a="modalClose">Отмена</button></div>`,
+      );
+      break;
+    }
+    case "tutorialMenuYes":
+      closeModal();
+      startTutorial();
+      break;
+    case "advisorMenu":
+      if (typeof openAdvisorSettings === "function") openAdvisorSettings();
+      break;
+    case "settingsMenu":
+      if (typeof openSettingsModal === "function") openSettingsModal();
+      break;
+    case "resetPrefs":
+      if (typeof resetPrefs === "function") {
+        resetPrefs();
+        if (typeof openSettingsModal === "function") openSettingsModal();
+        toast("Настройки сброшены", "info", "🎛️");
+      }
+      break;
+    case "welcomeTutorial":
+      closeModal();
+      startTutorial();
+      break;
+    case "welcomeSkip":
+      closeModal();
+      markOnboarded();
+      toast("Пробел — снять паузу · 1–4 — скорость · M — звук", "info", "⏸");
+      break;
+    case "tutorialNext": {
+      if (!tutActive) break;
+      tutIndex++;
+      if (tutIndex >= TUT_STEPS.length) {
+        endTutorial(false);
+      } else renderTutorialStep();
+      break;
+    }
+    case "tutorialPrev": {
+      if (!tutActive) break;
+      if (tutIndex > 0) {
+        tutIndex--;
+        renderTutorialStep();
+      }
+      break;
+    }
+    case "tutorialSkip":
+      endTutorial(true);
+      break;
+    case "restart":
+      openModal(
+        `<h2>Начать заново?</h2><p class="lede">Текущая летопись будет стёрта.</p><div style="display:flex;gap:10px;justify-content:center"><button class="btn btn-d" data-a="restartYes">Погасить и начать</button><button class="btn" data-a="modalClose">Отмена</button></div>`,
+      );
+      break;
+    case "restartYes":
+      try {
+        localStorage.removeItem(SAVE_KEY);
+      } catch (x) {}
+      goTitle();
+      break;
+    case "goTitle":
+      try {
+        localStorage.removeItem(SAVE_KEY);
+      } catch (x) {}
+      goTitle();
+      break;
+    case "endless":
+      closeModal();
+      toast("Путь бесконечен.", "ok", "🌌");
+      break;
+    case "modalClose":
+      if (modalDismissable) closeModal();
+      break;
+    case "choice":
+      resolveChoice(+el.dataset.i);
+      SFX.click();
+      break;
+    case "heir": {
+      const p = byId(+el.dataset.id);
+      if (p) crown(p, false);
+      break;
+    }
+    case "dyn": {
+      const d = S.dyn.find((x) => x.id === +el.dataset.id);
+      if (d) {
+        const mem = alive()
+          .filter((p) => p.dyn === d.id && age(p) >= 16)
+          .sort(
+            (x, y) =>
+              lvl(y, "rule") * 3 +
+              Object.values(y.sk).reduce((s, v) => s + v, 0) -
+              (lvl(x, "rule") * 3 +
+                Object.values(x.sk).reduce((s, v) => s + v, 0)),
+          )[0];
+        if (mem) crown(mem, true);
+      }
+      break;
+    }
+    case "proclaimOpen":
+      openProclaim();
+      break;
+    case "proclaim":
+      proclaim();
+      break;
+    case "craft": {
+      const r = RECIPES.find((x) => x.o === el.dataset.id);
+      if (!r || !recUnlocked(r)) break;
+      let n = +el.dataset.n,
+        made = 0;
+      while (n-- > 0 && canPay(r.in)) {
+        pay(r.in);
+        addRes(r.o, r.q);
+        made += r.q;
+        S.stats.crafts[r.o] = (S.stats.crafts[r.o] || 0) + r.q;
+        const job = [
+          "copper",
+          "tin",
+          "bronze",
+          "iron",
+          "steel",
+          "glass",
+        ].includes(r.o)
+          ? "smelter"
+          : "craft";
+        const p =
+          namedWorkers(job).sort((x, y) => jlvl(y, job) - jlvl(x, job))[0] ||
+          alive().find((x) => x.id !== S.rulerId && age(x) >= 12);
+        if (p) {
+          const sk = JOBS[job].sk;
+          p.sk[sk] = (p.sk[sk] || 0) + 6;
+        }
+      }
+      if (made > 0) {
+        floaty(el, "+" + made + " " + RES[r.o][1]);
+        SFX.craft();
+        log("people", RES[r.o][1], `Создано: <b>${RES[r.o][0]}</b> ×${made}.`);
+        checkObjectives();
+        markAll();
+        renderAll();
+      } else SFX.error();
+      break;
+    }
+    case "research": {
+      if (queueTech(el.dataset.id, false)) {
+        SFX.click();
+        markAll();
+        renderAll();
+      } else SFX.error();
+      break;
+    }
+    case "researchChain": {
+      if (queueTech(el.dataset.id, true)) {
+        SFX.click();
+        markAll();
+        renderAll();
+      } else SFX.error();
+      break;
+    }
+    case "unqueueTech": {
+      const dropped = unqueueTech(el.dataset.id);
+      if (dropped > 0)
+        toast("Снято вместе с зависимыми в очереди", "info", "🔗");
+      SFX.click();
+      markAll();
+      renderAll();
+      break;
+    }
+    case "moveQueueTech": {
+      if (moveQueueTech(el.dataset.id, +el.dataset.dir)) {
+        SFX.click();
+        markAll();
+        renderAll();
+      } else SFX.error();
+      break;
+    }
+    case "clearTechQueue": {
+      clearTechQueue();
+      SFX.click();
+      markAll();
+      renderAll();
+      break;
+    }
+    case "pour": {
+      if (!S.research || S.knowledge < 1) break;
+      const t = TECHS.find((x) => x[0] === S.research);
+      const need = t[3] - (S.resProg[S.research] || 0);
+      const pour = Math.min(S.knowledge, Math.max(0, need));
+      S.knowledge -= pour;
+      S.resProg[S.research] = (S.resProg[S.research] || 0) + pour;
+      floaty(el, "⚡+" + Math.round(pour));
+      researchTick();
+      markAll();
+      renderAll();
+      break;
+    }
+    case "build": {
+      const b = BUILDINGS[el.dataset.id];
+      if (!b || S.queue.length >= 3 || bcount(el.dataset.id) >= b.max) break;
+      if (pay(b.cost)) {
+        S.queue.push({ id: el.dataset.id, left: b.time });
+        log(
+          "people",
+          "🏗️",
+          `Заложено строительство: ${b.n} (примерно ${b.time} сез.).`,
+        );
+        SFX.craft();
+        markAll();
+        renderAll();
+      } else SFX.error();
+      break;
+    }
+    case "cancelBuild": {
+      const q = S.queue[+el.dataset.i];
+      if (q) {
+        const b = BUILDINGS[q.id];
+        for (const k in b.cost) addRes(k, b.cost[k] * 0.5);
+        S.queue.splice(+el.dataset.i, 1);
+        toast("Стройка отменена", "info");
+        markAll();
+        renderAll();
+      }
+      break;
+    }
+    case "jobPlus": {
+      const j = el.dataset.id;
+      if (assigned().abstractFree > 0 && jobReady(j).ok) {
+        S.jobs[j] = (S.jobs[j] || 0) + 1;
+        SFX.click();
+        markAll();
+        renderAll();
+      } else SFX.error();
+      break;
+    }
+    case "jobMinus": {
+      const j = el.dataset.id;
+      if ((S.jobs[j] || 0) > 0) {
+        S.jobs[j]--;
+        SFX.click();
+        markAll();
+        renderAll();
+      }
+      break;
+    }
+    case "distribute":
+      distribute();
+      toast("Работники распределены", "ok", "🧭");
+      markAll();
+      renderAll();
+      break;
+    case "evolve": {
+      const p = byId(+el.dataset.id),
+        sk = el.dataset.sk;
+      if (p && SKILLS[sk] && SKILLS[sk][2] && lvl(p, sk) >= EVOLVE_LVL) {
+        const ev = SKILLS[sk][2];
+        p.sk[ev] = 0;
+        log(
+          "people",
+          "🧬",
+          `<b>${esc(p.name)}</b>: «${SKILLS[sk][0]}» → «${SKILLS[ev][0]}» с нуля.`,
+        );
+        toast(`${p.name}: ${SKILLS[ev][0]}!`, "ok", "🧬");
+        SFX.tech();
+        markAll();
+        renderAll();
+      }
+      break;
+    }
+    case "selEnt":
+      S.ui.selEnt = +el.dataset.id;
+      markAll();
+      renderPanel(true);
+      SFX.click();
+      break;
+    case "ent":
+      entAction(+el.dataset.id, el.dataset.do);
+      break;
+    case "launch": {
+      if (stock("ark") < 1 || S.voyage > 0 || S.launched) break;
+      addRes("ark", -1);
+      S.voyage = 4;
+      SFX.launch();
+      log("sys", "🛸", "<b class='gold'>КОВЧЕГ СТАРТОВАЛ.</b>");
+      toast("Ковчег запущен!", "ok", "🛸");
+      markAll();
+      renderAll();
+      break;
+    }
+    case "logFilter":
+      S.ui.logFilter = el.dataset.id;
+      renderFilters();
+      rebuildLog();
+      break;
+  }
 });
-document.addEventListener("change",e=>{
- const el=e.target.closest("[data-ch]");if(!el||!S)return;
- if(el.dataset.ch==="job"){const p=byId(+el.dataset.id);if(p){p.job=el.value||null;p.mentorName=null;markAll();renderAll()}}
- if(el.dataset.ch==="auto"){S.auto[el.dataset.id]=el.checked;SFX.click()}
- if(el.dataset.ch==="pref"&&typeof setPref==="function"){
-  const val=el.type==="checkbox"?el.checked:el.value;
-  setPref(el.dataset.pref,val);SFX.click();
- }
- if(el.dataset.ch==="prefMute"){
-  S.muted=!el.checked;if(AU.master)AU.master.gain.value=S.muted?0:.5;$("muteBtn").textContent=S.muted?"🔇":"🔊";
- }
- if(el.dataset.ch==="prefAdv"&&typeof loadAdvisorState==="function"){
-  const st=loadAdvisorState();st.off=!el.checked;saveAdvisorState(st);
-  if(typeof renderAdvisor==="function")renderAdvisor();SFX.click();
- }
+document.addEventListener("change", (e) => {
+  const el = e.target.closest("[data-ch]");
+  if (!el || !S) return;
+  if (el.dataset.ch === "job") {
+    const p = byId(+el.dataset.id);
+    if (p) {
+      p.job = el.value || null;
+      p.mentorName = null;
+      markAll();
+      renderAll();
+    }
+  }
+  if (el.dataset.ch === "auto") {
+    S.auto[el.dataset.id] = el.checked;
+    SFX.click();
+  }
+  if (el.dataset.ch === "pref" && typeof setPref === "function") {
+    const val = el.type === "checkbox" ? el.checked : el.value;
+    setPref(el.dataset.pref, val);
+    SFX.click();
+    if (el.dataset.pref === "music" && typeof setMusicEnabled === "function")
+      setMusicEnabled(val);
+  }
+  if (el.dataset.ch === "prefMute") {
+    S.muted = !el.checked;
+    if (AU.master) AU.master.gain.value = S.muted ? 0 : 0.5;
+    $("muteBtn").textContent = S.muted ? "🔇" : "🔊";
+  }
+  if (el.dataset.ch === "prefAdv" && typeof loadAdvisorState === "function") {
+    const st = loadAdvisorState();
+    st.off = !el.checked;
+    saveAdvisorState(st);
+    if (typeof renderAdvisor === "function") renderAdvisor();
+    SFX.click();
+  }
 });
-document.addEventListener("keydown",e=>{
- if(e.target.tagName==="INPUT"||e.target.tagName==="SELECT"||e.target.tagName==="TEXTAREA"){if(e.key==="Enter"&&!$("title").classList.contains("hidden"))newGame();return}
- if(!$("title").classList.contains("hidden")){if(e.key==="Enter")newGame();return}
- if(!S)return;
- if(e.key==="Escape"&&modalDismissable&&$("modalRoot").classList.contains("on")){closeModal();return}
- if($("modalRoot").classList.contains("on"))return;
- if(e.code==="Space"){e.preventDefault();const v=S.speed===0?(S.prevSpeed||1):0;S.speed=v;document.querySelectorAll(".spd").forEach(b=>b.classList.toggle("sel",+b.dataset.id===v))}
- if(["1","2","3","4"].includes(e.key)){const v=[1,2,4,8][+e.key-1];S.speed=v;S.prevSpeed=v;document.querySelectorAll(".spd").forEach(b=>b.classList.toggle("sel",+b.dataset.id===v))}
- if(e.key.toLowerCase()==="m"||e.key==="ь"){S.muted=!S.muted;if(AU.master)AU.master.gain.value=S.muted?0:.5;$("muteBtn").textContent=S.muted?"🔇":"🔊"}
+document.addEventListener("keydown", (e) => {
+  if (
+    e.target.tagName === "INPUT" ||
+    e.target.tagName === "SELECT" ||
+    e.target.tagName === "TEXTAREA"
+  ) {
+    if (e.key === "Enter" && !$("title").classList.contains("hidden"))
+      newGame();
+    return;
+  }
+  if (!$("title").classList.contains("hidden")) {
+    if (e.key === "Enter") newGame();
+    return;
+  }
+  if (!S) return;
+  if (
+    e.key === "Escape" &&
+    modalDismissable &&
+    $("modalRoot").classList.contains("on")
+  ) {
+    closeModal();
+    return;
+  }
+  if ($("modalRoot").classList.contains("on")) return;
+  if (e.code === "Space") {
+    e.preventDefault();
+    const v = S.speed === 0 ? S.prevSpeed || 1 : 0;
+    S.speed = v;
+    document
+      .querySelectorAll(".spd")
+      .forEach((b) => b.classList.toggle("sel", +b.dataset.id === v));
+  }
+  if (["1", "2", "3", "4"].includes(e.key)) {
+    const v = [1, 2, 4, 8][+e.key - 1];
+    S.speed = v;
+    S.prevSpeed = v;
+    document
+      .querySelectorAll(".spd")
+      .forEach((b) => b.classList.toggle("sel", +b.dataset.id === v));
+  }
+  if (e.key.toLowerCase() === "m" || e.key === "ь") {
+    S.muted = !S.muted;
+    if (AU.master) AU.master.gain.value = S.muted ? 0 : 0.5;
+    $("muteBtn").textContent = S.muted ? "🔇" : "🔊";
+  }
 });
-const cv=$("embers"),ctx=cv.getContext("2d");
-let parts=[],DPR=Math.min(1.75,window.devicePixelRatio||1);
-function spawnPart(any){return{x:rnd()*innerWidth,y:any?rnd()*innerHeight:innerHeight+10,vy:.25+rnd()*.7,vx:(rnd()-.5)*.3,r:.8+rnd()*2.2,a:rnd()*Math.PI*2,tw:.5+rnd()*2,c:rnd()}}
-function sizeCanvas(){cv.width=innerWidth*DPR;cv.height=innerHeight*DPR;cv.style.width=innerWidth+"px";cv.style.height=innerHeight+"px";ctx.setTransform(DPR,0,0,DPR,0,0);const n=clamp(Math.round(innerWidth*innerHeight/26000),22,70);parts=[];for(let i=0;i<n;i++)parts.push(spawnPart(true))}
-function drawEmbers(dt){
- ctx.clearRect(0,0,innerWidth,innerHeight);
- const era=S?S.era:0,cs=getComputedStyle(document.body);
- const c1=cs.getPropertyValue("--acc1").trim()||"#ff9d45",c2=cs.getPropertyValue("--acc2").trim()||"#ff5c33";
- ctx.globalCompositeOperation="lighter";
- const space=era>=11;
- parts.forEach(p=>{p.a+=dt*.003*p.tw;
-  if(space){p.x+=p.vx*dt*.02;p.y+=Math.sin(p.a)*.05;ctx.fillStyle=p.c>.5?c1:c2;ctx.globalAlpha=(.25+Math.abs(Math.sin(p.a))*.55)*.7;ctx.beginPath();ctx.arc(p.x,p.y,p.r*.8,0,7);ctx.fill();if(p.x<-10)p.x=innerWidth+10;if(p.x>innerWidth+10)p.x=-10}
-  else{p.y-=p.vy*dt*.06;p.x+=p.vx*dt*.05+Math.sin(p.a)*.2;ctx.fillStyle=p.c>.6?c1:c2;ctx.globalAlpha=clamp(.15+Math.sin(p.a)*.25,0,.6)*clamp(p.y/innerHeight+.3,0,1);ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill();if(p.y<-12)Object.assign(p,spawnPart(false))}});
- ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";
+const cv = $("embers"),
+  ctx = cv.getContext("2d");
+let parts = [],
+  DPR = Math.min(1.75, window.devicePixelRatio || 1);
+function spawnPart(any) {
+  return {
+    x: rnd() * innerWidth,
+    y: any ? rnd() * innerHeight : innerHeight + 10,
+    vy: 0.25 + rnd() * 0.7,
+    vx: (rnd() - 0.5) * 0.3,
+    r: 0.8 + rnd() * 2.2,
+    a: rnd() * Math.PI * 2,
+    tw: 0.5 + rnd() * 2,
+    c: rnd(),
+  };
 }
-window.addEventListener("resize",()=>{sizeCanvas();if(S){rescueNodes();D.tabs=1;renderTabs();renderPanel(true);drawMap()}});
-let last=performance.now(),acc=0,mapAcc=0;
-function frame(now){
- const dt=Math.min(250,now-last);last=now;
- if(S&&!S.gameOver){
-  const blocked=S.pendingDecision||S.succession||S.pendingProclaim||$("modalRoot").classList.contains("on")||document.hidden;
-  if(!blocked&&S.speed>0){acc+=dt*S.speed;let guard=0;while(acc>=TICK_MS&&guard++<6){acc-=TICK_MS;tick();
-    if(!S||S.speed===0||S.pendingDecision||S.succession||S.gameOver||S.pendingProclaim){acc=0;break}
-  const bar=$("seasonBar").firstElementChild;if(bar)bar.style.width=(clamp(acc/TICK_MS,0,1)*100)+"%";
-  if(S.ui.tab==="map"){mapAcc+=dt;if(mapAcc>110){mapAcc=0;drawMap()}}
- }
- drawEmbers(dt);requestAnimationFrame(frame);
+function sizeCanvas() {
+  cv.width = innerWidth * DPR;
+  cv.height = innerHeight * DPR;
+  cv.style.width = innerWidth + "px";
+  cv.style.height = innerHeight + "px";
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const n = clamp(Math.round((innerWidth * innerHeight) / 26000), 22, 70);
+  parts = [];
+  for (let i = 0; i < n; i++) parts.push(spawnPart(true));
 }
-window.matchMedia("(max-width:1280px)").addEventListener("change",()=>{if(S){rescueNodes();D.tabs=1;renderTabs();renderPanel(true)}});
-window.matchMedia("(max-width:920px)").addEventListener("change",()=>{if(S){rescueNodes();D.tabs=1;renderTabs();renderPanel(true)}});
-document.addEventListener("visibilitychange",()=>{last=performance.now()});
-window.addEventListener("beforeunload",()=>{if(S&&!S.gameOver)save(true)});
-(function boot(){
- $("inName").value=pick(NAMES_M);$("inSet").value=pick(SET_NAMES);
- try{const raw=localStorage.getItem(SAVE_KEY);if(raw){const d=JSON.parse(raw);if(d&&d.v===4&&d.map){$("contWrap").style.display="block";$("btnCont").innerHTML=`📜 Продолжить: год ${Math.floor(d.tick/4)+1} · ${ERAS[d.era][0]} · ${esc(d.setName)}`}}}catch(e){}
- renderFilters();sizeCanvas();requestAnimationFrame(frame);
-})();}}
+function drawEmbers(dt) {
+  ctx.clearRect(0, 0, innerWidth, innerHeight);
+  const era = S ? S.era : 0,
+    cs = getComputedStyle(document.body);
+  const c1 = cs.getPropertyValue("--acc1").trim() || "#ff9d45",
+    c2 = cs.getPropertyValue("--acc2").trim() || "#ff5c33";
+  ctx.globalCompositeOperation = "lighter";
+  const space = era >= 11;
+  parts.forEach((p) => {
+    p.a += dt * 0.003 * p.tw;
+    if (space) {
+      p.x += p.vx * dt * 0.02;
+      p.y += Math.sin(p.a) * 0.05;
+      ctx.fillStyle = p.c > 0.5 ? c1 : c2;
+      ctx.globalAlpha = (0.25 + Math.abs(Math.sin(p.a)) * 0.55) * 0.7;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r * 0.8, 0, 7);
+      ctx.fill();
+      if (p.x < -10) p.x = innerWidth + 10;
+      if (p.x > innerWidth + 10) p.x = -10;
+    } else {
+      p.y -= p.vy * dt * 0.06;
+      p.x += p.vx * dt * 0.05 + Math.sin(p.a) * 0.2;
+      ctx.fillStyle = p.c > 0.6 ? c1 : c2;
+      ctx.globalAlpha =
+        clamp(0.15 + Math.sin(p.a) * 0.25, 0, 0.6) *
+        clamp(p.y / innerHeight + 0.3, 0, 1);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, 7);
+      ctx.fill();
+      if (p.y < -12) Object.assign(p, spawnPart(false));
+    }
+  });
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-over";
+}
+window.addEventListener("resize", () => {
+  sizeCanvas();
+  if (S) {
+    rescueNodes();
+    D.tabs = 1;
+    renderTabs();
+    renderPanel(true);
+    drawMap();
+  }
+});
+let last = performance.now(),
+  acc = 0,
+  mapAcc = 0;
+function frame(now) {
+  const dt = Math.min(250, now - last);
+  last = now;
+  if (S && !S.gameOver) {
+    const blocked =
+      S.pendingDecision ||
+      S.succession ||
+      S.pendingProclaim ||
+      $("modalRoot").classList.contains("on") ||
+      document.hidden;
+    if (!blocked && S.speed > 0) {
+      acc += dt * S.speed;
+      let guard = 0;
+      while (acc >= TICK_MS && guard++ < 6) {
+        acc -= TICK_MS;
+        tick();
+        if (
+          !S ||
+          S.speed === 0 ||
+          S.pendingDecision ||
+          S.succession ||
+          S.gameOver ||
+          S.pendingProclaim
+        ) {
+          acc = 0;
+          break;
+        }
+        const bar = $("seasonBar").firstElementChild;
+        if (bar) bar.style.width = clamp(acc / TICK_MS, 0, 1) * 100 + "%";
+        if (S.ui.tab === "map") {
+          mapAcc += dt;
+          if (mapAcc > 110) {
+            mapAcc = 0;
+            drawMap();
+          }
+        }
+      }
+      drawEmbers(dt);
+      requestAnimationFrame(frame);
+    }
+    window.matchMedia("(max-width:1280px)").addEventListener("change", () => {
+      if (S) {
+        rescueNodes();
+        D.tabs = 1;
+        renderTabs();
+        renderPanel(true);
+      }
+    });
+    window.matchMedia("(max-width:920px)").addEventListener("change", () => {
+      if (S) {
+        rescueNodes();
+        D.tabs = 1;
+        renderTabs();
+        renderPanel(true);
+      }
+    });
+    document.addEventListener("visibilitychange", () => {
+      last = performance.now();
+    });
+    window.addEventListener("beforeunload", () => {
+      if (S && !S.gameOver) save(true);
+    });
+    (function boot() {
+      $("inName").value = pick(NAMES_M);
+      $("inSet").value = pick(SET_NAMES);
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (raw) {
+          const d = JSON.parse(raw);
+          if (d && d.v === 4 && d.map) {
+            $("contWrap").style.display = "block";
+            $("btnCont").innerHTML =
+              `📜 Продолжить: год ${Math.floor(d.tick / 4) + 1} · ${ERAS[d.era][0]} · ${esc(d.setName)}`;
+          }
+        }
+      } catch (e) {}
+      renderFilters();
+      sizeCanvas();
+      requestAnimationFrame(frame);
+    })();
+  }
+}

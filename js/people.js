@@ -1,212 +1,566 @@
 "use strict";
 /* ============================ ЛЮДИ И РОДА ============================ */
-function newPerson(o){
- const p={id:S.nextId++,name:o.name,sex:o.sex,birth:S.tick-(o.age*4),sk:o.sk||{},job:o.job||null,traits:o.traits||[],health:o.health!=null?o.health:88+irnd(12),dyn:o.dyn!=null?o.dyn:null,parents:o.parents||null,spouse:o.spouse!=null?o.spouse:null,alive:true,mastered:{},deathCause:null,mentorName:null,apprenticeName:null,apprenticeOf:null,childApprentice:null,inheritShare:null,leftRod:false};
- if(p.traits.length===0){p.traits.push(pick(Object.keys(TRAITS)));if(chance(.3)){const t=pick(Object.keys(TRAITS));if(!p.traits.includes(t))p.traits.push(t)}}
- S.people.push(p);return p;
-}
-function inheritBirth(child,parents){
- const base=has("genetics")?.15:0,span=has("genetics")?.45:.5;
- const share=base+rnd()*span;child.inheritShare=share;
- parents.forEach(par=>{if(!par)return;for(const sk in par.sk)child.sk[sk]=(child.sk[sk]||0)+par.sk[sk]*share/parents.length});
- return share;
-}
-function jobForSkill(sk){return Object.keys(JOBS).find(j=>JOBS[j].sk===sk)||Object.keys(JOBS).find(j=>SKILLS[JOBS[j].sk][2]===sk)||"gather"}
-function foundDynasty(p,sk){
- let epi=EPITHETS[sk]||"Мастеров";
- if(S.dyn.some(d=>d.epi===epi))epi=epi+" "+p.name;
- const base=Object.keys(SKILLS).find(k=>SKILLS[k][2]===sk)||sk;
- const spec=p.job||jobForSkill(sk);
- const d={id:S.nextDyn++,name:"Род "+epi,epi,founder:p.name,sk,spec,specWeight:.4+rnd()*.2,rep:12,color:DYN_COLORS[(S.nextDyn-2)%DYN_COLORS.length],motto:MOTTOS[base]||"«Дело живёт в потомках»",born:Math.floor(S.tick/4)+1,cadet:false,parent:null};
- S.dyn.push(d);
- const mark=q=>{q.dyn=d.id;kidsOf(q.id).forEach(mark)};mark(p);
- const sp=spouseOf(p);if(sp&&sp.alive)sp.dyn=d.id;
- log("rod","🏛️",`<b>${esc(p.name)}</b> достигает мастерства «${SKILLS[sk][0]}». Основан <b style="color:${d.color}">${d.name}</b>. ${d.motto}`);
- toast(`Основан ${d.name}!`,"ok","🏛️");SFX.win();D.rod=1;D.people=1;
-}
-function foundCadet(p){
- const parent=S.dyn.find(d=>d.id===p.dyn);if(!parent)return;
- const best=Object.keys(p.sk).sort((a,b)=>p.sk[b]-p.sk[a])[0]||parent.sk||"gather";
- const spec=jobForSkill(best);
- const d={id:S.nextDyn++,name:"Род "+p.name+"а",epi:p.name+"а",founder:p.name,sk:best,spec,specWeight:.4+rnd()*.2,rep:Math.round(parent.rep*.25)+8,color:DYN_COLORS[(S.nextDyn-2)%DYN_COLORS.length],motto:"«Свой очаг, свой путь»",born:Math.floor(S.tick/4)+1,cadet:true,parent:parent.id};
- S.dyn.push(d);
- const move=q=>{q.dyn=d.id;q.leftRod=true;kidsOf(q.id).forEach(move)};move(p);
- const sp=spouseOf(p);if(sp&&sp.alive){sp.dyn=d.id;sp.leftRod=true}
- log("rod","🌿",`<b>${esc(p.name)}</b> отделяется и основывает <b style="color:${d.color}">${d.name}</b>. Склонность: ${JOBS[spec].i} ${JOBS[spec].n} (${Math.round(d.specWeight*100)}%), добыча пищи ~20%.`);
- toast(`${p.name} ${p.sex==="f"?"основала":"основал"} свой род`,"ok","🌿");SFX.birth();D.rod=1;D.people=1;
-}
-function isCloseKin(a,b){
- if(a.parents&&a.parents.includes(b.id))return true;
- if(b.parents&&b.parents.includes(a.id))return true;
- if(a.parents&&b.parents&&a.parents.some(x=>b.parents.includes(x)))return true;
- return false;
-}
-function heirPresumptive(){const r=ruler();if(!r)return null;const k=kidsOf(r.id).sort((a,b)=>age(b)-age(a))[0];return k?k.id:null}
-function autoJobFor(p){
- const unlocked=Object.keys(JOBS).filter(j=>jobReady(j).ok);
- if(!unlocked.length)return"gather";
- const foods=unlocked.filter(j=>FOOD_JOBS.includes(j));
- const d=p.dyn!=null?S.dyn.find(x=>x.id===p.dyn):null;
- if(d&&d.spec&&unlocked.includes(d.spec)&&chance(d.specWeight))return d.spec;
- if(chance(.2)&&foods.length)return pick(foods);
- return pick(unlocked);
-}
-function assignApprentices(){
- alive().forEach(p=>{
-  const a=age(p);
-  if(a>=16&&p.apprenticeOf!=null){const t=byId(p.apprenticeOf);if(t&&t.childApprentice===p.id)t.childApprentice=null;p.apprenticeOf=null;p.mentorName=null}
-  if(a>=6&&a<16&&p.apprenticeOf==null){
-   const par=p.parents?p.parents.map(byId).find(x=>x&&x.alive&&x.job):null;
-   const d=p.dyn!=null?S.dyn.find(x=>x.id===p.dyn):null;
-   const pref=par?par.job:(d?d.spec:null);
-   let pool=alive().filter(q=>q.job&&age(q)>=16&&age(q)<70&&q.childApprentice==null&&q.id!==S.rulerId);
-   if(pref){const pj=pool.filter(q=>q.job===pref);if(pj.length)pool=pj}
-   if(pool.length){const t=pool.sort((x,y)=>jlvl(y,y.job)-jlvl(x,x.job))[0];p.apprenticeOf=t.id;t.childApprentice=p.id;p.mentorName=t.name}
+function newPerson(o) {
+  const p = {
+    id: S.nextId++,
+    name: o.name,
+    sex: o.sex,
+    birth: S.tick - o.age * 4,
+    sk: o.sk || {},
+    job: o.job || null,
+    traits: o.traits || [],
+    health: o.health != null ? o.health : 88 + irnd(12),
+    dyn: o.dyn != null ? o.dyn : null,
+    parents: o.parents || null,
+    spouse: o.spouse != null ? o.spouse : null,
+    alive: true,
+    mastered: {},
+    deathCause: null,
+    mentorName: null,
+    apprenticeName: null,
+    apprenticeOf: null,
+    childApprentice: null,
+    inheritShare: null,
+    leftRod: false,
+  };
+  if (p.traits.length === 0) {
+    p.traits.push(pick(Object.keys(TRAITS)));
+    if (chance(0.3)) {
+      const t = pick(Object.keys(TRAITS));
+      if (!p.traits.includes(t)) p.traits.push(t);
+    }
   }
- });
+  S.people.push(p);
+  return p;
 }
-function mentorPass(){
- for(const j in JOBS){
-  if(!jobUnlocked(j))continue;
-  alive().filter(p=>p.job===j&&age(p)>=70).forEach(m=>{
-   const g=(3+rnd()*3)*.5;
-   let target=m.childApprentice!=null?byId(m.childApprentice):null;
-   if(!target||!target.alive)target=namedWorkers(j).sort((a,b)=>age(a)-age(b))[0];
-   if(target){const sk=JOBS[j].sk,ev=SKILLS[sk][2];const tsk=ev&&lvl(target,ev)>0?ev:sk;target.sk[tsk]=(target.sk[tsk]||0)+g;m.apprenticeName=target.name;target.mentorName=m.name}
+function inheritBirth(child, parents) {
+  const base = has("genetics") ? 0.15 : 0,
+    span = has("genetics") ? 0.45 : 0.5;
+  const share = base + rnd() * span;
+  child.inheritShare = share;
+  parents.forEach((par) => {
+    if (!par) return;
+    for (const sk in par.sk)
+      child.sk[sk] =
+        (child.sk[sk] || 0) + (par.sk[sk] * share) / parents.length;
   });
- }
+  return share;
 }
-function birthRoll(){
- const r=ruler();if(!r||!r.alive)return;
- const sp=spouseOf(r);if(!sp||!sp.alive)return;
- const mother=r.sex==="f"?r:sp;
- const ma=age(mother);if(ma<16||ma>44)return;
- let p=.34;
- if(mother.traits.includes("fertile")||r.traits.includes("fertile"))p+=.15;
- if(foodUnits()>popTotal()*3)p+=.08;
- if(S.diff==="hard")p-=.06;
- if(S.flags.heirAdvice)p+=.06;
- if(has("colonies"))p+=.05;
- if(chance(p)){
-  const sex=chance(.5)?"m":"f",nm=pick(sex==="m"?NAMES_M:NAMES_F);
-  if(alive().length<26){
-   const c=newPerson({name:nm,sex,age:0,sk:{},parents:[r.id,sp.id],dyn:r.dyn!=null?r.dyn:sp.dyn});
-   const share=inheritBirth(c,[r,sp]);
-   if(chance(.5)&&r.traits.length)c.traits=[pick(r.traits)];
-   S.stats.births++;
-   log("rod","👶",`В роду пополнение: <b>${esc(nm)}</b> (перенято <b>${Math.round(share*100)}%</b> опыта родителей).`);
-   SFX.birth();toast(`${nm} — пополнение в роду`,"ok","👶");
-  }else{S.demo.c++;S.stats.births++;log("people","👶","В поселении родился ещё один ребёнок.")}
-  D.rod=1;D.people=1;
- }
+function jobForSkill(sk) {
+  return (
+    Object.keys(JOBS).find((j) => JOBS[j].sk === sk) ||
+    Object.keys(JOBS).find((j) => SKILLS[JOBS[j].sk][2] === sk) ||
+    "gather"
+  );
 }
-function cadetBirths(){
- alive().filter(p=>p.sex==="f"&&p.spouse!=null&&p.id!==S.rulerId&&age(p)>=18&&age(p)<=42).forEach(m=>{
-  const f=spouseOf(m);if(!f||!f.alive||f.id===S.rulerId)return;
-  if(foodUnits()<popTotal()*1.5||!chance(.16))return;
-  if(alive().length>=26){S.demo.c++;S.stats.births++;return}
-  const sex=chance(.5)?"m":"f";
-  const c=newPerson({name:pick(sex==="m"?NAMES_M:NAMES_F),sex,age:0,sk:{},parents:[m.id,f.id],dyn:m.dyn!=null?m.dyn:f.dyn});
-  const share=inheritBirth(c,[m,f]);S.stats.births++;
-  const d=S.dyn.find(x=>x.id===c.dyn);
-  log("rod","👶",`${d?d.name:"Народ"}: ${c.sex==="f"?"родилась":"родился"} <b>${esc(c.name)}</b> (наследие ${Math.round(share*100)}%).`);
-  D.rod=1;D.people=1;
- });
+function foundDynasty(p, sk) {
+  let epi = EPITHETS[sk] || "Мастеров";
+  if (S.dyn.some((d) => d.epi === epi)) epi = epi + " " + p.name;
+  const base = Object.keys(SKILLS).find((k) => SKILLS[k][2] === sk) || sk;
+  const spec = p.job || jobForSkill(sk);
+  const d = {
+    id: S.nextDyn++,
+    name: "Род " + epi,
+    epi,
+    founder: p.name,
+    sk,
+    spec,
+    specWeight: 0.4 + rnd() * 0.2,
+    rep: 12,
+    color: DYN_COLORS[(S.nextDyn - 2) % DYN_COLORS.length],
+    motto: MOTTOS[base] || "«Дело живёт в потомках»",
+    born: Math.floor(S.tick / 4) + 1,
+    cadet: false,
+    parent: null,
+  };
+  S.dyn.push(d);
+  const mark = (q) => {
+    q.dyn = d.id;
+    kidsOf(q.id).forEach(mark);
+  };
+  mark(p);
+  const sp = spouseOf(p);
+  if (sp && sp.alive) sp.dyn = d.id;
+  log(
+    "rod",
+    "🏛️",
+    `<b>${esc(p.name)}</b> достигает мастерства «${SKILLS[sk][0]}». Основан <b style="color:${d.color}">${d.name}</b>. ${d.motto}`,
+  );
+  toast(`Основан ${d.name}!`, "ok", "🏛️");
+  SFX.win();
+  D.rod = 1;
+  D.people = 1;
 }
-function familyYear(){
- const heirId=heirPresumptive();
- alive().slice().forEach(p=>{
-  if(p.id===S.rulerId||p.spouse!=null||p.id===heirId)return;
-  const a=age(p);if(a<20||a>27||!chance(.5))return;
-  let sp=alive().find(q=>q.sex!==p.sex&&q.spouse==null&&q.id!==S.rulerId&&q.id!==heirId&&age(q)>=18&&age(q)<=32&&!isCloseKin(p,q));
-  if(!sp){
-   if(alive().length>=26)return;
-   sp=newPerson({name:pick(p.sex==="m"?NAMES_F:NAMES_M),sex:p.sex==="m"?"f":"m",age:18+irnd(8),sk:{[pick(["gather","craft","lore"])]:20+irnd(30)},dyn:null});
-   const nb=S.world.ents.find(e=>e.status!=="wild");if(nb)nb.rel=clamp(nb.rel+3,-100,100);
+function foundCadet(p) {
+  const parent = S.dyn.find((d) => d.id === p.dyn);
+  if (!parent) return;
+  const best =
+    Object.keys(p.sk).sort((a, b) => p.sk[b] - p.sk[a])[0] ||
+    parent.sk ||
+    "gather";
+  const spec = jobForSkill(best);
+  const d = {
+    id: S.nextDyn++,
+    name: "Род " + p.name + "а",
+    epi: p.name + "а",
+    founder: p.name,
+    sk: best,
+    spec,
+    specWeight: 0.4 + rnd() * 0.2,
+    rep: Math.round(parent.rep * 0.25) + 8,
+    color: DYN_COLORS[(S.nextDyn - 2) % DYN_COLORS.length],
+    motto: "«Свой очаг, свой путь»",
+    born: Math.floor(S.tick / 4) + 1,
+    cadet: true,
+    parent: parent.id,
+  };
+  S.dyn.push(d);
+  const move = (q) => {
+    q.dyn = d.id;
+    q.leftRod = true;
+    kidsOf(q.id).forEach(move);
+  };
+  move(p);
+  const sp = spouseOf(p);
+  if (sp && sp.alive) {
+    sp.dyn = d.id;
+    sp.leftRod = true;
   }
-  p.spouse=sp.id;sp.spouse=p.id;
-  if(sp.dyn==null)sp.dyn=p.dyn;
-  log("rod","💞",`<b>${esc(p.name)}</b> и <b>${esc(sp.name)}</b> создали семью.`);
-  if(p.dyn!=null&&chance(p.traits.includes("ambitious")?.55:.35))foundCadet(p);
- });
- cadetBirths();
- alive().forEach(p=>{if(p.id!==S.rulerId&&age(p)>=12&&age(p)<70){if(!p.job)p.job=autoJobFor(p);else if(!jobReady(p.job).ok&&p.job!=="warrior")p.job=autoJobFor(p)}});
- assignApprentices();
+  log(
+    "rod",
+    "🌿",
+    `<b>${esc(p.name)}</b> отделяется и основывает <b style="color:${d.color}">${d.name}</b>. Склонность: ${JOBS[spec].i} ${JOBS[spec].n} (${Math.round(d.specWeight * 100)}%), добыча пищи ~20%.`,
+  );
+  toast(
+    `${p.name} ${p.sex === "f" ? "основала" : "основал"} свой род`,
+    "ok",
+    "🌿",
+  );
+  SFX.birth();
+  D.rod = 1;
+  D.people = 1;
 }
-function killPerson(p,cause){
- if(!p.alive)return;
- p.alive=false;p.deathCause=cause;p.deathTick=S.tick;S.stats.deaths++;
- const a=age(p);
- if(p.childApprentice!=null){const c=byId(p.childApprentice);if(c){c.apprenticeOf=null;c.mentorName=null}p.childApprentice=null}
- if(p.job){
-  const heirs=alive().filter(q=>q.job===p.job&&age(q)>=12).sort((x,y)=>jlvl(x,p.job)-jlvl(y,p.job));
-  if(heirs.length){const h=heirs[0];let got=false;for(const sk in p.sk){if(p.sk[sk]>=36){h.sk[sk]=(h.sk[sk]||0)+p.sk[sk]*.3;got=true}}
-   if(got)log("people","🕯️",`Перед смертью <b>${esc(p.name)}</b> передаёт ученику <b>${esc(h.name)}</b> треть своего мастерства.`)}
- }
- const sp=spouseOf(p);if(sp&&sp.alive)sp.spouse=null;
- if(p.dyn!=null){const d=S.dyn.find(x=>x.id===p.dyn);if(d)d.rep=Math.max(1,d.rep-2)}
- if(p.id===S.rulerId){
-  S.reigns.push({name:p.name,from:S.reignStart+1,to:Math.floor(S.tick/4)+1,cause});
-  log("rod","⚱️",`<b class="bad">${esc(p.name)}</b> ${cause}. Правление (${Math.floor(S.tick/4)-S.reignStart+1} г.) завершено.`);
-  SFX.death();S.succession={cause};openSuccession(cause);
- }else{
-  log("people","⚱️",`<b>${esc(p.name)}</b> ${cause} на ${a}-м году жизни.`);
-  if(a<16)S.stability=clamp(S.stability-2,0,100);
-  SFX.death();
- }
- D.rod=1;D.people=1;D.status=1;
+function isCloseKin(a, b) {
+  if (a.parents && a.parents.includes(b.id)) return true;
+  if (b.parents && b.parents.includes(a.id)) return true;
+  if (a.parents && b.parents && a.parents.some((x) => b.parents.includes(x)))
+    return true;
+  return false;
 }
-function yearlyPeople(){
- alive().forEach(p=>{
-  if(p.id===S.rulerId)return;
-  const a=age(p);
-  let mort=.001*DIFF[S.diff].mort;
-  if(a>48)mort+=(a-48)*.004*DIFF[S.diff].mort*Math.max(.3,1-S.era*.06);
-  if(p.traits.includes("tough"))mort*=.7;if(p.traits.includes("frail"))mort*=1.4;
-  if(has("genetics"))mort*=.8;if(has("medicine"))mort*=.85;
-  if(p.health<=0){killPerson(p,p.sex==="f"?"умерла от болезни":"умер от болезни");return}
-  if(chance(mort)){killPerson(p,p.sex==="f"?(a>58?"ушла к предкам от старости":"скончалась от болезни"):(a>58?"ушёл к предкам от старости":"скончался от болезни"));return}
-  if(a<5&&S.era<2&&chance(.05*DIFF[S.diff].mort*Math.max(.2,1-S.era*.4)))killPerson(p,p.sex==="f"?"не пережила детской хвори":"не пережил детской хвори");
- });
- birthRoll();familyYear();
- const secure=foodUnits()>popTotal()*2;
- const growth=(secure?.022:.004)+(has("colonies")?.01:0);
- const g=S.demo.a*growth;
- S.demo.a+=Math.floor(g)+(chance(g%1)?1:0);
- const up=Math.floor(S.demo.c/14);S.demo.c-=up;S.demo.a+=up;
- const old=Math.floor(S.demo.a/48);S.demo.a-=old;S.demo.e+=old;
- const elderDead=Math.floor(S.demo.e/13);S.demo.e=Math.max(0,S.demo.e-elderDead);
- let starve=0;
- if(S.hunger>1){starve=Math.min(S.demo.a,1+irnd(2));S.demo.a-=starve}
- const dead=elderDead+starve;
- if(dead>0){S.stats.deaths+=dead;if(starve>0)log("people","💀",`Голод унёс жизни людей (${starve} чел.).`)}
- let ab=S.demo.a;for(const j in S.jobs){const take=Math.min(S.jobs[j],ab);S.jobs[j]=take;ab-=take}
+function heirPresumptive() {
+  const r = ruler();
+  if (!r) return null;
+  const k = kidsOf(r.id).sort((a, b) => age(b) - age(a))[0];
+  return k ? k.id : null;
 }
-function heirCandidates(){
- const r=byId(S.rulerId);if(!r)return[];
- const pool=r.dyn!=null?alive().filter(p=>p.dyn===r.dyn&&p.id!==r.id):kidsOf(r.id);
- return pool.sort((a,b)=>{const aa=age(a)>=16?1:0,bb=age(b)>=16?1:0;if(aa!==bb)return bb-aa;return(lvl(b,"rule")*2+age(b))-(lvl(a,"rule")*2+age(a))});
+function autoJobFor(p) {
+  const unlocked = Object.keys(JOBS).filter((j) => jobReady(j).ok);
+  if (!unlocked.length) return "gather";
+  const foods = unlocked.filter((j) => FOOD_JOBS.includes(j));
+  const d = p.dyn != null ? S.dyn.find((x) => x.id === p.dyn) : null;
+  if (d && d.spec && unlocked.includes(d.spec) && chance(d.specWeight))
+    return d.spec;
+  if (chance(0.2) && foods.length) return pick(foods);
+  return pick(unlocked);
 }
-function crown(p,fromDyn){
- S.rulerId=p.id;p.job=null;p.mentorName=null;S.reignStart=Math.floor(S.tick/4);S.succession=null;
- if(fromDyn)S.stats.generations++;
- const a=age(p);S.flags.regent=a<16;
- S.stability=clamp(S.stability+(a<16?-10:5),0,100);
- log("rod","👑",`<b>${esc(p.name)}</b> принимает костёр власти. ${fromDyn?"На трон восходит представитель другого рода.":"Род избирает преемника из своих рядов."}`);
- toast(`Правит ${p.name}${a<16?" (регентство)":""}`,"ok","👑");SFX.win();
- closeModal();markAll();renderAll();save(true);
+function assignApprentices() {
+  alive().forEach((p) => {
+    const a = age(p);
+    if (a >= 16 && p.apprenticeOf != null) {
+      const t = byId(p.apprenticeOf);
+      if (t && t.childApprentice === p.id) t.childApprentice = null;
+      p.apprenticeOf = null;
+      p.mentorName = null;
+    }
+    if (a >= 6 && a < 16 && p.apprenticeOf == null) {
+      const par = p.parents
+        ? p.parents.map(byId).find((x) => x && x.alive && x.job)
+        : null;
+      const d = p.dyn != null ? S.dyn.find((x) => x.id === p.dyn) : null;
+      const pref = par ? par.job : d ? d.spec : null;
+      let pool = alive().filter(
+        (q) =>
+          q.job &&
+          age(q) >= 16 &&
+          age(q) < 70 &&
+          q.childApprentice == null &&
+          q.id !== S.rulerId,
+      );
+      if (pref) {
+        const pj = pool.filter((q) => q.job === pref);
+        if (pj.length) pool = pj;
+      }
+      if (pool.length) {
+        const t = pool.sort((x, y) => jlvl(y, y.job) - jlvl(x, x.job))[0];
+        p.apprenticeOf = t.id;
+        t.childApprentice = p.id;
+        p.mentorName = t.name;
+      }
+    }
+  });
+}
+function mentorPass() {
+  for (const j in JOBS) {
+    if (!jobUnlocked(j)) continue;
+    alive()
+      .filter((p) => p.job === j && age(p) >= 70)
+      .forEach((m) => {
+        const g = (3 + rnd() * 3) * 0.5;
+        let target = m.childApprentice != null ? byId(m.childApprentice) : null;
+        if (!target || !target.alive)
+          target = namedWorkers(j).sort((a, b) => age(a) - age(b))[0];
+        if (target) {
+          const sk = JOBS[j].sk,
+            ev = SKILLS[sk][2];
+          const tsk = ev && lvl(target, ev) > 0 ? ev : sk;
+          target.sk[tsk] = (target.sk[tsk] || 0) + g;
+          m.apprenticeName = target.name;
+          target.mentorName = m.name;
+        }
+      });
+  }
+}
+function birthRoll() {
+  const r = ruler();
+  if (!r || !r.alive) return;
+  const sp = spouseOf(r);
+  if (!sp || !sp.alive) return;
+  const mother = r.sex === "f" ? r : sp;
+  const ma = age(mother);
+  if (ma < 16 || ma > 44) return;
+  let p = 0.34;
+  if (mother.traits.includes("fertile") || r.traits.includes("fertile"))
+    p += 0.15;
+  if (foodUnits() > popTotal() * 3) p += 0.08;
+  if (S.diff === "hard") p -= 0.06;
+  if (S.flags.heirAdvice) p += 0.06;
+  if (has("colonies")) p += 0.05;
+  if (chance(p)) {
+    const sex = chance(0.5) ? "m" : "f",
+      nm = pick(sex === "m" ? NAMES_M : NAMES_F);
+    if (alive().length < 26) {
+      const c = newPerson({
+        name: nm,
+        sex,
+        age: 0,
+        sk: {},
+        parents: [r.id, sp.id],
+        dyn: r.dyn != null ? r.dyn : sp.dyn,
+      });
+      const share = inheritBirth(c, [r, sp]);
+      if (chance(0.5) && r.traits.length) c.traits = [pick(r.traits)];
+      S.stats.births++;
+      log(
+        "rod",
+        "👶",
+        `В роду пополнение: <b>${esc(nm)}</b> (перенято <b>${Math.round(share * 100)}%</b> опыта родителей).`,
+      );
+      SFX.birth();
+      toast(`${nm} — пополнение в роду`, "ok", "👶");
+    } else {
+      S.demo.c++;
+      S.stats.births++;
+      log("people", "👶", "В поселении родился ещё один ребёнок.");
+    }
+    D.rod = 1;
+    D.people = 1;
+  }
+}
+function cadetBirths() {
+  alive()
+    .filter(
+      (p) =>
+        p.sex === "f" &&
+        p.spouse != null &&
+        p.id !== S.rulerId &&
+        age(p) >= 18 &&
+        age(p) <= 42,
+    )
+    .forEach((m) => {
+      const f = spouseOf(m);
+      if (!f || !f.alive || f.id === S.rulerId) return;
+      if (foodUnits() < popTotal() * 1.5 || !chance(0.16)) return;
+      if (alive().length >= 26) {
+        S.demo.c++;
+        S.stats.births++;
+        return;
+      }
+      const sex = chance(0.5) ? "m" : "f";
+      const c = newPerson({
+        name: pick(sex === "m" ? NAMES_M : NAMES_F),
+        sex,
+        age: 0,
+        sk: {},
+        parents: [m.id, f.id],
+        dyn: m.dyn != null ? m.dyn : f.dyn,
+      });
+      const share = inheritBirth(c, [m, f]);
+      S.stats.births++;
+      const d = S.dyn.find((x) => x.id === c.dyn);
+      log(
+        "rod",
+        "👶",
+        `${d ? d.name : "Народ"}: ${c.sex === "f" ? "родилась" : "родился"} <b>${esc(c.name)}</b> (наследие ${Math.round(share * 100)}%).`,
+      );
+      D.rod = 1;
+      D.people = 1;
+    });
+}
+function familyYear() {
+  const heirId = heirPresumptive();
+  alive()
+    .slice()
+    .forEach((p) => {
+      if (p.id === S.rulerId || p.spouse != null || p.id === heirId) return;
+      const a = age(p);
+      if (a < 20 || a > 27 || !chance(0.5)) return;
+      let sp = alive().find(
+        (q) =>
+          q.sex !== p.sex &&
+          q.spouse == null &&
+          q.id !== S.rulerId &&
+          q.id !== heirId &&
+          age(q) >= 18 &&
+          age(q) <= 32 &&
+          !isCloseKin(p, q),
+      );
+      if (!sp) {
+        if (alive().length >= 26) return;
+        sp = newPerson({
+          name: pick(p.sex === "m" ? NAMES_F : NAMES_M),
+          sex: p.sex === "m" ? "f" : "m",
+          age: 18 + irnd(8),
+          sk: { [pick(["gather", "craft", "lore"])]: 20 + irnd(30) },
+          dyn: null,
+        });
+        const nb = S.world.ents.find((e) => e.status !== "wild");
+        if (nb) nb.rel = clamp(nb.rel + 3, -100, 100);
+      }
+      p.spouse = sp.id;
+      sp.spouse = p.id;
+      if (sp.dyn == null) sp.dyn = p.dyn;
+      log(
+        "rod",
+        "💞",
+        `<b>${esc(p.name)}</b> и <b>${esc(sp.name)}</b> создали семью.`,
+      );
+      if (p.dyn != null && chance(p.traits.includes("ambitious") ? 0.55 : 0.35))
+        foundCadet(p);
+    });
+  cadetBirths();
+  alive().forEach((p) => {
+    if (p.id !== S.rulerId && age(p) >= 12 && age(p) < 70) {
+      if (!p.job) p.job = autoJobFor(p);
+      else if (!jobReady(p.job).ok && p.job !== "warrior")
+        p.job = autoJobFor(p);
+    }
+  });
+  assignApprentices();
+}
+function killPerson(p, cause) {
+  if (!p.alive) return;
+  p.alive = false;
+  p.deathCause = cause;
+  p.deathTick = S.tick;
+  S.stats.deaths++;
+  const a = age(p);
+  if (p.childApprentice != null) {
+    const c = byId(p.childApprentice);
+    if (c) {
+      c.apprenticeOf = null;
+      c.mentorName = null;
+    }
+    p.childApprentice = null;
+  }
+  if (p.job) {
+    const heirs = alive()
+      .filter((q) => q.job === p.job && age(q) >= 12)
+      .sort((x, y) => jlvl(x, p.job) - jlvl(y, p.job));
+    if (heirs.length) {
+      const h = heirs[0];
+      let got = false;
+      for (const sk in p.sk) {
+        if (p.sk[sk] >= 36) {
+          h.sk[sk] = (h.sk[sk] || 0) + p.sk[sk] * 0.3;
+          got = true;
+        }
+      }
+      if (got)
+        log(
+          "people",
+          "🕯️",
+          `Перед смертью <b>${esc(p.name)}</b> передаёт ученику <b>${esc(h.name)}</b> треть своего мастерства.`,
+        );
+    }
+  }
+  const sp = spouseOf(p);
+  if (sp && sp.alive) sp.spouse = null;
+  if (p.dyn != null) {
+    const d = S.dyn.find((x) => x.id === p.dyn);
+    if (d) d.rep = Math.max(1, d.rep - 2);
+  }
+  if (p.id === S.rulerId) {
+    S.reigns.push({
+      name: p.name,
+      from: S.reignStart + 1,
+      to: Math.floor(S.tick / 4) + 1,
+      cause,
+    });
+    log(
+      "rod",
+      "⚱️",
+      `<b class="bad">${esc(p.name)}</b> ${cause}. Правление (${Math.floor(S.tick / 4) - S.reignStart + 1} г.) завершено.`,
+    );
+    SFX.death();
+    S.succession = { cause };
+    openSuccession(cause);
+  } else {
+    log("people", "⚱️", `<b>${esc(p.name)}</b> ${cause} на ${a}-м году жизни.`);
+    if (a < 16) S.stability = clamp(S.stability - 2, 0, 100);
+    SFX.death();
+  }
+  D.rod = 1;
+  D.people = 1;
+  D.status = 1;
+}
+function yearlyPeople() {
+  alive().forEach((p) => {
+    if (p.id === S.rulerId) return;
+    const a = age(p);
+    let mort = 0.001 * DIFF[S.diff].mort;
+    if (a > 48)
+      mort +=
+        (a - 48) * 0.004 * DIFF[S.diff].mort * Math.max(0.3, 1 - S.era * 0.06);
+    if (p.traits.includes("tough")) mort *= 0.7;
+    if (p.traits.includes("frail")) mort *= 1.4;
+    if (has("genetics")) mort *= 0.8;
+    if (has("medicine")) mort *= 0.85;
+    if (p.health <= 0) {
+      killPerson(p, p.sex === "f" ? "умерла от болезни" : "умер от болезни");
+      return;
+    }
+    if (chance(mort)) {
+      killPerson(
+        p,
+        p.sex === "f"
+          ? a > 58
+            ? "ушла к предкам от старости"
+            : "скончалась от болезни"
+          : a > 58
+            ? "ушёл к предкам от старости"
+            : "скончался от болезни",
+      );
+      return;
+    }
+    if (
+      a < 5 &&
+      S.era < 2 &&
+      chance(0.05 * DIFF[S.diff].mort * Math.max(0.2, 1 - S.era * 0.4))
+    )
+      killPerson(
+        p,
+        p.sex === "f"
+          ? "не пережила детской хвори"
+          : "не пережил детской хвори",
+      );
+  });
+  birthRoll();
+  familyYear();
+  const secure = foodUnits() > popTotal() * 2;
+  const growth = (secure ? 0.022 : 0.004) + (has("colonies") ? 0.01 : 0);
+  const g = S.demo.a * growth;
+  S.demo.a += Math.floor(g) + (chance(g % 1) ? 1 : 0);
+  const up = Math.floor(S.demo.c / 14);
+  S.demo.c -= up;
+  S.demo.a += up;
+  const old = Math.floor(S.demo.a / 48);
+  S.demo.a -= old;
+  S.demo.e += old;
+  const elderDead = Math.floor(S.demo.e / 13);
+  S.demo.e = Math.max(0, S.demo.e - elderDead);
+  let starve = 0;
+  if (S.hunger > 1) {
+    starve = Math.min(S.demo.a, 1 + irnd(2));
+    S.demo.a -= starve;
+  }
+  const dead = elderDead + starve;
+  if (dead > 0) {
+    S.stats.deaths += dead;
+    if (starve > 0)
+      log("people", "💀", `Голод унёс жизни людей (${starve} чел.).`);
+  }
+  let ab = S.demo.a;
+  for (const j in S.jobs) {
+    const take = Math.min(S.jobs[j], ab);
+    S.jobs[j] = take;
+    ab -= take;
+  }
+}
+function heirCandidates() {
+  const r = byId(S.rulerId);
+  if (!r) return [];
+  const pool =
+    r.dyn != null
+      ? alive().filter((p) => p.dyn === r.dyn && p.id !== r.id)
+      : kidsOf(r.id);
+  return pool.sort((a, b) => {
+    const aa = age(a) >= 16 ? 1 : 0,
+      bb = age(b) >= 16 ? 1 : 0;
+    if (aa !== bb) return bb - aa;
+    return lvl(b, "rule") * 2 + age(b) - (lvl(a, "rule") * 2 + age(a));
+  });
+}
+function crown(p, fromDyn) {
+  S.rulerId = p.id;
+  p.job = null;
+  p.mentorName = null;
+  S.reignStart = Math.floor(S.tick / 4);
+  S.succession = null;
+  if (fromDyn) S.stats.generations++;
+  const a = age(p);
+  S.flags.regent = a < 16;
+  S.stability = clamp(S.stability + (a < 16 ? -10 : 5), 0, 100);
+  log(
+    "rod",
+    "👑",
+    `<b>${esc(p.name)}</b> принимает костёр власти. ${fromDyn ? "На трон восходит представитель другого рода." : "Род избирает преемника из своих рядов."}`,
+  );
+  toast(`Правит ${p.name}${a < 16 ? " (регентство)" : ""}`, "ok", "👑");
+  SFX.win();
+  closeModal();
+  markAll();
+  renderAll();
+  save(true);
 }
 /* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
 /* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
-if (typeof module !== 'undefined' && module.exports) {
+if (typeof module !== "undefined" && module.exports) {
   Object.assign(globalThis, {
-    newPerson, inheritBirth, jobForSkill, foundDynasty, foundCadet,
-    isCloseKin, heirPresumptive, autoJobFor, assignApprentices, mentorPass,
-    birthRoll, cadetBirths, familyYear, killPerson, yearlyPeople,
-    heirCandidates, crown
+    newPerson,
+    inheritBirth,
+    jobForSkill,
+    foundDynasty,
+    foundCadet,
+    isCloseKin,
+    heirPresumptive,
+    autoJobFor,
+    assignApprentices,
+    mentorPass,
+    birthRoll,
+    cadetBirths,
+    familyYear,
+    killPerson,
+    yearlyPeople,
+    heirCandidates,
+    crown,
   });
   module.exports = {
-    newPerson, inheritBirth, jobForSkill, isCloseKin, heirPresumptive,
-    autoJobFor, heirCandidates
+    newPerson,
+    inheritBirth,
+    jobForSkill,
+    isCloseKin,
+    heirPresumptive,
+    autoJobFor,
+    heirCandidates,
   };
 }

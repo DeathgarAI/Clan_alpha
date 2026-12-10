@@ -16,8 +16,8 @@
  *   npx vitest run test/property.test.mjs
  *   npx vitest run  # весь набор
  */
-import { describe, it, expect, beforeEach } from 'vitest';
-import fc from 'fast-check';
+import { describe, it, expect, beforeEach } from "vitest";
+import fc from "fast-check";
 
 const __setS = globalThis.__setS;
 const newGameForTests = globalThis.newGameForTests;
@@ -27,38 +27,40 @@ const newGameForTests = globalThis.newGameForTests;
  *
  *   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
  * ============================================================ */
-describe('clamp — property tests', () => {
-  it('результат всегда в диапазоне [min(a,b), max(a,b)]', () => {
+describe("clamp — property tests", () => {
+  it("результат всегда в диапазоне [min(a,b), max(a,b)]", () => {
     fc.assert(
       fc.property(fc.integer(), fc.integer(), fc.integer(), (v, a, b) => {
-        const lo = Math.min(a, b), hi = Math.max(a, b);
+        const lo = Math.min(a, b),
+          hi = Math.max(a, b);
         const result = clamp(v, lo, hi);
         return result >= lo && result <= hi;
       }),
-      { numRuns: 500 }
+      { numRuns: 500 },
     );
   });
 
-  it('clamp(v, v, v) === v — фиксированная точка', () => {
+  it("clamp(v, v, v) === v — фиксированная точка", () => {
     fc.assert(
       fc.property(fc.integer(), (v) => {
         expect(clamp(v, v, v)).toBe(v);
-      })
+      }),
     );
   });
 
-  it('clamp идемпотентен: clamp(clamp(v,a,b),a,b) === clamp(v,a,b)', () => {
+  it("clamp идемпотентен: clamp(clamp(v,a,b),a,b) === clamp(v,a,b)", () => {
     fc.assert(
       fc.property(fc.integer(), fc.integer(), fc.integer(), (v, a, b) => {
-        const lo = Math.min(a, b), hi = Math.max(a, b);
+        const lo = Math.min(a, b),
+          hi = Math.max(a, b);
         const once = clamp(v, lo, hi);
         expect(clamp(once, lo, hi)).toBe(once);
       }),
-      { numRuns: 300 }
+      { numRuns: 300 },
     );
   });
 
-  it('clamp(v, lo, hi) для v в [lo,hi] возвращает v без изменений', () => {
+  it("clamp(v, lo, hi) для v в [lo,hi] возвращает v без изменений", () => {
     fc.assert(
       fc.property(
         fc.integer({ min: -1000, max: 1000 }),
@@ -67,9 +69,9 @@ describe('clamp — property tests', () => {
           fc.pre(lo <= hi);
           const v = fc.sample(fc.integer({ min: lo, max: hi }), 1)[0];
           expect(clamp(v, lo, hi)).toBe(v);
-        }
+        },
       ),
-      { numRuns: 200 }
+      { numRuns: 200 },
     );
   });
 });
@@ -79,8 +81,8 @@ describe('clamp — property tests', () => {
  *
  *   function mulberry32(seed) { return function() { ... }; }
  * ============================================================ */
-describe('mulberry32 — property tests', () => {
-  it('один seed → одинаковая серия (детерминизм)', () => {
+describe("mulberry32 — property tests", () => {
+  it("один seed → одинаковая серия (детерминизм)", () => {
     fc.assert(
       fc.property(fc.integer(), fc.nat(100), (seed, length) => {
         const a = mulberry32(seed);
@@ -90,11 +92,11 @@ describe('mulberry32 — property tests', () => {
         }
         return true;
       }),
-      { numRuns: 200 }
+      { numRuns: 200 },
     );
   });
 
-  it('все значения в [0, 1) — никогда не NaN, не отрицательное, не >= 1', () => {
+  it("все значения в [0, 1) — никогда не NaN, не отрицательное, не >= 1", () => {
     fc.assert(
       fc.property(fc.integer(), fc.nat(200), (seed, count) => {
         const r = mulberry32(seed);
@@ -104,11 +106,11 @@ describe('mulberry32 — property tests', () => {
         }
         return true;
       }),
-      { numRuns: 200 }
+      { numRuns: 200 },
     );
   });
 
-  it('распределение ~0.5 (по 1000 значений, отклонение < 0.1)', () => {
+  it("распределение ~0.5 (по 1000 значений, отклонение < 0.1)", () => {
     fc.assert(
       fc.property(fc.integer(), (seed) => {
         const r = mulberry32(seed);
@@ -117,7 +119,7 @@ describe('mulberry32 — property tests', () => {
         const mean = sum / 1000;
         return mean > 0.4 && mean < 0.6;
       }),
-      { numRuns: 50 }
+      { numRuns: 50 },
     );
   });
 });
@@ -127,7 +129,7 @@ describe('mulberry32 — property tests', () => {
  *
  *   function takeMin(res, n) { ... возвращает сколько реально взял ... }
  * ============================================================ */
-describe('takeMin — property tests', () => {
+describe("takeMin — property tests", () => {
   beforeEach(() => __setS());
 
   // Тестам нужна карта с owned-клеткой, где есть flint.
@@ -143,37 +145,37 @@ describe('takeMin — property tests', () => {
     return T.min.flint;
   }
 
-  it('никогда не возвращает отрицательное число', () => {
+  it("никогда не возвращает отрицательное число", () => {
     fc.assert(
       fc.property(
-        fc.integer({ min: 0, max: 1000 }),  // amount
+        fc.integer({ min: 0, max: 1000 }), // amount
         fc.integer({ min: 0, max: 10000 }), // n
         (amount, n) => {
           setupWithFlint(amount);
-          const got = takeMin('flint', n);
+          const got = takeMin("flint", n);
           return got >= 0;
-        }
+        },
       ),
-      { numRuns: 200 }
+      { numRuns: 200 },
     );
   });
 
-  it('никогда не берёт больше n', () => {
+  it("никогда не берёт больше n", () => {
     fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 1000 }),
         fc.integer({ min: 0, max: 10000 }),
         (amount, n) => {
           setupWithFlint(amount);
-          const got = takeMin('flint', n);
+          const got = takeMin("flint", n);
           return got <= n;
-        }
+        },
       ),
-      { numRuns: 200 }
+      { numRuns: 200 },
     );
   });
 
-  it('фактически взятый объём равен уменьшению суммы по клеткам', () => {
+  it("фактически взятый объём равен уменьшению суммы по клеткам", () => {
     fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 1000 }),
@@ -183,53 +185,70 @@ describe('takeMin — property tests', () => {
           // Считаем реальную сумму по owned клеткам (включая дробные < 1,
           // которые rebuildTerritory не включает в T.min).
           const sumBefore = S.map.tiles
-            .filter(t => t.owned && t.min && t.min.flint != null)
+            .filter((t) => t.owned && t.min && t.min.flint != null)
             .reduce((s, t) => s + t.min.flint, 0);
-          const got = takeMin('flint', n);
+          const got = takeMin("flint", n);
           const sumAfter = S.map.tiles
-            .filter(t => t.owned && t.min && t.min.flint != null)
+            .filter((t) => t.owned && t.min && t.min.flint != null)
             .reduce((s, t) => s + t.min.flint, 0);
           // got должно равняться разнице (с точностью до float)
-          return Math.abs((sumBefore - sumAfter) - got) < 0.001;
-        }
+          return Math.abs(sumBefore - sumAfter - got) < 0.001;
+        },
       ),
-      { numRuns: 200 }
+      { numRuns: 200 },
     );
   });
 
-  it('после takeMin T.min[res] >= 0 (не уходит в минус)', () => {
+  it("после takeMin T.min[res] >= 0 (не уходит в минус)", () => {
     fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 1000 }),
         fc.integer({ min: 0, max: 100000 }), // n может быть очень большим
         (amount, n) => {
           setupWithFlint(amount);
-          takeMin('flint', n);
+          takeMin("flint", n);
           const after = T.min.flint;
           return after == null || after >= 0;
-        }
+        },
       ),
-      { numRuns: 200 }
+      { numRuns: 200 },
     );
   });
 
-  it('если ресурса нет в T — всегда возвращает 0', () => {
+  it("если ресурса нет в T — всегда возвращает 0", () => {
     fc.assert(
       fc.property(
         fc.string({ minLength: 1, maxLength: 20 }), // несуществующий ресурс
         fc.integer({ min: 0, max: 1000 }),
         (res, n) => {
-          fc.pre(!['flint', 'stone', 'clay', 'sand', 'copperOre', 'ironOre',
-                   'tinOre', 'saltpeter', 'sulfur', 'uranium', 'bauxite',
-                   'oil', 'coal'].includes(res));
-          __setS(); genMap(0);
+          fc.pre(
+            ![
+              "flint",
+              "stone",
+              "clay",
+              "sand",
+              "copperOre",
+              "ironOre",
+              "tinOre",
+              "saltpeter",
+              "sulfur",
+              "uranium",
+              "bauxite",
+              "oil",
+              "coal",
+            ].includes(res),
+          );
+          __setS();
+          genMap(0);
           // Уберём все минералы из owned клеток
-          S.map.tiles.forEach(t => { if (t.min) delete t.min[res]; });
+          S.map.tiles.forEach((t) => {
+            if (t.min) delete t.min[res];
+          });
           rebuildTerritory();
           return takeMin(res, n) === 0;
-        }
+        },
       ),
-      { numRuns: 100 }
+      { numRuns: 100 },
     );
   });
 });
@@ -242,12 +261,12 @@ describe('takeMin — property tests', () => {
  *    через debug_balance.js. fast-check сам нашёл бы падающий seed и
  *    сжал бы его до минимального воспроизводителя.
  * ============================================================ */
-describe('genMap — property tests (не падает ни на каком stage/seed)', () => {
-  it('genMap не бросает исключений для любого stage 0..10 и любого seed', () => {
+describe("genMap — property tests (не падает ни на каком stage/seed)", () => {
+  it("genMap не бросает исключений для любого stage 0..10 и любого seed", () => {
     fc.assert(
       fc.asyncProperty(
-        fc.integer({ min: 0, max: 10 }),       // stage
-        fc.integer({ min: 0, max: 100000 }),   // seed (имитирует rngSeed)
+        fc.integer({ min: 0, max: 10 }), // stage
+        fc.integer({ min: 0, max: 100000 }), // seed (имитирует rngSeed)
         (stage, seed) => {
           // genMap использует глобальный RNG (irnd, chance) — состояние которого
           // определяется setRng(mulberry32(seed)). Сбрасываем перед каждым вызовом.
@@ -262,18 +281,18 @@ describe('genMap — property tests (не падает ни на каком stag
           // Базовые инварианты структуры карты
           return (
             S.map !== null &&
-            typeof S.map.size === 'number' &&
+            typeof S.map.size === "number" &&
             S.map.tiles.length === S.map.size * S.map.size &&
             S.map.cx === Math.floor(S.map.size / 2) &&
             S.map.cy === Math.floor(S.map.size / 2)
           );
-        }
+        },
       ),
-      { numRuns: 500, seed: 42 }
+      { numRuns: 500, seed: 42 },
     );
   });
 
-  it('после genMap T populated (rebuildTerritory вызван)', () => {
+  it("после genMap T populated (rebuildTerritory вызван)", () => {
     fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 10 }),
@@ -283,18 +302,18 @@ describe('genMap — property tests (не падает ни на каком stag
           genMap(stage);
           return (
             T !== null &&
-            typeof T.trees === 'number' &&
-            typeof T.water === 'boolean' &&
-            typeof T.animalTotal === 'number' &&
-            typeof T.fishTotal === 'number'
+            typeof T.trees === "number" &&
+            typeof T.water === "boolean" &&
+            typeof T.animalTotal === "number" &&
+            typeof T.fishTotal === "number"
           );
-        }
+        },
       ),
-      { numRuns: 300 }
+      { numRuns: 300 },
     );
   });
 
-  it('size = min(33, 9 + stage*3) для любого stage 0..20', () => {
+  it("size = min(33, 9 + stage*3) для любого stage 0..20", () => {
     fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 20 }),
@@ -304,13 +323,13 @@ describe('genMap — property tests (не падает ни на каком stag
           genMap(stage);
           const expected = Math.min(33, 9 + stage * 3);
           return S.map.size === expected;
-        }
+        },
       ),
-      { numRuns: 200 }
+      { numRuns: 200 },
     );
   });
 
-  it('все tiles имеют x, y в пределах [0, size) и terr — строка', () => {
+  it("все tiles имеют x, y в пределах [0, size) и terr — строка", () => {
     fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 10 }),
@@ -319,14 +338,19 @@ describe('genMap — property tests (не падает ни на каком stag
           __setS({ rngSeed: seed });
           genMap(stage);
           const size = S.map.size;
-          return S.map.tiles.every(t =>
-            typeof t.x === 'number' && t.x >= 0 && t.x < size &&
-            typeof t.y === 'number' && t.y >= 0 && t.y < size &&
-            typeof t.terr === 'string'
+          return S.map.tiles.every(
+            (t) =>
+              typeof t.x === "number" &&
+              t.x >= 0 &&
+              t.x < size &&
+              typeof t.y === "number" &&
+              t.y >= 0 &&
+              t.y < size &&
+              typeof t.terr === "string",
           );
-        }
+        },
       ),
-      { numRuns: 200 }
+      { numRuns: 200 },
     );
   });
 });
@@ -337,13 +361,13 @@ describe('genMap — property tests (не падает ни на каком stag
  *    Прогоняем N тиков на случайном seed и проверяем, что ресурсы
  *    не ушли в минус, stability в [0,100], popTotal >= 0.
  * ============================================================ */
-describe('инварианты игры после N тиков (smoke property)', () => {
-  it('после 50..200 тиков: stability ∈ [0,100], ресурсы >= 0, popTotal >= 0', () => {
+describe("инварианты игры после N тиков (smoke property)", () => {
+  it("после 50..200 тиков: stability ∈ [0,100], ресурсы >= 0, popTotal >= 0", () => {
     fc.assert(
       fc.asyncProperty(
-        fc.integer({ min: 0, max: 100000 }),  // seed
-        fc.integer({ min: 50, max: 200 }),     // ticks
-        fc.constantFrom('soft', 'normal', 'hard'),
+        fc.integer({ min: 0, max: 100000 }), // seed
+        fc.integer({ min: 50, max: 200 }), // ticks
+        fc.constantFrom("soft", "normal", "hard"),
         (seed, ticks, diff) => {
           newGameForTests({ seed, diff });
           for (let i = 0; i < ticks; i++) {
@@ -361,9 +385,9 @@ describe('инварианты игры после N тиков (smoke property)
           }
           if (Number.isNaN(S.knowledge) || S.knowledge < 0) return false;
           return true;
-        }
+        },
       ),
-      { numRuns: 100, seed: 123, timeout: 30000 }
+      { numRuns: 100, seed: 123, timeout: 30000 },
     );
   });
 });

@@ -1,7 +1,6 @@
 "use strict";
 /* ============================ УТИЛИТЫ ============================ */
-const $=id=>document.getElementById(id);
-
+const $ = (id) => document.getElementById(id);
 
 /* --- Сидируемый ГПСЧ (mulberry32) -------------------------------------------
  * По умолчанию _rng = Math.random — поведение в браузере НЕ меняется.
@@ -9,129 +8,323 @@ const $=id=>document.getElementById(id);
  * чтобы игра была воспроизводимой при сохранении/загрузке и в тестах.
  * getRng() — текущая функция (нужна для подмены в тестах).
  */
-function mulberry32(seed){
-  let a=seed>>>0;
-  return function(){
-    a|=0;a=(a+0x6D2B79F5)|0;
-    let t=Math.imul(a^(a>>>15),1|a);
-    t=(t+Math.imul(t^(t>>>7),61|t))^t;
-    return ((t^(t>>>14))>>>0)/4294967296;
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-let _rng=Math.random;
-function setRng(rng){_rng=rng}
-function getRng(){return _rng}
-const rnd=()=>_rng();
-const irnd=n=>Math.floor(_rng()*n);
-const pick=a=>a[irnd(a.length)];
-const chance=p=>_rng()<p;
+let _rng = Math.random;
+function setRng(rng) {
+  _rng = rng;
+}
+function getRng() {
+  return _rng;
+}
+const rnd = () => _rng();
+const irnd = (n) => Math.floor(_rng() * n);
+const pick = (a) => a[irnd(a.length)];
+const chance = (p) => _rng() < p;
 
-
-const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-function fmt(n){n=Math.floor(n);if(n>=1e9)return(n/1e9).toFixed(1)+"Млрд";if(n>=1e6)return(n/1e6).toFixed(1)+"М";if(n>=1e4)return(n/1e3).toFixed(1)+"к";return String(n)}
-function fmt1(n){return(n>=0?"+":"−")+Math.abs(n).toFixed(1)}
-let S=null;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const esc = (s) =>
+  String(s).replace(
+    /[&<>"]/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
+  );
+function fmt(n) {
+  n = Math.floor(n);
+  if (n >= 1e9) return (n / 1e9).toFixed(1) + "Млрд";
+  if (n >= 1e6) return (n / 1e6).toFixed(1) + "М";
+  if (n >= 1e4) return (n / 1e3).toFixed(1) + "к";
+  return String(n);
+}
+function fmt1(n) {
+  return (n >= 0 ? "+" : "−") + Math.abs(n).toFixed(1);
+}
+let S = null;
 /* Навык: база 100%, +5% за уровень. */
-const skillMult=l=>1+l*0.05;
-const stock=id=>S?(S.res[id]||0):0;
-function addRes(id,n){if(!S.res[id])S.res[id]=0;S.res[id]+=n;if(S.res[id]>0.05)S.seen[id]=1;if(S.res[id]<0)S.res[id]=0}
-function canPay(cost){for(const k in cost)if(stock(k)<cost[k]-1e-6)return false;return true}
-function pay(cost){if(!canPay(cost))return false;for(const k in cost)addRes(k,-cost[k]);return true}
-function foodUnits(){let u=0;FOOD_ORDER.forEach(f=>u+=stock(f)*RES[f][4]);return u}
-function removeFood(units){let rem=units;for(const f of FOOD_ORDER){const nut=RES[f][4];const take=Math.min(stock(f),rem/nut);addRes(f,-take);rem-=take*nut;if(rem<=.001)break}return rem<=.05}
-const byId=id=>S.people.find(p=>p.id===id);
-const alive=()=>S.people.filter(p=>p.alive);
-const ruler=()=>S.rulerId!=null?byId(S.rulerId):null;
-const age=p=>Math.floor((S.tick-p.birth)/4);
-const lvl=(p,sk)=>Math.floor((p.sk[sk]||0)/12);
-function jlvl(p,j){const sk=JOBS[j].sk;let l=lvl(p,sk);const ev=SKILLS[sk][2];if(ev)l=Math.max(l,lvl(p,ev));return l}
-const kidsOf=id=>alive().filter(p=>p.parents&&p.parents.includes(id));
-const spouseOf=p=>p.spouse!=null?byId(p.spouse):null;
-const popTotal=()=>S.demo.a+S.demo.c+S.demo.e+alive().length;
-function submittedPop(){return S.world.ents.reduce((s,e)=>s+(["conquered","assimilated","vassal"].includes(e.status)?e.pop:0),0)}
-const realmPop=()=>popTotal()+S.holdings.reduce((s,h)=>s+h.pop,0)+submittedPop();
-const eraAvg=()=>2+S.era*2;
-const bcount=id=>S.bld[id]||0;
-const has=id=>!!S.tech[id];
-const jobUnlocked=j=>!JOBS[j].t||has(JOBS[j].t);
+const skillMult = (l) => 1 + l * 0.05;
+const stock = (id) => (S ? S.res[id] || 0 : 0);
+function addRes(id, n) {
+  if (!S.res[id]) S.res[id] = 0;
+  S.res[id] += n;
+  if (S.res[id] > 0.05) S.seen[id] = 1;
+  if (S.res[id] < 0) S.res[id] = 0;
+}
+function canPay(cost) {
+  for (const k in cost) if (stock(k) < cost[k] - 1e-6) return false;
+  return true;
+}
+function pay(cost) {
+  if (!canPay(cost)) return false;
+  for (const k in cost) addRes(k, -cost[k]);
+  return true;
+}
+function foodUnits() {
+  let u = 0;
+  FOOD_ORDER.forEach((f) => (u += stock(f) * RES[f][4]));
+  return u;
+}
+function removeFood(units) {
+  let rem = units;
+  for (const f of FOOD_ORDER) {
+    const nut = RES[f][4];
+    const take = Math.min(stock(f), rem / nut);
+    addRes(f, -take);
+    rem -= take * nut;
+    if (rem <= 0.001) break;
+  }
+  return rem <= 0.05;
+}
+const byId = (id) => S.people.find((p) => p.id === id);
+const alive = () => S.people.filter((p) => p.alive);
+const ruler = () => (S.rulerId != null ? byId(S.rulerId) : null);
+const age = (p) => Math.floor((S.tick - p.birth) / 4);
+const lvl = (p, sk) => Math.floor((p.sk[sk] || 0) / 12);
+function jlvl(p, j) {
+  const sk = JOBS[j].sk;
+  let l = lvl(p, sk);
+  const ev = SKILLS[sk][2];
+  if (ev) l = Math.max(l, lvl(p, ev));
+  return l;
+}
+const kidsOf = (id) =>
+  alive().filter((p) => p.parents && p.parents.includes(id));
+const spouseOf = (p) => (p.spouse != null ? byId(p.spouse) : null);
+const popTotal = () => S.demo.a + S.demo.c + S.demo.e + alive().length;
+function submittedPop() {
+  return S.world.ents.reduce(
+    (s, e) =>
+      s +
+      (["conquered", "assimilated", "vassal"].includes(e.status) ? e.pop : 0),
+    0,
+  );
+}
+const realmPop = () =>
+  popTotal() + S.holdings.reduce((s, h) => s + h.pop, 0) + submittedPop();
+const eraAvg = () => 2 + S.era * 2;
+const bcount = (id) => S.bld[id] || 0;
+const has = (id) => !!S.tech[id];
+const jobUnlocked = (j) => !JOBS[j].t || has(JOBS[j].t);
 /* Ресурсная доступность профессии (вода, лес, зверь). */
-function jobReady(j){
- if(!jobUnlocked(j))return{ok:false,why:"🔒 "+(TECHS.find(t=>t[0]===JOBS[j].t)||[,"знание"])[1]};
- if(j==="fish"){
-  if(!T||!T.water)return{ok:false,why:"🚫 нет водоёма во владениях"};
-  if(T.fishTotal<1)return{ok:false,why:"🚫 рыба выловлена — нужен рыбовод"};
- }
- if(j==="wood"&&T&&T.trees<1)return{ok:false,why:"🚫 лес вырублен — нужен лесничий"};
- if(j==="hunt"&&T&&T.animalTotal<1)return{ok:false,why:"🚫 дичь выбита — нужен загон"};
- if(j==="fishfarmer"&&(!T||!T.water))return{ok:false,why:"🚫 нет водоёма"};
- return{ok:true,why:""};
+function jobReady(j) {
+  if (!jobUnlocked(j))
+    return {
+      ok: false,
+      why: "🔒 " + (TECHS.find((t) => t[0] === JOBS[j].t) || [, "знание"])[1],
+    };
+  if (j === "fish") {
+    if (!T || !T.water)
+      return { ok: false, why: "🚫 нет водоёма во владениях" };
+    if (T.fishTotal < 1)
+      return { ok: false, why: "🚫 рыба выловлена — нужен рыбовод" };
+  }
+  if (j === "wood" && T && T.trees < 1)
+    return { ok: false, why: "🚫 лес вырублен — нужен лесничий" };
+  if (j === "hunt" && T && T.animalTotal < 1)
+    return { ok: false, why: "🚫 дичь выбита — нужен загон" };
+  if (j === "fishfarmer" && (!T || !T.water))
+    return { ok: false, why: "🚫 нет водоёма" };
+  return { ok: true, why: "" };
 }
-const recUnlocked=r=>(!r.t||has(r.t))&&(!r.need||bcount(r.need)>0);
-const namedWorkers=j=>alive().filter(p=>p.job===j&&p.id!==S.rulerId&&age(p)>=12&&age(p)<70);
-function workersOf(j){const nw=namedWorkers(j);const ab=S.jobs[j]||0;let sum=0;nw.forEach(p=>sum+=jlvl(p,j));return{named:nw,ab,count:nw.length+ab,avg:(sum+ab*eraAvg())/Math.max(1,nw.length+ab)}}
-function assigned(){const abstractFree=Math.max(0,S.demo.a-Object.values(S.jobs).reduce((s,v)=>s+v,0));let namedIdle=0;alive().forEach(p=>{if(p.id!==S.rulerId&&age(p)>=12&&age(p)<70&&!p.job)namedIdle++});return{abstractFree,namedIdle}}
-const housingCap=()=>2+bcount("hut")*4+S.stage*10;
-function rulingDyn(){const r=ruler();return r&&r.dyn!=null?S.dyn.find(d=>d.id===r.dyn):null}
-const submitted=()=>S.world.ents.filter(e=>["conquered","assimilated","vassal"].includes(e.status));
-const knMult=()=>1+Math.min(2,realmPop()*0.008);
-const stageBasePop=s=>s<=0?2:Math.round(25*Math.pow(3.1,s-1));
-function warHeat(){if(!S)return 1;const w=S.world.ents.some(e=>e.status==="war");const r=S.flags.lastCombat!=null&&S.tick-S.flags.lastCombat<6;return(w||r)?2.5:1}
-function prestige(){let p=S.stage*25+(rulingDyn()?rulingDyn().rep:0)*.4+bcount("palace")*15+bcount("temple")*5+Object.keys(S.tech).length*.6+submitted().length*5;if(has("fusion"))p+=20;if(stock("warp")>=1)p+=50;return p}
-function militaryPower(){
- const w=workersOf("warrior");if(w.count===0)return 0;
- let p=w.count*skillMult(w.avg);
- const tiers=[["musket",2.2],["steelsword",1.4],["bronzesword",.7],["spear",.25]];
- for(const[t,b]of tiers){const st=stock(t);if(st>0){p*=1+b*Math.min(1,st/w.count);break}}
- if(has("chariot"))p*=1.2;if(has("siege"))p*=1.2;if(has("aviation"))p*=1.3;
- p*=.7+S.stability/100*.5;
- const r=ruler();if(r&&r.traits.includes("wrath"))p*=1.1;
- S.world.ents.forEach(e=>{if(e.status==="vassal")p+=e.mil*.25});
- return p;
+const recUnlocked = (r) =>
+  (!r.t || has(r.t)) && (!r.need || bcount(r.need) > 0);
+const namedWorkers = (j) =>
+  alive().filter(
+    (p) => p.job === j && p.id !== S.rulerId && age(p) >= 12 && age(p) < 70,
+  );
+function workersOf(j) {
+  const nw = namedWorkers(j);
+  const ab = S.jobs[j] || 0;
+  let sum = 0;
+  nw.forEach((p) => (sum += jlvl(p, j)));
+  return {
+    named: nw,
+    ab,
+    count: nw.length + ab,
+    avg: (sum + ab * eraAvg()) / Math.max(1, nw.length + ab),
+  };
 }
-const defensePower=()=>militaryPower()+bcount("walls")*8+Math.min(10,stock("armor"))*4+S.stage*3+2;
-function log(cat,icon,html){
- if(S&&S.__testMode){S.log.push({y:Math.floor(S.tick/4)+1,s:S.tick%4,cat,icon,html});if(S.log.length>160)S.log.shift();return}
- const y=Math.floor(S.tick/4)+1,s=S.tick%4;
- const e={y,s,cat,icon,html};S.log.push(e);if(S.log.length>160)S.log.shift();
- appendLogNode(e);
- if(!chronVisible()){S.ui.unread=(S.ui.unread||0)+1;D.tabs=1}
+function assigned() {
+  const abstractFree = Math.max(
+    0,
+    S.demo.a - Object.values(S.jobs).reduce((s, v) => s + v, 0),
+  );
+  let namedIdle = 0;
+  alive().forEach((p) => {
+    if (p.id !== S.rulerId && age(p) >= 12 && age(p) < 70 && !p.job)
+      namedIdle++;
+  });
+  return { abstractFree, namedIdle };
 }
-function toast(msg,type="info",icon){
- if(S&&S.__testMode)return;
- const t=document.createElement("div");t.className="toast t-"+type;
- t.innerHTML=`<span>${icon||({ok:"✅",bad:"⚠️",warn:"🔶",info:"✦"}[type])}</span><span>${msg}</span>`;
- $("toasts").append(t);while($("toasts").children.length>4)$("toasts").firstChild.remove();
- setTimeout(()=>{t.classList.add("out");setTimeout(()=>t.remove(),320)},4200);
+const housingCap = () => 2 + bcount("hut") * 4 + S.stage * 10;
+function rulingDyn() {
+  const r = ruler();
+  return r && r.dyn != null ? S.dyn.find((d) => d.id === r.dyn) : null;
 }
-function floaty(el,txt){if(S&&S.__testMode)return;const r=el.getBoundingClientRect();const f=document.createElement("div");f.className="floaty";f.textContent=txt;f.style.left=(r.left+r.width/2-14)+"px";f.style.top=(r.top-6)+"px";document.body.append(f);setTimeout(()=>f.remove(),1000)}
+const submitted = () =>
+  S.world.ents.filter((e) =>
+    ["conquered", "assimilated", "vassal"].includes(e.status),
+  );
+const knMult = () => 1 + Math.min(2, realmPop() * 0.008);
+const stageBasePop = (s) =>
+  s <= 0 ? 2 : Math.round(25 * Math.pow(3.1, s - 1));
+function warHeat() {
+  if (!S) return 1;
+  const w = S.world.ents.some((e) => e.status === "war");
+  const r = S.flags.lastCombat != null && S.tick - S.flags.lastCombat < 6;
+  return w || r ? 2.5 : 1;
+}
+function prestige() {
+  let p =
+    S.stage * 25 +
+    (rulingDyn() ? rulingDyn().rep : 0) * 0.4 +
+    bcount("palace") * 15 +
+    bcount("temple") * 5 +
+    Object.keys(S.tech).length * 0.6 +
+    submitted().length * 5;
+  if (has("fusion")) p += 20;
+  if (stock("warp") >= 1) p += 50;
+  return p;
+}
+function militaryPower() {
+  const w = workersOf("warrior");
+  if (w.count === 0) return 0;
+  let p = w.count * skillMult(w.avg);
+  const tiers = [
+    ["musket", 2.2],
+    ["steelsword", 1.4],
+    ["bronzesword", 0.7],
+    ["spear", 0.25],
+  ];
+  for (const [t, b] of tiers) {
+    const st = stock(t);
+    if (st > 0) {
+      p *= 1 + b * Math.min(1, st / w.count);
+      break;
+    }
+  }
+  if (has("chariot")) p *= 1.2;
+  if (has("siege")) p *= 1.2;
+  if (has("aviation")) p *= 1.3;
+  p *= 0.7 + (S.stability / 100) * 0.5;
+  const r = ruler();
+  if (r && r.traits.includes("wrath")) p *= 1.1;
+  S.world.ents.forEach((e) => {
+    if (e.status === "vassal") p += e.mil * 0.25;
+  });
+  return p;
+}
+const defensePower = () =>
+  militaryPower() +
+  bcount("walls") * 8 +
+  Math.min(10, stock("armor")) * 4 +
+  S.stage * 3 +
+  2;
+function log(cat, icon, html) {
+  if (S && S.__testMode) {
+    S.log.push({
+      y: Math.floor(S.tick / 4) + 1,
+      s: S.tick % 4,
+      cat,
+      icon,
+      html,
+    });
+    if (S.log.length > 160) S.log.shift();
+    return;
+  }
+  const y = Math.floor(S.tick / 4) + 1,
+    s = S.tick % 4;
+  const e = { y, s, cat, icon, html };
+  S.log.push(e);
+  if (S.log.length > 160) S.log.shift();
+  appendLogNode(e);
+  if (!chronVisible()) {
+    S.ui.unread = (S.ui.unread || 0) + 1;
+    D.tabs = 1;
+  }
+}
+function toast(msg, type = "info", icon) {
+  if (S && S.__testMode) return;
+  const t = document.createElement("div");
+  t.className = "toast t-" + type;
+  t.innerHTML = `<span>${icon || { ok: "✅", bad: "⚠️", warn: "🔶", info: "✦" }[type]}</span><span>${msg}</span>`;
+  $("toasts").append(t);
+  while ($("toasts").children.length > 4) $("toasts").firstChild.remove();
+  setTimeout(() => {
+    t.classList.add("out");
+    setTimeout(() => t.remove(), 320);
+  }, 4200);
+}
+function floaty(el, txt) {
+  if (S && S.__testMode) return;
+  const r = el.getBoundingClientRect();
+  const f = document.createElement("div");
+  f.className = "floaty";
+  f.textContent = txt;
+  f.style.left = r.left + r.width / 2 - 14 + "px";
+  f.style.top = r.top - 6 + "px";
+  document.body.append(f);
+  setTimeout(() => f.remove(), 1000);
+}
 
-const PREFS_KEY="rod_prefs_v1";
-const DEFAULT_PREFS={pauseTech:"chain",pauseBuild:"off",pauseEra:true,pauseWar:true,pauseCrisis:false};
-function loadPrefs(){
- try{
-  const raw=localStorage.getItem(PREFS_KEY);
-  if(raw){const d=JSON.parse(raw);if(d&&typeof d==="object")return Object.assign({},DEFAULT_PREFS,d)}
- }catch(e){}
- return Object.assign({},DEFAULT_PREFS);
+const PREFS_KEY = "rod_prefs_v1";
+const DEFAULT_PREFS = {
+  pauseTech: "chain",
+  pauseBuild: "off",
+  pauseEra: true,
+  pauseWar: true,
+  pauseCrisis: false,
+  music: true,
+};
+function loadPrefs() {
+  try {
+    const raw = localStorage.getItem(PREFS_KEY);
+    if (raw) {
+      const d = JSON.parse(raw);
+      if (d && typeof d === "object")
+        return Object.assign({}, DEFAULT_PREFS, d);
+    }
+  } catch (e) {}
+  return Object.assign({}, DEFAULT_PREFS);
 }
-function savePrefs(p){try{localStorage.setItem(PREFS_KEY,JSON.stringify(p))}catch(e){}}
-function getPref(k){return loadPrefs()[k]}
-function setPref(k,v){const p=loadPrefs();p[k]=v;savePrefs(p);return p}
-function resetPrefs(){const p=Object.assign({},DEFAULT_PREFS);savePrefs(p);return p}
-function maybeAutoPause(kind,msg){
- if(!S||S.__testMode||S.speed===0)return;
- if(typeof tutActive!=="undefined"&&tutActive)return;
- const p=loadPrefs();
- let hit=false;
- if(kind==="techEach")hit=p.pauseTech==="each";
- else if(kind==="techChain")hit=p.pauseTech==="chain";
- else if(kind==="buildEach")hit=p.pauseBuild==="each";
- else if(kind==="buildChain")hit=p.pauseBuild==="chain";
- else if(kind==="era")hit=!!p.pauseEra;
- else if(kind==="war")hit=!!p.pauseWar;
- else if(kind==="crisis")hit=!!p.pauseCrisis;
- if(hit&&typeof pauseGame==="function")pauseGame(msg);
+function savePrefs(p) {
+  try {
+    localStorage.setItem(PREFS_KEY, JSON.stringify(p));
+  } catch (e) {}
+}
+function getPref(k) {
+  return loadPrefs()[k];
+}
+function setPref(k, v) {
+  const p = loadPrefs();
+  p[k] = v;
+  savePrefs(p);
+  return p;
+}
+function resetPrefs() {
+  const p = Object.assign({}, DEFAULT_PREFS);
+  savePrefs(p);
+  return p;
+}
+function maybeAutoPause(kind, msg) {
+  if (!S || S.__testMode || S.speed === 0) return;
+  if (typeof tutActive !== "undefined" && tutActive) return;
+  const p = loadPrefs();
+  let hit = false;
+  if (kind === "techEach") hit = p.pauseTech === "each";
+  else if (kind === "techChain") hit = p.pauseTech === "chain";
+  else if (kind === "buildEach") hit = p.pauseBuild === "each";
+  else if (kind === "buildChain") hit = p.pauseBuild === "chain";
+  else if (kind === "era") hit = !!p.pauseEra;
+  else if (kind === "war") hit = !!p.pauseWar;
+  else if (kind === "crisis") hit = !!p.pauseCrisis;
+  if (hit && typeof pauseGame === "function") pauseGame(msg);
 }
 
 /* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) ===
@@ -145,32 +338,140 @@ function maybeAutoPause(kind,msg){
  * В браузере блок пропускается — let S остаётся как была.
  */
 /* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
-if (typeof module !== 'undefined' && module.exports) {
-  Object.defineProperty(globalThis, 'S', {
-    get() { return S; },
-    set(v) { S = v; },
+if (typeof module !== "undefined" && module.exports) {
+  Object.defineProperty(globalThis, "S", {
+    get() {
+      return S;
+    },
+    set(v) {
+      S = v;
+    },
     configurable: true,
-    enumerable: true
+    enumerable: true,
   });
   Object.assign(globalThis, {
-    $, mulberry32, setRng, getRng, rnd, irnd, pick, chance, clamp, esc, fmt, fmt1,
-    stock, addRes, canPay, pay, foodUnits, removeFood,
-    byId, alive, ruler, age, lvl, jlvl, kidsOf, spouseOf,
-    popTotal, realmPop, submittedPop, eraAvg, bcount, has,
-    skillMult, jobUnlocked, jobReady, recUnlocked, namedWorkers, workersOf, assigned,
-    housingCap, rulingDyn, submitted, knMult, stageBasePop,
-    warHeat, prestige, militaryPower, defensePower, log, toast, floaty,
-    PREFS_KEY, DEFAULT_PREFS, loadPrefs, savePrefs, getPref, setPref, resetPrefs, maybeAutoPause
+    $,
+    mulberry32,
+    setRng,
+    getRng,
+    rnd,
+    irnd,
+    pick,
+    chance,
+    clamp,
+    esc,
+    fmt,
+    fmt1,
+    stock,
+    addRes,
+    canPay,
+    pay,
+    foodUnits,
+    removeFood,
+    byId,
+    alive,
+    ruler,
+    age,
+    lvl,
+    jlvl,
+    kidsOf,
+    spouseOf,
+    popTotal,
+    realmPop,
+    submittedPop,
+    eraAvg,
+    bcount,
+    has,
+    skillMult,
+    jobUnlocked,
+    jobReady,
+    recUnlocked,
+    namedWorkers,
+    workersOf,
+    assigned,
+    housingCap,
+    rulingDyn,
+    submitted,
+    knMult,
+    stageBasePop,
+    warHeat,
+    prestige,
+    militaryPower,
+    defensePower,
+    log,
+    toast,
+    floaty,
+    PREFS_KEY,
+    DEFAULT_PREFS,
+    loadPrefs,
+    savePrefs,
+    getPref,
+    setPref,
+    resetPrefs,
+    maybeAutoPause,
   });
   module.exports = {
-    $, mulberry32, setRng, getRng, rnd, irnd, pick, chance, clamp, esc, fmt, fmt1,
-    stock, addRes, canPay, pay, foodUnits, removeFood,
-    byId, alive, ruler, age, lvl, jlvl, kidsOf, spouseOf,
-    popTotal, realmPop, submittedPop, eraAvg, bcount, has,
-    skillMult, jobUnlocked, jobReady, recUnlocked, namedWorkers, workersOf, assigned,
-    housingCap, rulingDyn, submitted, knMult, stageBasePop,
-    warHeat, prestige, militaryPower, defensePower,
-    PREFS_KEY, DEFAULT_PREFS, loadPrefs, savePrefs, getPref, setPref, resetPrefs, maybeAutoPause,
-    get S() { return S; }, set S(v) { S = v; }
+    $,
+    mulberry32,
+    setRng,
+    getRng,
+    rnd,
+    irnd,
+    pick,
+    chance,
+    clamp,
+    esc,
+    fmt,
+    fmt1,
+    stock,
+    addRes,
+    canPay,
+    pay,
+    foodUnits,
+    removeFood,
+    byId,
+    alive,
+    ruler,
+    age,
+    lvl,
+    jlvl,
+    kidsOf,
+    spouseOf,
+    popTotal,
+    realmPop,
+    submittedPop,
+    eraAvg,
+    bcount,
+    has,
+    skillMult,
+    jobUnlocked,
+    jobReady,
+    recUnlocked,
+    namedWorkers,
+    workersOf,
+    assigned,
+    housingCap,
+    rulingDyn,
+    submitted,
+    knMult,
+    stageBasePop,
+    warHeat,
+    prestige,
+    militaryPower,
+    defensePower,
+    PREFS_KEY,
+    DEFAULT_PREFS,
+    loadPrefs,
+    savePrefs,
+    getPref,
+    setPref,
+    resetPrefs,
+    maybeAutoPause,
+    get S() {
+      return S;
+    },
+    set S(v) {
+      S = v;
+    },
   };
 }

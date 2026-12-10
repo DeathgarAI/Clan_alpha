@@ -11,20 +11,20 @@
 //      который копирует имена в globalThis (для соседних require) и в
 //      module.exports (для прямого импорта в тестах).
 //      В браузере module не определён, блок пропускается — игра не ломается.
-import { defineConfig } from 'vitest/config';
+import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
-    environment: 'jsdom',
+    environment: "jsdom",
     root: import.meta.dirname,
-    include: ['**/test/**/*.test.{js,mjs}'],
-    setupFiles: ['./test/setup.js'],
+    include: ["**/test/**/*.test.{js,mjs}"],
+    setupFiles: ["./test/setup.js"],
     globals: false,
     environmentOptions: {
       jsdom: {
-        url: 'http://localhost/',
-        pretendToBeVisual: true
-      }
-    }
-  }
+        url: "http://localhost/",
+        pretendToBeVisual: true,
+      },
+    },
+  },
 });

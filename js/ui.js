@@ -1,40 +1,96 @@
 "use strict";
 const D = {};
-function markAll() { ["status", "ruler", "obj", "people", "craft", "tech", "world", "rod", "settle", "tabs", "map"].forEach(k => D[k] = 1) }
-const chronVisible = () => window.innerWidth > 1280 || (S && S.ui.tab === "log");
-let pointerHeld = false, lastDecisionKey = "", lastObjHtml = "", lastTabsHtml = "";
-document.addEventListener("pointerdown", () => pointerHeld = true);
-document.addEventListener("pointerup", () => pointerHeld = false);
-document.addEventListener("pointercancel", () => pointerHeld = false);
-function appendLogNode(e) {
-  const list = $("logList"); if (!list) return;
-  if (S.ui.logFilter !== "all" && e.cat !== S.ui.logFilter) return;
-  const d = document.createElement("div"); d.className = "log-entry c-" + e.cat;
-  d.innerHTML = `<span class="li">${e.icon}</span><span><span class="lt">Год ${e.y} · ${SEASONS[e.s]}</span>${e.html}</span>`;
-  list.prepend(d); while (list.children.length > 200) list.lastChild.remove();
+function markAll() {
+  [
+    "status",
+    "ruler",
+    "obj",
+    "people",
+    "craft",
+    "tech",
+    "world",
+    "rod",
+    "settle",
+    "tabs",
+    "map",
+  ].forEach((k) => (D[k] = 1));
 }
-function rebuildLog() { const l = $("logList"); l.innerHTML = ""; const f = S.ui.logFilter; const arr = S.log.filter(e => f === "all" || e.cat === f).slice(-120); for (let i = arr.length - 1; i >= 0; i--) { const e = arr[i]; const d = document.createElement("div"); d.className = "log-entry c-" + e.cat; d.style.animation = "none"; d.innerHTML = `<span class="li">${e.icon}</span><span><span class="lt">Год ${e.y} · ${SEASONS[e.s]}</span>${e.html}</span>`; l.append(d) } }
+const chronVisible = () =>
+  window.innerWidth > 1280 || (S && S.ui.tab === "log");
+let pointerHeld = false,
+  lastDecisionKey = "",
+  lastObjHtml = "",
+  lastTabsHtml = "";
+document.addEventListener("pointerdown", () => (pointerHeld = true));
+document.addEventListener("pointerup", () => (pointerHeld = false));
+document.addEventListener("pointercancel", () => (pointerHeld = false));
+function appendLogNode(e) {
+  const list = $("logList");
+  if (!list) return;
+  if (S.ui.logFilter !== "all" && e.cat !== S.ui.logFilter) return;
+  const d = document.createElement("div");
+  d.className = "log-entry c-" + e.cat;
+  d.innerHTML = `<span class="li">${e.icon}</span><span><span class="lt">Год ${e.y} · ${SEASONS[e.s]}</span>${e.html}</span>`;
+  list.prepend(d);
+  while (list.children.length > 200) list.lastChild.remove();
+}
+function rebuildLog() {
+  const l = $("logList");
+  l.innerHTML = "";
+  const f = S.ui.logFilter;
+  const arr = S.log.filter((e) => f === "all" || e.cat === f).slice(-120);
+  for (let i = arr.length - 1; i >= 0; i--) {
+    const e = arr[i];
+    const d = document.createElement("div");
+    d.className = "log-entry c-" + e.cat;
+    d.style.animation = "none";
+    d.innerHTML = `<span class="li">${e.icon}</span><span><span class="lt">Год ${e.y} · ${SEASONS[e.s]}</span>${e.html}</span>`;
+    l.append(d);
+  }
+}
 function renderAll() {
   if (!S) return;
-  renderStatus(); renderRuler(); renderMini(); renderObjs();
-  renderTabs(); D.tabs = 0;
-  renderDecision(); renderPanel(false);
+  renderStatus();
+  renderRuler();
+  renderMini();
+  renderObjs();
+  renderTabs();
+  D.tabs = 0;
+  renderDecision();
+  renderPanel(false);
   if (S.ui.tab === "map") drawMap();
   if (typeof renderAdvisor === "function") renderAdvisor();
 }
 function renderStatus() {
-  const f = foodUnits(), trend = S.trend.food || 0, house = popTotal(), cap = housingCap(), idle = assigned();
+  const f = foodUnits(),
+    trend = S.trend.food || 0,
+    house = popTotal(),
+    cap = housingCap(),
+    idle = assigned();
   const idleSum = idle.abstractFree + idle.namedIdle;
-  const techIdle = !S.research && S.era < 11 && TECHS.some(t => t[3] > 0 && !has(t[0]) && (!t[4] || has(t[4])));
+  const techIdle =
+    !S.research &&
+    S.era < 11 &&
+    TECHS.some((t) => t[3] > 0 && !has(t[0]) && (!t[4] || has(t[4])));
   $("hSet").textContent = S.setName;
   $("eraBadge").innerHTML = `${ERAS[S.era][1]} ${ERAS[S.era][0]}`;
   $("eraBadge").dataset.wiki = `eras:${S.era}`;
-  $("stageBadge").innerHTML = `${STAGES[Math.min(S.stage, 10)][2]} ${S.stage < STAGES.length ? STAGES[S.stage][0] : "Предел-" + (S.stage - 10)}`;
-  $("stageBadge").dataset.wiki = `stages:${Math.min(S.stage, STAGES.length - 1)}`;
-  $("dateTxt").innerHTML = `Год ${Math.floor(S.tick / 4) + 1} · ${SEASON_I[S.tick % 4]} ${SEASONS[S.tick % 4]}`;
-  const stabCls = S.stability > 55 ? "m-ok" : S.stability > 30 ? "m-warn" : "m-bad";
+  $("stageBadge").innerHTML =
+    `${STAGES[Math.min(S.stage, 10)][2]} ${S.stage < STAGES.length ? STAGES[S.stage][0] : "Предел-" + (S.stage - 10)}`;
+  $("stageBadge").dataset.wiki =
+    `stages:${Math.min(S.stage, STAGES.length - 1)}`;
+  $("dateTxt").innerHTML =
+    `Год ${Math.floor(S.tick / 4) + 1} · ${SEASON_I[S.tick % 4]} ${SEASONS[S.tick % 4]}`;
+  const stabCls =
+    S.stability > 55 ? "m-ok" : S.stability > 30 ? "m-warn" : "m-bad";
   let quick = "";
-  Object.keys(S.seen).filter(k => RES[k] && RES[k][3] !== "food" && stock(k) >= 1).sort((a, b) => stock(b) - stock(a)).slice(0, 5).forEach(k => { quick += `<span class="stat" data-tip="<b>${RES[k][0]}</b><br>${RES[k][5]}" data-wiki="resources:${k}">${RES[k][1]} <b>${fmt(stock(k))}</b></span>` });
+  Object.keys(S.seen)
+    .filter((k) => RES[k] && RES[k][3] !== "food" && stock(k) >= 1)
+    .sort((a, b) => stock(b) - stock(a))
+    .slice(0, 5)
+    .forEach((k) => {
+      quick += `<span class="stat" data-tip="<b>${RES[k][0]}</b><br>${RES[k][5]}" data-wiki="resources:${k}">${RES[k][1]} <b>${fmt(stock(k))}</b></span>`;
+    });
   $("status").innerHTML = `
  <span class="stat" data-tip="Население державы: ${fmt(realmPop())} душ">👥 <b>${fmt(popTotal())}</b></span>
  <span class="stat" data-tip="Расход: ${(S.trend.need || 0).toFixed(1)}/сез. · Добыча: ${(S.trend.foodIn || 0).toFixed(1)} · Порча: ${(S.trend.spoil || 0).toFixed(1)}" data-wiki="mechanics:food">🍖 <b>${fmt(f)}</b><span class="${trend >= 0 ? "trend-up" : "trend-down"}">${fmt1(trend)}</span></span>
@@ -44,13 +100,22 @@ function renderStatus() {
  <span class="stat ${techIdle ? "stat-inf" : ""}" data-a="tab" data-id="tech" style="cursor:pointer" data-tip="${techIdle ? "<b>Исследование не выбрано!</b> Нажмите, чтобы перейти в «Знания»" : "Знания: население даёт ×" + knMult().toFixed(2)}" data-wiki="mechanics:knowledge">📚 <b>${fmt(S.knowledge)}</b><span class="trend-up">${fmt1(S.trend.kn || 0)}</span></span>
  <span class="stat" data-tip="Согласие народа. При падении ниже 30 возможен бунт" data-wiki="mechanics:stability">⚖️ <span class="meter ${stabCls}"><i style="width:${S.stability}%"></i></span><b>${Math.round(S.stability)}</b></span>
  <span class="stat ${house > cap ? "bad" : ""}" data-a="tab" data-id="settle" style="cursor:pointer" data-tip="Жильё: ${fmt(house)}/${fmt(cap)}. Нажмите, чтобы открыть «Поселение»" data-wiki="buildings:hut">🏠 <b>${fmt(house)}/${fmt(cap)}</b></span>
- <span class="stat" data-tip="Военная мощь / оборона" data-wiki="mechanics:war">⚔️ <b>${militaryPower().toFixed(1)}/${defensePower().toFixed(1)}</b>${warHeat() > 1 ? ' 🔥' : ""}</span>
+ <span class="stat" data-tip="Военная мощь / оборона" data-wiki="mechanics:war">⚔️ <b>${militaryPower().toFixed(1)}/${defensePower().toFixed(1)}</b>${warHeat() > 1 ? " 🔥" : ""}</span>
  <span class="stat ${S.tick >= 2 && idleSum > 0 ? "stat-alert" : ""}" data-a="tab" data-id="people" style="cursor:pointer" data-tip="Праздные руки — свободные работники без дела. Нажмите, чтобы назначить">💤 <b>${idleSum}</b></span>${quick}`;
 }
 function renderRuler() {
-  const r = ruler(), el = $("rulerCard");
-  if (!r) { el.innerHTML = `<div class="hint">Трон пуст…</div>`; return }
-  const a = age(r), sp = spouseOf(r), kids = kidsOf(r.id), reign = Math.floor(S.tick / 4) - S.reignStart + 1, dyn = rulingDyn(), heir = heirCandidates()[0];
+  const r = ruler(),
+    el = $("rulerCard");
+  if (!r) {
+    el.innerHTML = `<div class="hint">Трон пуст…</div>`;
+    return;
+  }
+  const a = age(r),
+    sp = spouseOf(r),
+    kids = kidsOf(r.id),
+    reign = Math.floor(S.tick / 4) - S.reignStart + 1,
+    dyn = rulingDyn(),
+    heir = heirCandidates()[0];
   const hCls = r.health > 60 ? "m-ok" : r.health > 30 ? "m-warn" : "m-bad";
   el.innerHTML = `
  <div class="r-top"><div class="portrait">${esc(r.name[0] || "?")}</div>
@@ -59,54 +124,104 @@ function renderRuler() {
  <div class="kv"><span>❤️ Здоровье</span><span class="meter ${hCls}" style="width:110px"><i style="width:${r.health}%"></i></span></div>
  <div class="kv"><span>👑 Правление</span><b class="mono">ур. ${lvl(r, "rule")}</b></div>
  <div class="kv"><span>💞 Супруг(а)</span><span>${sp && sp.alive ? esc(sp.name) + ", " + age(sp) + " л." : "<span class='warn'>нет</span>"}</span></div>
- <div class="kv"><span>👶 Дети</span><span>${kids.length ? kids.map(k => esc(k.name) + " (" + age(k) + ")").join(", ") : "<span class='warn'>нет</span>"}</span></div>
- <div class="traits">${r.traits.map(t => `<span class="chip" data-tip="${TRAITS[t][1]}">${TRAITS[t][0]}</span>`).join("")}</div>
- ${heir ? `<div class="hint" style="margin-top:9px">👑 Наследник рода: <b>${esc(heir.name)}</b></div>` : (a > 38 ? `<div class="heir-warn">⚠ В роду нет наследника!</div>` : `<div class="hint warn" style="margin-top:9px">Роду нужен наследник.</div>`)}`;
+ <div class="kv"><span>👶 Дети</span><span>${kids.length ? kids.map((k) => esc(k.name) + " (" + age(k) + ")").join(", ") : "<span class='warn'>нет</span>"}</span></div>
+ <div class="traits">${r.traits.map((t) => `<span class="chip" data-tip="${TRAITS[t][1]}">${TRAITS[t][0]}</span>`).join("")}</div>
+ ${heir ? `<div class="hint" style="margin-top:9px">👑 Наследник рода: <b>${esc(heir.name)}</b></div>` : a > 38 ? `<div class="heir-warn">⚠ В роду нет наследника!</div>` : `<div class="hint warn" style="margin-top:9px">Роду нужен наследник.</div>`}`;
 }
-function renderMini() { const r = ruler(); if (!r) return; const h = heirCandidates()[0]; $("miniRuler").innerHTML = `<b class="serif" style="color:var(--acc1)">${esc(r.name)}</b><span>${age(r)} лет</span><span>❤️ ${Math.round(r.health)}</span><span>🌲${fmt(T ? T.trees : 0)} 🦌${fmt(T ? T.animalTotal : 0)} 🐟${T && T.water ? fmt(T.fishTotal) : "—"}</span><span>${h ? "👑 " + esc(h.name) : "<span class='bad'>нет наследника</span>"}</span>` }
+function renderMini() {
+  const r = ruler();
+  if (!r) return;
+  const h = heirCandidates()[0];
+  $("miniRuler").innerHTML =
+    `<b class="serif" style="color:var(--acc1)">${esc(r.name)}</b><span>${age(r)} лет</span><span>❤️ ${Math.round(r.health)}</span><span>🌲${fmt(T ? T.trees : 0)} 🦌${fmt(T ? T.animalTotal : 0)} 🐟${T && T.water ? fmt(T.fishTotal) : "—"}</span><span>${h ? "👑 " + esc(h.name) : "<span class='bad'>нет наследника</span>"}</span>`;
+}
 function renderObjs() {
   let html = `<div class="sect" style="margin-top:0">🎯 Путь рода <button class="wiki-q" data-wl="basics:objectives" title="О целях и развитии">?</button></div>`;
   for (let i = S.objIndex; i < S.objIndex + 2; i++) {
-    const o = objDesc(i), [cur, max] = o.p(), pct = clamp(cur / max * 100, 0, 100), isCur = i === S.objIndex;
+    const o = objDesc(i),
+      [cur, max] = o.p(),
+      pct = clamp((cur / max) * 100, 0, 100),
+      isCur = i === S.objIndex;
     const showTab = isCur && o.tab && S.ui.tab !== o.tab;
     html += `<div class="obj ${i > S.objIndex ? "next" : ""}"><div class="obj-t"><span>${o.icon}</span><span>${o.t}</span></div><div class="hint">${o.d}</div><div class="meter"><i style="width:${pct}%"></i></div><div class="hint mono" style="margin-top:3px">${fmt(cur)} / ${fmt(max)}</div>`;
     if (isCur && o.tip) html += `<div class="obj-tip">${o.tip}</div>`;
-    if (isCur && (showTab || o.wiki)) html += `<div class="obj-links">${showTab ? `<button class="btn btn-s" data-a="tab" data-id="${o.tab}">${o.tabLabel}</button>` : ""}${o.wiki ? `<button class="btn btn-s" data-wl="${o.wiki}">📖 Подробнее</button>` : ""}</div>`;
+    if (isCur && (showTab || o.wiki))
+      html += `<div class="obj-links">${showTab ? `<button class="btn btn-s" data-a="tab" data-id="${o.tab}">${o.tabLabel}</button>` : ""}${o.wiki ? `<button class="btn btn-s" data-wl="${o.wiki}">📖 Подробнее</button>` : ""}</div>`;
     html += `</div>`;
   }
-  if (html !== lastObjHtml) { $("objCard").innerHTML = html; lastObjHtml = html }
+  if (html !== lastObjHtml) {
+    $("objCard").innerHTML = html;
+    lastObjHtml = html;
+  }
 }
-const TABS = [["settle", "🏕️ Поселение"], ["map", "🗺️ Карта"], ["people", "👥 Народ"], ["craft", "⚒️ Мастерская"], ["tech", "📚 Знания"], ["world", "🌍 Мир"], ["rod", "🏛️ Род"]];
+const TABS = [
+  ["settle", "🏕️ Поселение"],
+  ["map", "🗺️ Карта"],
+  ["people", "👥 Народ"],
+  ["craft", "⚒️ Мастерская"],
+  ["tech", "📚 Знания"],
+  ["world", "🌍 Мир"],
+  ["rod", "🏛️ Род"],
+];
 function renderTabs() {
-  const idle = assigned(), idleSum = idle.abstractFree + idle.namedIdle;
-  const techAlert = !S.research && S.era < 11 && TECHS.some(t => t[3] > 0 && !has(t[0]) && (!t[4] || has(t[4])));
+  const idle = assigned(),
+    idleSum = idle.abstractFree + idle.namedIdle;
+  const techAlert =
+    !S.research &&
+    S.era < 11 &&
+    TECHS.some((t) => t[3] > 0 && !has(t[0]) && (!t[4] || has(t[4])));
   const pplAlert = S.tick >= 2 && idleSum > 0;
   const worldAlert = !!S.proclaimReady;
   let html = TABS.map(([id, n]) => {
     let dot = "";
-    if (id === "tech" && techAlert) dot = `<span class="t-dot t-dot-inf" title="Исследование не выбрано"></span>`;
-    if (id === "people" && pplAlert) dot = `<span class="t-dot" title="Есть свободные работники: ${idleSum}"></span>`;
-    if (id === "world" && worldAlert) dot = `<span class="t-dot t-dot-gold" title="Готово провозглашение!"></span>`;
+    if (id === "tech" && techAlert)
+      dot = `<span class="t-dot t-dot-inf" title="Исследование не выбрано"></span>`;
+    if (id === "people" && pplAlert)
+      dot = `<span class="t-dot" title="Есть свободные работники: ${idleSum}"></span>`;
+    if (id === "world" && worldAlert)
+      dot = `<span class="t-dot t-dot-gold" title="Готово провозглашение!"></span>`;
     return `<button class="tab ${S.ui.tab === id ? "sel" : ""}" data-a="tab" data-id="${id}">${n}${dot}</button>`;
   }).join("");
-  if (window.innerWidth <= 1280) { const u = S.ui.unread || 0; html += `<button class="tab ${S.ui.tab === "log" ? "sel" : ""}" data-a="tab" data-id="log">🕯️ Летопись${u ? `<span class="nbadge">${u > 99 ? "99+" : u}</span>` : ""}</button>` }
-  if (html !== lastTabsHtml) { $("tabs").innerHTML = html; lastTabsHtml = html }
+  if (window.innerWidth <= 1280) {
+    const u = S.ui.unread || 0;
+    html += `<button class="tab ${S.ui.tab === "log" ? "sel" : ""}" data-a="tab" data-id="log">🕯️ Летопись${u ? `<span class="nbadge">${u > 99 ? "99+" : u}</span>` : ""}</button>`;
+  }
+  if (html !== lastTabsHtml) {
+    $("tabs").innerHTML = html;
+    lastTabsHtml = html;
+  }
 }
 function renderDecision() {
-  const key = S.pendingDecision ? S.pendingDecision.eid + JSON.stringify(S.pendingDecision.vars || {}) : "";
-  if (key === lastDecisionKey) return; lastDecisionKey = key;
+  const key = S.pendingDecision
+    ? S.pendingDecision.eid + JSON.stringify(S.pendingDecision.vars || {})
+    : "";
+  if (key === lastDecisionKey) return;
+  lastDecisionKey = key;
   const el = $("decision");
-  if (!S.pendingDecision) { el.innerHTML = ""; return }
-  const ev = EVENTS.find(e => e.id === S.pendingDecision.eid); if (!ev) { el.innerHTML = ""; return }
+  if (!S.pendingDecision) {
+    el.innerHTML = "";
+    return;
+  }
+  const ev = EVENTS.find((e) => e.id === S.pendingDecision.eid);
+  if (!ev) {
+    el.innerHTML = "";
+    return;
+  }
   const vars = S.pendingDecision.vars || {};
   el.innerHTML = `<div class="decision"><div class="timefreeze">⏸ ВРЕМЯ ЗАМЕРЛО — ТРЕБУЕТСЯ РЕШЕНИЕ</div><h3>${ev.icon} ${ev.title}${ev.wiki ? ` <button class="wiki-q" data-wl="${ev.wiki}" title="Открыть статью в Кодексе">?</button>` : ""}</h3><p>${ev.text(vars)}</p><div class="dec-choices">${ev.ch.map((c, i) => `<button class="btn ${i === 0 ? "btn-p" : ""}" data-a="choice" data-i="${i}">${c.t}<small>${c.h}</small></button>`).join("")}</div></div>`;
 }
 function renderPanel(force) {
-  const t = S.ui.tab, key = t === "log" ? "tabs" : t;
+  const t = S.ui.tab,
+    key = t === "log" ? "tabs" : t;
   if (!force && !D[key]) return;
   const ae = document.activeElement;
-  if (!force && (pointerHeld || (ae && ae.tagName === "SELECT" && $("panel").contains(ae)))) return;
-  D[key] = 0; rescueNodes();
+  if (
+    !force &&
+    (pointerHeld || (ae && ae.tagName === "SELECT" && $("panel").contains(ae)))
+  )
+    return;
+  D[key] = 0;
+  rescueNodes();
   const p = $("panel");
   if (t === "settle") p.innerHTML = viewSettle();
   else if (t === "map") p.innerHTML = viewMap();
@@ -115,26 +230,84 @@ function renderPanel(force) {
   else if (t === "tech") p.innerHTML = viewTech();
   else if (t === "world") p.innerHTML = viewWorld();
   else if (t === "rod") p.innerHTML = `<div id="rodTop"></div>` + viewRod();
-  else if (t === "log") { p.innerHTML = `<div id="logDock"></div>`; S.ui.unread = 0; renderTabs() }
-  mountNodes(); hideTip();
-  if (force) { renderObjs(); if (typeof renderAdvisor === "function") renderAdvisor() }
-  if (t === "map") { bindMapCanvas(); drawMap(); renderTileInfo() }
+  else if (t === "log") {
+    p.innerHTML = `<div id="logDock"></div>`;
+    S.ui.unread = 0;
+    renderTabs();
+  }
+  mountNodes();
+  hideTip();
+  if (force) {
+    renderObjs();
+    if (typeof renderAdvisor === "function") renderAdvisor();
+  }
+  if (t === "map") {
+    bindMapCanvas();
+    drawMap();
+    renderTileInfo();
+  }
 }
 function rescueNodes() {
-  const rc = $("rulerCard"), oc = $("objCard"), ch = $("chronicle");
+  const rc = $("rulerCard"),
+    oc = $("objCard"),
+    ch = $("chronicle");
   if (rc && rc.parentElement.id !== "leftHome") $("leftHome").append(rc);
   if (oc && oc.parentElement.id !== "leftHome") $("leftHome").append(oc);
   if (ch && ch.parentElement.id !== "chronHome") $("chronHome").append(ch);
 }
 function mountNodes() {
-  if (window.innerWidth <= 920 && S.ui.tab === "rod") { const d = $("rodTop"); if (d) { d.style.display = "flex"; d.style.flexDirection = "column"; d.style.gap = "12px"; d.style.marginBottom = "14px"; d.append($("rulerCard")); d.append($("objCard")) } }
-  if (window.innerWidth <= 1280 && S.ui.tab === "log") { const d = $("logDock"); if (d) { d.style.height = "calc(100vh - 250px)"; d.style.display = "flex"; d.style.flexDirection = "column"; d.append($("chronicle")); $("chronicle").style.flex = "1"; rebuildLog() } }
+  if (window.innerWidth <= 920 && S.ui.tab === "rod") {
+    const d = $("rodTop");
+    if (d) {
+      d.style.display = "flex";
+      d.style.flexDirection = "column";
+      d.style.gap = "12px";
+      d.style.marginBottom = "14px";
+      d.append($("rulerCard"));
+      d.append($("objCard"));
+    }
+  }
+  if (window.innerWidth <= 1280 && S.ui.tab === "log") {
+    const d = $("logDock");
+    if (d) {
+      d.style.height = "calc(100vh - 250px)";
+      d.style.display = "flex";
+      d.style.flexDirection = "column";
+      d.append($("chronicle"));
+      $("chronicle").style.flex = "1";
+      rebuildLog();
+    }
+  }
 }
-function layout() { lastObjHtml = ""; lastTabsHtml = ""; renderTabs(); renderObjs(); renderPanel(true) }
-function resChips(cost) { return Object.keys(cost).map(k => `<span class="chip ${stock(k) < cost[k] ? "lack" : ""}" data-tip="<b>${RES[k][0]}</b><br>${RES[k][5]}">${RES[k][1]} ${fmt(stock(k))}/${fmt(cost[k])}</span>`).join("") }
+function layout() {
+  lastObjHtml = "";
+  lastTabsHtml = "";
+  renderTabs();
+  renderObjs();
+  renderPanel(true);
+}
+function resChips(cost) {
+  return Object.keys(cost)
+    .map(
+      (k) =>
+        `<span class="chip ${stock(k) < cost[k] ? "lack" : ""}" data-tip="<b>${RES[k][0]}</b><br>${RES[k][5]}">${RES[k][1]} ${fmt(stock(k))}/${fmt(cost[k])}</span>`,
+    )
+    .join("");
+}
 function territoryCard() {
-  const a = T || { trees: 0, animalTotal: 0, fishTotal: 0, water: false, min: {}, owned: 0, area: 0 };
-  const minerals = Object.keys(a.min).filter(k => RES[k]).sort((x, y) => a.min[y] - a.min[x]).slice(0, 8);
+  const a = T || {
+    trees: 0,
+    animalTotal: 0,
+    fishTotal: 0,
+    water: false,
+    min: {},
+    owned: 0,
+    area: 0,
+  };
+  const minerals = Object.keys(a.min)
+    .filter((k) => RES[k])
+    .sort((x, y) => a.min[y] - a.min[x])
+    .slice(0, 8);
   return `<div class="card"><div class="rec-head"><span class="ri">🗺️</span>Зона добычи · уч.: ${a.owned}${S.lands.length ? ` + прежних земель: ${S.lands.length}` : ""}</div>
  <div class="tile-grid">
   <div class="res-chip" data-tip="Деревья. Вырубка без посадок истощает лес"><span class="ri">🌲</span>Деревья<b>${fmt(a.trees)}</b></div>
@@ -142,17 +315,24 @@ function territoryCard() {
   <div class="res-chip ${a.water ? "" : "lack"}" data-tip="${a.water ? "Рыба в водоёмах владений" : "Во владениях нет водоёма — рыбалка недоступна"}"><span class="ri">🐟</span>Рыба<b>${a.water ? fmt(a.fishTotal) : "—"}</b></div>
   <div class="res-chip" data-tip="Сезонный урожай ягодников"><span class="ri">🍓</span>Ягодники<b>${fmt(a.berryCap)}</b></div>
  </div>
- <div class="chain" style="margin-top:9px">${minerals.map(k => `<span class="chip" data-tip="Запас в породе: ${RES[k][0]}">${RES[k][1]} ${fmt(a.min[k])}</span>`).join("") || '<span class="hint">Недра ещё не разведаны</span>'}</div>
+ <div class="chain" style="margin-top:9px">${minerals.map((k) => `<span class="chip" data-tip="Запас в породе: ${RES[k][0]}">${RES[k][1]} ${fmt(a.min[k])}</span>`).join("") || '<span class="hint">Недра ещё не разведаны</span>'}</div>
  ${!a.water ? '<div class="hint warn" style="margin-top:7px">🚫 Водоёма во владениях нет. Займите чужой берег — и откроется рыбалка.</div>' : '<div class="hint ok" style="margin-top:7px">💧 Водоём есть: при зарыблении рыбалка станет надёжным источником пищи.</div>'}
  </div>`;
 }
 function viewSettle() {
   let html = `<div class="sect" style="margin-top:0">${STAGES[Math.min(S.stage, 10)][2]} ${esc(S.setName)} <button class="wiki-q" data-wl="stages:${Math.min(S.stage, STAGES.length - 1)}" title="О текущем строе">?</button></div>
  <p class="hint">${S.stage < STAGES.length ? STAGES[S.stage][0] : "Держава Предела"} · регион «${REGIONS[Math.min(S.world.region, REGIONS.length - 1)] || "Предел-" + S.world.region}» · население державы: ${fmt(realmPop())} · престиж: ${Math.round(prestige())}</p>`;
-  if (S.proclaimReady) html += `<div class="proclaim-banner"><button class="btn btn-p" data-a="proclaimOpen">👑 Провозгласить: ${nextStageName()}!</button></div>`;
+  if (S.proclaimReady)
+    html += `<div class="proclaim-banner"><button class="btn btn-p" data-a="proclaimOpen">👑 Провозгласить: ${nextStageName()}!</button></div>`;
   if (bcount("launchpad") > 0) {
-    const note = S.launched ? "Ковчег у звёзд" : S.voyage > 0 ? "В пути (" + S.voyage + " сез.)" : stock("ark") >= 1 ? "Готов к старту" : "Нужен Ковчег";
-    html += `<div class="card" style="margin:10px 0;border-color:var(--acc2)"><b>🌠 Космодром</b> <span class="hint">${note}</span> <button class="btn btn-p btn-s" data-a="launch" ${S.launched || S.voyage > 0 || stock("ark") < 1 ? "disabled" : ""}>🛸 Запустить</button></div>`
+    const note = S.launched
+      ? "Ковчег у звёзд"
+      : S.voyage > 0
+        ? "В пути (" + S.voyage + " сез.)"
+        : stock("ark") >= 1
+          ? "Готов к старту"
+          : "Нужен Ковчег";
+    html += `<div class="card" style="margin:10px 0;border-color:var(--acc2)"><b>🌠 Космодром</b> <span class="hint">${note}</span> <button class="btn btn-p btn-s" data-a="launch" ${S.launched || S.voyage > 0 || stock("ark") < 1 ? "disabled" : ""}>🛸 Запустить</button></div>`;
   }
   html += territoryCard();
   html += `<div class="sect">⚖️ Баланс сезона <button class="wiki-q" data-wl="mechanics:food" title="О пище и балансе">?</button></div><table class="prod-table">
@@ -166,21 +346,46 @@ function viewSettle() {
  <tr><td>🏗️ Скорость стройки (мастерство камня ×${constructCoeff().toFixed(2)})</td><td>${(S.trend.buildSpeed || 0).toFixed(2)} сез./сез.</td></tr>
  <tr><td>📚 Знания (население ×${knMult().toFixed(2)})</td><td class="inf">+${(S.trend.kn || 0).toFixed(2)}</td></tr></table>
  <div class="sect">📦 Запасы</div><div class="grid-res">`;
-  Object.keys(S.seen).filter(k => RES[k]).sort((a, b) => (RES[a][3] === "food" ? 0 : 1) - (RES[b][3] === "food" ? 0 : 1) || stock(b) - stock(a)).forEach(k => { html += `<div class="res-chip" data-tip="<b>${RES[k][0]}</b><br>${RES[k][5]}" data-wiki="resources:${k}"><span class="ri">${RES[k][1]}</span><span>${RES[k][0]}</span><b>${fmt(stock(k))}</b></div>` });
+  Object.keys(S.seen)
+    .filter((k) => RES[k])
+    .sort(
+      (a, b) =>
+        (RES[a][3] === "food" ? 0 : 1) - (RES[b][3] === "food" ? 0 : 1) ||
+        stock(b) - stock(a),
+    )
+    .forEach((k) => {
+      html += `<div class="res-chip" data-tip="<b>${RES[k][0]}</b><br>${RES[k][5]}" data-wiki="resources:${k}"><span class="ri">${RES[k][1]}</span><span>${RES[k][0]}</span><b>${fmt(stock(k))}</b></div>`;
+    });
   html += `</div><div class="sect">🏗️ Строения <span class="hint">цена ≈ 16 сезонов труда одного рабочего</span></div>`;
-  if (S.queue.length) html += S.queue.map((q, i) => { const b = BUILDINGS[q.id]; const pct = clamp((1 - q.left / b.time) * 100, 0, 100); return `<div class="queue-item">${b.i} <b>${b.n}</b><span class="meter"><i style="width:${pct}%"></i></span><span class="mono hint">${Math.max(0, q.left).toFixed(1)} сез.</span>${i === 0 ? `<button class="btn btn-s" data-a="cancelBuild" data-i="${i}">✕</button>` : ""}</div>` }).join("");
+  if (S.queue.length)
+    html += S.queue
+      .map((q, i) => {
+        const b = BUILDINGS[q.id];
+        const pct = clamp((1 - q.left / b.time) * 100, 0, 100);
+        return `<div class="queue-item">${b.i} <b>${b.n}</b><span class="meter"><i style="width:${pct}%"></i></span><span class="mono hint">${Math.max(0, q.left).toFixed(1)} сез.</span>${i === 0 ? `<button class="btn btn-s" data-a="cancelBuild" data-i="${i}">✕</button>` : ""}</div>`;
+      })
+      .join("");
   html += `<div class="grid-cards">`;
   for (const id in BUILDINGS) {
-    const b = BUILDINGS[id], un = !b.t || has(b.t);
-    if (!un && TECHS.find(t => t[0] === b.t)[2] > S.era + 1) continue;
-    const cnt = bcount(id), maxed = cnt >= b.max, afford = canPay(b.cost);
+    const b = BUILDINGS[id],
+      un = !b.t || has(b.t);
+    if (!un && TECHS.find((t) => t[0] === b.t)[2] > S.era + 1) continue;
+    const cnt = bcount(id),
+      maxed = cnt >= b.max,
+      afford = canPay(b.cost);
     html += `<div class="bld-card ${un ? "" : "locked"}" data-tip="<b>${b.n}</b><br>${b.d}" data-wiki="buildings:${id}"><div class="rec-head"><span class="ri">${b.i}</span>${b.n} ${cnt ? `<span class="tag">×${cnt}</span>` : ""}</div><div class="hint" style="margin-bottom:7px">${b.d} · ${b.time} сез. работы</div>
-  ${un ? `<div class="chain">${resChips(b.cost)}</div><button class="btn btn-s ${afford && !maxed && S.queue.length < 3 ? "btn-p" : ""}" data-a="build" data-id="${id}" ${!afford || maxed || S.queue.length >= 3 ? "disabled" : ""}>${maxed ? "Предел" : S.queue.length >= 3 ? "Очередь полна" : "Построить"}</button>` : `<div class="lockline">🔒 ${TECHS.find(t => t[0] === b.t)[1]}</div>`}</div>`
+  ${un ? `<div class="chain">${resChips(b.cost)}</div><button class="btn btn-s ${afford && !maxed && S.queue.length < 3 ? "btn-p" : ""}" data-a="build" data-id="${id}" ${!afford || maxed || S.queue.length >= 3 ? "disabled" : ""}>${maxed ? "Предел" : S.queue.length >= 3 ? "Очередь полна" : "Построить"}</button>` : `<div class="lockline">🔒 ${TECHS.find((t) => t[0] === b.t)[1]}</div>`}</div>`;
   }
   return html + `</div>`;
 }
 /* ---------- КАРТА ---------- */
-const OVERLAYS = [["own", "Владения"], ["trees", "Деревья"], ["animals", "Зверь"], ["fish", "Рыба"], ["min", "Порода"]];
+const OVERLAYS = [
+  ["own", "Владения"],
+  ["trees", "Деревья"],
+  ["animals", "Зверь"],
+  ["fish", "Рыба"],
+  ["min", "Порода"],
+];
 function viewMap() {
   const m = S.map;
   let html = `<div class="sect" style="margin-top:0">🗺️ ${REGIONS[Math.min(m.stage, REGIONS.length - 1)] || "Предел-" + m.stage} <button class="wiki-q" data-wl="world:map" title="О карте и масштабе">?</button></div>
@@ -191,37 +396,83 @@ function viewMap() {
   <div class="map-zoom"><button data-a="zoom" data-id="in" aria-label="Приблизить">+</button><button data-a="zoom" data-id="out" aria-label="Отдалить">−</button><button data-a="zoom" data-id="fit" aria-label="Вписать">⤢</button></div>
   <div class="map-scale">${mapScaleLabel(m.stage)} · под контролем ${T ? T.owned : 0}/${m.size * m.size}</div>
  </div>
- <div class="map-legend">${Object.keys(TERRAIN).filter(k => m.space ? ["void", "planet", "asteroid", "gas", "star", "water"].includes(k) : ["water", "forest", "grass", "hill", "mount", "marsh", "sand"].includes(k)).map(k => `<span><i style="background:${TERRAIN[k].c}"></i>${TERRAIN[k].i} ${TERRAIN[k].n}</span>`).join("")}
+ <div class="map-legend">${Object.keys(TERRAIN)
+   .filter((k) =>
+     m.space
+       ? ["void", "planet", "asteroid", "gas", "star", "water"].includes(k)
+       : [
+           "water",
+           "forest",
+           "grass",
+           "hill",
+           "mount",
+           "marsh",
+           "sand",
+         ].includes(k),
+   )
+   .map(
+     (k) =>
+       `<span><i style="background:${TERRAIN[k].c}"></i>${TERRAIN[k].i} ${TERRAIN[k].n}</span>`,
+   )
+   .join("")}
  <span><i style="background:var(--acc1)"></i>👑 ваше</span><span><i style="background:var(--bad)"></i>⚔️ война</span></div>
  <div id="tileInfo"></div>
  <div class="sect">🏞️ Прежние земли (${S.lands.length})</div>`;
-  if (!S.lands.length) html += `<p class="hint">Пока это первая земля рода. При провозглашении нового строя вся она целиком войдёт в зону добычи.</p>`;
-  else html += S.lands.slice().reverse().map(l => `<div class="land-row"><b>${esc(l.name)}</b><span class="hint">${l.area} уч. · строй ${l.stage}</span><span class="chip">🌲 ${fmt(l.trees)}</span><span class="chip">🦌 ${fmt(animalSum(l))}</span><span class="chip ${l.water ? "" : "lack"}">🐟 ${l.water ? fmt(fishSum(l)) : "—"}</span></div>`).join("");
+  if (!S.lands.length)
+    html += `<p class="hint">Пока это первая земля рода. При провозглашении нового строя вся она целиком войдёт в зону добычи.</p>`;
+  else
+    html += S.lands
+      .slice()
+      .reverse()
+      .map(
+        (l) =>
+          `<div class="land-row"><b>${esc(l.name)}</b><span class="hint">${l.area} уч. · строй ${l.stage}</span><span class="chip">🌲 ${fmt(l.trees)}</span><span class="chip">🦌 ${fmt(animalSum(l))}</span><span class="chip ${l.water ? "" : "lack"}">🐟 ${l.water ? fmt(fishSum(l)) : "—"}</span></div>`,
+      )
+      .join("");
   return html;
 }
 function ttxTable(map, defs, isFish) {
-  const keys = Object.keys(map).filter(k => defs[k]);
-  if (!keys.length) return `<p class="hint">${isFish ? "Водоём пуст или отсутствует." : "Зверь в округе выбит."}</p>`;
+  const keys = Object.keys(map).filter((k) => defs[k]);
+  if (!keys.length)
+    return `<p class="hint">${isFish ? "Водоём пуст или отсутствует." : "Зверь в округе выбит."}</p>`;
   return `<table class="ttx"><tr><th>Вид</th><th>Особей</th><th>Мясо</th>${isFish ? "" : "<th>Шкура</th>"}<th>Шанс</th><th>Риск</th><th>Прирост/год</th></tr>
- ${keys.sort((a, b) => map[b] - map[a]).map(k => { const d = defs[k]; return `<tr data-tip="<b>${d.n}</b><br>${d.d}"><td>${d.i} ${d.n}</td><td>${Math.floor(map[k])}</td><td>${d.meat}</td>${isFish ? "" : `<td>${d.hide}</td>`}<td>${Math.round(d.diff * 100)}%</td><td>${Math.round((d.danger || 0) * 100)}%</td><td>+${Math.round(d.regen * 100)}%</td></tr>` }).join("")}</table>`;
+ ${keys
+   .sort((a, b) => map[b] - map[a])
+   .map((k) => {
+     const d = defs[k];
+     return `<tr data-tip="<b>${d.n}</b><br>${d.d}"><td>${d.i} ${d.n}</td><td>${Math.floor(map[k])}</td><td>${d.meat}</td>${isFish ? "" : `<td>${d.hide}</td>`}<td>${Math.round(d.diff * 100)}%</td><td>${Math.round((d.danger || 0) * 100)}%</td><td>+${Math.round(d.regen * 100)}%</td></tr>`;
+   })
+   .join("")}</table>`;
 }
 function renderTileInfo() {
-  const el = $("tileInfo"); if (!el) return;
+  const el = $("tileInfo");
+  if (!el) return;
   const sel = S.ui.selTile;
-  if (sel == null) { el.innerHTML = `<p class="hint" style="margin-top:10px">Выберите участок на карте, чтобы увидеть его запасы и особенности добычи.</p>`; return }
-  const t = tileAt(sel.x, sel.y); if (!t) { el.innerHTML = ""; return }
+  if (sel == null) {
+    el.innerHTML = `<p class="hint" style="margin-top:10px">Выберите участок на карте, чтобы увидеть его запасы и особенности добычи.</p>`;
+    return;
+  }
+  const t = tileAt(sel.x, sel.y);
+  if (!t) {
+    el.innerHTML = "";
+    return;
+  }
   const tr = TERRAIN[t.terr];
-  const owner = t.owned ? "<span class='tag' style='color:var(--ok)'>ваши владения</span>" : "<span class='tag'>чужая земля</span>";
-  const ent = S.world.ents.find(e => e.mx === t.x && e.my === t.y);
+  const owner = t.owned
+    ? "<span class='tag' style='color:var(--ok)'>ваши владения</span>"
+    : "<span class='tag'>чужая земля</span>";
+  const ent = S.world.ents.find((e) => e.mx === t.x && e.my === t.y);
   let html = `<div class="card" style="margin-top:11px"><div class="rec-head"><span class="ri">${tr.i}</span>${tr.n} · ${t.x}:${t.y} ${owner}${t.river ? ' <span class="tag">река</span>' : ""}${t.lake ? ' <span class="tag">озеро</span>' : ""}</div>`;
-  if (ent) html += `<div class="hint">${STAGES[Math.min(ent.stage, 10)][2]} Здесь живёт народ <b>${esc(ent.name)}</b> (численность: ${fmt(ent.pop)}).</div>`;
+  if (ent)
+    html += `<div class="hint">${STAGES[Math.min(ent.stage, 10)][2]} Здесь живёт народ <b>${esc(ent.name)}</b> (численность: ${fmt(ent.pop)}).</div>`;
   html += `<div class="tile-grid">
   <div class="res-chip"><span class="ri">🌲</span>Деревья<b>${Math.floor(t.trees)}/${Math.floor(t.treesMax)}</b></div>
   <div class="res-chip"><span class="ri">🍓</span>Ягодники<b>${t.berryCap.toFixed(1)}/сез</b></div>
   <div class="res-chip"><span class="ri">🍃</span>Волокно<b>${t.fiberCap.toFixed(1)}/сез</b></div>
   <div class="res-chip"><span class="ri">🌿</span>Травы<b>${t.herbCap.toFixed(1)}/сез</b></div></div>`;
-  const mins = Object.keys(t.min).filter(k => t.min[k] >= 1 && RES[k]);
-  if (mins.length) html += `<div class="chain" style="margin-top:9px">${mins.map(k => `<span class="chip">${RES[k][1]} ${RES[k][0]} ${fmt(t.min[k])}</span>`).join("")}</div>`;
+  const mins = Object.keys(t.min).filter((k) => t.min[k] >= 1 && RES[k]);
+  if (mins.length)
+    html += `<div class="chain" style="margin-top:9px">${mins.map((k) => `<span class="chip">${RES[k][1]} ${RES[k][0]} ${fmt(t.min[k])}</span>`).join("")}</div>`;
   html += `<div class="sect" style="font-size:14px">🦌 Дичь и особенности охоты</div>${ttxTable(t.animals, ANIMALS, false)}`;
   html += `<div class="sect" style="font-size:14px">🐟 Рыба и особенности лова</div>${t.water ? ttxTable(t.fish, fishTable(), true) : '<p class="hint">Водоёма нет — ловить нечего.</p>'}`;
   html += `</div>`;
@@ -229,131 +480,344 @@ function renderTileInfo() {
 }
 let mapDrag = null;
 function bindMapCanvas() {
-  const cv = $("mapCanvas"); if (!cv || cv.dataset.bound) return; cv.dataset.bound = "1";
-  const pos = e => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top } };
-  cv.addEventListener("pointerdown", e => { cv.setPointerCapture(e.pointerId); mapDrag = { ...pos(e), moved: 0 }; cv.classList.add("drag") });
-  cv.addEventListener("pointermove", e => {
-    const p = pos(e);
-    if (mapDrag) { const dx = p.x - mapDrag.x, dy = p.y - mapDrag.y; mapDrag.moved += Math.abs(dx) + Math.abs(dy); S.ui.mv.ox += dx; S.ui.mv.oy += dy; mapDrag.x = p.x; mapDrag.y = p.y; drawMap(); return }
-    const t = mapTileAt(p.x, p.y);
-    if (t) { const tr = TERRAIN[t.terr]; showTipAt(e.clientX, e.clientY, `<b>${tr.i} ${tr.n}</b> ${t.owned ? "· ваше" : "· чужое"}<br>🌲 ${Math.floor(t.trees)} · 🦌 ${Math.floor(animalSum(t))} · 🐟 ${t.water ? Math.floor(fishSum(t)) : "—"}<br><span class="dim">клик — подробности</span>`) } else hideTip();
+  const cv = $("mapCanvas");
+  if (!cv || cv.dataset.bound) return;
+  cv.dataset.bound = "1";
+  const pos = (e) => {
+    const r = cv.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  };
+  cv.addEventListener("pointerdown", (e) => {
+    cv.setPointerCapture(e.pointerId);
+    mapDrag = { ...pos(e), moved: 0 };
+    cv.classList.add("drag");
   });
-  cv.addEventListener("pointerup", e => {
+  cv.addEventListener("pointermove", (e) => {
+    const p = pos(e);
+    if (mapDrag) {
+      const dx = p.x - mapDrag.x,
+        dy = p.y - mapDrag.y;
+      mapDrag.moved += Math.abs(dx) + Math.abs(dy);
+      S.ui.mv.ox += dx;
+      S.ui.mv.oy += dy;
+      mapDrag.x = p.x;
+      mapDrag.y = p.y;
+      drawMap();
+      return;
+    }
+    const t = mapTileAt(p.x, p.y);
+    if (t) {
+      const tr = TERRAIN[t.terr];
+      showTipAt(
+        e.clientX,
+        e.clientY,
+        `<b>${tr.i} ${tr.n}</b> ${t.owned ? "· ваше" : "· чужое"}<br>🌲 ${Math.floor(t.trees)} · 🦌 ${Math.floor(animalSum(t))} · 🐟 ${t.water ? Math.floor(fishSum(t)) : "—"}<br><span class="dim">клик — подробности</span>`,
+      );
+    } else hideTip();
+  });
+  cv.addEventListener("pointerup", (e) => {
     cv.classList.remove("drag");
-    if (mapDrag && mapDrag.moved < 6) { const p = pos(e); const t = mapTileAt(p.x, p.y); if (t) { S.ui.selTile = { x: t.x, y: t.y }; renderTileInfo(); drawMap(); SFX.click() } }
+    if (mapDrag && mapDrag.moved < 6) {
+      const p = pos(e);
+      const t = mapTileAt(p.x, p.y);
+      if (t) {
+        S.ui.selTile = { x: t.x, y: t.y };
+        renderTileInfo();
+        drawMap();
+        SFX.click();
+      }
+    }
     mapDrag = null;
   });
-  cv.addEventListener("pointerleave", () => { hideTip(); if (mapDrag) { mapDrag = null; cv.classList.remove("drag") } });
-  cv.addEventListener("wheel", e => { e.preventDefault(); const p = pos(e); zoomMap(e.deltaY < 0 ? 1.15 : 1 / 1.15, p.x, p.y) }, { passive: false });
+  cv.addEventListener("pointerleave", () => {
+    hideTip();
+    if (mapDrag) {
+      mapDrag = null;
+      cv.classList.remove("drag");
+    }
+  });
+  cv.addEventListener(
+    "wheel",
+    (e) => {
+      e.preventDefault();
+      const p = pos(e);
+      zoomMap(e.deltaY < 0 ? 1.15 : 1 / 1.15, p.x, p.y);
+    },
+    { passive: false },
+  );
 }
 function mapGeom() {
-  const cv = $("mapCanvas"); if (!cv) return null;
-  const w = cv.clientWidth, h = cv.clientHeight, m = S.map, v = S.ui.mv;
+  const cv = $("mapCanvas");
+  if (!cv) return null;
+  const w = cv.clientWidth,
+    h = cv.clientHeight,
+    m = S.map,
+    v = S.ui.mv;
   const base = Math.min(w, h) / m.size;
   const cs = base * v.z;
-  const ox = (w - cs * m.size) / 2 + v.ox, oy = (h - cs * m.size) / 2 + v.oy;
+  const ox = (w - cs * m.size) / 2 + v.ox,
+    oy = (h - cs * m.size) / 2 + v.oy;
   return { w, h, cs, ox, oy };
 }
 function mapTileAt(px, py) {
-  const g = mapGeom(); if (!g) return null;
-  const x = Math.floor((px - g.ox) / g.cs), y = Math.floor((py - g.oy) / g.cs);
+  const g = mapGeom();
+  if (!g) return null;
+  const x = Math.floor((px - g.ox) / g.cs),
+    y = Math.floor((py - g.oy) / g.cs);
   return tileAt(x, y);
 }
 function zoomMap(f, px, py) {
-  const g = mapGeom(); if (!g) return;
-  const v = S.ui.mv, nz = clamp(v.z * f, .6, 6);
+  const g = mapGeom();
+  if (!g) return;
+  const v = S.ui.mv,
+    nz = clamp(v.z * f, 0.6, 6);
   if (px != null) {
-    const wx = (px - g.ox) / g.cs, wy = (py - g.oy) / g.cs;
-    const cs2 = Math.min(g.w, g.h) / S.map.size * nz;
-    const ox2 = (g.w - cs2 * S.map.size) / 2, oy2 = (g.h - cs2 * S.map.size) / 2;
-    v.ox += px - (ox2 + wx * cs2); v.oy += py - (oy2 + wy * cs2);
+    const wx = (px - g.ox) / g.cs,
+      wy = (py - g.oy) / g.cs;
+    const cs2 = (Math.min(g.w, g.h) / S.map.size) * nz;
+    const ox2 = (g.w - cs2 * S.map.size) / 2,
+      oy2 = (g.h - cs2 * S.map.size) / 2;
+    v.ox += px - (ox2 + wx * cs2);
+    v.oy += py - (oy2 + wy * cs2);
   }
-  v.z = nz; drawMap();
+  v.z = nz;
+  drawMap();
 }
 function drawMap() {
-  const cv = $("mapCanvas"); if (!cv || !S || !S.map) return;
+  const cv = $("mapCanvas");
+  if (!cv || !S || !S.map) return;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const w = cv.clientWidth || 600, h = cv.clientHeight || 420;
-  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr) }
-  const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const g = mapGeom(); if (!g) return;
+  const w = cv.clientWidth || 600,
+    h = cv.clientHeight || 420;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+    cv.width = Math.round(w * dpr);
+    cv.height = Math.round(h * dpr);
+  }
+  const ctx = cv.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const g = mapGeom();
+  if (!g) return;
   ctx.clearRect(0, 0, w, h);
-  const cs = getComputedStyle(document.body), acc = cs.getPropertyValue("--acc1").trim() || "#ff9d45", acc2 = cs.getPropertyValue("--acc2").trim() || "#ff5c33";
-  const m = S.map, ov = S.ui.overlay;
-  const maxTrees = Math.max(1, ...m.tiles.map(t => t.treesMax));
+  const cs = getComputedStyle(document.body),
+    acc = cs.getPropertyValue("--acc1").trim() || "#ff9d45",
+    acc2 = cs.getPropertyValue("--acc2").trim() || "#ff5c33";
+  const m = S.map,
+    ov = S.ui.overlay;
+  const maxTrees = Math.max(1, ...m.tiles.map((t) => t.treesMax));
   for (let i = 0; i < m.tiles.length; i++) {
-    const t = m.tiles[i], x = g.ox + t.x * g.cs, y = g.oy + t.y * g.cs;
+    const t = m.tiles[i],
+      x = g.ox + t.x * g.cs,
+      y = g.oy + t.y * g.cs;
     if (x + g.cs < 0 || y + g.cs < 0 || x > w || y > h) continue;
     const tr = TERRAIN[t.terr];
-    ctx.fillStyle = tr.c; ctx.globalAlpha = t.owned ? 1 : .5;
-    ctx.fillRect(x, y, g.cs + .5, g.cs + .5);
+    ctx.fillStyle = tr.c;
+    ctx.globalAlpha = t.owned ? 1 : 0.5;
+    ctx.fillRect(x, y, g.cs + 0.5, g.cs + 0.5);
     ctx.globalAlpha = 1;
-    let heat = 0, col = null;
-    if (ov === "trees" && t.treesMax > 0) { heat = t.trees / maxTrees; col = "#7ef07e" }
-    else if (ov === "animals") { heat = clamp(animalSum(t) / 70, 0, 1); col = "#ffc24d" }
-    else if (ov === "fish" && t.water) { heat = clamp(fishSum(t) / 500, 0, 1); col = "#7de8ff" }
-    else if (ov === "min") { heat = clamp(Object.values(t.min).reduce((s, v) => s + v, 0) / 1600, 0, 1); col = "#e8a13c" }
-    if (col && heat > .02) { ctx.fillStyle = col; ctx.globalAlpha = .12 + heat * .55; ctx.fillRect(x, y, g.cs + .5, g.cs + .5); ctx.globalAlpha = 1 }
-    if (t.owned) { ctx.strokeStyle = acc; ctx.globalAlpha = .55; ctx.lineWidth = 1; ctx.strokeRect(x + .5, y + .5, g.cs - 1, g.cs - 1); ctx.globalAlpha = 1 }
-    if (g.cs > 13 && t.water && (t.river || t.lake)) { ctx.fillStyle = "rgba(255,255,255,.5)"; ctx.font = `${Math.min(11, g.cs * .5)}px serif`; ctx.textAlign = "center"; ctx.fillText(t.river ? "〰" : "◍", x + g.cs / 2, y + g.cs * .68) }
+    let heat = 0,
+      col = null;
+    if (ov === "trees" && t.treesMax > 0) {
+      heat = t.trees / maxTrees;
+      col = "#7ef07e";
+    } else if (ov === "animals") {
+      heat = clamp(animalSum(t) / 70, 0, 1);
+      col = "#ffc24d";
+    } else if (ov === "fish" && t.water) {
+      heat = clamp(fishSum(t) / 500, 0, 1);
+      col = "#7de8ff";
+    } else if (ov === "min") {
+      heat = clamp(
+        Object.values(t.min).reduce((s, v) => s + v, 0) / 1600,
+        0,
+        1,
+      );
+      col = "#e8a13c";
+    }
+    if (col && heat > 0.02) {
+      ctx.fillStyle = col;
+      ctx.globalAlpha = 0.12 + heat * 0.55;
+      ctx.fillRect(x, y, g.cs + 0.5, g.cs + 0.5);
+      ctx.globalAlpha = 1;
+    }
+    if (t.owned) {
+      ctx.strokeStyle = acc;
+      ctx.globalAlpha = 0.55;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + 0.5, y + 0.5, g.cs - 1, g.cs - 1);
+      ctx.globalAlpha = 1;
+    }
+    if (g.cs > 13 && t.water && (t.river || t.lake)) {
+      ctx.fillStyle = "rgba(255,255,255,.5)";
+      ctx.font = `${Math.min(11, g.cs * 0.5)}px serif`;
+      ctx.textAlign = "center";
+      ctx.fillText(t.river ? "〰" : "◍", x + g.cs / 2, y + g.cs * 0.68);
+    }
   }
   /* племена */
-  S.world.ents.forEach(e => {
-    const x = g.ox + (e.mx + .5) * g.cs, y = g.oy + (e.my + .5) * g.cs;
+  S.world.ents.forEach((e) => {
+    const x = g.ox + (e.mx + 0.5) * g.cs,
+      y = g.oy + (e.my + 0.5) * g.cs;
     if (x < -20 || y < -20 || x > w + 20 || y > h + 20) return;
     const sub = ["conquered", "assimilated", "vassal"].includes(e.status);
-    const col = e.status === "war" ? "#ff5c5c" : sub ? "#6fd66f" : e.status === "ally" ? "#8fd6a0" : e.status === "trade" ? "#59c8ff" : e.status === "wild" ? "#8a7f72" : "#ffc24d";
-    const r = Math.max(5, Math.min(13, g.cs * .42));
-    ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = "rgba(8,5,3,.82)"; ctx.fill();
-    ctx.lineWidth = 2; ctx.strokeStyle = col; ctx.stroke();
-    if (e.status === "war") { const pulse = (Math.sin(performance.now() / 300) + 1) / 2; ctx.beginPath(); ctx.arc(x, y, r + 3 + pulse * 4, 0, 7); ctx.strokeStyle = "rgba(255,92,92," + (.5 - pulse * .35) + ")"; ctx.lineWidth = 1.5; ctx.stroke() }
-    if (g.cs > 10) { ctx.fillStyle = "#f2e9dc"; ctx.font = `${Math.min(12, r * 1.2)}px serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(e.status === "wild" ? "?" : STAGES[Math.min(e.stage, 10)][2], x, y + .5) }
-    if (S.ui.selEnt === e.id) { ctx.beginPath(); ctx.arc(x, y, r + 6, 0, 7); ctx.strokeStyle = acc2; ctx.lineWidth = 2; ctx.stroke() }
+    const col =
+      e.status === "war"
+        ? "#ff5c5c"
+        : sub
+          ? "#6fd66f"
+          : e.status === "ally"
+            ? "#8fd6a0"
+            : e.status === "trade"
+              ? "#59c8ff"
+              : e.status === "wild"
+                ? "#8a7f72"
+                : "#ffc24d";
+    const r = Math.max(5, Math.min(13, g.cs * 0.42));
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, 7);
+    ctx.fillStyle = "rgba(8,5,3,.82)";
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = col;
+    ctx.stroke();
+    if (e.status === "war") {
+      const pulse = (Math.sin(performance.now() / 300) + 1) / 2;
+      ctx.beginPath();
+      ctx.arc(x, y, r + 3 + pulse * 4, 0, 7);
+      ctx.strokeStyle = "rgba(255,92,92," + (0.5 - pulse * 0.35) + ")";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+    if (g.cs > 10) {
+      ctx.fillStyle = "#f2e9dc";
+      ctx.font = `${Math.min(12, r * 1.2)}px serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(
+        e.status === "wild" ? "?" : STAGES[Math.min(e.stage, 10)][2],
+        x,
+        y + 0.5,
+      );
+    }
+    if (S.ui.selEnt === e.id) {
+      ctx.beginPath();
+      ctx.arc(x, y, r + 6, 0, 7);
+      ctx.strokeStyle = acc2;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
   });
   /* столица */
-  const cx = g.ox + (m.cx + .5) * g.cs, cy = g.oy + (m.cy + .5) * g.cs;
-  const pr = Math.max(8, Math.min(16, g.cs * .6));
+  const cx = g.ox + (m.cx + 0.5) * g.cs,
+    cy = g.oy + (m.cy + 0.5) * g.cs;
+  const pr = Math.max(8, Math.min(16, g.cs * 0.6));
   const pulse = (Math.sin(performance.now() / 700) + 1) / 2;
-  ctx.beginPath(); ctx.arc(cx, cy, pr + 4 + pulse * 5, 0, 7); ctx.strokeStyle = "rgba(255,157,69," + (.45 - pulse * .3) + ")"; ctx.lineWidth = 2; ctx.stroke();
-  const grd = ctx.createRadialGradient(cx, cy, 1, cx, cy, pr); grd.addColorStop(0, acc); grd.addColorStop(1, acc2);
-  ctx.beginPath(); ctx.arc(cx, cy, pr, 0, 7); ctx.fillStyle = grd; ctx.fill();
-  ctx.fillStyle = "#1a1006"; ctx.font = `${Math.min(15, pr * 1.1)}px serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("👑", cx, cy + 1);
+  ctx.beginPath();
+  ctx.arc(cx, cy, pr + 4 + pulse * 5, 0, 7);
+  ctx.strokeStyle = "rgba(255,157,69," + (0.45 - pulse * 0.3) + ")";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  const grd = ctx.createRadialGradient(cx, cy, 1, cx, cy, pr);
+  grd.addColorStop(0, acc);
+  grd.addColorStop(1, acc2);
+  ctx.beginPath();
+  ctx.arc(cx, cy, pr, 0, 7);
+  ctx.fillStyle = grd;
+  ctx.fill();
+  ctx.fillStyle = "#1a1006";
+  ctx.font = `${Math.min(15, pr * 1.1)}px serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("👑", cx, cy + 1);
   /* выбор участка */
   if (S.ui.selTile) {
     const t = tileAt(S.ui.selTile.x, S.ui.selTile.y);
-    if (t) { ctx.strokeStyle = acc2; ctx.lineWidth = 2.5; ctx.strokeRect(g.ox + t.x * g.cs + 1, g.oy + t.y * g.cs + 1, g.cs - 2, g.cs - 2) }
+    if (t) {
+      ctx.strokeStyle = acc2;
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(
+        g.ox + t.x * g.cs + 1,
+        g.oy + t.y * g.cs + 1,
+        g.cs - 2,
+        g.cs - 2,
+      );
+    }
   }
   ctx.textBaseline = "alphabetic";
 }
 function showTipAt(cx, cy, html) {
-  const tip = $("tip"); tip.innerHTML = html; tip.style.display = "block";
-  let x = clamp(cx + 14, 8, window.innerWidth - 300), y = cy + 16;
+  const tip = $("tip");
+  tip.innerHTML = html;
+  tip.style.display = "block";
+  let x = clamp(cx + 14, 8, window.innerWidth - 300),
+    y = cy + 16;
   if (y + 110 > window.innerHeight) y = cy - tip.offsetHeight - 10;
-  tip.style.left = x + "px"; tip.style.top = Math.max(8, y) + "px";
+  tip.style.left = x + "px";
+  tip.style.top = Math.max(8, y) + "px";
 }
 /* ---------- НАРОД ---------- */
 function evoChip(p, sk) {
-  const ev = SKILLS[sk][2]; if (!ev) return "";
+  const ev = SKILLS[sk][2];
+  if (!ev) return "";
   const et = SKILLS[sk][3];
-  if (!has(et)) { const t = TECHS.find(x => x[0] === et); return `<span class="hint" data-tip="Эволюция: ${EVOLVE_LVL}-й уровень и знание «${t ? t[1] : ""}»">🧬 🔒 ${lvl(p, sk)}/${EVOLVE_LVL}</span>` }
+  if (!has(et)) {
+    const t = TECHS.find((x) => x[0] === et);
+    return `<span class="hint" data-tip="Эволюция: ${EVOLVE_LVL}-й уровень и знание «${t ? t[1] : ""}»">🧬 🔒 ${lvl(p, sk)}/${EVOLVE_LVL}</span>`;
+  }
   if (lvl(p, sk) >= EVOLVE_LVL && lvl(p, ev) < 1) return "";
   return `<span class="hint" data-tip="До эволюции в «${SKILLS[ev][0]}»">🧬 ${Math.min(lvl(p, sk), EVOLVE_LVL)}/${EVOLVE_LVL}</span>`;
 }
 function jobEstimate(j, w) {
   const ready = jobReady(j);
   if (!ready.ok) return `<span class="bad">${ready.why}</span>`;
-  const power = w.count * skillMult(w.avg) * toolMult(j), s = S.tick % 4;
-  if (j === "hunt") { const att = Math.round(w.count * skillMult(w.avg)); const avgMeat = Object.keys(ANIMALS).reduce((a, k) => a + ANIMALS[k].meat * ANIMALS[k].diff, 0) / Object.keys(ANIMALS).length; return `≈${(att * avgMeat * toolMult(j)).toFixed(1)} 🍖 · попыток: ${att} · зверь: ${fmt(T.animalTotal)}` }
-  if (j === "fish") { const att = Math.round(w.count * 3 * skillMult(w.avg)); return `≈${(att * 2.3 * .7 * toolMult(j)).toFixed(1)} 🍖 · попыток: ${att} · рыба: ${fmt(T.fishTotal)}` }
-  if (j === "wood") return `≈${(power).toFixed(1)} дер. → ${(power * 3).toFixed(1)} 🌲 + ${(power * 2).toFixed(1)} 🥢 · лес: ${fmt(T.trees)}`;
-  if (j === "forester") return `+${(power * 3 * (1 + bcount("nursery"))).toFixed(1)} 🌱 посажено`;
-  if (j === "fishfarmer") return `+${(power * 4 * (1 + bcount("fishpond"))).toFixed(1)} 🐠 зарыблено`;
-  if (j === "knap" || j === "miner") { const y = j === "miner" ? minerYields() : JOBS[j].y(s); return Object.keys(y).map(k => RES[k][1] + (y[k] * power).toFixed(1)).join(" ") + ` · стройка ×${constructCoeff().toFixed(2)}` }
-  if (j === "gather") { const y = JOBS[j].y(s); return `≈${Math.min(y.berries * power, T.berryCap * skillMult(w.avg)).toFixed(1)} 🍓 + ${Math.min(y.fiber * power, T.fiberCap).toFixed(1)} 🍃 (сезонно)` }
-  const y = JOBS[j].y(s); let out = Object.keys(y).map(k => RES[k][1] + (y[k] * power).toFixed(1)).join(" ");
+  const power = w.count * skillMult(w.avg) * toolMult(j),
+    s = S.tick % 4;
+  if (j === "hunt") {
+    const att = Math.round(w.count * skillMult(w.avg));
+    const avgMeat =
+      Object.keys(ANIMALS).reduce(
+        (a, k) => a + ANIMALS[k].meat * ANIMALS[k].diff,
+        0,
+      ) / Object.keys(ANIMALS).length;
+    return `≈${(att * avgMeat * toolMult(j)).toFixed(1)} 🍖 · попыток: ${att} · зверь: ${fmt(T.animalTotal)}`;
+  }
+  if (j === "fish") {
+    const att = Math.round(w.count * 3 * skillMult(w.avg));
+    return `≈${(att * 2.3 * 0.7 * toolMult(j)).toFixed(1)} 🍖 · попыток: ${att} · рыба: ${fmt(T.fishTotal)}`;
+  }
+  if (j === "wood")
+    return `≈${power.toFixed(1)} дер. → ${(power * 3).toFixed(1)} 🌲 + ${(power * 2).toFixed(1)} 🥢 · лес: ${fmt(T.trees)}`;
+  if (j === "forester")
+    return `+${(power * 3 * (1 + bcount("nursery"))).toFixed(1)} 🌱 посажено`;
+  if (j === "fishfarmer")
+    return `+${(power * 4 * (1 + bcount("fishpond"))).toFixed(1)} 🐠 зарыблено`;
+  if (j === "knap" || j === "miner") {
+    const y = j === "miner" ? minerYields() : JOBS[j].y(s);
+    return (
+      Object.keys(y)
+        .map((k) => RES[k][1] + (y[k] * power).toFixed(1))
+        .join(" ") + ` · стройка ×${constructCoeff().toFixed(2)}`
+    );
+  }
+  if (j === "gather") {
+    const y = JOBS[j].y(s);
+    return `≈${Math.min(y.berries * power, T.berryCap * skillMult(w.avg)).toFixed(1)} 🍓 + ${Math.min(y.fiber * power, T.fiberCap).toFixed(1)} 🍃 (сезонно)`;
+  }
+  const y = JOBS[j].y(s);
+  let out = Object.keys(y)
+    .map((k) => RES[k][1] + (y[k] * power).toFixed(1))
+    .join(" ");
   if (JOBS[j].kn) out += " 📚" + (JOBS[j].kn * power).toFixed(1);
-  if (j === "warrior") out = "⚔️ мощь " + militaryPower().toFixed(1) + (warHeat() > 1 ? " 🔥×2.5 опыта" : "");
-  if (j === "builder") out = S.queue.length ? "🏗️ " + BUILDINGS[S.queue[0].id].n + ` · ×${constructCoeff().toFixed(2)}` : "ожидает строек";
+  if (j === "warrior")
+    out =
+      "⚔️ мощь " +
+      militaryPower().toFixed(1) +
+      (warHeat() > 1 ? " 🔥×2.5 опыта" : "");
+  if (j === "builder")
+    out = S.queue.length
+      ? "🏗️ " +
+        BUILDINGS[S.queue[0].id].n +
+        ` · ×${constructCoeff().toFixed(2)}`
+      : "ожидает строек";
   if (j === "healer") out = "🌿 лечение: +" + w.count * 3;
   if (j === "herder") out += " · возврат зверя в угодья";
   return out || JOBS[j].note || "—";
@@ -365,67 +829,114 @@ function viewPeople() {
  <div style="display:flex;gap:8px;margin:10px 0;flex-wrap:wrap"><button class="btn btn-s" data-a="distribute">🧭 Распределить разумно</button><span class="hint">Без дела: ${idle.abstractFree + idle.namedIdle}</span></div>`;
   for (const j in JOBS) {
     if (!jobUnlocked(j)) continue;
-    const def = JOBS[j], w = workersOf(j), ready = jobReady(j);
-    const mentors = alive().filter(p => p.job === j && age(p) >= 70).length;
-    html += `<div class="job-row ${ready.ok ? "" : "blocked"}" data-tip="<b>${def.n}</b><br>${def.note || ''}<br>Навык: ${SKILLS[def.sk][0]}" data-wiki="jobs:${j}"><span class="ji">${def.i}</span><span class="job-name">${def.n}</span><span class="job-out">${jobEstimate(j, w)}</span>
-  ${w.named.length ? `<span class="hint" data-tip="${w.named.map(p => esc(p.name) + " (ур. " + jlvl(p, j) + ")").join(", ")}">👤${w.named.length}</span>` : ""}
+    const def = JOBS[j],
+      w = workersOf(j),
+      ready = jobReady(j);
+    const mentors = alive().filter((p) => p.job === j && age(p) >= 70).length;
+    html += `<div class="job-row ${ready.ok ? "" : "blocked"}" data-tip="<b>${def.n}</b><br>${def.note || ""}<br>Навык: ${SKILLS[def.sk][0]}" data-wiki="jobs:${j}"><span class="ji">${def.i}</span><span class="job-name">${def.n}</span><span class="job-out">${jobEstimate(j, w)}</span>
+  ${w.named.length ? `<span class="hint" data-tip="${w.named.map((p) => esc(p.name) + " (ур. " + jlvl(p, j) + ")").join(", ")}">👤${w.named.length}</span>` : ""}
   ${mentors ? `<span class="hint ok" data-tip="Наставники старше 70 лет отдают 50% опыта">🕯️${mentors}</span>` : ""}
   <span class="stepper"><button data-a="jobMinus" data-id="${j}" ${(S.jobs[j] || 0) <= 0 ? "disabled" : ""}>−</button><b>${S.jobs[j] || 0}</b><button data-a="jobPlus" data-id="${j}" ${idle.abstractFree <= 0 || !ready.ok ? "disabled" : ""}>+</button></span></div>`;
   }
   html += `<div class="sect">👥 Именованные жители</div><div class="grid-cards">`;
-  alive().slice().sort((a, b) => (b.id === S.rulerId ? 1 : 0) - (a.id === S.rulerId ? 1 : 0)).forEach(p => {
-    const a = age(p), isR = p.id === S.rulerId;
-    const top = Object.keys(p.sk).filter(k => p.sk[k] >= 12).sort((x, y) => p.sk[y] - p.sk[x]).slice(0, 3);
-    const dyn = p.dyn != null ? S.dyn.find(d => d.id === p.dyn) : null;
-    const jobOpts = Object.keys(JOBS).filter(jobUnlocked).map(j => { const r = jobReady(j); return `<option value="${j}" ${p.job === j ? "selected" : ""}>${JOBS[j].n}${r.ok ? "" : " (" + r.why.replace(/^[^ ]+ /, "") + ")"}</option>` }).join("");
-    let evo = "";
-    for (const sk in SKILLS) {
-      const ev = SKILLS[sk][2], et = SKILLS[sk][3];
-      if (ev && et && has(et) && lvl(p, sk) >= EVOLVE_LVL && lvl(p, ev) < 1) { evo = `<button class="btn btn-g btn-s" data-a="evolve" data-id="${p.id}" data-sk="${sk}" style="margin-top:7px">🧬 ${SKILLS[sk][0]} → ${SKILLS[ev][0]}</button>`; break }
-    }
-    const sp = spouseOf(p);
-    html += `<div class="person-card"><div class="p-head"><div class="p-ava">${esc(p.name[0])}</div><div><b>${isR ? "👑 " : p.sex === "m" ? "♂ " : "♀ "}${esc(p.name)}</b><div class="hint">${a} лет ${a >= 70 ? "· наставник" : a < 12 ? "· ребёнок" : ""} ${dyn ? `· <span style="color:${dyn.color}">${dyn.name}</span>` : ""}</div></div></div>
+  alive()
+    .slice()
+    .sort((a, b) => (b.id === S.rulerId ? 1 : 0) - (a.id === S.rulerId ? 1 : 0))
+    .forEach((p) => {
+      const a = age(p),
+        isR = p.id === S.rulerId;
+      const top = Object.keys(p.sk)
+        .filter((k) => p.sk[k] >= 12)
+        .sort((x, y) => p.sk[y] - p.sk[x])
+        .slice(0, 3);
+      const dyn = p.dyn != null ? S.dyn.find((d) => d.id === p.dyn) : null;
+      const jobOpts = Object.keys(JOBS)
+        .filter(jobUnlocked)
+        .map((j) => {
+          const r = jobReady(j);
+          return `<option value="${j}" ${p.job === j ? "selected" : ""}>${JOBS[j].n}${r.ok ? "" : " (" + r.why.replace(/^[^ ]+ /, "") + ")"}</option>`;
+        })
+        .join("");
+      let evo = "";
+      for (const sk in SKILLS) {
+        const ev = SKILLS[sk][2],
+          et = SKILLS[sk][3];
+        if (ev && et && has(et) && lvl(p, sk) >= EVOLVE_LVL && lvl(p, ev) < 1) {
+          evo = `<button class="btn btn-g btn-s" data-a="evolve" data-id="${p.id}" data-sk="${sk}" style="margin-top:7px">🧬 ${SKILLS[sk][0]} → ${SKILLS[ev][0]}</button>`;
+          break;
+        }
+      }
+      const sp = spouseOf(p);
+      html += `<div class="person-card"><div class="p-head"><div class="p-ava">${esc(p.name[0])}</div><div><b>${isR ? "👑 " : p.sex === "m" ? "♂ " : "♀ "}${esc(p.name)}</b><div class="hint">${a} лет ${a >= 70 ? "· наставник" : a < 12 ? "· ребёнок" : ""} ${dyn ? `· <span style="color:${dyn.color}">${dyn.name}</span>` : ""}</div></div></div>
   ${p.inheritShare != null && a < 16 ? `<div class="hint">🧬 наследие ${Math.round(p.inheritShare * 100)}%</div>` : ""}
   ${sp && sp.alive ? `<div class="hint">💞 ${esc(sp.name)}</div>` : ""}
-  ${top.map(sk => `<div class="skillbar"><span data-tip="Опыт ${Math.round(p.sk[sk])} · +${(lvl(p, sk) * 5)}% к добыче" data-wiki="skills:${sk}">${SKILLS[sk][1]} ${SKILLS[sk][0]}</span><span class="meter"><i style="width:${clamp(lvl(p, sk) / 10, 0, 100)}%"></i></span><b>${lvl(p, sk)}</b>${evoChip(p, sk)}</div>`).join("") || `<div class="hint">Навыки ещё спят</div>`}
-  <div class="traits">${p.traits.map(t => `<span class="chip" data-tip="${TRAITS[t][1]}" data-wiki="traits:${t}">${TRAITS[t][0]}</span>`).join("")}
+  ${top.map((sk) => `<div class="skillbar"><span data-tip="Опыт ${Math.round(p.sk[sk])} · +${lvl(p, sk) * 5}% к добыче" data-wiki="skills:${sk}">${SKILLS[sk][1]} ${SKILLS[sk][0]}</span><span class="meter"><i style="width:${clamp(lvl(p, sk) / 10, 0, 100)}%"></i></span><b>${lvl(p, sk)}</b>${evoChip(p, sk)}</div>`).join("") || `<div class="hint">Навыки ещё спят</div>`}
+  <div class="traits">${p.traits.map((t) => `<span class="chip" data-tip="${TRAITS[t][1]}" data-wiki="traits:${t}">${TRAITS[t][0]}</span>`).join("")}
   ${p.apprenticeOf != null ? `<span class="chip inf" data-tip="30% опыта учителя идёт ребёнку">🎓 ${esc(p.mentorName || "")}</span>` : ""}
   ${p.childApprentice != null ? `<span class="chip warn" data-tip="Учитель копит опыт на 30% медленнее">🧒 ученик</span>` : ""}
   ${a >= 70 && p.job ? `<span class="chip ok">🕯️ наставник</span>` : ""}
   ${p.leftRod ? `<span class="chip">🌿 свой род</span>` : ""}</div>
   ${isR ? `<div class="hint gold" style="margin-top:7px">Правит родом</div>` : a >= 12 && a < 70 ? `<select data-ch="job" data-id="${p.id}" style="margin-top:7px"><option value="">— без дела —</option>${jobOpts}</select>` : ""}
   ${evo}${p.health < 50 ? `<div class="hint bad" style="margin-top:5px">❤️ ${Math.round(p.health)} — ${p.sex === "f" ? "слаба" : "слаб"}</div>` : ""}</div>`;
-  });
+    });
   html += `</div>`;
-  if (popTotal() > alive().length) html += `<p class="hint" style="margin-top:10px">…и ещё ${fmt(popTotal() - alive().length)} безымянных жителей (уровень эпохи: ${eraAvg()}).</p>`;
+  if (popTotal() > alive().length)
+    html += `<p class="hint" style="margin-top:10px">…и ещё ${fmt(popTotal() - alive().length)} безымянных жителей (уровень эпохи: ${eraAvg()}).</p>`;
   return html;
 }
 function viewCraft() {
-  const cats = ["Инструменты", "Материалы", "Пища", "Оружие", "Машины", "Космос"];
+  const cats = [
+    "Инструменты",
+    "Материалы",
+    "Пища",
+    "Оружие",
+    "Машины",
+    "Космос",
+  ];
   let html = `<div class="sect" style="margin-top:0">⚒️ Мастерская <button class="wiki-q" data-wl="resources:cat_tool" title="Об инструментах и ремёслах">?</button></div><p class="hint">Каждый предмет собирается из отдельных компонентов. Автоматическое производство работает при наличии нужной постройки.</p>`;
-  cats.forEach(cat => {
-    const rs = RECIPES.filter(r => { if (r.cat !== cat) return false; if (recUnlocked(r) || !r.t) return true; const t = TECHS.find(x => x[0] === r.t); return t && t[2] <= S.era + 1 });
+  cats.forEach((cat) => {
+    const rs = RECIPES.filter((r) => {
+      if (r.cat !== cat) return false;
+      if (recUnlocked(r) || !r.t) return true;
+      const t = TECHS.find((x) => x[0] === r.t);
+      return t && t[2] <= S.era + 1;
+    });
     if (!rs.length) return;
     html += `<div class="sect">${cat}</div><div class="grid-cards">`;
-    rs.forEach(r => {
-      const un = recUnlocked(r), afford = canPay(r.in), out = RES[r.o], autoOk = r.auto && bcount(r.auto) > 0, t = r.t ? TECHS.find(x => x[0] === r.t) : null;
+    rs.forEach((r) => {
+      const un = recUnlocked(r),
+        afford = canPay(r.in),
+        out = RES[r.o],
+        autoOk = r.auto && bcount(r.auto) > 0,
+        t = r.t ? TECHS.find((x) => x[0] === r.t) : null;
       html += `<div class="rec-card ${un ? "" : "locked"}" data-tip="<b>${out[0]}</b><br>${r.d}<br><i>${out[5]}</i>" data-wiki="resources:${r.o}"><div class="rec-head"><span class="ri">${out[1]}</span>${out[0]}${r.q > 1 ? ` <span class="tag">×${r.q}</span>` : ""}${stock(r.o) >= 1 ? `<span class="hint mono" style="margin-left:auto">есть ${fmt(stock(r.o))}</span>` : ""}</div>
    <div class="chain">${resChips(r.in)}<span class="arr">→</span><span class="chip">${out[1]} ${r.q}</span></div>
-   ${un ? `<div class="rec-actions"><button class="btn btn-s ${afford ? "btn-p" : ""}" data-a="craft" data-id="${r.o}" data-n="1" ${afford ? "" : "disabled"}>Создать</button><button class="btn btn-s" data-a="craft" data-id="${r.o}" data-n="5" ${afford ? "" : "disabled"}>×5</button>
-   ${r.auto ? `<label class="auto-t"><input type="checkbox" data-ch="auto" data-id="${r.o}" ${S.auto[r.o] ? "checked" : ""} ${autoOk ? "" : "disabled"}> авто</label>` : ""}</div>` : `<div class="lockline">🔒 ${t ? t[1] : ""}${r.need && !bcount(r.need) ? " · " + BUILDINGS[r.need].n : ""}</div>`}</div>`
+   ${
+     un
+       ? `<div class="rec-actions"><button class="btn btn-s ${afford ? "btn-p" : ""}" data-a="craft" data-id="${r.o}" data-n="1" ${afford ? "" : "disabled"}>Создать</button><button class="btn btn-s" data-a="craft" data-id="${r.o}" data-n="5" ${afford ? "" : "disabled"}>×5</button>
+   ${r.auto ? `<label class="auto-t"><input type="checkbox" data-ch="auto" data-id="${r.o}" ${S.auto[r.o] ? "checked" : ""} ${autoOk ? "" : "disabled"}> авто</label>` : ""}</div>`
+       : `<div class="lockline">🔒 ${t ? t[1] : ""}${r.need && !bcount(r.need) ? " · " + BUILDINGS[r.need].n : ""}</div>`
+   }</div>`;
     });
-    html += `</div>`
+    html += `</div>`;
   });
   return html;
 }
 function viewTech() {
   const q = Array.isArray(S.resQueue) ? S.resQueue : [];
-  const inChain = id => S.research === id || q.includes(id);
+  const inChain = (id) => S.research === id || q.includes(id);
   let html = `<div class="sect" style="margin-top:0">📚 Знания <button class="wiki-q" data-wl="mechanics:knowledge" title="О науке и знаниях">?</button></div><p class="hint">Население даёт множитель ×${knMult().toFixed(2)} к науке. Лес, зверь и рыба исчерпаемы — возобновить их помогут лесопосадки, одомашнивание и разведение рыбы.</p>`;
   if (S.research) {
-    const t = TECHS.find(x => x[0] === S.research), prog = S.resProg[S.research] || 0, pct = clamp(prog / t[3] * 100, 0, 100), rate = Math.max(.1, S.trend.kn || .1), left = Math.max(0, (t[3] - prog) / rate);
+    const t = TECHS.find((x) => x[0] === S.research),
+      prog = S.resProg[S.research] || 0,
+      pct = clamp((prog / t[3]) * 100, 0, 100),
+      rate = Math.max(0.1, S.trend.kn || 0.1),
+      left = Math.max(0, (t[3] - prog) / rate);
     let totalNeed = Math.max(0, t[3] - prog);
-    q.forEach(qid => { const qt = TECHS.find(x => x[0] === qid); if (qt) totalNeed += Math.max(0, qt[3] - (S.resProg[qid] || 0)) });
+    q.forEach((qid) => {
+      const qt = TECHS.find((x) => x[0] === qid);
+      if (qt) totalNeed += Math.max(0, qt[3] - (S.resProg[qid] || 0));
+    });
     html += `<div class="card" style="border-color:var(--acc1);margin-top:10px">
    <div style="display:flex;align-items:center;gap:8px"><b>${t[1]}</b> <span class="hint">${t[5]}</span><button class="btn btn-s" style="margin-left:auto" data-a="unqueueTech" data-id="${t[0]}" title="Отменить исследование">✕</button></div>
    <div class="meter" style="margin:8px 0"><i style="width:${pct}%"></i></div>
@@ -436,10 +947,12 @@ function viewTech() {
     if (q.length) {
       html += `<div class="tech-queue"><div class="tq-head"><span class="hint">🔗 Очередь исследований (${q.length}):</span>${q.length > 1 ? `<button class="tq-clear" data-a="clearTechQueue">Очистить</button>` : ""}</div>`;
       q.forEach((qid, idx) => {
-        const qt = TECHS.find(x => x[0] === qid); if (!qt) return;
+        const qt = TECHS.find((x) => x[0] === qid);
+        if (!qt) return;
         const prevId = idx === 0 ? S.research : q[idx - 1];
-        const canUp = idx === 0 ? (!qt[4] || has(qt[4])) : (qt[4] !== prevId);
-        const nextId = q[idx + 1], nt = nextId ? TECHS.find(x => x[0] === nextId) : null;
+        const canUp = idx === 0 ? !qt[4] || has(qt[4]) : qt[4] !== prevId;
+        const nextId = q[idx + 1],
+          nt = nextId ? TECHS.find((x) => x[0] === nextId) : null;
         const canDown = idx < q.length - 1 && (!nt || nt[4] !== qid);
         html += `<div class="tq-item"><span class="tq-num">${idx + 1}</span><span class="tq-name">${qt[1]}</span><span class="mono hint">📚 ${fmt(qt[3])}</span>
      <span class="tq-btns"><button class="tq-btn" data-a="moveQueueTech" data-id="${qid}" data-dir="-1" ${canUp ? "" : "disabled"} title="Выше в очереди">▲</button><button class="tq-btn" data-a="moveQueueTech" data-id="${qid}" data-dir="1" ${canDown ? "" : "disabled"} title="Ниже в очереди">▼</button><button class="tq-btn" data-a="unqueueTech" data-id="${qid}" title="Убрать из очереди">✕</button></span></div>`;
@@ -447,21 +960,34 @@ function viewTech() {
       html += `</div>`;
     }
     html += `</div>`;
-  } else html += `<p class="hint" style="margin-top:8px">Исследование не выбрано — накоплено ${fmt(S.knowledge)} 📚. Выберите одну технологию или сразу цепочку.</p>`;
+  } else
+    html += `<p class="hint" style="margin-top:8px">Исследование не выбрано — накоплено ${fmt(S.knowledge)} 📚. Выберите одну технологию или сразу цепочку.</p>`;
   for (let e = 0; e <= Math.min(11, S.era + 1); e++) {
     html += `<div class="sect">${ERAS[e][1]} ${ERAS[e][0]} ${e > S.era ? "<span class='hint'>(впереди)</span>" : ""}</div><div class="grid-cards">`;
-    TECHS.filter(t => t[2] === e).forEach(t => {
-      const [id, n, era, cost, req, desc] = t, known = has(id), active = S.research === id, qIdx = q.indexOf(id), queued = qIdx >= 0;
-      const reqOk = !req || has(req) || inChain(req), prog = S.resProg[id] || 0;
-      const chain = techPrereqChain(id).filter(cid => !has(cid) && !inChain(cid));
-      const reqTech = req ? TECHS.find(x => x[0] === req) : null;
+    TECHS.filter((t) => t[2] === e).forEach((t) => {
+      const [id, n, era, cost, req, desc] = t,
+        known = has(id),
+        active = S.research === id,
+        qIdx = q.indexOf(id),
+        queued = qIdx >= 0;
+      const reqOk = !req || has(req) || inChain(req),
+        prog = S.resProg[id] || 0;
+      const chain = techPrereqChain(id).filter(
+        (cid) => !has(cid) && !inChain(cid),
+      );
+      const reqTech = req ? TECHS.find((x) => x[0] === req) : null;
       html += `<div class="tech-card ${known ? "known" : ""} ${active ? "active" : ""} ${queued ? "queued" : ""} ${!known && !reqOk ? "locked" : ""}" data-tip="<b>${n}</b><br>${desc}" data-wiki="techs:${id}"><b style="font-size:13px">${n}</b><div class="hint" style="margin:3px 0 6px">${desc}</div>`;
-      if (known) html += `<span class="tag" style="color:var(--ok)">изучено</span>`;
+      if (known)
+        html += `<span class="tag" style="color:var(--ok)">изучено</span>`;
       else if (cost === 0) html += `<span class="tag">дар предков</span>`;
-      else if (active) html += `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tech-cost">📚 ${fmt(Math.round(prog))}/${fmt(cost)}</span><span class="tag">изучается…</span><button class="btn btn-s" data-a="unqueueTech" data-id="${id}" title="Отменить">✕</button></div>`;
-      else if (queued) html += `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tech-cost">📚 ${fmt(cost)}${prog > 0 ? " (" + fmt(Math.round(prog)) + ")" : ""}</span><span class="tag">в очереди #${qIdx + 1}</span><button class="btn btn-s" data-a="unqueueTech" data-id="${id}" title="Убрать из очереди">✕</button></div>`;
-      else if (reqOk) html += `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tech-cost">📚 ${fmt(cost)}${prog > 0 ? " (" + fmt(Math.round(prog)) + ")" : ""}</span><button class="btn btn-s ${S.research ? "" : "btn-p"}" data-a="research" data-id="${id}">${S.research ? "+ В цепочку" : "Изучать"}</button></div>`;
-      else html += `<div class="lockline" style="margin-bottom:6px">🔒 ${reqTech ? reqTech[1] : ""}</div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tech-cost">📚 ${fmt(cost)}</span>${chain.length > 1 ? `<button class="btn btn-s" data-a="researchChain" data-id="${id}" title="Поставить в очередь всю цепочку: ${esc(chain.map(c => (TECHS.find(x => x[0] === c) || [, c])[1]).join(" → "))}">🔗 Цепочкой (${chain.length})</button>` : ""}</div>`;
+      else if (active)
+        html += `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tech-cost">📚 ${fmt(Math.round(prog))}/${fmt(cost)}</span><span class="tag">изучается…</span><button class="btn btn-s" data-a="unqueueTech" data-id="${id}" title="Отменить">✕</button></div>`;
+      else if (queued)
+        html += `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tech-cost">📚 ${fmt(cost)}${prog > 0 ? " (" + fmt(Math.round(prog)) + ")" : ""}</span><span class="tag">в очереди #${qIdx + 1}</span><button class="btn btn-s" data-a="unqueueTech" data-id="${id}" title="Убрать из очереди">✕</button></div>`;
+      else if (reqOk)
+        html += `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tech-cost">📚 ${fmt(cost)}${prog > 0 ? " (" + fmt(Math.round(prog)) + ")" : ""}</span><button class="btn btn-s ${S.research ? "" : "btn-p"}" data-a="research" data-id="${id}">${S.research ? "+ В цепочку" : "Изучать"}</button></div>`;
+      else
+        html += `<div class="lockline" style="margin-bottom:6px">🔒 ${reqTech ? reqTech[1] : ""}</div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tech-cost">📚 ${fmt(cost)}</span>${chain.length > 1 ? `<button class="btn btn-s" data-a="researchChain" data-id="${id}" title="Поставить в очередь всю цепочку: ${esc(chain.map((c) => (TECHS.find((x) => x[0] === c) || [, c])[1]).join(" → "))}">🔗 Цепочкой (${chain.length})</button>` : ""}</div>`;
       html += `</div>`;
     });
     html += `</div>`;
@@ -469,33 +995,70 @@ function viewTech() {
   return html;
 }
 function worldSVG() {
-  const cx = 230, cy = 160, rings = [62, 102, 142];
+  const cx = 230,
+    cy = 160,
+    rings = [62, 102, 142];
   let svg = `<svg viewBox="0 0 460 320" role="img" aria-label="Карта региона"><defs><radialGradient id="coreG"><stop offset="0%" stop-color="var(--acc1)"/><stop offset="100%" stop-color="var(--acc2)"/></radialGradient></defs>`;
-  rings.forEach(r => svg += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--line)" stroke-dasharray="3 6"/>`);
-  S.world.ents.forEach(e => {
-    const R = rings[(e.dist - 1) % 3], x = cx + Math.cos(e.angle) * R, y = cy + Math.sin(e.angle) * R * .82;
+  rings.forEach(
+    (r) =>
+      (svg += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--line)" stroke-dasharray="3 6"/>`),
+  );
+  S.world.ents.forEach((e) => {
+    const R = rings[(e.dist - 1) % 3],
+      x = cx + Math.cos(e.angle) * R,
+      y = cy + Math.sin(e.angle) * R * 0.82;
     const sub = ["conquered", "assimilated", "vassal"].includes(e.status);
-    const col = e.status === "war" ? "var(--bad)" : sub ? "var(--ok)" : e.status === "ally" ? "#8fd6a0" : e.status === "trade" ? "var(--inf)" : e.status === "wild" ? "var(--dim)" : "var(--warn)";
-    if (e.status === "trade" || sub || e.status === "ally") svg += `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="${col}" stroke-width="1" stroke-dasharray="4 4" opacity=".55"/>`;
-    const rr = 8 + Math.min(9, Math.sqrt(e.pop) / 7), sel = S.ui.selEnt === e.id;
+    const col =
+      e.status === "war"
+        ? "var(--bad)"
+        : sub
+          ? "var(--ok)"
+          : e.status === "ally"
+            ? "#8fd6a0"
+            : e.status === "trade"
+              ? "var(--inf)"
+              : e.status === "wild"
+                ? "var(--dim)"
+                : "var(--warn)";
+    if (e.status === "trade" || sub || e.status === "ally")
+      svg += `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="${col}" stroke-width="1" stroke-dasharray="4 4" opacity=".55"/>`;
+    const rr = 8 + Math.min(9, Math.sqrt(e.pop) / 7),
+      sel = S.ui.selEnt === e.id;
     svg += `<g class="ent-node" data-a="selEnt" data-id="${e.id}">${sel ? `<circle cx="${x}" cy="${y}" r="${rr + 5}" fill="none" stroke="var(--acc2)" stroke-width="2"/>` : ""}
   <circle class="main" cx="${x}" cy="${y}" r="${rr}" fill="rgba(0,0,0,.5)" stroke="${col}" stroke-width="2"/><text x="${x}" y="${y + 4}" text-anchor="middle" font-size="11">${e.status === "wild" ? "❔" : STAGES[Math.min(e.stage, 10)][2]}</text>
-  <text x="${x}" y="${y + rr + 12}" text-anchor="middle" font-size="8.5" fill="var(--muted)">${e.status === "wild" ? "???" : esc(e.name.slice(0, 16))}</text></g>`
+  <text x="${x}" y="${y + rr + 12}" text-anchor="middle" font-size="8.5" fill="var(--muted)">${e.status === "wild" ? "???" : esc(e.name.slice(0, 16))}</text></g>`;
   });
   svg += `<circle cx="${cx}" cy="${cy}" r="15" fill="url(#coreG)"/><text x="${cx}" y="${cy + 5}" text-anchor="middle" font-size="13">👑</text><text x="${cx}" y="${cy + 30}" text-anchor="middle" font-size="9.5" fill="var(--ink)" font-weight="bold">${esc(S.setName.slice(0, 20))}</text></svg>`;
   return svg;
 }
-const AI_STRAT = { food: ["🍖", "Кормить народ"], learn: ["📚", "Учиться"], arm: ["⚔️", "Копить воинов"], grow: ["🏗️", "Расти"], calm: ["🕊️", "Успокоить народ"] };
+const AI_STRAT = {
+  food: ["🍖", "Кормить народ"],
+  learn: ["📚", "Учиться"],
+  arm: ["⚔️", "Копить воинов"],
+  grow: ["🏗️", "Расти"],
+  calm: ["🕊️", "Успокоить народ"],
+};
 function viewWorld() {
-  const sub = submitted().length, tot = S.world.ents.length;
+  const sub = submitted().length,
+    tot = S.world.ents.length;
   let html = `<div class="sect" style="margin-top:0">🌍 ${REGIONS[Math.min(S.world.region, REGIONS.length - 1)] || "Предел-" + S.world.region} <button class="wiki-q" data-wl="world:neighbors" title="О соседях и дипломатии">?</button></div>
  <p class="hint">Объединено: ${sub}/${tot} · престиж: ${Math.round(prestige())}. Покорение передаёт земли соседей в вашу зону добычи вместе с водоёмами.</p>
  <div class="map-wrap">${worldSVG()}</div>
- <div class="region-chips">${S.world.ents.map(e => `<button class="rchip ${S.ui.selEnt === e.id ? "sel" : ""}" data-a="selEnt" data-id="${e.id}">${e.status === "wild" ? "❔ ???" : STAGES[Math.min(e.stage, 10)][2] + " " + esc(e.name)}</button>`).join("")}</div>`;
-  const e = S.world.ents.find(x => x.id === S.ui.selEnt);
+ <div class="region-chips">${S.world.ents.map((e) => `<button class="rchip ${S.ui.selEnt === e.id ? "sel" : ""}" data-a="selEnt" data-id="${e.id}">${e.status === "wild" ? "❔ ???" : STAGES[Math.min(e.stage, 10)][2] + " " + esc(e.name)}</button>`).join("")}</div>`;
+  const e = S.world.ents.find((x) => x.id === S.ui.selEnt);
   if (e) {
-    const known = e.status !== "wild", subSt = ["conquered", "assimilated", "vassal"].includes(e.status);
-    const stNames = { wild: "Неизвестны", scouted: "Разведаны", trade: "Торговля", ally: "Союз", war: "ВОЙНА", vassal: "Вассал", conquered: "Покорены", assimilated: "Ассимилированы" };
+    const known = e.status !== "wild",
+      subSt = ["conquered", "assimilated", "vassal"].includes(e.status);
+    const stNames = {
+      wild: "Неизвестны",
+      scouted: "Разведаны",
+      trade: "Торговля",
+      ally: "Союз",
+      war: "ВОЙНА",
+      vassal: "Вассал",
+      conquered: "Покорены",
+      assimilated: "Ассимилированы",
+    };
     html += `<div class="card"><div class="rec-head"><span class="ri">${known ? STAGES[Math.min(e.stage, 10)][2] : "❔"}</span><b class="serif" style="font-size:18px">${known ? esc(e.name) : "Неизвестное племя"}</b><span class="tag" style="margin-left:auto">${stNames[e.status]}</span></div>`;
     if (known) {
       const st = AI_STRAT[e.strategy] || AI_STRAT.grow;
@@ -503,54 +1066,154 @@ function viewWorld() {
    <div class="hint">👑 ${esc(e.rulerName)}, ${e.rulerAge} · ⚖️ ${Math.round(e.stability)} · 🍖 ${fmt(e.food)} · ⚔️ ${e.mil.toFixed(1)}</div>
    <div class="ai-mind"><span class="chip">${st[0]} ${st[1]}</span><span class="chip">🌲 ${fmt(e.biome.trees)}</span><span class="chip">🦌 ${fmt(e.biome.animals)}</span><span class="chip ${e.biome.water ? "" : "lack"}">🐟 ${e.biome.water ? fmt(e.biome.fish) : "нет воды"}</span></div>
    <div class="hint" style="margin-top:6px">Отношения: <b>${Math.round(e.rel)}</b></div><div class="relbar"><i style="left:${(e.rel + 100) / 2}%"></i></div>`;
-      if (e.status === "war") { const sc = S.warScore[e.id] || 0; html += `<div class="hint">Ход войны: <b class="${sc >= 0 ? "ok" : "bad"}">${Math.round(sc)}</b>/100</div><div class="meter ${sc >= 0 ? "m-ok" : "m-bad"}"><i style="width:${clamp((sc + 60) / 160 * 100, 0, 100)}%"></i></div>` }
-      const acts = []; const A = (d, l, t, dis, c) => acts.push(`<button class="btn btn-s ${c || ""}" data-a="ent" data-id="${e.id}" data-do="${d}" ${dis ? "disabled" : ""} data-tip="${t}">${l}</button>`);
+      if (e.status === "war") {
+        const sc = S.warScore[e.id] || 0;
+        html += `<div class="hint">Ход войны: <b class="${sc >= 0 ? "ok" : "bad"}">${Math.round(sc)}</b>/100</div><div class="meter ${sc >= 0 ? "m-ok" : "m-bad"}"><i style="width:${clamp(((sc + 60) / 160) * 100, 0, 100)}%"></i></div>`;
+      }
+      const acts = [];
+      const A = (d, l, t, dis, c) =>
+        acts.push(
+          `<button class="btn btn-s ${c || ""}" data-a="ent" data-id="${e.id}" data-do="${d}" ${dis ? "disabled" : ""} data-tip="${t}">${l}</button>`,
+        );
       if (!subSt) {
         if (e.status !== "war") {
-          A("gift", "🎁 Дар", "−" + (10 + S.stage * 5) + " пищи", foodUnits() < 10 + S.stage * 5);
-          if (e.status === "trade") A("untrade", "🚫 Разорвать", "Остановить обмен", false); else A("trade", "⚖️ Торговля", "+отношения", e.rel < 0 || e.status === "ally");
-          A("ally", "🕊️ Союз", "Отношения ≥ 50", e.rel < 50 || e.status === "ally");
+          A(
+            "gift",
+            "🎁 Дар",
+            "−" + (10 + S.stage * 5) + " пищи",
+            foodUnits() < 10 + S.stage * 5,
+          );
+          if (e.status === "trade")
+            A("untrade", "🚫 Разорвать", "Остановить обмен", false);
+          else
+            A(
+              "trade",
+              "⚖️ Торговля",
+              "+отношения",
+              e.rel < 0 || e.status === "ally",
+            );
+          A(
+            "ally",
+            "🕊️ Союз",
+            "Отношения ≥ 50",
+            e.rel < 50 || e.status === "ally",
+          );
           A("vassal", "👑 Старшинство", "+земли и дань", e.rel < 20, "btn-g");
-          A("assimilate", "🤝 Ассимилировать", "+земли мирно", e.rel < 60, "btn-g");
-          const r = ruler(); A("marry", "💞 Брак", "Правитель без супруга", !r || r.spouse != null);
-          A("raid", "🗡️ Набег", "Добыча; воины +опыт", workersOf("warrior").count === 0, "btn-d");
-          A("war", "⚔️ ВОЙНА", "Победа отдаст вам их земли", workersOf("warrior").count === 0, "btn-d");
+          A(
+            "assimilate",
+            "🤝 Ассимилировать",
+            "+земли мирно",
+            e.rel < 60,
+            "btn-g",
+          );
+          const r = ruler();
+          A(
+            "marry",
+            "💞 Брак",
+            "Правитель без супруга",
+            !r || r.spouse != null,
+          );
+          A(
+            "raid",
+            "🗡️ Набег",
+            "Добыча; воины +опыт",
+            workersOf("warrior").count === 0,
+            "btn-d",
+          );
+          A(
+            "war",
+            "⚔️ ВОЙНА",
+            "Победа отдаст вам их земли",
+            workersOf("warrior").count === 0,
+            "btn-d",
+          );
         } else {
           A("peace", "🏳️ Мир", "Закончить без победы", false);
-          if (e.leads) A("unlead", "🏕️ Вернуться", "Уйти с передовой", false); else A("lead", "👑 Возглавить", "+3 к счёту/сез., риск для жизни", false, "btn-d");
+          if (e.leads) A("unlead", "🏕️ Вернуться", "Уйти с передовой", false);
+          else
+            A(
+              "lead",
+              "👑 Возглавить",
+              "+3 к счёту/сез., риск для жизни",
+              false,
+              "btn-d",
+            );
         }
-      } else html += `<div class="hint ok" style="margin-top:6px">Их земли теперь часть вашей зоны добычи.</div>`;
+      } else
+        html += `<div class="hint ok" style="margin-top:6px">Их земли теперь часть вашей зоны добычи.</div>`;
       html += `<div class="ent-actions">${acts.join("")}</div>`;
-    } else html += `<p class="hint">Земли скрыты туманом неизвестности.</p><div class="ent-actions"><button class="btn btn-s btn-p" data-a="ent" data-id="${e.id}" data-do="scout">🧭 Разведать (${has("ocean") ? 3 : 5} пищи)</button></div>`;
+    } else
+      html += `<p class="hint">Земли скрыты туманом неизвестности.</p><div class="ent-actions"><button class="btn btn-s btn-p" data-a="ent" data-id="${e.id}" data-do="scout">🧭 Разведать (${has("ocean") ? 3 : 5} пищи)</button></div>`;
     html += `</div>`;
-  } else html += `<p class="hint">Выберите народ. Каждый сосед самостоятельно добывает пищу, развивается и истощает свои угодья, как и вы.</p>`;
-  if (S.proclaimReady) html += `<div style="margin-top:12px"><button class="btn btn-p" data-a="proclaimOpen">👑 Провозгласить ${nextStageName()}!</button></div>`;
+  } else
+    html += `<p class="hint">Выберите народ. Каждый сосед самостоятельно добывает пищу, развивается и истощает свои угодья, как и вы.</p>`;
+  if (S.proclaimReady)
+    html += `<div style="margin-top:12px"><button class="btn btn-p" data-a="proclaimOpen">👑 Провозгласить ${nextStageName()}!</button></div>`;
   return html;
 }
 function dynCard(d) {
-  const mem = alive().filter(p => p.dyn === d.id), rd = rulingDyn();
-  const spec = d.spec && JOBS[d.spec] ? `${JOBS[d.spec].i} ${JOBS[d.spec].n}` : "—";
-  const parent = d.parent ? S.dyn.find(x => x.id === d.parent) : null;
+  const mem = alive().filter((p) => p.dyn === d.id),
+    rd = rulingDyn();
+  const spec =
+    d.spec && JOBS[d.spec] ? `${JOBS[d.spec].i} ${JOBS[d.spec].n}` : "—";
+  const parent = d.parent ? S.dyn.find((x) => x.id === d.parent) : null;
   return `<div class="dyn-card" style="border-color:${d.color}55"><b style="color:${d.color}">${d.name}</b>${rd && rd.id === d.id ? " 👑" : ""}${d.cadet ? ` <span class="tag">отделившийся</span>` : ""}
  <div class="hint">${d.motto}</div><div class="hint">Основатель ${esc(d.founder)} · год ${d.born}${parent ? " · от " + parent.name : ""}</div>
- <div class="hint">Склонность: <b>${spec}</b> (${Math.round((d.specWeight || .5) * 100)}%) · добыча пищи ~20%</div>
- <div class="hint">Живых: ${mem.length}${mem.length ? " — " + mem.slice(0, 4).map(p => esc(p.name)).join(", ") + (mem.length > 4 ? "…" : "") : ""}</div>
+ <div class="hint">Склонность: <b>${spec}</b> (${Math.round((d.specWeight || 0.5) * 100)}%) · добыча пищи ~20%</div>
+ <div class="hint">Живых: ${mem.length}${
+   mem.length
+     ? " — " +
+       mem
+         .slice(0, 4)
+         .map((p) => esc(p.name))
+         .join(", ") +
+       (mem.length > 4 ? "…" : "")
+     : ""
+ }</div>
  <div class="dyn-rep"><span class="hint">Репутация</span><span class="meter"><i style="width:${clamp(d.rep, 0, 100)}%;background:${d.color}"></i></span><b class="mono">${Math.round(d.rep)}</b></div></div>`;
 }
 function viewRod() {
-  const r = ruler(), rd = rulingDyn();
+  const r = ruler(),
+    rd = rulingDyn();
   let html = `<div class="sect" style="margin-top:0">🏛️ Род и память <button class="wiki-q" data-wl="mechanics:dynasty" title="О родах и престолонаследии">?</button></div>`;
-  html += rd ? dynCard(rd) : `<div class="card"><b>Безымянный род</b><p class="hint">Род возникает, когда кто-либо из жителей достигает 10-го уровня мастерства.</p></div>`;
+  html += rd
+    ? dynCard(rd)
+    : `<div class="card"><b>Безымянный род</b><p class="hint">Род возникает, когда кто-либо из жителей достигает 10-го уровня мастерства.</p></div>`;
   html += `<div class="sect">⚖️ Закон престола</div><p class="hint">Наследник избирается среди всех членов рода; отделившиеся в собственную ветвь не учитываются.</p>`;
   if (r) {
     const kids = kidsOf(r.id);
     html += `<div class="sect">👶 Кровь правителя</div>`;
-    if (kids.length) html += `<div class="grid-cards">` + kids.map(k => { const top = Object.keys(k.sk).sort((a, b) => k.sk[b] - k.sk[a])[0]; return `<div class="person-card"><b>${k.sex === "m" ? "👦" : "👧"} ${esc(k.name)}</b><div class="hint">${age(k)} лет · наследие ${k.inheritShare != null ? Math.round(k.inheritShare * 100) : "—"}%${top ? " · " + SKILLS[top][1] + " ур. " + lvl(k, top) : ""}</div></div>` }).join("") + `</div>`;
-    else html += `<p class="hint warn">Колыбель пуста.</p>`
+    if (kids.length)
+      html +=
+        `<div class="grid-cards">` +
+        kids
+          .map((k) => {
+            const top = Object.keys(k.sk).sort((a, b) => k.sk[b] - k.sk[a])[0];
+            return `<div class="person-card"><b>${k.sex === "m" ? "👦" : "👧"} ${esc(k.name)}</b><div class="hint">${age(k)} лет · наследие ${k.inheritShare != null ? Math.round(k.inheritShare * 100) : "—"}%${top ? " · " + SKILLS[top][1] + " ур. " + lvl(k, top) : ""}</div></div>`;
+          })
+          .join("") +
+        `</div>`;
+    else html += `<p class="hint warn">Колыбель пуста.</p>`;
   }
   html += `<div class="sect">🏛️ Все рода (${S.dyn.length})</div>`;
-  html += S.dyn.length ? `<div class="grid-cards">` + S.dyn.slice().sort((a, b) => b.rep - a.rep).map(dynCard).join("") + `</div>` : `<p class="hint">Пока ни один мастер не стяжал имени.</p>`;
-  if (S.reigns.length) html += `<div class="sect">⚱️ Ушедшие правители</div>` + S.reigns.map(x => `<div class="kv"><span>${esc(x.name)}</span><span class="hint mono">${x.from}–${x.to} · ${esc(x.cause)}</span></div>`).join("");
+  html += S.dyn.length
+    ? `<div class="grid-cards">` +
+      S.dyn
+        .slice()
+        .sort((a, b) => b.rep - a.rep)
+        .map(dynCard)
+        .join("") +
+      `</div>`
+    : `<p class="hint">Пока ни один мастер не стяжал имени.</p>`;
+  if (S.reigns.length)
+    html +=
+      `<div class="sect">⚱️ Ушедшие правители</div>` +
+      S.reigns
+        .map(
+          (x) =>
+            `<div class="kv"><span>${esc(x.name)}</span><span class="hint mono">${x.from}–${x.to} · ${esc(x.cause)}</span></div>`,
+        )
+        .join("");
   html += `<div class="sect">📜 Числа летописи</div><div class="statgrid">
  <div class="statbox"><b>${Math.floor(S.tick / 4) + 1}</b><span>год мира</span></div>
  <div class="statbox"><b>${S.stats.generations}</b><span>поколений</span></div>
@@ -561,101 +1224,145 @@ function viewRod() {
   return html;
 }
 let modalDismissable = true;
-function openModal(html, dismissable = true) { modalDismissable = dismissable; $("modalBox").innerHTML = html; $("modalRoot").classList.add("on") }
+function openModal(html, dismissable = true) {
+  modalDismissable = dismissable;
+  $("modalBox").innerHTML = html;
+  $("modalRoot").classList.add("on");
+}
 function closeModal() {
   $("modalRoot").classList.remove("on");
   if (typeof S !== "undefined" && S && !S.gameOver) {
-    if (S.succession) { openSuccession(S.succession.cause); return }
-    if (S.pendingProclaim) { openProclaim(); return }
+    if (S.succession) {
+      openSuccession(S.succession.cause);
+      return;
+    }
+    if (S.pendingProclaim) {
+      openProclaim();
+      return;
+    }
   }
 }
 function openSuccession(cause) {
-  const deadR = byId(S.rulerId), heirs = heirCandidates(), r = byId(S.rulerId);
+  const deadR = byId(S.rulerId),
+    heirs = heirCandidates(),
+    r = byId(S.rulerId);
   let html = `<h2 class="bad">⚱️ Трон осиротел</h2><p class="lede">${esc(deadR ? deadR.name : "Правитель")} ${esc(cause)}.</p>`;
   if (heirs.length) {
     html += `<div class="sect">${r && r.dyn != null ? "Наследники из всего рода" : "Наследники крови"}</div><div class="heir-grid">`;
-    heirs.slice(0, 8).forEach(h => {
-      const a = age(h), top = Object.keys(h.sk).sort((x, y) => h.sk[y] - h.sk[x])[0];
-      html += `<button class="heir-card" data-a="heir" data-id="${h.id}"><b class="serif" style="font-size:17px">${h.sex === "m" ? "👦" : "👧"} ${esc(h.name)}</b><div class="hint">${a} лет · ${h.traits.map(t => TRAITS[t][0]).join(", ") || "без черт"}</div>${top ? `<div class="hint">${SKILLS[top][1]} ${SKILLS[top][0]} — ур. ${lvl(h, top)}</div>` : ""}${a < 16 ? `<div class="hint warn">⚠ Регентство</div>` : `<div class="hint ok">Готов править</div>`}</button>`
+    heirs.slice(0, 8).forEach((h) => {
+      const a = age(h),
+        top = Object.keys(h.sk).sort((x, y) => h.sk[y] - h.sk[x])[0];
+      html += `<button class="heir-card" data-a="heir" data-id="${h.id}"><b class="serif" style="font-size:17px">${h.sex === "m" ? "👦" : "👧"} ${esc(h.name)}</b><div class="hint">${a} лет · ${h.traits.map((t) => TRAITS[t][0]).join(", ") || "без черт"}</div>${top ? `<div class="hint">${SKILLS[top][1]} ${SKILLS[top][0]} — ур. ${lvl(h, top)}</div>` : ""}${a < 16 ? `<div class="hint warn">⚠ Регентство</div>` : `<div class="hint ok">Готов править</div>`}</button>`;
     });
     html += `</div>`;
   } else {
-    const dyns = S.dyn.map(d => ({ d, mem: alive().filter(p => p.dyn === d.id && age(p) >= 16) })).filter(x => x.mem.length > 0).sort((a, b) => b.d.rep - a.d.rep);
+    const dyns = S.dyn
+      .map((d) => ({
+        d,
+        mem: alive().filter((p) => p.dyn === d.id && age(p) >= 16),
+      }))
+      .filter((x) => x.mem.length > 0)
+      .sort((a, b) => b.d.rep - a.d.rep);
     if (dyns.length) {
       html += `<p class="lede bad">Род прервался. Трон предлагается другим родам по репутации.</p><div class="heir-grid">`;
       dyns.forEach(({ d, mem }) => {
-        const best = mem.sort((a, b) => (lvl(b, "rule") * 3 + Object.values(b.sk).reduce((s, v) => s + v, 0)) - (lvl(a, "rule") * 3 + Object.values(a.sk).reduce((s, v) => s + v, 0)))[0];
-        html += `<button class="heir-card" data-a="dyn" data-id="${d.id}"><b class="serif" style="font-size:17px;color:${d.color}">🏛️ ${d.name}</b><div class="dyn-rep"><span class="hint">Репутация</span><span class="meter"><i style="width:${clamp(d.rep, 0, 100)}%"></i></span><b class="mono">${Math.round(d.rep)}</b></div><div class="hint" style="margin-top:6px">Кандидат: <b>${esc(best.name)}</b>, ${age(best)} лет</div></button>`
+        const best = mem.sort(
+          (a, b) =>
+            lvl(b, "rule") * 3 +
+            Object.values(b.sk).reduce((s, v) => s + v, 0) -
+            (lvl(a, "rule") * 3 +
+              Object.values(a.sk).reduce((s, v) => s + v, 0)),
+        )[0];
+        html += `<button class="heir-card" data-a="dyn" data-id="${d.id}"><b class="serif" style="font-size:17px;color:${d.color}">🏛️ ${d.name}</b><div class="dyn-rep"><span class="hint">Репутация</span><span class="meter"><i style="width:${clamp(d.rep, 0, 100)}%"></i></span><b class="mono">${Math.round(d.rep)}</b></div><div class="hint" style="margin-top:6px">Кандидат: <b>${esc(best.name)}</b>, ${age(best)} лет</div></button>`;
       });
       html += `</div>`;
-    } else { gameOverFn("Род прервался, и никто не оказался достоин костра власти."); return }
+    } else {
+      gameOverFn("Род прервался, и никто не оказался достоин костра власти.");
+      return;
+    }
   }
   html += `<div style="text-align:center;margin-top:12px"><button class="btn btn-s" data-wl="mechanics:dynasty">📖 О наследовании и регентстве</button></div>`;
   openModal(html, false);
 }
 function openProclaim() {
-  openModal(`<div class="stage-rays"><div class="hint" style="letter-spacing:3px">РЕГИОН ОБЪЕДИНЁН</div>
+  openModal(
+    `<div class="stage-rays"><div class="hint" style="letter-spacing:3px">РЕГИОН ОБЪЕДИНЁН</div>
  <div style="font-size:44px;margin:10px 0">${STAGES[Math.min(S.stage + 1, 10)][2]}</div>
  <div class="big">${esc(S.setName)} —<br>${nextStageName()}</div>
  <p class="lede" style="margin-top:12px">Вся прежняя земля станет зоной добычи (деревьев: ${fmt(T ? T.trees : 0)}, зверя: ${fmt(T ? T.animalTotal : 0)}, рыбы: ${T && T.water ? fmt(T.fishTotal) : 0}). Карта отдалится — откроются новый масштаб и новые народы.</p>
  <button class="btn btn-p" data-a="proclaim" style="font-size:16px;padding:13px 30px">👑 ПРОВОЗГЛАСИТЬ</button>
- <div style="margin-top:10px"><button class="btn btn-s" data-wl="world:proclaim">📖 Что изменится при провозглашении?</button></div></div>`, false);
+ <div style="margin-top:10px"><button class="btn btn-s" data-wl="world:proclaim">📖 Что изменится при провозглашении?</button></div></div>`,
+    false,
+  );
 }
 function showGameOver() {
   const st = S.stats;
-  openModal(`<h2 class="bad">Летопись завершена</h2><p class="lede">${esc(S.gameOver.reason)}</p>
+  openModal(
+    `<h2 class="bad">Летопись завершена</h2><p class="lede">${esc(S.gameOver.reason)}</p>
  <div class="statgrid"><div class="statbox"><b>${Math.floor(S.tick / 4) + 1}</b><span>лет</span></div><div class="statbox"><b>${st.generations}</b><span>поколений</span></div><div class="statbox"><b>${fmt(st.peakPop || popTotal())}</b><span>пик народа</span></div><div class="statbox"><b>${S.stage < STAGES.length ? STAGES[S.stage][0] : "Предел"}</b><span>строй</span></div><div class="statbox"><b>${Object.keys(S.tech).length}</b><span>знаний</span></div><div class="statbox"><b>${S.lands.length}</b><span>земель</span></div></div>
- <div style="text-align:center;margin-top:18px"><button class="btn btn-p" data-a="goTitle">🔥 Разжечь новый костёр</button></div>`, false);
+ <div style="text-align:center;margin-top:18px"><button class="btn btn-p" data-a="goTitle">🔥 Разжечь новый костёр</button></div>`,
+    false,
+  );
 }
 function showVictory() {
   SFX.stage();
   log("sys", "🌌", "<b class='gold'>КОЛОНИЯ У ПРОКСИМЫ ОСНОВАНА.</b>");
-  openModal(`<div class="stage-rays"><div style="font-size:52px;margin:12px 0">🛸✨</div><div class="big">РОД СРЕДИ ЗВЁЗ</div>
+  openModal(
+    `<div class="stage-rays"><div style="font-size:52px;margin:12px 0">🛸✨</div><div class="big">РОД СРЕДИ ЗВЁЗ</div>
  <p class="lede" style="margin-top:12px">От двоих у костра — до семени рода у чужой звезды. Летопись не заканчивается.</p>
- <div style="text-align:center;margin-top:18px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="btn btn-p" data-a="endless">🌌 Править дальше</button><button class="btn" data-a="goTitle">🔥 Новая летопись</button></div></div>`, false);
+ <div style="text-align:center;margin-top:18px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="btn btn-p" data-a="endless">🌌 Править дальше</button><button class="btn" data-a="goTitle">🔥 Новая летопись</button></div></div>`,
+    false,
+  );
 }
 
-function openSettingsModal(){
- const p=typeof loadPrefs==="function"?loadPrefs():{};
- const adv=typeof loadAdvisorState==="function"?loadAdvisorState():{off:false};
- openModal(`<h2>🎛️ Настройки</h2>
+function openSettingsModal() {
+  const p = typeof loadPrefs === "function" ? loadPrefs() : {};
+  const adv =
+    typeof loadAdvisorState === "function"
+      ? loadAdvisorState()
+      : { off: false };
+  openModal(`<h2>🎛️ Настройки</h2>
  <p class="lede">Параметры автопаузы и уведомлений сохраняются в браузере и действуют во всех летописях.</p>
  <div class="set-list">
   <div class="set-row">
    <div><b>📚 Автопауза по науке</b><div class="hint">Останавливать время при завершении исследования</div></div>
    <select data-ch="pref" data-pref="pauseTech">
-    <option value="off" ${p.pauseTech==="off"?"selected":""}>Не ставить</option>
-    <option value="chain" ${p.pauseTech==="chain"?"selected":""}>В конце цепочки</option>
-    <option value="each" ${p.pauseTech==="each"?"selected":""}>После каждой техи</option>
+    <option value="off" ${p.pauseTech === "off" ? "selected" : ""}>Не ставить</option>
+    <option value="chain" ${p.pauseTech === "chain" ? "selected" : ""}>В конце цепочки</option>
+    <option value="each" ${p.pauseTech === "each" ? "selected" : ""}>После каждой техи</option>
    </select>
   </div>
   <div class="set-row">
    <div><b>🏗️ Автопауза по стройке</b><div class="hint">Останавливать время при завершении построек</div></div>
    <select data-ch="pref" data-pref="pauseBuild">
-    <option value="off" ${p.pauseBuild==="off"?"selected":""}>Не ставить</option>
-    <option value="chain" ${p.pauseBuild==="chain"?"selected":""}>Когда очередь пуста</option>
-    <option value="each" ${p.pauseBuild==="each"?"selected":""}>После каждой постройки</option>
+    <option value="off" ${p.pauseBuild === "off" ? "selected" : ""}>Не ставить</option>
+    <option value="chain" ${p.pauseBuild === "chain" ? "selected" : ""}>Когда очередь пуста</option>
+    <option value="each" ${p.pauseBuild === "each" ? "selected" : ""}>После каждой постройки</option>
    </select>
   </div>
   <label class="set-row set-chk">
    <div><b>🌅 Новая эпоха</b><div class="hint">Пауза при переходе в следующую эпоху</div></div>
-   <input type="checkbox" data-ch="pref" data-pref="pauseEra" ${p.pauseEra?"checked":""}>
+   <input type="checkbox" data-ch="pref" data-pref="pauseEra" ${p.pauseEra ? "checked" : ""}>
   </label>
   <label class="set-row set-chk">
    <div><b>⚔️ Война и набеги</b><div class="hint">Пауза, если сосед напал или объявил войну</div></div>
-   <input type="checkbox" data-ch="pref" data-pref="pauseWar" ${p.pauseWar?"checked":""}>
+   <input type="checkbox" data-ch="pref" data-pref="pauseWar" ${p.pauseWar ? "checked" : ""}>
   </label>
   <label class="set-row set-chk">
    <div><b>🍽️ Кризис (голод / риск бунта)</b><div class="hint">Пауза при начале голода или согласии ниже 30</div></div>
-   <input type="checkbox" data-ch="pref" data-pref="pauseCrisis" ${p.pauseCrisis?"checked":""}>
+   <input type="checkbox" data-ch="pref" data-pref="pauseCrisis" ${p.pauseCrisis ? "checked" : ""}>
   </label>
   <label class="set-row set-chk">
    <div><b>🔊 Звук в игре</b><div class="hint">Костёр, ветер и звуковые эффекты</div></div>
-   <input type="checkbox" data-ch="prefMute" ${S&&!S.muted?"checked":""}>
+   <input type="checkbox" data-ch="prefMute" ${S && !S.muted ? "checked" : ""}>
+  </label>
+  <label class="set-row set-chk">
+   <div><b>🎵 Фоновая музыка</b><div class="hint">Мягкие генеративные мелодии эпох</div></div>
+   <input type="checkbox" data-ch="pref" data-pref="music" ${p.music !== false ? "checked" : ""}>
   </label>
   <label class="set-row set-chk">
    <div><b>💡 Советы Хранителя</b><div class="hint">Контекстные подсказки по ходу развития</div></div>
-   <input type="checkbox" data-ch="prefAdv" ${!adv.off?"checked":""}>
+   <input type="checkbox" data-ch="prefAdv" ${!adv.off ? "checked" : ""}>
   </label>
  </div>
  <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px">
@@ -665,7 +1372,10 @@ function openSettingsModal(){
 }
 function showHelp() {
   // Кодекс мира — теперь это полноценная вики. См. js/wiki.js → openWiki().
-  if (typeof openWiki === "function") { openWiki(); return }
+  if (typeof openWiki === "function") {
+    openWiki();
+    return;
+  }
   // Fallback (если wiki.js не подгрузился)
   openModal(`<h2>📖 Кодекс мира</h2>
  <div class="help-sec"><h4>🗺️ I. Карта и масштаб</h4><p>Земля генерируется случайно: реки, озёра, леса, холмы, топи и породы. С каждым новым строем карта отдаляется (9×9 → 33×33), а <b>вся прежняя территория целиком становится зоной добычи</b> — её леса, дичь, рыба и ископаемые продолжают снабжать державу. Покорённые и присоединённые соседи отдают свои участки.</p></div>
@@ -673,9 +1383,20 @@ function showHelp() {
  <div class="help-sec"><h4>🎮 Управление</h4><p>Пробел — пауза · 1–4 — скорость · M — звук. Карта: колесо — масштаб, перетаскивание — обзор, щелчок — сведения об участке.</p></div>
  <div style="text-align:center"><button class="btn btn-p" data-a="modalClose">Вернуться к костру</button></div>`);
 }
-function renderFilters() { $("chFilters").innerHTML = Object.keys(LOGCATS).map(k => `<button class="fchip ${S && S.ui.logFilter === k ? "sel" : ""}" data-a="logFilter" data-id="${k}">${LOGCATS[k][1]} ${LOGCATS[k][0]}</button>`).join("") }
+function renderFilters() {
+  $("chFilters").innerHTML = Object.keys(LOGCATS)
+    .map(
+      (k) =>
+        `<button class="fchip ${S && S.ui.logFilter === k ? "sel" : ""}" data-a="logFilter" data-id="${k}">${LOGCATS[k][1]} ${LOGCATS[k][0]}</button>`,
+    )
+    .join("");
+}
 const tip = $("tip");
-function hideTip() { cancelHideTip(); tip.style.display = "none"; tipSourceEl = null }
+function hideTip() {
+  cancelHideTip();
+  tip.style.display = "none";
+  tipSourceEl = null;
+}
 /* === Расширенные tooltip'ы с поддержкой wiki-ссылок ====================
  * Элемент может нести атрибут data-wiki="category:key" — тогда в подсказке
  * внизу появится кнопка «📖 Открыть в кодексе», ведущая в wiki.js.
@@ -685,14 +1406,29 @@ function hideTip() { cancelHideTip(); tip.style.display = "none"; tipSourceEl = 
  * ====================================================================== */
 let tipHideTimer = null;
 let tipSourceEl = null;
-function scheduleHideTip() { if (tipHideTimer) clearTimeout(tipHideTimer); tipHideTimer = setTimeout(() => { tip.style.display = "none"; tipHideTimer = null; tipSourceEl = null; }, 220); }
-function cancelHideTip() { if (tipHideTimer) { clearTimeout(tipHideTimer); tipHideTimer = null; } }
+function scheduleHideTip() {
+  if (tipHideTimer) clearTimeout(tipHideTimer);
+  tipHideTimer = setTimeout(() => {
+    tip.style.display = "none";
+    tipHideTimer = null;
+    tipSourceEl = null;
+  }, 220);
+}
+function cancelHideTip() {
+  if (tipHideTimer) {
+    clearTimeout(tipHideTimer);
+    tipHideTimer = null;
+  }
+}
 function showTipFor(el) {
   const inTut = typeof tutActive !== "undefined" && tutActive;
   if (inTut) {
     const step = typeof TUT_STEPS !== "undefined" && TUT_STEPS[tutIndex];
     const targ = step && step.target;
-    if (!targ || !el.closest(targ)) { hideTip(); return; }
+    if (!targ || !el.closest(targ)) {
+      hideTip();
+      return;
+    }
   }
   cancelHideTip();
   tipSourceEl = el;
@@ -701,7 +1437,8 @@ function showTipFor(el) {
   let hasWikiLink = false;
   if (wk && !inTut && typeof WIKI !== "undefined") {
     const [c, k] = wk.split(":");
-    const C = WIKI[c], A = C && C.articles[k];
+    const C = WIKI[c],
+      A = C && C.articles[k];
     if (A) {
       html += `<div class="tip-wiki"><a data-wl="${wk}" title="Открыть в Кодексе">📖 ${esc(A.title)} →</a></div>`;
       hasWikiLink = true;
@@ -712,30 +1449,47 @@ function showTipFor(el) {
   tip.classList.toggle("has-wiki", hasWikiLink);
   const r = el.getBoundingClientRect();
   const tipW = tip.offsetWidth || 290;
-  let x = clamp(r.left + r.width / 2 - tipW / 2, 8, window.innerWidth - tipW - 12);
+  let x = clamp(
+    r.left + r.width / 2 - tipW / 2,
+    8,
+    window.innerWidth - tipW - 12,
+  );
   let y = r.bottom + 8;
-  if (y + (tip.offsetHeight || 80) + 12 > window.innerHeight) y = r.top - (tip.offsetHeight || 80) - 8;
+  if (y + (tip.offsetHeight || 80) + 12 > window.innerHeight)
+    y = r.top - (tip.offsetHeight || 80) - 8;
   if (y < 8) y = 8;
   tip.style.left = x + "px";
   tip.style.top = y + "px";
   // Бинд кликов по wiki-ссылкам внутри tip
-  tip.querySelectorAll("[data-wl]").forEach(a => {
-    a.onclick = ev => {
+  tip.querySelectorAll("[data-wl]").forEach((a) => {
+    a.onclick = (ev) => {
       ev.preventDefault();
       const [cc, kk] = a.dataset.wl.split(":");
-      if (typeof openWiki === "function") { openWiki(cc, kk); hideTip(); }
+      if (typeof openWiki === "function") {
+        openWiki(cc, kk);
+        hideTip();
+      }
     };
   });
 }
-document.addEventListener("mouseover", e => {
+document.addEventListener("mouseover", (e) => {
   const el = e.target.closest("[data-tip]");
-  if (!el) { if (!tipSourceEl) hideTip(); return; }
+  if (!el) {
+    if (!tipSourceEl) hideTip();
+    return;
+  }
   showTipFor(el);
 });
-document.addEventListener("mouseout", e => {
+document.addEventListener("mouseout", (e) => {
   const el = e.target.closest("[data-tip]");
   if (el) scheduleHideTip();
 });
 tip.addEventListener("mouseenter", cancelHideTip);
 tip.addEventListener("mouseleave", scheduleHideTip);
-document.addEventListener("scroll", () => { if (tip.style.display === "block" && tipSourceEl) showTipFor(tipSourceEl); }, true);
+document.addEventListener(
+  "scroll",
+  () => {
+    if (tip.style.display === "block" && tipSourceEl) showTipFor(tipSourceEl);
+  },
+  true,
+);

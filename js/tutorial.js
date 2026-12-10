@@ -10,17 +10,24 @@
 const ONBOARD_KEY = "rod_onboarded_v1";
 const ADV_KEY = "rod_advisor_v1";
 
-function isFirstTimePlayer(){
-  try { return !localStorage.getItem(ONBOARD_KEY); } catch(e){ return false; }
+function isFirstTimePlayer() {
+  try {
+    return !localStorage.getItem(ONBOARD_KEY);
+  } catch (e) {
+    return false;
+  }
 }
-function markOnboarded(){
-  try { localStorage.setItem(ONBOARD_KEY, "1"); } catch(e){}
+function markOnboarded() {
+  try {
+    localStorage.setItem(ONBOARD_KEY, "1");
+  } catch (e) {}
 }
 
 /* === WELCOME =========================================================== */
 
-function openWelcome(){
-  openModal(`<div class="welcome">
+function openWelcome() {
+  openModal(
+    `<div class="welcome">
     <div class="welcome-flame">🔥</div>
     <h2>У костра — новый народ</h2>
     <p class="lede">Двое у огня на дикой, неизведанной земле. Собирательство выручит всегда, но леса истощаются без посадок, зверь исчезает без загонов, а рыба — без прудов. Из этих искр может разгореться великая летопись, что дойдёт до чужих звёзд.</p>
@@ -35,7 +42,9 @@ function openWelcome(){
       <button class="btn btn-p" data-a="welcomeTutorial">📖 Быстрое обучение</button>
       <button class="btn" data-a="welcomeSkip">Я сам разберусь</button>
     </div>
-  </div>`, false);
+  </div>`,
+    false,
+  );
 }
 
 /* === КОРОТКИЙ СТАРТОВЫЙ ТУР (6 ШАГОВ) ================================== */
@@ -44,83 +53,102 @@ const TUT_STEPS = [
   {
     target: null,
     title: "Обучение началось",
-    text: "За пару минут я покажу главное, чтобы уверенно начать. Время сейчас на паузе — смело нажимайте на кнопки. А тонкости вроде зимы, ремёсел и дипломатии Хранитель подскажет позже, когда они появятся в игре."
+    text: "За пару минут я покажу главное, чтобы уверенно начать. Время сейчас на паузе — смело нажимайте на кнопки. А тонкости вроде зимы, ремёсел и дипломатии Хранитель подскажет позже, когда они появятся в игре.",
   },
   {
     target: "#status",
     title: "Полоса статуса",
-    text: "Пульс племени: 👥 народ, 🍖 пища и её баланс за сезон, 🌲 лес, 🦌 дичь, 🐟 рыба, 📚 знания, ⚖️ согласие (ниже 30 — риск бунта), 🏠 жильё, ⚔️ мощь/оборона и 💤 свободные руки. Наведите на любой значок, чтобы увидеть подробную подсказку."
+    text: "Пульс племени: 👥 народ, 🍖 пища и её баланс за сезон, 🌲 лес, 🦌 дичь, 🐟 рыба, 📚 знания, ⚖️ согласие (ниже 30 — риск бунта), 🏠 жильё, ⚔️ мощь/оборона и 💤 свободные руки. Наведите на любой значок, чтобы увидеть подробную подсказку.",
   },
   {
     target: "#objCard",
     title: "Путь рода",
-    text: "Слева — цепочка задач вашего рода. Выполняйте цели одну за другой: они приносят награды и ведут от первого костра к великим державам и звёздам."
+    text: "Слева — цепочка задач вашего рода. Выполняйте цели одну за другой: они приносят награды и ведут от первого костра к великим державам и звёздам.",
   },
   {
     target: "#tabs",
     title: "Откройте «Знания»",
-    waitFor: "Чтобы открывать новые постройки и орудия, нужна наука. Нажмите на вкладку «📚 Знания» в верхней панели.",
+    waitFor:
+      "Чтобы открывать новые постройки и орудия, нужна наука. Нажмите на вкладку «📚 Знания» в верхней панели.",
     text: "Перед вами древо технологий по эпохам. Здесь открываются хранилища, земледелие, ремёсла и всё дальнейшее развитие.",
     require: () => S && S.ui.tab === "tech",
-    done: "Раздел «Знания» открыт."
+    done: "Раздел «Знания» открыт.",
   },
   {
     target: "#panel",
     title: "Запустите исследование",
-    waitFor: "Выберите любую доступную технологию и нажмите «Изучать» (для начала отлично подойдёт «Сушка и хранение» — она откроет хранилища).",
+    waitFor:
+      "Выберите любую доступную технологию и нажмите «Изучать» (для начала отлично подойдёт «Сушка и хранение» — она откроет хранилища).",
     text: "Отлично! Теперь знания будут накапливаться автоматически каждый сезон, приближая открытие технологии.",
     require: () => S && S.research != null,
-    done: "Исследование запущено!"
+    done: "Исследование запущено!",
   },
   {
     target: ".speed-seg",
     title: "Запустите время",
-    waitFor: "Всё готово к старту! Снимите игру с паузы: нажмите 1× (или клавишу «Пробел»).",
+    waitFor:
+      "Всё готово к старту! Снимите игру с паузы: нажмите 1× (или клавишу «Пробел»).",
     text: "Время пошло! Кнопки ⏸ и 1×–8× управляют его ходом. Следите за пищей и согласием, а если появятся важные события — Хранитель даст совет прямо над основной панелью.",
     require: () => S && S.speed > 0,
-    done: "Время пошло!"
-  }
+    done: "Время пошло!",
+  },
 ];
 
 let tutIndex = 0;
 let tutActive = false;
 let tutPollTimer = null;
 
-function startTutorial(){
+function startTutorial() {
   tutIndex = 0;
   tutActive = true;
   closeModal();
   if (typeof hideTip === "function") hideTip();
   hideAdvisorUI();
-  if (S){
+  if (S) {
     S.speed = 0;
-    document.querySelectorAll(".spd").forEach(b => b.classList.toggle("sel", +b.dataset.id === 0));
+    document
+      .querySelectorAll(".spd")
+      .forEach((b) => b.classList.toggle("sel", +b.dataset.id === 0));
   }
   ensureTutorialOverlay();
   renderTutorialStep();
   if (tutPollTimer) clearInterval(tutPollTimer);
-  tutPollTimer = setInterval(() => { if (tutActive) checkTutRequirement(); }, 400);
+  tutPollTimer = setInterval(() => {
+    if (tutActive) checkTutRequirement();
+  }, 400);
 }
 
-function endTutorial(skip){
+function endTutorial(skip) {
   tutActive = false;
-  if (tutPollTimer){ clearInterval(tutPollTimer); tutPollTimer = null; }
+  if (tutPollTimer) {
+    clearInterval(tutPollTimer);
+    tutPollTimer = null;
+  }
   const ov = $("tutorialOverlay");
   if (ov) ov.classList.remove("on");
   markOnboarded();
-  if (S){
-    if (S.speed === 0){
-      S.speed = 1; S.prevSpeed = 1;
-      document.querySelectorAll(".spd").forEach(b => b.classList.toggle("sel", +b.dataset.id === 1));
+  if (S) {
+    if (S.speed === 0) {
+      S.speed = 1;
+      S.prevSpeed = 1;
+      document
+        .querySelectorAll(".spd")
+        .forEach((b) => b.classList.toggle("sel", +b.dataset.id === 1));
     }
-    toast(skip ? "Обучение пропущено. Пауза — клавиша «Пробел»." : "Обучение завершено. Да горит ваш костёр!", "ok", skip ? "⏭️" : "🔥");
+    toast(
+      skip
+        ? "Обучение пропущено. Пауза — клавиша «Пробел»."
+        : "Обучение завершено. Да горит ваш костёр!",
+      "ok",
+      skip ? "⏭️" : "🔥",
+    );
     if (typeof renderAdvisor === "function") renderAdvisor();
   }
 }
 
-function ensureTutorialOverlay(){
+function ensureTutorialOverlay() {
   let ov = $("tutorialOverlay");
-  if (!ov){
+  if (!ov) {
     ov = document.createElement("div");
     ov.id = "tutorialOverlay";
     ov.innerHTML = `
@@ -144,13 +172,17 @@ function ensureTutorialOverlay(){
   ov.classList.add("on");
 }
 
-function isStepDone(i){
+function isStepDone(i) {
   const step = TUT_STEPS[i];
   if (!step || !step.require) return true;
-  try { return !!step.require(); } catch(e){ return false; }
+  try {
+    return !!step.require();
+  } catch (e) {
+    return false;
+  }
 }
 
-function checkTutRequirement(){
+function checkTutRequirement() {
   if (!tutActive) return;
   const step = TUT_STEPS[tutIndex];
   if (!step || !step.require) return;
@@ -161,40 +193,46 @@ function checkTutRequirement(){
   btn.disabled = !done;
   btn.classList.toggle("btn-p", done);
   btn.classList.toggle("btn-locked", !done);
-  if (doneEl){
+  if (doneEl) {
     doneEl.style.display = done ? "block" : "none";
     if (step.done) doneEl.textContent = "✓ " + step.done;
   }
   const textEl = $("tutText");
-  if (textEl){
-    textEl.textContent = done ? step.text : (step.waitFor || step.text);
+  if (textEl) {
+    textEl.textContent = done ? step.text : step.waitFor || step.text;
   }
 }
 
-function renderTutorialStep(){
+function renderTutorialStep() {
   if (!tutActive) return;
   if (typeof hideTip === "function") hideTip();
   const step = TUT_STEPS[tutIndex];
-  if (!step){ endTutorial(false); return; }
+  if (!step) {
+    endTutorial(false);
+    return;
+  }
 
   $("tutProgress").textContent = `Шаг ${tutIndex + 1} из ${TUT_STEPS.length}`;
   $("tutTitle").textContent = step.title;
-  $("tutNextBtn").textContent = (tutIndex === TUT_STEPS.length - 1) ? "В путь! 🔥" : "Далее →";
-  $("tutPrevBtn").disabled = (tutIndex === 0);
-  $("tutDots").innerHTML = TUT_STEPS.map((_, i) => `<i class="${i === tutIndex ? "on" : ""}"></i>`).join("");
+  $("tutNextBtn").textContent =
+    tutIndex === TUT_STEPS.length - 1 ? "В путь! 🔥" : "Далее →";
+  $("tutPrevBtn").disabled = tutIndex === 0;
+  $("tutDots").innerHTML = TUT_STEPS.map(
+    (_, i) => `<i class="${i === tutIndex ? "on" : ""}"></i>`,
+  ).join("");
 
   const spot = $("tutSpot");
   const card = $("tutCard");
 
-  if (step.target){
+  if (step.target) {
     const el = document.querySelector(step.target);
-    if (el){
+    if (el) {
       const r = el.getBoundingClientRect();
       const pad = 6;
-      spot.style.left   = (r.left - pad) + "px";
-      spot.style.top    = (r.top - pad) + "px";
-      spot.style.width  = (r.width + pad * 2) + "px";
-      spot.style.height = (r.height + pad * 2) + "px";
+      spot.style.left = r.left - pad + "px";
+      spot.style.top = r.top - pad + "px";
+      spot.style.width = r.width + pad * 2 + "px";
+      spot.style.height = r.height + pad * 2 + "px";
       spot.style.display = "block";
 
       const cardW = Math.min(380, window.innerWidth - 24);
@@ -204,20 +242,25 @@ function renderTutorialStep(){
       if (y + cardH > window.innerHeight - 10) y = r.top - cardH - 14;
       if (y < 10) y = 10;
       if (x < 10) x = 10;
-      if (x + cardW > window.innerWidth - 10) x = window.innerWidth - cardW - 10;
+      if (x + cardW > window.innerWidth - 10)
+        x = window.innerWidth - cardW - 10;
       card.style.left = x + "px";
-      card.style.top  = y + "px";
+      card.style.top = y + "px";
       card.style.width = cardW + "px";
       card.classList.remove("centered");
     } else {
       spot.style.display = "none";
       card.classList.add("centered");
-      card.style.left = ""; card.style.top = ""; card.style.width = "";
+      card.style.left = "";
+      card.style.top = "";
+      card.style.width = "";
     }
   } else {
     spot.style.display = "none";
     card.classList.add("centered");
-    card.style.left = ""; card.style.top = ""; card.style.width = "";
+    card.style.left = "";
+    card.style.top = "";
+    card.style.width = "";
   }
 
   const hasReq = !!step.require;
@@ -226,9 +269,9 @@ function renderTutorialStep(){
   const doneEl = $("tutDone");
   const btn = $("tutNextBtn");
 
-  if (hasReq){
-    textEl.textContent = done ? step.text : (step.waitFor || step.text);
-    if (doneEl){
+  if (hasReq) {
+    textEl.textContent = done ? step.text : step.waitFor || step.text;
+    if (doneEl) {
       doneEl.style.display = done ? "block" : "none";
       if (step.done) doneEl.textContent = "✓ " + step.done;
     }
@@ -242,12 +285,26 @@ function renderTutorialStep(){
   }
 }
 
-function repositionTutorial(){ if (tutActive) renderTutorialStep(); }
+function repositionTutorial() {
+  if (tutActive) renderTutorialStep();
+}
 
 window.addEventListener("resize", repositionTutorial);
 window.addEventListener("scroll", repositionTutorial, true);
-document.addEventListener("click", () => { if (tutActive) setTimeout(checkTutRequirement, 50); }, true);
-document.addEventListener("keyup", () => { if (tutActive) setTimeout(checkTutRequirement, 30); }, true);
+document.addEventListener(
+  "click",
+  () => {
+    if (tutActive) setTimeout(checkTutRequirement, 50);
+  },
+  true,
+);
+document.addEventListener(
+  "keyup",
+  () => {
+    if (tutActive) setTimeout(checkTutRequirement, 30);
+  },
+  true,
+);
 
 /* === РЕАКТИВНЫЙ «СОВЕТНИК У КОСТРА» ==================================== */
 
@@ -260,7 +317,7 @@ const ADVISOR_TIPS = [
     wiki: "jobs:gather",
     tab: "people",
     tabLabel: "👥 В «Народ»",
-    cond: () => S.tick >= 2 && assigned().abstractFree > 0
+    cond: () => S.tick >= 2 && assigned().abstractFree > 0,
   },
   {
     id: "firstWinter",
@@ -270,7 +327,7 @@ const ADVISOR_TIPS = [
     wiki: "mechanics:seasons",
     tab: "people",
     tabLabel: "👥 Проверить работы",
-    cond: () => S.tick >= 3 && S.tick % 4 === 3
+    cond: () => S.tick >= 3 && S.tick % 4 === 3,
   },
   {
     id: "housingFull",
@@ -280,7 +337,10 @@ const ADVISOR_TIPS = [
     wiki: "buildings:hut",
     tab: "settle",
     tabLabel: "🏕️ В «Поселение»",
-    cond: () => S.tick >= 4 && popTotal() >= housingCap() && !S.queue.some(q => q.id === "hut")
+    cond: () =>
+      S.tick >= 4 &&
+      popTotal() >= housingCap() &&
+      !S.queue.some((q) => q.id === "hut"),
   },
   {
     id: "noWater",
@@ -290,7 +350,7 @@ const ADVISOR_TIPS = [
     wiki: "mechanics:water",
     tab: "map",
     tabLabel: "🗺️ На карту",
-    cond: () => S.tick >= 6 && typeof T !== "undefined" && T && !T.water
+    cond: () => S.tick >= 6 && typeof T !== "undefined" && T && !T.water,
   },
   {
     id: "researchIdle",
@@ -300,7 +360,11 @@ const ADVISOR_TIPS = [
     wiki: "mechanics:knowledge",
     tab: "tech",
     tabLabel: "📚 В «Знания»",
-    cond: () => S.tick >= 8 && !S.research && S.knowledge >= 15 && TECHS.some(t => !has(t[0]) && (!t[4] || has(t[4])))
+    cond: () =>
+      S.tick >= 8 &&
+      !S.research &&
+      S.knowledge >= 15 &&
+      TECHS.some((t) => !has(t[0]) && (!t[4] || has(t[4]))),
   },
   {
     id: "firstApprentice",
@@ -310,7 +374,7 @@ const ADVISOR_TIPS = [
     wiki: "mechanics:legacy",
     tab: "people",
     tabLabel: "👥 В «Народ»",
-    cond: () => alive().some(p => age(p) >= 6 && age(p) < 16)
+    cond: () => alive().some((p) => age(p) >= 6 && age(p) < 16),
   },
   {
     id: "depleting",
@@ -320,7 +384,11 @@ const ADVISOR_TIPS = [
     wiki: "mechanics:gather",
     tab: "tech",
     tabLabel: "📚 К технологиям",
-    cond: () => S.tick >= 8 && typeof T !== "undefined" && T && (T.trees < 50 || T.animalTotal < 12 || (T.water && T.fishTotal < 25))
+    cond: () =>
+      S.tick >= 8 &&
+      typeof T !== "undefined" &&
+      T &&
+      (T.trees < 50 || T.animalTotal < 12 || (T.water && T.fishTotal < 25)),
   },
   {
     id: "firstNeighbor",
@@ -330,7 +398,12 @@ const ADVISOR_TIPS = [
     wiki: "world:neighbors",
     tab: "world",
     tabLabel: "🌍 В «Мир»",
-    cond: () => S.world && S.world.ents.some(e => e.status === "scouted" || e.status === "trade" || e.status === "ally")
+    cond: () =>
+      S.world &&
+      S.world.ents.some(
+        (e) =>
+          e.status === "scouted" || e.status === "trade" || e.status === "ally",
+      ),
   },
   {
     id: "heirRisk",
@@ -340,32 +413,41 @@ const ADVISOR_TIPS = [
     wiki: "mechanics:dynasty",
     tab: "rod",
     tabLabel: "🏛️ В «Род»",
-    cond: () => { const r = ruler(); return r && r.alive && age(r) >= 36 && heirCandidates().length === 0; }
-  }
+    cond: () => {
+      const r = ruler();
+      return r && r.alive && age(r) >= 36 && heirCandidates().length === 0;
+    },
+  },
 ];
 
 let activeAdvisorId = null;
 let advCooldownTick = 0;
 let advGameRef = null;
 
-function loadAdvisorState(){
+function loadAdvisorState() {
   try {
     const raw = localStorage.getItem(ADV_KEY);
-    if (raw){
+    if (raw) {
       const d = JSON.parse(raw);
-      if (d && typeof d === "object") return { off: !!d.off, seen: d.seen && typeof d.seen === "object" ? d.seen : {} };
+      if (d && typeof d === "object")
+        return {
+          off: !!d.off,
+          seen: d.seen && typeof d.seen === "object" ? d.seen : {},
+        };
     }
-  } catch(e){}
+  } catch (e) {}
   return { off: false, seen: {} };
 }
 
-function saveAdvisorState(st){
-  try { localStorage.setItem(ADV_KEY, JSON.stringify(st)); } catch(e){}
+function saveAdvisorState(st) {
+  try {
+    localStorage.setItem(ADV_KEY, JSON.stringify(st));
+  } catch (e) {}
 }
 
-function ensureAdvisorEl(){
+function ensureAdvisorEl() {
   let el = $("advisor");
-  if (!el){
+  if (!el) {
     const center = $("center");
     const panel = $("panel");
     if (!center || !panel) return null;
@@ -376,38 +458,63 @@ function ensureAdvisorEl(){
   return el;
 }
 
-function hideAdvisorUI(){
+function hideAdvisorUI() {
   const el = $("advisor");
   if (el) el.innerHTML = "";
 }
 
-function renderAdvisor(){
+function renderAdvisor() {
   if (typeof S === "undefined" || !S || S.__testMode) return;
-  if (advGameRef !== S){
+  if (advGameRef !== S) {
     advGameRef = S;
     activeAdvisorId = null;
     advCooldownTick = 0;
   }
 
-  const blocked = tutActive || S.gameOver || S.pendingDecision || S.succession || S.pendingProclaim ||
-                  ($("modalRoot") && $("modalRoot").classList.contains("on"));
-  if (blocked){ hideAdvisorUI(); return; }
+  const blocked =
+    tutActive ||
+    S.gameOver ||
+    S.pendingDecision ||
+    S.succession ||
+    S.pendingProclaim ||
+    ($("modalRoot") && $("modalRoot").classList.contains("on"));
+  if (blocked) {
+    hideAdvisorUI();
+    return;
+  }
 
   const st = loadAdvisorState();
-  if (st.off){ hideAdvisorUI(); return; }
+  if (st.off) {
+    hideAdvisorUI();
+    return;
+  }
 
-  if (!activeAdvisorId){
-    if (S.tick < advCooldownTick){ hideAdvisorUI(); return; }
-    const next = ADVISOR_TIPS.find(t => {
+  if (!activeAdvisorId) {
+    if (S.tick < advCooldownTick) {
+      hideAdvisorUI();
+      return;
+    }
+    const next = ADVISOR_TIPS.find((t) => {
       if (st.seen[t.id]) return false;
-      try { return !!t.cond(); } catch(e){ return false; }
+      try {
+        return !!t.cond();
+      } catch (e) {
+        return false;
+      }
     });
     if (next) activeAdvisorId = next.id;
   }
 
-  if (!activeAdvisorId){ hideAdvisorUI(); return; }
-  const tipDef = ADVISOR_TIPS.find(t => t.id === activeAdvisorId);
-  if (!tipDef){ activeAdvisorId = null; hideAdvisorUI(); return; }
+  if (!activeAdvisorId) {
+    hideAdvisorUI();
+    return;
+  }
+  const tipDef = ADVISOR_TIPS.find((t) => t.id === activeAdvisorId);
+  if (!tipDef) {
+    activeAdvisorId = null;
+    hideAdvisorUI();
+    return;
+  }
 
   const el = ensureAdvisorEl();
   if (!el) return;
@@ -429,7 +536,7 @@ function renderAdvisor(){
   </div>`;
 }
 
-function dismissAdvisor(){
+function dismissAdvisor() {
   if (!activeAdvisorId) return;
   const st = loadAdvisorState();
   st.seen[activeAdvisorId] = true;
@@ -439,7 +546,7 @@ function dismissAdvisor(){
   hideAdvisorUI();
 }
 
-function openAdvisorSettings(){
+function openAdvisorSettings() {
   const st = loadAdvisorState();
   const seenCount = Object.keys(st.seen).length;
   openModal(`<h2>💡 Советы Хранителя</h2>
@@ -447,46 +554,55 @@ function openAdvisorSettings(){
     <div class="kv"><span>Состояние</span><b class="${st.off ? "warn" : "ok"}">${st.off ? "Отключены" : "Включены"}</b></div>
     <div class="kv"><span>Просмотрено советов</span><b class="mono">${seenCount} / ${ADVISOR_TIPS.length}</b></div>
     <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px">
-      ${st.off
-        ? `<button class="btn btn-p" data-adv="enable">Включить советы</button>`
-        : `<button class="btn" data-adv="offModal">Отключить советы</button>`}
+      ${
+        st.off
+          ? `<button class="btn btn-p" data-adv="enable">Включить советы</button>`
+          : `<button class="btn" data-adv="offModal">Отключить советы</button>`
+      }
       <button class="btn" data-adv="reset" ${seenCount === 0 ? "disabled" : ""}>🔄 Сбросить показанные</button>
       <button class="btn" data-a="modalClose">Закрыть</button>
     </div>`);
 }
 
-document.addEventListener("click", e => {
+document.addEventListener("click", (e) => {
   const adv = e.target.closest("[data-adv]");
   if (!adv) return;
   const act = adv.dataset.adv;
-  if (act === "dismiss"){
+  if (act === "dismiss") {
     dismissAdvisor();
     if (typeof SFX !== "undefined") SFX.click();
-  } else if (act === "off" || act === "offModal"){
+  } else if (act === "off" || act === "offModal") {
     const st = loadAdvisorState();
     st.off = true;
     saveAdvisorState(st);
     activeAdvisorId = null;
     hideAdvisorUI();
     if (act === "offModal") closeModal();
-    if (typeof toast === "function") toast("Советы Хранителя отключены. Вернуть их можно в меню ⚙️.", "info", "🕯️");
-  } else if (act === "enable"){
+    if (typeof toast === "function")
+      toast(
+        "Советы Хранителя отключены. Вернуть их можно в меню ⚙️.",
+        "info",
+        "🕯️",
+      );
+  } else if (act === "enable") {
     const st = loadAdvisorState();
     st.off = false;
     saveAdvisorState(st);
     closeModal();
-    if (typeof toast === "function") toast("Советы Хранителя включены.", "ok", "💡");
+    if (typeof toast === "function")
+      toast("Советы Хранителя включены.", "ok", "💡");
     renderAdvisor();
-  } else if (act === "reset"){
+  } else if (act === "reset") {
     saveAdvisorState({ off: false, seen: {} });
     activeAdvisorId = null;
     advCooldownTick = 0;
     closeModal();
-    if (typeof toast === "function") toast("История советов сброшена.", "ok", "🔄");
+    if (typeof toast === "function")
+      toast("История советов сброшена.", "ok", "🔄");
     renderAdvisor();
-  } else if (act === "tab"){
+  } else if (act === "tab") {
     const tab = adv.dataset.tab;
-    if (S && tab){
+    if (S && tab) {
       S.ui.tab = tab;
       if (tab === "log") S.ui.unread = 0;
       D.tabs = 1;
