@@ -113,28 +113,50 @@ const EVENTS = [
     ch: [
       {
         t: "Сыграть свадьбу",
-        h: "Появится супруг(а)",
+        h: () =>
+          foodUnits() >= 12
+            ? "−12 ед. пищи · супруг(а), союз с соседом (+20 отн.)"
+            : "Не хватает пищи на свадебный пир (нужно 12)",
+        disabled: () => foodUnits() < 12,
         fx: () => {
+          if (foodUnits() < 12) return;
+          removeFood(12);
           const r = ruler();
+          if (!r || !r.alive) return;
           const nm = pick(r.sex === "m" ? NAMES_F : NAMES_M);
           const sp = newPerson({
             name: nm,
             sex: r.sex === "m" ? "f" : "m",
             age: 17 + irnd(6),
-            sk: { craft: 30, gather: 25 },
+            sk: { craft: 24, gather: 20 },
             traits: ["kind"],
             dyn: r.dyn,
           });
           sp.spouse = r.id;
           r.spouse = sp.id;
-          S.world.ents.forEach((e) => (e.rel = clamp(e.rel + 5, -100, 100)));
-          log("rod", "💞", `Свадьба: ${esc(nm)}.`);
+          const candidates = S.world.ents.filter(
+            (e) => e.status !== "war" && !["conquered", "assimilated"].includes(e.status),
+          );
+          const targetNb = candidates.length ? pick(candidates) : null;
+          if (targetNb) {
+            targetNb.rel = clamp(targetNb.rel + 20, -100, 100);
+            if (targetNb.status === "wild") targetNb.status = "scouted";
+            log(
+              "rod",
+              "💞",
+              `Династический брак: <b>${esc(nm)}</b> из земель «${esc(targetNb.name)}». Отношения с соседом окрепли (+20).`,
+            );
+          } else {
+            log("rod", "💞", `Свадьба: у очага появилась пара — <b>${esc(nm)}</b>.`);
+          }
           SFX.birth();
+          D.rod = 1;
+          D.people = 1;
         },
       },
       {
         t: "Не до того",
-        h: "Род под угрозой",
+        h: "Род остаётся без пары",
         fx: () => {
           log("rod", "🚶", "Сватовство отклонено.");
         },
@@ -158,23 +180,50 @@ const EVENTS = [
     ch: [
       {
         t: "Лечить травами",
-        h: "Проверка целителей",
+        h: () => {
+          if (stock("herbs") < 2) return "Нет трав (нужно 2 🌿)";
+          const he = workersOf("healer");
+          const r = ruler();
+          const pct = Math.round(
+            clamp(
+              0.45 +
+                (he.count > 0 ? Math.min(0.35, he.avg * 0.04) : 0) +
+                (has("medicine") ? 0.12 : 0) +
+                (r && r.traits.includes("lucky") ? 0.08 : 0),
+              0.45,
+              0.95,
+            ) * 100,
+          );
+          return `−2 🌿 травы · шанс успеха ${pct}%`;
+        },
+        disabled: () => stock("herbs") < 2,
         fx: () => {
           const r = ruler();
-          const h = workersOf("healer");
-          if (
-            h.avg > 3 ||
-            chance(0.5 + (r.traits.includes("lucky") ? 0.1 : 0))
-          ) {
+          if (!r || !r.alive || stock("herbs") < 2) return;
+          addRes("herbs", -2);
+          const he = workersOf("healer");
+          const pSuccess = clamp(
+            0.45 +
+              (he.count > 0 ? Math.min(0.35, he.avg * 0.04) : 0) +
+              (has("medicine") ? 0.12 : 0) +
+              (r.traits.includes("lucky") ? 0.08 : 0),
+            0.45,
+            0.95,
+          );
+          if (chance(pSuccess)) {
             r.health = clamp(r.health + 10, 0, 100);
-            addRes("herbs", -Math.min(3, stock("herbs")));
             log("rod", "🌿", "Травы поставили правителя на ноги.");
           } else {
             r.health -= 30;
+            log(
+              "rod",
+              "🤒",
+              "Травы не сбили жар — состояние правителя ухудшилось.",
+            );
             if (r.health <= 0)
               killPerson(
                 r,
-                r.sex === "f" ? "угасла от болезни" : "угас от болезни",
+                r.sex === "f" ? "умерла от болезни" : "умер от болезни",
               );
           }
         },
@@ -430,10 +479,10 @@ const EVENTS = [
             0.45,
             0.95,
           );
-          namedWorkers("healer").forEach(
-            (hl) => (hl.sk.heal = (hl.sk.heal || 0) + 15),
-          );
           if (chance(pSuccess)) {
+            namedWorkers("healer").forEach(
+              (hl) => (hl.sk.heal = (hl.sk.heal || 0) + 6),
+            );
             const heal = 18 + Math.round(h.avg * 2) + (has("medicine") ? 8 : 0);
             p.health = clamp(p.health + heal, 0, 100);
             log(
@@ -541,26 +590,59 @@ const EVENTS = [
   {
     id: "comet",
     w: 2,
-    cd: 60,
+    cd: 75,
     cond: () => true,
     title: "Комета",
     icon: "☄️",
-    text: () => "Хвостатая звезда перечеркнула ночное небо.",
+    text: () =>
+      "Хвостатая звезда перечеркнула ночное небо — в хижинах шепчутся о дурном знаке.",
     ch: [
       {
-        t: "Записать знамение",
-        h: "+знания",
+        t: "Записать и изучить знамение",
+        h: () =>
+          has("paper_t") && stock("paper") >= 1
+            ? "−1 📜 бумага, −1 ⚖️ · +знания"
+            : "Суеверия волнуют людей (−3 ⚖️) · +знания",
         fx: () => {
-          S.knowledge += 8 + S.era * 3;
-          log("tech", "☄️", "Знамение запечатлено для потомков.");
+          const kn = 6 + S.era * 2;
+          S.knowledge += kn;
+          if (has("paper_t") && stock("paper") >= 1) {
+            addRes("paper", -1);
+            S.stability = clamp(S.stability - 1, 0, 100);
+          } else {
+            S.stability = clamp(S.stability - 3, 0, 100);
+          }
+          log(
+            "tech",
+            "☄️",
+            `Знамение запечатлено для потомков (+${kn} 📚), но в народе тревожатся.`,
+          );
         },
       },
       {
-        t: "Благословение",
-        h: "+согласие",
+        t: "Умилостивить небо",
+        h: () =>
+          foodUnits() >= 10
+            ? "−10 ед. пищи · +5 ⚖️ согласия"
+            : "Не хватает пищи (нужно 10)",
+        disabled: () => foodUnits() < 10,
         fx: () => {
-          S.stability = clamp(S.stability + 6, 0, 100);
-          log("rod", "☄️", "Народ принял знак с ликованием.");
+          if (foodUnits() < 10) return;
+          removeFood(10);
+          S.stability = clamp(S.stability + 5, 0, 100);
+          log("rod", "☄️", "Обряд и общая трапеза успокоили народ.");
+        },
+      },
+      {
+        t: "Не придавать значения",
+        h: "Без затрат · лёгкая тревога (−2 ⚖️)",
+        fx: () => {
+          S.stability = clamp(S.stability - 2, 0, 100);
+          log(
+            "rod",
+            "☄️",
+            "Хвостатая звезда ещё долго тревожила разговоры у костров.",
+          );
         },
       },
     ],
@@ -615,40 +697,66 @@ const EVENTS = [
     icon: "💧",
     wiki: "mechanics:water",
     text: () =>
-      "Разведчики нашли воду за границей владений: озеро, полное рыбы. До него полдня пути, но берег принадлежит соседям.",
+      "Разведчики нашли воду за границей владений: водоём, полный рыбы. Берег удобный, но на эти угодья претендуют соседи.",
     ch: [
       {
-        t: "Занять берег",
-        h: "−согласие, рыбалка открыта",
+        t: "Занять берег силой",
+        h: "Откроет рыбалку · −4 ⚖️ и удар по отношениям с соседом (−25)",
         fx: () => {
           const m = S.map;
-          let best = null;
-          for (let i = 0; i < 300; i++) {
-            const t = pick(m.tiles);
-            if (t.water && !t.owned) {
-              best = t;
-              break;
-            }
+          const unownedWater = m.tiles.filter((t) => t.water && !t.owned);
+          if (!unownedWater.length) {
+            toast("Воды рядом не нашлось", "warn");
+            return;
           }
-          if (best) {
-            claimRadius(best.x, best.y, 0);
-            rebuildTerritory();
-            S.stability = clamp(S.stability - 3, 0, 100);
+          unownedWater.sort(
+            (a, b) =>
+              Math.hypot(a.x - m.cx, a.y - m.cy) -
+              Math.hypot(b.x - m.cx, b.y - m.cy),
+          );
+          const best = unownedWater[0];
+          claimRadius(best.x, best.y, 0);
+          rebuildTerritory();
+          S.stability = clamp(S.stability - 4, 0, 100);
+
+          const neighbor = nearestEntToTile(best.x, best.y, false);
+          if (neighbor) {
+            neighbor.rel = clamp(neighbor.rel - 25, -100, 100);
+            if (neighbor.status === "wild") neighbor.status = "scouted";
+            log(
+              "world",
+              "💧",
+              `<b class='inf'>Берег занят!</b> Вы захватили водоём у народа <b>${esc(neighbor.name)}</b> (отношения: ${Math.round(neighbor.rel)}). Рыболовство открыто.`,
+            );
+          } else {
             log(
               "world",
               "💧",
               "<b class='inf'>Берег занят.</b> Рыболовство открыто.",
             );
-            SFX.splash();
-            D.map = 1;
-          } else toast("Воды рядом не нашлось", "warn");
+          }
+          SFX.splash();
+          D.map = 1;
+          D.settle = 1;
         },
       },
       {
         t: "Не ссориться с соседями",
-        h: "Ничего",
+        h: "+1 ⚖️, мирные отношения сохранены",
         fx: () => {
-          log("world", "🚶", "Берег оставили чужому племени.");
+          const m = S.map;
+          const unownedWater = m.tiles.filter((t) => t.water && !t.owned);
+          if (unownedWater.length) {
+            unownedWater.sort(
+              (a, b) =>
+                Math.hypot(a.x - m.cx, a.y - m.cy) -
+                Math.hypot(b.x - m.cx, b.y - m.cy),
+            );
+            const neighbor = nearestEntToTile(unownedWater[0].x, unownedWater[0].y, false);
+            if (neighbor) neighbor.rel = clamp(neighbor.rel + 5, -100, 100);
+          }
+          S.stability = clamp(S.stability + 1, 0, 100);
+          log("world", "🚶", "Берег оставили соседям ради мира на границе.");
         },
       },
     ],
@@ -708,12 +816,22 @@ const EVENTS = [
       },
       {
         t: "Подавить силой",
-        h: "Риск бунта",
+        h: "−3 ⚖️ · при согласии ниже 25 вспыхнет бунт",
         fx: () => {
           S.unrest++;
           S.stability = clamp(S.stability - 3, 0, 100);
-          log("rod", "😠", "Ропот временно задавлен.");
-          if (S.unrest >= 2) triggerEventById("rebellion", {});
+          if (S.unrest >= 2 && S.stability < 25) {
+            log("rod", "😠", "Подавление переполнило чашу терпения!");
+            triggerEventById("rebellion", {});
+          } else {
+            log(
+              "rod",
+              "😠",
+              S.unrest >= 2
+                ? "Ропот задавлен, но напряжение на грани бунта."
+                : "Ропот временно задавлен.",
+            );
+          }
         },
       },
     ],
@@ -733,15 +851,22 @@ const EVENTS = [
     ch: [
       {
         t: "Подавить",
-        h: "Войско против толпы",
+        h: "Войско против толпы (без опыта, потери до 2 чел.)",
         fx: () => {
           if (militaryPower() >= popTotal() * 0.35) {
             S.stability = 42;
             S.unrest = 0;
-            S.demo.a = Math.max(0, S.demo.a - 2);
-            namedWorkers("warrior").forEach(
-              (p) => (p.sk.war = (p.sk.war || 0) + 15),
-            );
+            const lost = Math.min(S.demo.a, 2);
+            if (lost > 0) {
+              S.demo.a -= lost;
+              S.stats.deaths += lost;
+              let ab = S.demo.a;
+              for (const j in S.jobs) {
+                const take = Math.min(S.jobs[j], ab);
+                S.jobs[j] = take;
+                ab -= take;
+              }
+            }
             log("war", "🔥", "Восстание подавлено силой.");
           } else {
             const r = ruler();
@@ -757,7 +882,7 @@ const EVENTS = [
       },
       {
         t: "Уступить",
-        h: "−30% запасов",
+        h: "−30% пищи, −15% материалов",
         fx: () => {
           FOOD_ORDER.forEach((f) => addRes(f, -stock(f) * 0.3));
           for (const k in S.res)
@@ -769,19 +894,43 @@ const EVENTS = [
       },
       {
         t: "Казнить зачинщика",
-        h: "Смерть жителя",
+        h: () =>
+          alive().some((p) => p.id !== S.rulerId && age(p) >= 16) ||
+          S.demo.a > 0
+            ? "Смерть взрослого жителя · согласие до 36"
+            : "Нет взрослых зачинщиков для казни",
+        disabled: () =>
+          !alive().some((p) => p.id !== S.rulerId && age(p) >= 16) &&
+          S.demo.a <= 0,
         fx: () => {
-          const v = pick(
-            alive().filter((p) => p.id !== S.rulerId && age(p) >= 16),
+          const pool = alive().filter(
+            (p) => p.id !== S.rulerId && age(p) >= 16,
           );
-          if (v)
+          const v = pool.length ? pick(pool) : null;
+          if (v) {
             killPerson(
               v,
               v.sex === "f" ? "казнена как зачинщица" : "казнён как зачинщик",
             );
-          S.stability = 36;
-          S.unrest = 0;
-          log("rod", "⚰️", "Народ притих.");
+            S.stability = 36;
+            S.unrest = 0;
+            log("rod", "⚰️", "Народ притих.");
+          } else if (S.demo.a > 0) {
+            S.demo.a--;
+            S.stats.deaths++;
+            let ab = S.demo.a;
+            for (const j in S.jobs) {
+              const take = Math.min(S.jobs[j], ab);
+              S.jobs[j] = take;
+              ab -= take;
+            }
+            S.stability = 36;
+            S.unrest = 0;
+            log("rod", "⚰️", "Зачинщик казнён — народ притих.");
+          } else {
+            S.stability = clamp(S.stability - 5, 0, 100);
+            log("rod", "🔥", "Казнить некого — бунт разгорается сильнее.");
+          }
         },
       },
     ],
@@ -798,28 +947,55 @@ const EVENTS = [
     ch: [
       {
         t: "Обменять (15 пищи)",
-        h: "+материал",
+        h: () =>
+          foodUnits() >= 15
+            ? `−15 ед. пищи · +6 ${S.era >= 3 ? "🌑 железной руды" : "⚪ олова"}, +4 📚`
+            : "Не хватает пищи (нужно 15)",
+        disabled: () => foodUnits() < 15,
         fx: () => {
-          if (foodUnits() < 15) {
-            toast("Не хватает пищи", "warn");
-            return;
-          }
+          if (foodUnits() < 15) return;
           removeFood(15);
           addRes(S.era >= 3 ? "ironOre" : "tinOre", 6);
-          S.knowledge += 3;
-          log("world", "🧳", "Торговец ушёл, оставив ценную руду.");
+          S.knowledge += 4;
+          log("world", "🧳", "Торговец ушёл, оставив ценную руду и записи о ремесле (+4 📚).");
         },
       },
       {
-        t: "Расспросить о дорогах",
-        h: "+знания",
+        t: "Угостить и расспросить (5 пищи)",
+        h: () =>
+          foodUnits() >= 5
+            ? "−5 ед. пищи · купец откроет одного соседа (разведка) и пути (+3 📚)"
+            : "Не хватает пищи (нужно 5)",
+        disabled: () => foodUnits() < 5,
         fx: () => {
-          S.knowledge += 6;
-          log(
-            "world",
-            "🧳",
-            "Хранители записали рассказы о далёких реках и морях.",
-          );
+          if (foodUnits() < 5) return;
+          removeFood(5);
+          S.knowledge += 3;
+          const wild = S.world.ents.find((e) => e.status === "wild");
+          if (wild) {
+            wild.status = "scouted";
+            log(
+              "world",
+              "🧳",
+              `Купец поведал о народе <b>${esc(wild.name)}</b> и путях через горы (+3 📚).`,
+            );
+            D.world = 1;
+            D.map = 1;
+          } else {
+            log(
+              "world",
+              "🧳",
+              "Купец поделился рассказами о далёких торговых путях (+3 📚).",
+            );
+          }
+        },
+      },
+      {
+        t: "Отпустить без сделки",
+        h: "Без затрат · пара дорожных слухов (+1 📚)",
+        fx: () => {
+          S.knowledge += 1;
+          log("world", "🧳", "Купец переночевал у костра и отправился дальше (+1 📚).");
         },
       },
     ],
@@ -834,21 +1010,37 @@ const EVENTS = [
     text: () => "Чужая война срывает людей с насиженных мест.",
     ch: [
       {
-        t: "Принять",
-        h: "+население",
+        t: "Принять беженцев",
+        h: () => {
+          const minFood = 10 + S.stage * 3;
+          if (foodUnits() < minFood)
+            return `Не хватает пищи на размещение (нужно ${minFood})`;
+          return `−${minFood} ед. пищи (или 25% запасов) · взрослые работники`;
+        },
+        disabled: () => foodUnits() < 10 + S.stage * 3,
         fx: () => {
-          const n = 3 + irnd(4) + S.stage * 2;
+          const minFood = 10 + S.stage * 3;
+          if (foodUnits() < minFood) return;
+          const cost = Math.max(minFood, foodUnits() * 0.25);
+          removeFood(cost);
+          const n = 3 + irnd(3) + S.stage;
           S.demo.a += n;
-          FOOD_ORDER.forEach((f) => addRes(f, -stock(f) * 0.2));
-          log("people", "🏚️", `Беженцы приняты у ваших костров (+${n} чел.).`);
+          const over = popTotal() > housingCap();
+          if (over) S.stability = clamp(S.stability - 3, 0, 100);
+          else S.stability = clamp(S.stability + 1, 0, 100);
+          log(
+            "people",
+            "🏚️",
+            `Беженцы приняты у ваших костров (+${n} чел., на размещение ушло ${Math.round(cost)} ед. пищи).${over ? " В хижинах стало тесно (−3 ⚖️)." : ""}`,
+          );
         },
       },
       {
         t: "Закрыть границы",
-        h: "−согласие",
+        h: "Без затрат еды · горечь совести (−3 ⚖️)",
         fx: () => {
-          S.stability = clamp(S.stability - 2, 0, 100);
-          log("people", "🏚️", "Беженцы побрели дальше вдоль реки.");
+          S.stability = clamp(S.stability - 3, 0, 100);
+          log("people", "🏚️", "Беженцев не впустили — они побрели дальше вдоль реки.");
         },
       },
     ],
@@ -864,27 +1056,47 @@ const EVENTS = [
     ch: [
       {
         t: "Копать колодцы",
-        h: "Строители спасают",
+        h: () =>
+          workersOf("builder").count > 0 || has("aqueduct")
+            ? "Строители/акведук смягчат потерю (−10% зерна/ягод, −1 ⚖️)"
+            : "Без строителей большой риск потерь (−40% урожая, −5 ⚖️)",
         fx: () => {
-          if (workersOf("builder").count > 0 || bcount("field") > 1) {
-            addRes("grain", 4);
-            log("people", "🏜️", "Воду удалось отыскать в глубине земли.");
+          if (workersOf("builder").count > 0 || has("aqueduct")) {
+            addRes("grain", -stock("grain") * 0.1);
+            addRes("berries", -stock("berries") * 0.1);
+            S.stability = clamp(S.stability - 1, 0, 100);
+            log(
+              "people",
+              "🏜️",
+              "Воду удалось отыскать в глубине земли — основная часть урожая спасена.",
+            );
           } else {
             addRes("grain", -stock("grain") * 0.4);
             addRes("berries", -stock("berries") * 0.3);
+            S.stability = clamp(S.stability - 5, 0, 100);
             log("people", "🏜️", "Засуха забрала часть урожая.");
           }
         },
       },
       {
         t: "Молить о дожде",
-        h: "Воля случая",
+        h: () =>
+          bcount("temple") > 0
+            ? "Храм повышает шанс (65%) спасти урожай"
+            : "Воля случая (50/50 спасти урожай или потерять −35% зерна и -25% ягод и −5 ⚖️)",
         fx: () => {
-          if (chance(0.5)) {
-            addRes("grain", 5);
-            log("people", "🌧️", "Долгожданный дождь напоил поля.");
+          const rainP = bcount("temple") > 0 ? 0.65 : 0.5;
+          if (chance(rainP)) {
+            S.stability = clamp(S.stability + 2, 0, 100);
+            log(
+              "people",
+              "🌧️",
+              "Долгожданный дождь напоил поля — урожай спасён.",
+            );
           } else {
             addRes("grain", -stock("grain") * 0.35);
+            addRes("berries", -stock("berries") * 0.25);
+            S.stability = clamp(S.stability - 5, 0, 100);
             log("people", "🏜️", "Небо так и осталось сухим и медным.");
           }
         },
@@ -902,24 +1114,31 @@ const EVENTS = [
     ch: [
       {
         t: "Устроить пир (20 пищи)",
-        h: "+согласие",
+        h: () =>
+          foodUnits() >= 20
+            ? "−20 ед. пищи · +10 ⚖️ согласия, +5 репутации рода"
+            : "Не хватает пищи (нужно 20)",
+        disabled: () => foodUnits() < 20,
         fx: () => {
-          if (foodUnits() < 20) {
-            toast("Не хватает пищи", "warn");
-            return;
-          }
+          if (foodUnits() < 20) return;
           removeFood(20);
           S.stability = clamp(S.stability + 10, 0, 100);
           const rd = rulingDyn();
-          if (rd) rd.rep += 5;
+          if (rd) rd.rep = clamp(rd.rep + 5, 0, 200);
           log("rod", "🎉", "Пир гремел до самого рассвета.");
         },
       },
       {
         t: "Сберечь припасы",
-        h: "Бережливость",
+        h: () => `Сохранить пищу · +${4 + S.era} 📚 (учёт и сушка)`,
         fx: () => {
-          log("rod", "🌙", "Пир решили отложить ради запаса на будущее.");
+          const kn = 4 + S.era;
+          S.knowledge += kn;
+          log(
+            "rod",
+            "🌙",
+            `Пир отложили ради запаса на будущее — учёт припасов принёс +${kn} 📚.`,
+          );
         },
       },
     ],
@@ -964,7 +1183,7 @@ const EVENTS = [
   {
     id: "heirRivalry",
     w: 3,
-    cd: 60,
+    cd: 90,
     cond: () => {
       const r = ruler();
       return (
@@ -974,32 +1193,60 @@ const EVENTS = [
     title: "Соперники крови",
     icon: "👥",
     text: () => {
-      const ks = kidsOf(ruler().id).filter((k) => age(k) >= 16);
+      const ks = kidsOf(ruler().id)
+        .filter((k) => age(k) >= 16)
+        .sort((a, b) => age(b) - age(a));
       return `${esc(ks[0].name)} и ${esc(ks[1].name)} спорят о праве на власть.`;
     },
     ch: [
       {
-        t: "Назвать старшего",
-        h: "Обида младшего",
+        t: "Назвать старшего преемником",
+        h: "+3 ⚖️, старший — законный наследник (+12 к правлению), младший озлоблен",
         fx: () => {
           S.stability = clamp(S.stability + 3, 0, 100);
-          const ks = kidsOf(ruler().id).filter((k) => age(k) >= 16);
+          const ks = kidsOf(ruler().id)
+            .filter((k) => age(k) >= 16)
+            .sort((a, b) => age(b) - age(a));
+          if (ks[0]) {
+            if (!S.flags) S.flags = {};
+            S.flags.designatedHeir = ks[0].id;
+            ks[0].sk.rule = (ks[0].sk.rule || 0) + 12;
+          }
           if (ks[1] && !ks[1].traits.includes("wrath"))
             ks[1].traits.push("wrath");
-          log("rod", "👑", "Младший затаил обиду.");
+          log(
+            "rod",
+            "👑",
+            `${ks[0] ? esc(ks[0].name) : "Старший"} назван преемником; младший затаил обиду.`,
+          );
         },
       },
       {
         t: "Пусть решит дело",
-        h: "Оба крепнут",
+        h: "Соперники получат +8 опыта в одном навыке, но −6 ⚖️ и вражда",
         fx: () => {
-          kidsOf(ruler().id)
+          const ks = kidsOf(ruler().id)
             .filter((k) => age(k) >= 16)
-            .forEach((k) => {
-              for (const sk in k.sk) k.sk[sk] += 20;
-            });
-          S.stability = clamp(S.stability - 2, 0, 100);
-          log("rod", "⚒️", "Пусть дела покажут, кто достойнее.");
+            .sort((a, b) => age(b) - age(a))
+            .slice(0, 2);
+          ks.forEach((k, idx) => {
+            let sk = k.job
+              ? JOBS[k.job].sk
+              : Object.keys(k.sk).length
+                ? pick(Object.keys(k.sk))
+                : "gather";
+            while (SKILLS[sk] && SKILLS[sk][2] && k.sk[SKILLS[sk][2]] != null)
+              sk = SKILLS[sk][2];
+            k.sk[sk] = (k.sk[sk] || 0) + 8;
+            const tr = idx === 0 ? "ambitious" : "wrath";
+            if (!k.traits.includes(tr)) k.traits.push(tr);
+          });
+          S.stability = clamp(S.stability - 6, 0, 100);
+          log(
+            "rod",
+            "⚒️",
+            "Соперничество закалило братьев в деле, но распря расколола двор.",
+          );
         },
       },
     ],
@@ -1045,26 +1292,104 @@ const EVENTS = [
   {
     id: "goldvein",
     w: 2,
-    cd: 60,
-    cond: () => has("mining"),
+    cd: 160,
+    cond: () =>
+      has("mining") &&
+      workersOf("miner").count > 0 &&
+      T &&
+      T.cells.some((c) => c.min.stone) &&
+      (!S.flags.goldveinTick || S.tick - S.flags.goldveinTick >= 160),
     title: "Богатая жила",
     icon: "⛏️",
-    text: () => "Руда в породе залегает густо, как мёд.",
+    text: () =>
+      "Шахтёры наткнулись на глубокую расселину, где руда залегает густо, но свод ненадёжен.",
     ch: [
       {
-        t: "Расширить добычу",
-        h: "+руда в угодьях",
+        t: "Глубокая разработка",
+        h: "Больше руды в породе и добыче, но −2 ⚖️ и риск обвала",
         fx: () => {
-          T.cells.forEach((c) => {
-            if (c.min.stone) {
-              c.min.copperOre = (c.min.copperOre || 0) + 60;
-              if (has("iron_t")) c.min.ironOre = (c.min.ironOre || 0) + 60;
-            }
+          S.flags.goldveinTick = S.tick;
+          const stoneCells = T.cells.filter((c) => c.min.stone).slice(0, 3);
+          stoneCells.forEach((c) => {
+            c.min.copperOre = (c.min.copperOre || 0) + 40;
+            if (has("iron_t")) c.min.ironOre = (c.min.ironOre || 0) + 40;
           });
           rebuildTerritory();
-          addRes("copperOre", 8);
-          log("people", "⛏️", "Шахтёры с песней разрабатывают новую жилу.");
+          const miners = workersOf("miner");
+          addRes("copperOre", Math.min(12, 3 + miners.count * 2));
+          S.stability = clamp(S.stability - 2, 0, 100);
+          log("people", "⛏️", "Шахтёры вгрызлись в глубокую жилу.");
+          if (chance(0.35)) {
+            const mPool = namedWorkers("miner");
+            const pool = mPool.length
+              ? mPool
+              : alive().filter((p) => p.id !== S.rulerId && age(p) >= 12);
+            if (pool.length) {
+              const v = pick(pool);
+              const dmg = 20 + irnd(18);
+              v.health -= dmg;
+              S.stability = clamp(S.stability - 3, 0, 100);
+              log(
+                "people",
+                "🪨",
+                `Обвал в забое! <b>${esc(v.name)}</b> ${v.sex === "f" ? "пострадала" : "пострадал"} (−${dmg} ❤️).`,
+              );
+              if (v.health <= 0)
+                killPerson(
+                  v,
+                  v.sex === "f"
+                    ? "погибла при обвале в шахте"
+                    : "погиб при обвале в шахте",
+                );
+            } else if (S.demo.a > 0 && chance(0.25)) {
+              S.demo.a--;
+              if ((S.jobs.miner || 0) > 0) S.jobs.miner--;
+              S.stats.deaths++;
+              S.stability = clamp(S.stability - 3, 0, 100);
+              log(
+                "people",
+                "💀",
+                "Обвал в забое унёс жизнь одного из шахтёров.",
+              );
+            }
+          }
           D.map = 1;
+        },
+      },
+      {
+        t: "Укрепить своды брёвнами",
+        h: () =>
+          stock("wood") >= 6
+            ? "−6 🌲 дерево · безопасно, скромный прирост руды"
+            : "Не хватает дерева (нужно 6 🌲)",
+        disabled: () => stock("wood") < 6,
+        fx: () => {
+          if (stock("wood") < 6) return;
+          S.flags.goldveinTick = S.tick;
+          addRes("wood", -6);
+          T.cells
+            .filter((c) => c.min.stone)
+            .slice(0, 2)
+            .forEach((c) => {
+              c.min.copperOre = (c.min.copperOre || 0) + 25;
+              if (has("iron_t")) c.min.ironOre = (c.min.ironOre || 0) + 25;
+            });
+          rebuildTerritory();
+          addRes("copperOre", 3);
+          S.stability = clamp(S.stability + 1, 0, 100);
+          log(
+            "people",
+            "⛏️",
+            "Своды укрепили лесом и осторожно выбрали верхнюю руду.",
+          );
+          D.map = 1;
+        },
+      },
+      {
+        t: "Завалить опасный ход",
+        h: "Без затрат и без риска",
+        fx: () => {
+          log("people", "⛏️", "Ненадёжный штрек закрыли от греха подальше.");
         },
       },
     ],
@@ -1080,23 +1405,56 @@ const EVENTS = [
     ch: [
       {
         t: "Тушить всем миром",
-        h: "Потери малы",
+        h: "Меньше потерь (−35% шкур, −20 дер.), но опасность ожогов и гибели",
         fx: () => {
-          addRes("hides", -stock("hides") * 0.4);
+          addRes("hides", -stock("hides") * 0.35);
           takeTrees(20);
-          log("people", "🔥", "Пожар удалось отбить общими силами.");
+          const cand = alive().filter(
+            (p) => p.id !== S.rulerId && age(p) >= 12,
+          );
+          if (cand.length && chance(0.55)) {
+            const v = pick(cand);
+            const dmg = 22 + irnd(25);
+            v.health -= dmg;
+            S.stability = clamp(S.stability - 2, 0, 100);
+            log(
+              "people",
+              "🔥",
+              `В битве с огнём <b>${esc(v.name)}</b> ${v.sex === "f" ? "обожглась" : "обжёгся"} (−${dmg} ❤️).`,
+            );
+            if (v.health <= 0)
+              killPerson(
+                v,
+                v.sex === "f" ? "сгорела в пожаре" : "сгорел в пожаре",
+              );
+          } else if (S.demo.a > 0 && chance(0.35)) {
+            S.demo.a--;
+            S.stats.deaths++;
+            S.stability = clamp(S.stability - 2, 0, 100);
+            log(
+              "people",
+              "💀",
+              "Один из жителей погиб, сдерживая стену огня.",
+            );
+          } else {
+            log("people", "🔥", "Пожар удалось отбить общими силами.");
+          }
           D.map = 1;
         },
       },
       {
         t: "Спасать людей",
-        h: "Запасы и лес горят",
+        h: "Без жертв и +2 ⚖️, но −70% шкур, −35% дерева и −75 дер.",
         fx: () => {
-          addRes("hides", -stock("hides") * 0.8);
-          addRes("wood", -stock("wood") * 0.4);
-          takeTrees(90);
-          S.stability = clamp(S.stability - 3, 0, 100);
-          log("people", "🔥", "Люди спасены, но лес превратился в пепел.");
+          addRes("hides", -stock("hides") * 0.7);
+          addRes("wood", -stock("wood") * 0.35);
+          takeTrees(75);
+          S.stability = clamp(S.stability + 2, 0, 100);
+          log(
+            "people",
+            "🔥",
+            "Люди выведены из огня целыми, хоть запасы и лес сильно пострадали.",
+          );
           D.map = 1;
         },
       },
@@ -1175,26 +1533,80 @@ const EVENTS = [
   },
   {
     id: "inspiration",
-    w: 4,
-    cd: 25,
+    w: 3,
+    cd: 55,
     cond: () => true,
     title: "Озарение",
     icon: "💡",
-    text: () => "Кто-то из соплеменников сделал то, чего прежде не умел никто.",
+    text: () => "Кто-то из соплеменников додумался до нового приёма в деле.",
     ch: [
       {
-        t: "Закрепить открытие",
-        h: "+знания, +опыт",
+        t: "Записать открытие",
+        h: () =>
+          has("paper_t")
+            ? stock("paper") >= 1
+              ? "−1 📜 бумага · +знания (без опыта)"
+              : "Нужна бумага (1 📜)"
+            : stock("flint") >= 2
+              ? "−2 🔸 кремень · +знания (без опыта)"
+              : "Нужен кремень (2 🔸)",
+        disabled: () =>
+          has("paper_t") ? stock("paper") < 1 : stock("flint") < 2,
         fx: () => {
-          S.knowledge += 5 + S.era * 4;
-          const p = pick(
-            alive().filter((x) => age(x) >= 12 && x.id !== S.rulerId),
-          );
-          if (p) {
-            const sk = p.job ? JOBS[p.job].sk : "gather";
-            p.sk[sk] = (p.sk[sk] || 0) + 30;
+          if (has("paper_t")) {
+            if (stock("paper") < 1) return;
+            addRes("paper", -1);
+          } else {
+            if (stock("flint") < 2) return;
+            addRes("flint", -2);
           }
-          log("tech", "💡", "Случайное озарение стало прочным знанием.");
+          const kn = 5 + S.era * 3;
+          S.knowledge += kn;
+          log("tech", "💡", `Догадку запечатлели на будущее (+${kn} 📚).`);
+        },
+      },
+      {
+        t: "Опробовать в мастерской",
+        h: () =>
+          !alive().some((x) => age(x) >= 12 && x.id !== S.rulerId)
+            ? "Нет свободных жителей для обучения"
+            : foodUnits() >= 2
+              ? "−2 ед. пищи · опыт одному жителю"
+              : "Не хватает пищи (нужно 2)",
+        disabled: () =>
+          foodUnits() < 2 ||
+          !alive().some((x) => age(x) >= 12 && x.id !== S.rulerId),
+        fx: () => {
+          const cand = alive().filter(
+            (x) => age(x) >= 12 && x.id !== S.rulerId,
+          );
+          if (foodUnits() < 2 || !cand.length) return;
+          removeFood(2);
+          const working = cand.filter((x) => x.job);
+          const p = pick(working.length ? working : cand);
+          let sk = p.job ? JOBS[p.job].sk : "gather";
+          while (SKILLS[sk] && SKILLS[sk][2] && p.sk[SKILLS[sk][2]] != null)
+            sk = SKILLS[sk][2];
+          const cur = p.sk[sk] || 0;
+          const gain = cur < 180 ? Math.min(18, 180 - cur) : 6;
+          p.sk[sk] = cur + gain;
+          log(
+            "tech",
+            "💡",
+            `${esc(p.name)} отточил(а) новый приём (+${Math.round(gain)} опыта в «${SKILLS[sk][0]}»).`,
+          );
+        },
+      },
+      {
+        t: "Обсудить у костра",
+        h: "Без затрат · +2 📚",
+        fx: () => {
+          S.knowledge += 2;
+          log(
+            "tech",
+            "💡",
+            "Короткий спор у костра оставил крупицу знаний (+2 📚).",
+          );
         },
       },
     ],
@@ -1210,25 +1622,55 @@ const EVENTS = [
     ch: [
       {
         t: "Отдать дань за мир",
-        h: "−25% пищи, перемирие",
+        h: "−15% пищи · перемирие, враг умиротворён (+15 к отн.), −3 ⚖️",
         fx: (v) => {
-          FOOD_ORDER.forEach((f) => addRes(f, -stock(f) * 0.25));
+          FOOD_ORDER.forEach((f) => addRes(f, -stock(f) * 0.15));
           const e = S.world.ents.find((x) => x.id === v.eid);
           if (e) {
             e.status = "scouted";
-            e.rel = clamp(e.rel - 15, -100, 100);
+            e.rel = clamp(e.rel + 15, -100, 100);
             e.leads = false;
+            S.warScore[e.id] = 0;
           }
-          S.stability = clamp(S.stability - 6, 0, 100);
-          log("war", "🏳️", "Мир куплен ценой гордости.");
+          S.stability = clamp(S.stability - 3, 0, 100);
+          log(
+            "war",
+            "🏳️",
+            `Держава <b>${esc(v.en)}</b> приняла дань и отвела войско. Заключён мир.`,
+          );
         },
       },
       {
         t: "Стоять насмерть",
-        h: "Война продолжается",
-        fx: () => {
-          S.stability = clamp(S.stability - 4, 0, 100);
-          log("war", "🛡️", "«Ни пяди родной земли!»");
+        h: "Потери бойцов, ранения воинов, вражда углубляется (−6 ⚖️)",
+        fx: (v) => {
+          S.stability = clamp(S.stability - 6, 0, 100);
+          S.flags.lastCombat = S.tick;
+          const e = S.world.ents.find((x) => x.id === v.eid);
+          if (e) {
+            e.rel = clamp(e.rel - 15, -100, 100);
+            e.mil *= 1.1;
+          }
+          if ((S.jobs.warrior || 0) > 0) {
+            S.jobs.warrior--;
+          } else if (S.demo.a > 0) {
+            S.demo.a--;
+            S.stats.deaths++;
+          }
+          namedWorkers("warrior").forEach((p) => {
+            p.health = clamp(p.health - (16 + irnd(20)), 0, 100);
+            if (p.health <= 0)
+              killPerson(
+                p,
+                p.sex === "f" ? "пала в ожесточённом бою" : "пал в ожесточённом бою",
+              );
+          });
+          log(
+            "war",
+            "🛡️",
+            "«Ни пяди родной земли!» Защитники понесли потери, но не сдались.",
+          );
+          SFX.war();
         },
       },
     ],

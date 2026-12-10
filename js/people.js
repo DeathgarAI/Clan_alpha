@@ -517,7 +517,12 @@ function heirCandidates() {
     r.dyn != null
       ? alive().filter((p) => p.dyn === r.dyn && p.id !== r.id)
       : kidsOf(r.id);
+  const des = S.flags && S.flags.designatedHeir;
   return pool.sort((a, b) => {
+    if (des != null) {
+      if (a.id === des) return -1;
+      if (b.id === des) return 1;
+    }
     const aa = age(a) >= 16 ? 1 : 0,
       bb = age(b) >= 16 ? 1 : 0;
     if (aa !== bb) return bb - aa;
@@ -530,6 +535,7 @@ function crown(p, fromDyn) {
   p.mentorName = null;
   S.reignStart = Math.floor(S.tick / 4);
   S.succession = null;
+  if (S.flags) S.flags.designatedHeir = null;
   if (fromDyn) S.stats.generations++;
   const a = age(p);
   S.flags.regent = a < 16;
