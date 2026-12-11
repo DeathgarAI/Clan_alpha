@@ -1092,6 +1092,8 @@ function updateEra() {
 if (typeof module !== "undefined" && module.exports) {
   Object.assign(globalThis, {
     toolMult,
+    constructCoeff,
+    applySpoilage,
     minerYields,
     produce,
     consume,
@@ -1115,6 +1117,8 @@ if (typeof module !== "undefined" && module.exports) {
   });
   module.exports = {
     toolMult,
+    constructCoeff,
+    applySpoilage,
     minerYields,
     produce,
     consume,

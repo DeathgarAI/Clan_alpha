@@ -213,21 +213,40 @@ describe("длинный прогон: 1000 тиков", () => {
     }
   });
 
-  it("soft сложность: 1000 тиков не падает", () => {
+  it("soft сложность: 1000 тиков держит инварианты", () => {
     newGameForTests({ seed: 7, diff: "soft" });
     for (let i = 0; i < 1000; i++) {
       tickLogicOnly();
-      if (S.gameOver) break;
+      if (i % 50 === 0 || S.gameOver) {
+        expect(S.stability).toBeGreaterThanOrEqual(0);
+        expect(S.stability).toBeLessThanOrEqual(100);
+        expect(popTotal()).toBeGreaterThanOrEqual(0);
+        expect(Number.isNaN(S.knowledge)).toBe(false);
+        for (const k in S.res) {
+          expect(Number.isNaN(S.res[k])).toBe(false);
+          expect(S.res[k]).toBeGreaterThanOrEqual(0);
+        }
+        if (S.gameOver) break;
+      }
     }
-    // дошли либо до конца, либо до game over — оба варианта ок
-    expect(S.tick).toBeGreaterThan(0);
+    expect(S.tick).toBeGreaterThanOrEqual(100);
   });
 
-  it("hard сложность: 1000 тиков не падает", () => {
+  it("hard сложность: 1000 тиков держит инварианты", () => {
     newGameForTests({ seed: 7, diff: "hard" });
     for (let i = 0; i < 1000; i++) {
       tickLogicOnly();
-      if (S.gameOver) break;
+      if (i % 50 === 0 || S.gameOver) {
+        expect(S.stability).toBeGreaterThanOrEqual(0);
+        expect(S.stability).toBeLessThanOrEqual(100);
+        expect(popTotal()).toBeGreaterThanOrEqual(0);
+        expect(Number.isNaN(S.knowledge)).toBe(false);
+        for (const k in S.res) {
+          expect(Number.isNaN(S.res[k])).toBe(false);
+          expect(S.res[k]).toBeGreaterThanOrEqual(0);
+        }
+        if (S.gameOver) break;
+      }
     }
     expect(S.tick).toBeGreaterThan(0);
   });
@@ -297,15 +316,21 @@ describe("прогрессия (с активными заявками)", () => 
     expect(bcount("hut")).toBeGreaterThan(startHuts);
   });
 
-  it("за 500 тиков с авто-распределением рабочих — хоть что-то производится", () => {
+  it("за 500 тиков с рабочими в gather — добыча реально работает", () => {
     newGameForTests({ seed: 21, diff: "normal" });
-    // Стартовая супруга уже работает gather. Дадим абстрактного рабочего в gather.
     S.demo.a = 2;
     S.jobs.gather = 2;
-    const startBerries = stock("berries");
-    for (let i = 0; i < 500; i++) tickLogicOnly();
-    // За 500 тиков собиратели должны были принести много ягод (минус порча, минус еда).
-    // Хотя бы 1 ягода должна быть.
-    expect(stock("berries")).toBeGreaterThanOrEqual(0);
+    const startFiber = stock("fiber");
+    let totalFoodIn = 0,
+      maxBerries = stock("berries");
+    for (let i = 0; i < 500; i++) {
+      tickLogicOnly();
+      totalFoodIn += S.trend.foodIn || 0;
+      maxBerries = Math.max(maxBerries, stock("berries"));
+      if (S.gameOver) break;
+    }
+    expect(totalFoodIn).toBeGreaterThan(100);
+    expect(maxBerries).toBeGreaterThan(10);
+    expect(stock("fiber")).toBeGreaterThan(startFiber);
   });
 });

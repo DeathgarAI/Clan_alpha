@@ -1053,6 +1053,16 @@ function entAction(id, act) {
     case "marry": {
       if (!r || !r.alive || r.spouse != null)
         return fail("Правитель уже в браке");
+      if (e.status === "wild")
+        return fail("Сначала необходимо разведать этот народ");
+      if (e.status === "war")
+        return fail("Нельзя заключить брак во время войны");
+      if (e.rel < 0)
+        return fail("При плохих отношениях (ниже 0) брачный союз невозможен");
+      const marryCost = 12 + S.stage * 5;
+      if (foodUnits() < marryCost)
+        return fail(`Для свадебного пира требуется ${marryCost} ед. пищи`);
+      removeFood(marryCost);
       const nm = pick(r.sex === "m" ? NAMES_F : NAMES_M);
       const sp = newPerson({
         name: nm,
@@ -1064,12 +1074,11 @@ function entAction(id, act) {
       });
       sp.spouse = r.id;
       r.spouse = sp.id;
-      e.rel = clamp(e.rel + 30, -100, 100);
-      if (e.status === "wild") e.status = "scouted";
+      e.rel = clamp(e.rel + 20, -100, 100);
       log(
         "rod",
         "💞",
-        `Династический брак: ${esc(nm)} из земель «${esc(e.name)}».`,
+        `Династический брак: ${esc(nm)} из земель «${esc(e.name)}» (+20 к отн.).`,
       );
       SFX.birth();
       break;

@@ -796,27 +796,32 @@ describe("fishOnce — рыбалка", () => {
     expect(fishOnce(1)).toBeNull();
   });
   it("есть рыба → возвращает объект с sp", () => {
-    // Стартовая карта: genMap форсирует воду рядом с центром
-    // Проверим что T.fishTotal > 0
-    if (T.fishTotal > 0) {
-      for (let i = 0; i < 20; i++) {
-        const r = fishOnce(1);
-        if (r) {
-          expect(r).toHaveProperty("sp");
-          break;
-        }
-      }
-    }
+    const c = tileAt(S.map.cx, S.map.cy);
+    c.water = true;
+    c.owned = true;
+    c.fish = { trout: 60 };
+    c.fishCap = { trout: 150 };
+    rebuildTerritory();
+    expect(T.fishTotal).toBeGreaterThan(0);
+    const r = fishOnce(1);
+    expect(r).not.toBeNull();
+    expect(r).toHaveProperty("sp");
   });
   it("успешная рыбалка уменьшает T.fishTotal", () => {
-    if (T.fishTotal === 0) return; // skip если воды не оказалось
+    const c = tileAt(S.map.cx, S.map.cy);
+    c.water = true;
+    c.owned = true;
+    c.fish = { trout: 60 };
+    c.fishCap = { trout: 150 };
+    rebuildTerritory();
     const before = T.fishTotal;
     let caught = null;
     for (let i = 0; i < 100 && !caught; i++) {
       const r = fishOnce(10);
       if (r && !r.miss) caught = r;
     }
-    if (caught) expect(T.fishTotal).toBeLessThan(before);
+    expect(caught).not.toBeNull();
+    expect(T.fishTotal).toBeLessThan(before);
   });
 });
 
@@ -875,12 +880,15 @@ describe("stockFish — зарыбление", () => {
     expect(stockFish(10)).toBe(0);
   });
   it("есть вода → добавляет рыбу до n", () => {
-    // Стартовая карта должна иметь воду рядом с центром
-    const waterCells = S.map.tiles.filter((t) => t.water);
-    if (waterCells.length === 0) return; // skip если не повезло
+    const c = tileAt(S.map.cx, S.map.cy);
+    c.water = true;
+    c.owned = true;
+    c.fish = { trout: 50 };
+    c.fishCap = { trout: 150 };
+    rebuildTerritory();
     const before = T.fishTotal;
     const added = stockFish(50);
-    expect(added).toBeLessThanOrEqual(50);
+    expect(added).toBe(50);
     expect(T.fishTotal).toBeCloseTo(before + added, 5);
   });
   it("не превышает fishCap", () => {
@@ -893,11 +901,15 @@ describe("stockFish — зарыбление", () => {
     });
   });
   it("после stockFish T.water === true", () => {
-    const waterCells = S.map.tiles.filter((t) => t.water);
-    if (waterCells.length > 0) {
-      stockFish(10);
-      expect(T.water).toBe(true);
-    }
+    const c = tileAt(S.map.cx, S.map.cy);
+    c.water = true;
+    c.owned = true;
+    c.fish = { trout: 10 };
+    c.fishCap = { trout: 150 };
+    rebuildTerritory();
+    const added = stockFish(10);
+    expect(added).toBeGreaterThan(0);
+    expect(T.water).toBe(true);
   });
 });
 
@@ -1278,5 +1290,78 @@ describe("интеграция: полный цикл карты (smoke)", () =>
     const treesB = S.map.tiles.map((t) => t.trees);
     expect(seedA).toBe(seedB);
     expect(treesA).toEqual(treesB);
+  });
+});
+
+describe("takeFlora / floraSeasonTick / граничный ecoGuard", () => {
+  beforeEach(() => newGameForTests({ seed: 44 }));
+
+  it("takeFlora снимает запас ягод/волокна/трав без ухода в минус, а floraSeasonTick восстанавливает", () => {
+    S.map.tiles.forEach((t) => {
+      t.owned = false;
+      t.berry = 0;
+      t.berryCap = 0;
+    });
+    const c = tileAt(S.map.cx, S.map.cy);
+    c.owned = true;
+    c.berryCap = 10;
+    c.berry = 10;
+    c.fiberCap = 6;
+    c.fiber = 6;
+    c.herbCap = 4;
+    c.herb = 4;
+    rebuildTerritory();
+
+    const got = takeFlora("berry", "berryCap", 7);
+    expect(got).toBeCloseTo(7, 5);
+    expect(c.berry).toBeCloseTo(3, 5);
+
+    const rest = takeFlora("berry", "berryCap", 10);
+    expect(rest).toBeCloseTo(3, 5);
+    expect(c.berry).toBe(0);
+
+    // Лето (s=1) восстанавливает 45% от cap, зима (s=3) — 5%
+    floraSeasonTick(1);
+    expect(c.berry).toBeCloseTo(4.5, 5);
+    floraSeasonTick(3);
+    expect(c.berry).toBeCloseTo(5.0, 5);
+  });
+
+  it("huntOnce и fishOnce с minKeep=2 не опускают остаток в клетке ниже 2", () => {
+    S.map.tiles.forEach((t) => {
+      t.owned = false;
+      t.animals = {};
+      t.fish = {};
+      t.water = false;
+    });
+    const c = tileAt(S.map.cx, S.map.cy);
+    c.owned = true;
+    c.water = true;
+    c.animals = { deer: 3 };
+    c.animalCap = { deer: 26 };
+    c.fish = { trout: 3 };
+    c.fishCap = { trout: 150 };
+    rebuildTerritory();
+
+    // Сначала 3 >= 3 -> забирает 1, остаётся 2
+    const h1 = huntOnce(20, 2);
+    expect(h1).not.toBeNull();
+    expect(h1.miss).toBeFalsy();
+    expect(c.animals.deer).toBe(2);
+
+    // При остатке 2 охота с ecoGuard (minKeep=2) обязана вернуть null и не трогать 2 особей
+    const h2 = huntOnce(20, 2);
+    expect(h2).toBeNull();
+    expect(c.animals.deer).toBe(2);
+
+    // То же для рыбалки
+    const f1 = fishOnce(20, 2);
+    expect(f1).not.toBeNull();
+    expect(f1.miss).toBeFalsy();
+    expect(c.fish.trout).toBe(2);
+
+    const f2 = fishOnce(20, 2);
+    expect(f2).toBeNull();
+    expect(c.fish.trout).toBe(2);
   });
 });

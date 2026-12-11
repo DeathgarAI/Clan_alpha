@@ -40,10 +40,13 @@ let html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 // Убираем внешние CDN-ссылки (шрифты, css) — JSDOM не сможет их грузить.
 html = html.replace(/<link[^>]*>/g, "");
 // Заменяем <script src="js/X.js"></script> на инлайн.
-html = html.replace(/<script src="js\/([a-z]+\.js)"><\/script>/g, (_, name) => {
-  const code = fs.readFileSync(path.join(root, "js", name), "utf8");
-  return `<script>\n${code}\n</script>`;
-});
+html = html.replace(
+  /<script src="js\/([a-zA-Z0-9_.-]+\.js)"><\/script>/g,
+  (_, name) => {
+    const code = fs.readFileSync(path.join(root, "js", name), "utf8");
+    return `<script>\n${code}\n</script>`;
+  },
+);
 
 const dom = new JSDOM(html, {
   runScripts: "dangerously",
@@ -181,6 +184,17 @@ setTimeout(() => {
     ["knMultAI defined", typeof w.knMultAI === "function"],
     ["autoWorldTick defined", typeof w.autoWorldTick === "function"],
     ["toggleAmbassador defined", typeof w.toggleAmbassador === "function"],
+    [
+      "WIKI has no NaN in articles",
+      (() => {
+        const W = evalGlobal("WIKI");
+        if (!W) return false;
+        for (const c of Object.values(W))
+          for (const a of Object.values(c.articles))
+            if (/\bNaN\b/.test(a.body)) return false;
+        return true;
+      })(),
+    ],
     ["pickTribeSpot defined", typeof w.pickTribeSpot === "function"],
     ["biomeOf defined", typeof w.biomeOf === "function"],
     ["mulberry32 defined", typeof w.mulberry32 === "function"],
@@ -225,6 +239,13 @@ setTimeout(() => {
         S && S.world.ents && S.world.ents.length > 0,
       ],
       ["S.rngSeed set (seeded RNG)", S && typeof S.rngSeed === "number"],
+      [
+        "autoWorldTick runs cleanly",
+        (() => {
+          w.autoWorldTick(true);
+          return true;
+        })(),
+      ],
     ];
     for (const [name, cond] of post) {
       const pass = !!cond;

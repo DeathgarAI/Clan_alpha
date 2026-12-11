@@ -160,7 +160,6 @@ globalThis.spawnPart = () => ({
   tw: 0,
   c: 0,
 });
-globalThis.triggerEventById = () => {}; // переопределится ниже после events.js
 globalThis.save = () => {};
 globalThis.gameOverFn = function (reason) {
   // минимальная заглушка: помечает S.gameOver, не трогает DOM
@@ -238,7 +237,13 @@ globalThis.__makeS = function (overrides) {
     nextDyn: 1,
     bld: {},
     queue: [],
+    resQueue: [],
     auto: {},
+    autoLim: {},
+    autoCfg: Object.assign({}, globalThis.AUTO_DEFAULTS || {}, {
+      ambassadors: [],
+    }),
+    autoMem: {},
     world: { region: 0, ents: [] },
     warScore: {},
     holdings: [],
@@ -323,8 +328,23 @@ globalThis.newGameForTests = function (opts) {
       fiber: 1,
       hides: 1,
     },
+    v: 4,
     tech: { fire: 1, knapping: 1, weaving: 1 },
     bld: { hearth: 1, hut: 1 },
+    autoLim: {},
+    autoCfg: Object.assign({}, globalThis.AUTO_DEFAULTS || {}, {
+      ambassadors: [],
+    }),
+    autoMem: {},
+    ui: {
+      tab: "settle",
+      logFilter: "all",
+      selEnt: null,
+      selTile: null,
+      unread: 0,
+      overlay: "own",
+      mv: { z: 1, ox: 0, oy: 0 },
+    },
     rngSeed: seed,
     __testMode: true,
   });
@@ -366,15 +386,58 @@ globalThis.tickLogicOnly = function () {
   S.tick++;
   const s = S.tick % 4,
     newYear = s === 0;
+  if (typeof globalThis.rebuildTerritory === "function")
+    globalThis.rebuildTerritory();
 
+  if (newYear) {
+    const r = globalThis.ruler();
+    if (r && r.alive) {
+      if (S.flags.regent && globalThis.age(r) >= 16) {
+        S.flags.regent = false;
+        S.regentId = null;
+      }
+      const a = globalThis.age(r);
+      let m = 0.0012 * globalThis.DIFF[S.diff].mort;
+      if (a > 48)
+        m +=
+          (a - 48) *
+          0.0042 *
+          globalThis.DIFF[S.diff].mort *
+          Math.max(0.3, 1 - S.era * 0.06);
+      if (r.traits.includes("tough")) m *= 0.7;
+      if (r.traits.includes("frail")) m *= 1.4;
+      if (globalThis.has("medicine")) m *= 0.85;
+      if (globalThis.has("genetics")) m *= 0.8;
+      if (globalThis.chance(m))
+        globalThis.killPerson(
+          r,
+          r.sex === "f"
+            ? a > 58
+              ? "ушла к предкам от старости"
+              : "скончалась от болезни"
+            : a > 58
+              ? "ушёл к предкам от старости"
+              : "скончался от болезни",
+        );
+    }
+    if (S.succession || S.gameOver) return;
+    globalThis.yearlyPeople();
+    globalThis.mapYear();
+    globalThis.mentorPass();
+  }
+
+  if (typeof globalThis.autoWorkersTick === "function")
+    globalThis.autoWorkersTick(s);
   globalThis.produce(s);
   globalThis.consume(s);
   if (S.gameOver) return;
   globalThis.autoCraftTick();
   globalThis.buildTick();
+  if (typeof globalThis.autoHousingTick === "function")
+    globalThis.autoHousingTick();
   globalThis.researchTick();
-  if (newYear) globalThis.yearlyPeople();
-  globalThis.mentorPass();
+  if (typeof globalThis.autoEvolveTick === "function")
+    globalThis.autoEvolveTick();
 
   // Проверка mastery → основание династии
   globalThis.alive().forEach((p) => {
@@ -392,8 +455,21 @@ globalThis.tickLogicOnly = function () {
     }
   });
 
-  // Обновление stability
+  // Обновление stability и unrest (синхронно с js/main.js)
   const rNow = globalThis.ruler();
+  const regent =
+    S.flags.regent && S.regentId != null ? globalThis.byId(S.regentId) : null;
+  const effectiveLeader = regent && regent.alive ? regent : rNow;
+  const effectiveRuleLvl =
+    effectiveLeader && effectiveLeader.alive
+      ? globalThis.lvl(effectiveLeader, "rule") +
+        globalThis.lvl(effectiveLeader, "dip")
+      : 0;
+  const regentPenalty = S.flags.regent
+    ? regent && regent.alive
+      ? Math.max(2, 6 - effectiveRuleLvl)
+      : 8
+    : 0;
   const target =
     58 +
     (S.hunger === 0 && globalThis.foodUnits() > globalThis.popTotal() * 3
@@ -403,44 +479,24 @@ globalThis.tickLogicOnly = function () {
     (globalThis.popTotal() > globalThis.housingCap() ? 6 : 0) +
     globalThis.bcount("temple") * 5 +
     globalThis.bcount("palace") * 3 +
-    (rNow && rNow.alive ? globalThis.lvl(rNow, "rule") * 0.4 : 0) +
-    (rNow && rNow.traits.includes("kind") ? 3 : 0) -
-    (rNow && rNow.traits.includes("wrath") ? 4 : 0) -
-    (S.flags.regent ? 8 : 0);
+    effectiveRuleLvl * 0.4 +
+    (effectiveLeader && effectiveLeader.traits.includes("kind") ? 3 : 0) -
+    (effectiveLeader && effectiveLeader.traits.includes("wrath") ? 4 : 0) -
+    regentPenalty;
   S.stability = globalThis.clamp(
     S.stability + (target - S.stability) * 0.06,
     0,
     100,
   );
-
-  if (newYear) {
-    if (S.stability > 50) S.unrest = Math.max(0, S.unrest - 1);
-    const r = globalThis.ruler();
-    if (r && r.alive) {
-      if (S.flags.regent && globalThis.age(r) >= 16) S.flags.regent = false;
-      const a = globalThis.age(r);
-      let m = 0.0012 * globalThis.DIFF[S.diff].mort;
-      if (a > 48)
-        m +=
-          (a - 48) *
-          0.0042 *
-          globalThis.DIFF[S.diff].mort *
-          Math.max(0.3, 1 - S.era * 0.06);
-      if (r.traits.includes("tough")) m *= 0.7;
-      if (r.traits.includes("frail")) m *= 1.4;
-      if (globalThis.has("medicine")) m *= 0.85;
-      if (globalThis.has("genetics")) m *= 0.8;
-      if (globalThis.chance(m))
-        globalThis.killPerson(
-          r,
-          a > 58 ? "ушёл к предкам от старости" : "скончался от болезни",
-        );
-    }
-  }
+  if (S.stability >= 55) S.unrest = 0;
+  else if (newYear && S.stability > 40)
+    S.unrest = Math.max(0, (S.unrest || 0) - 1);
 
   if (S.succession || S.gameOver) return;
 
   globalThis.worldTick(newYear);
+  if (typeof globalThis.autoWorldTick === "function")
+    globalThis.autoWorldTick(newYear);
   globalThis.warsTick();
 
   if (S.voyage > 0) {
@@ -451,10 +507,7 @@ globalThis.tickLogicOnly = function () {
     }
   }
 
-  // checkObjectives и maybeEvent — в main.js/events.js.
-  // maybeEvent дёргает S.pendingDecision — если событие выпало, оно "зависает".
-  // checkObjectives дёргает openProclaim при proclaim=true — пропускаем.
-  // В smoke-тестах нам важна инвариантность, а не события/цели.
+  // checkObjectives дергает openProclaim при proclaim=true — в smoke пропускаем.
   if (typeof globalThis.maybeEvent === "function" && !S.pendingDecision) {
     try {
       globalThis.maybeEvent();
@@ -462,4 +515,6 @@ globalThis.tickLogicOnly = function () {
       /* в тестах игнорируем */
     }
   }
+  if (typeof globalThis.rebuildTerritory === "function")
+    globalThis.rebuildTerritory();
 };

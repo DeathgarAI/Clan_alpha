@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 require("../js/data.js");
 require("../js/util.js");
@@ -67,6 +67,10 @@ function makeStage3State(overrides = {}) {
 describe("Этап 3: частичная автоматизация (делегирование)", () => {
   beforeEach(() => {
     makeStage3State();
+  });
+  afterEach(() => {
+    globalThis.S = null;
+    T = null;
   });
 
   it("autoHousing закладывает хижину при нехватке мест (с stage>=1) и не дублирует её в очереди", () => {

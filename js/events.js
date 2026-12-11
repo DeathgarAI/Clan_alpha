@@ -572,7 +572,11 @@ const EVENTS = [
             0.95,
           );
           if (chance(pSuccess)) {
-            namedWorkers("healer").forEach((hl) => {
+            const hList = namedWorkers("healer")
+              .sort((a, b) => jlvl(b, "healer") - jlvl(a, "healer"))
+              .slice(0, 2);
+            const xp = 6 / Math.max(1, hList.length);
+            hList.forEach((hl) => {
               let sk = "heal";
               while (
                 SKILLS[sk] &&
@@ -580,7 +584,7 @@ const EVENTS = [
                 hl.sk[SKILLS[sk][2]] != null
               )
                 sk = SKILLS[sk][2];
-              hl.sk[sk] = (hl.sk[sk] || 0) + 6;
+              hl.sk[sk] = (hl.sk[sk] || 0) + xp;
             });
             const heal = 18 + Math.round(h.avg * 2) + (has("medicine") ? 8 : 0);
             p.health = clamp(p.health + heal, 0, 100);
@@ -784,9 +788,12 @@ const EVENTS = [
         t: "Разработать",
         h: "+запас в угодьях",
         fx: () => {
-          T.cells.forEach((c) => {
+          const land = T.cells.filter((c) => !c.water);
+          const pool = (land.length ? land : T.cells).slice();
+          for (let i = 0; i < 3 && pool.length; i++) {
+            const c = pool.splice(irnd(pool.length), 1)[0];
             c.min.flint = (c.min.flint || 0) + 40;
-          });
+          }
           rebuildTerritory();
           addRes("flint", 12);
           log("people", "🔸", "Богатая жила даёт скол за сколом.");
@@ -935,15 +942,32 @@ const EVENTS = [
       },
       {
         t: "Наказать обоих спорщиков",
-        h: "Гарантированный порядок (+2 ⚖️, сброс ропота), но риск злобы (черта «Гневливый»)",
+        h: () => {
+          const hasCand = alive().some(
+            (p) =>
+              p.id !== S.rulerId && age(p) >= 14 && !p.traits.includes("wrath"),
+          );
+          return hasCand
+            ? "Порядок (+2 ⚖️), но 50% риск злобы (черта «Гневливый»)"
+            : "Некого винить — наказание вызовет обиду (−2 ⚖️)";
+        },
         fx: () => {
-          S.stability = clamp(S.stability + 2, 0, 100);
-          S.unrest = 0;
           const cand = alive().filter(
             (p) =>
               p.id !== S.rulerId && age(p) >= 14 && !p.traits.includes("wrath"),
           );
-          if (cand.length && chance(0.5)) {
+          if (!cand.length) {
+            S.stability = clamp(S.stability - 2, 0, 100);
+            log(
+              "rod",
+              "🗯️",
+              "Суровое наказание без разбора лишь озлобило народ (−2 ⚖️).",
+            );
+            return;
+          }
+          S.stability = clamp(S.stability + 2, 0, 100);
+          if (S.unrest < 2) S.unrest = 0;
+          if (chance(0.5)) {
             const v = pick(cand);
             v.traits.push("wrath");
             log(
@@ -966,7 +990,7 @@ const EVENTS = [
     id: "grumble",
     w: 8,
     cd: 30,
-    cond: () => S.stability < 35 && S.unrest < 2,
+    cond: () => S.stability < 35 && (S.unrest < 2 || S.stability < 30),
     title: "Ропот",
     icon: "😠",
     wiki: "mechanics:stability",
@@ -1016,11 +1040,11 @@ const EVENTS = [
       },
       {
         t: "Подавить силой",
-        h: "−3 ⚖️ · при согласии ниже 25 вспыхнет бунт",
+        h: "−3 ⚖️ · при ропоте ≥ 2 и согласии < 35 вспыхнет бунт",
         fx: () => {
           S.unrest = Math.min(3, (S.unrest || 0) + 1);
           S.stability = clamp(S.stability - 3, 0, 100);
-          if (S.unrest >= 2 && S.stability < 25) {
+          if (S.unrest >= 2 && S.stability < 35) {
             log("rod", "😠", "Подавление переполнило чашу терпения!");
             triggerEventById("rebellion", {});
           } else {
@@ -1040,7 +1064,9 @@ const EVENTS = [
     id: "rebellion",
     w: 10,
     cd: 10,
-    cond: () => S.stability < 25 && S.unrest >= 2,
+    cond: () =>
+      (S.stability < 25 && S.unrest >= 2) ||
+      (S.stability < 30 && S.unrest >= 3),
     title: "ВОССТАНИЕ",
     icon: "🔥",
     wiki: "mechanics:stability",
@@ -1517,7 +1543,7 @@ const EVENTS = [
           log(
             "rod",
             "⚒️",
-            "Соперничество закалило братьев в деле, но распря расколола двор.",
+            "Соперничество закалило наследников в деле, но распря расколола двор.",
           );
         },
       },
@@ -1973,34 +1999,92 @@ const EVENTS = [
       {
         t: "Отдать дань за мир",
         h: (v) => {
+          if (v.canTribute === false)
+            return "Склад пуст и нечем откупиться — остаётся стоять насмерть";
           const df =
             v.dueFood != null
               ? v.dueFood
-              : Math.round(foodUnits() * 0.15 * 10) / 10;
-          return `${df > 0 ? `−${df} ед. пищи (15%) · ` : ""}перемирие, враг умиротворён (+20 к отн.), −3 ⚖️`;
+              : Math.max(20 + S.stage * 15, Math.round(foodUnits() * 0.2));
+          const parts = [];
+          if (df > 0) parts.push(`−${df} ед. пищи`);
+          if (v.dueMats && Object.keys(v.dueMats).length)
+            parts.push("−15% материалов");
+          if (v.takeLand) parts.push("−1 погран. земля");
+          const stabLoss = v.hasFood === false ? 8 : 6;
+          return `${parts.join(", ")} · перемирие, +15 к отн., −${stabLoss} ⚖️`;
         },
-        disabled: (v) =>
-          v.dueFood != null && v.dueFood > 0 && foodUnits() + 1e-6 < v.dueFood,
+        disabled: (v) => {
+          if (v.canTribute === false) return true;
+          if (
+            v.dueFood != null &&
+            v.dueFood > 0 &&
+            foodUnits() + 1e-6 < v.dueFood
+          )
+            return true;
+          if (v.dueMats)
+            for (const k in v.dueMats)
+              if (stock(k) + 1e-6 < v.dueMats[k]) return true;
+          return false;
+        },
         fx: (v) => {
+          if (v.canTribute === false) return;
+          const beforeFood = foodUnits();
           if (v.dueFood != null) {
             if (v.dueFood > 0) removeFood(Math.min(foodUnits(), v.dueFood));
           } else {
-            FOOD_ORDER.forEach((f) => addRes(f, -stock(f) * 0.15));
+            removeFood(
+              Math.min(
+                foodUnits(),
+                Math.max(20 + S.stage * 15, foodUnits() * 0.2),
+              ),
+            );
+          }
+          const paidFood = Math.max(0, beforeFood - foodUnits());
+          if (v.dueMats) {
+            for (const k in v.dueMats) addRes(k, -v.dueMats[k]);
+          } else {
+            for (const k in S.res)
+              if (RES[k] && RES[k][2] !== "food") addRes(k, -stock(k) * 0.15);
           }
           const e = S.world.ents.find((x) => x.id === v.eid);
+          if (v.takeLand && S.map && Array.isArray(S.map.tiles)) {
+            const outer = S.map.tiles
+              .filter(
+                (t) =>
+                  t.owned &&
+                  (Math.abs(t.x - S.map.cx) > 1 ||
+                    Math.abs(t.y - S.map.cy) > 1),
+              )
+              .sort((a, b) =>
+                e
+                  ? Math.hypot(a.x - e.mx, a.y - e.my) -
+                    Math.hypot(b.x - e.mx, b.y - e.my)
+                  : 0,
+              );
+            if (outer.length) {
+              outer[0].owned = false;
+              rebuildTerritory();
+              D.map = 1;
+            }
+          }
           if (e) {
             e.status = "scouted";
             e.truceUntil = S.tick + 24;
-            e.rel = clamp(Math.max(-10, e.rel + 20), -100, 100);
+            e.food += paidFood;
+            e.rel = clamp(Math.max(-10, e.rel + 15), -100, 100);
             e.leads = false;
             e.defeatWarned = false;
             S.warScore[e.id] = 0;
           }
-          S.stability = clamp(S.stability - 3, 0, 100);
+          S.stability = clamp(
+            S.stability - (v.hasFood === false ? 8 : 6),
+            0,
+            100,
+          );
           log(
             "war",
             "🏳️",
-            `Держава <b>${esc(v.en)}</b> приняла дань и отвела войско. Заключён мир.`,
+            `Держава <b>${esc(v.en)}</b> приняла тяжёлую дань${v.takeLand ? " и пограничную землю" : ""}, отведя войско. Заключён мир.`,
           );
         },
       },
@@ -2049,7 +2133,33 @@ function triggerEventById(eid, vars) {
   if (!ev) return;
   vars = Object.assign({}, vars || {});
   if (eid === "defeat") {
-    vars.dueFood = Math.round(foodUnits() * 0.15 * 10) / 10;
+    const minF = 20 + S.stage * 15;
+    vars.minFood = minF;
+    const reqFood = Math.max(minF, Math.round(foodUnits() * 0.2));
+    vars.hasFood = foodUnits() + 1e-6 >= reqFood;
+    vars.dueMats = {};
+    let totalMats = 0;
+    for (const k in S.res) {
+      if (RES[k] && RES[k][2] !== "food" && stock(k) > 0) {
+        totalMats += stock(k);
+        const amt = Math.round(stock(k) * 0.15 * 10) / 10;
+        if (amt > 0) vars.dueMats[k] = amt;
+      }
+    }
+    const hasOuter = !!(
+      S.map &&
+      Array.isArray(S.map.tiles) &&
+      S.map.tiles.some(
+        (t) =>
+          t.owned &&
+          (Math.abs(t.x - S.map.cx) > 1 || Math.abs(t.y - S.map.cy) > 1),
+      )
+    );
+    vars.takeLand = !vars.hasFood && hasOuter;
+    vars.canTribute = vars.hasFood || vars.takeLand || totalMats >= 10;
+    vars.dueFood = vars.hasFood
+      ? reqFood
+      : Math.round(foodUnits() * 0.5 * 10) / 10;
   } else if (eid === "fire") {
     vars.dueHides = Math.round(stock("hides") * 0.7 * 10) / 10;
     vars.dueWood = Math.round(stock("wood") * 0.35 * 10) / 10;

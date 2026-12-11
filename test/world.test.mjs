@@ -3,7 +3,7 @@
  *
  * Запуск: npx vitest run test/world.test.mjs
  */
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 describe("aiWeapon — множитель силы оружия по эпохам", () => {
   // function aiWeapon(era){return era>=6?3.2:era>=3?2.4:era>=2?1.7:1.25}
@@ -76,5 +76,247 @@ describe("knMultAI — множитель знаний ИИ", () => {
       expect(v).toBeGreaterThanOrEqual(prev);
       prev = v;
     }
+  });
+});
+
+describe("genRegion / genEntity / aiTick — соседи и развитие ИИ", () => {
+  beforeEach(() => globalThis.newGameForTests({ seed: 15 }));
+  afterEach(() => setRng(mulberry32(0)));
+
+  it("genRegion(0) создаёт 5 соседей в границах карты", () => {
+    expect(S.world.ents.length).toBe(5);
+    S.world.ents.forEach((e) => {
+      expect(e.status).toBe("wild");
+      expect(e.mx).toBeGreaterThanOrEqual(0);
+      expect(e.mx).toBeLessThan(S.map.size);
+      expect(e.my).toBeGreaterThanOrEqual(0);
+      expect(e.my).toBeLessThan(S.map.size);
+      expect(e.mil).toBeGreaterThan(0);
+    });
+  });
+
+  it("genEntity на поздней стадии масштабирует население под державу игрока", () => {
+    S.stage = 4;
+    S.demo.a = 3000;
+    genMap(4);
+    const e = genEntity(4, 1, 0, 5, false);
+    expect(e).not.toBeNull();
+    expect(e.pop).toBeGreaterThanOrEqual(Math.round(realmPop() * 0.6) - 1);
+  });
+
+  it("aiTick растит прогресс технологий, пересчитывает войско и обрабатывает голод", () => {
+    const e = S.world.ents[0];
+    const progBefore = e.prog;
+    aiTick(e, 0, false);
+    expect(e.prog).toBeGreaterThan(progBefore);
+
+    // Голод при нулевых запасах
+    e.food = 0;
+    e.pop = 50;
+    e.biome.trees = 0;
+    e.biome.animals = 0;
+    e.biome.water = false;
+    aiTick(e, 3, false);
+    expect(e.hunger).toBeGreaterThan(0);
+  });
+});
+
+describe("entAction — дипломатия, вассалитет, брак, набеги и война", () => {
+  beforeEach(() => globalThis.newGameForTests({ seed: 25 }));
+  afterEach(() => setRng(mulberry32(0)));
+
+  it("scout открывает племя, а без еды не срабатывает", () => {
+    const e = S.world.ents[0];
+    S.res = { berries: 1 };
+    entAction(e.id, "scout");
+    expect(e.status).toBe("wild");
+
+    addRes("berries", 20);
+    entAction(e.id, "scout");
+    expect(e.status).toBe("scouted");
+    expect(S.knowledge).toBe(2);
+  });
+
+  it("gift / trade / ally / assimilate меняют отношения и присоединяют земли", () => {
+    const e = S.world.ents[0];
+    e.status = "scouted";
+    e.rel = 0;
+    addRes("berries", 200);
+
+    entAction(e.id, "gift");
+    expect(e.rel).toBe(8);
+
+    entAction(e.id, "trade");
+    expect(e.status).toBe("trade");
+
+    e.rel = 55;
+    entAction(e.id, "ally");
+    expect(e.status).toBe("ally");
+
+    e.rel = 65;
+    const popBefore = S.demo.a;
+    entAction(e.id, "assimilate");
+    expect(e.status).toBe("assimilated");
+    expect(S.demo.a).toBeGreaterThanOrEqual(popBefore + 1);
+  });
+
+  it("vassal работает на 6+ стадии по логарифмическому порогу престижа", () => {
+    S.stage = 6;
+    S.lands = [{}, {}, {}, {}, {}, {}];
+    S.bld.palace = 1;
+    S.bld.temple = 2;
+    S.demo.a = 5000;
+    const e = S.world.ents[0];
+    e.status = "scouted";
+    e.stage = 6;
+    e.pop = 7157;
+    e.rel = 30;
+    e.mil = 5000;
+
+    entAction(e.id, "vassal");
+    expect(e.status).toBe("vassal");
+  });
+
+  it("marry запрещён для wild / врагов / без пищи и работает при нормальных условиях", () => {
+    const r = ruler();
+    r.spouse = null;
+    const e = S.world.ents[0];
+
+    // wild нельзя
+    entAction(e.id, "marry");
+    expect(r.spouse).toBeNull();
+    expect(e.status).toBe("wild");
+
+    // rel < 0 нельзя
+    e.status = "scouted";
+    e.rel = -10;
+    addRes("berries", 50);
+    entAction(e.id, "marry");
+    expect(r.spouse).toBeNull();
+
+    // без пищи нельзя
+    e.rel = 10;
+    S.res = {};
+    entAction(e.id, "marry");
+    expect(r.spouse).toBeNull();
+
+    // валидный брак
+    addRes("berries", 30);
+    entAction(e.id, "marry");
+    expect(r.spouse).not.toBeNull();
+    expect(e.rel).toBe(30);
+  });
+
+  it("raid при поражении корректно списывает абстрактного воина и увеличивает deaths", () => {
+    const e = S.world.ents[0];
+    e.status = "scouted";
+    S.demo.a = 4;
+    S.jobs.warrior = 2;
+    addRes("berries", 20);
+    const deathsBefore = S.stats.deaths;
+
+    setRng(() => 0.99); // провал набега
+    entAction(e.id, "raid");
+
+    expect(S.jobs.warrior).toBe(1);
+    expect(S.demo.a).toBe(3);
+    expect(S.stats.deaths).toBe(deathsBefore + 1);
+  });
+
+  it("war / peace / lead: белый мир запрещён при счёте < -20 и доступен при ≥ -20", () => {
+    const e = S.world.ents[0];
+    e.status = "scouted";
+    S.demo.a = 3;
+    S.jobs.warrior = 3;
+
+    entAction(e.id, "war");
+    expect(e.status).toBe("war");
+
+    S.warScore[e.id] = -30;
+    entAction(e.id, "peace");
+    expect(e.status).toBe("war"); // отказ при счёте < -20
+
+    S.warScore[e.id] = -10;
+    entAction(e.id, "peace");
+    expect(e.status).toBe("scouted");
+    expect(e.truceUntil).toBe(S.tick + 20);
+  });
+});
+
+describe("warsTick и worldTick — победы, разгромы, мятежи и угасание", () => {
+  beforeEach(() => globalThis.newGameForTests({ seed: 30 }));
+  afterEach(() => setRng(mulberry32(0)));
+
+  it("warsTick: победа при warScore >= 100 забирает земли и увеличивает warsWon", () => {
+    const e = S.world.ents[0];
+    e.status = "war";
+    e.rel = -20;
+    S.demo.a = 5;
+    S.jobs.warrior = 5;
+    S.warScore[e.id] = 105;
+
+    warsTick();
+    expect(e.status).toBe("conquered");
+    expect(S.stats.warsWon).toBe(1);
+    expect(S.warScore[e.id]).toBeUndefined();
+  });
+
+  it("warsTick: при счёте <= -60 открывает событие defeat, при <= -100 наступает разгром", () => {
+    const e = S.world.ents[0];
+    e.status = "war";
+    e.mil = 100;
+    S.warScore[e.id] = -65;
+    warsTick();
+    expect(e.defeatWarned).toBe(true);
+    expect(S.pendingDecision).not.toBeNull();
+    expect(S.pendingDecision.eid).toBe("defeat");
+
+    // Сбрасываем событие и доводим до разгрома
+    S.pendingDecision = null;
+    S.res = { berries: 100, wood: 50 };
+    S.demo.a = 10;
+    const outer = tileAt(0, 0);
+    outer.owned = true;
+    S.warScore[e.id] = -105;
+
+    warsTick();
+    expect(e.status).toBe("scouted");
+    expect(e.truceUntil).toBe(S.tick + 24);
+    expect(S.demo.a).toBe(9);
+    expect(outer.owned).toBe(false);
+    expect(stock("berries")).toBeLessThan(100);
+  });
+
+  it("worldTick: мятеж покорённого соседа отнимает его клетки и сбрасывает proclaimReady", () => {
+    const e = S.world.ents[0];
+    e.mx = 0;
+    e.my = 0;
+    e.status = "conquered";
+    e.rel = -50;
+    S.stability = 20;
+    S.proclaimReady = true;
+    S.pendingProclaim = true;
+    tileAt(0, 0).owned = true;
+    rebuildTerritory();
+
+    setRng(() => 0.0); // гарантируем срабатывание chance(rebP)
+    worldTick(true);
+
+    expect(e.status).toBe("war");
+    expect(tileAt(0, 0).owned).toBe(false);
+    expect(S.proclaimReady).toBe(false);
+  });
+
+  it("worldTick: вымерший сосед удаляется из ents, warScore и ambassadors", () => {
+    const e = S.world.ents[0];
+    e.status = "scouted";
+    e.pop = 0;
+    S.warScore[e.id] = 10;
+    S.autoCfg.ambassadors = [e.id];
+
+    worldTick(false);
+    expect(S.world.ents.some((x) => x.id === e.id)).toBe(false);
+    expect(S.warScore[e.id]).toBeUndefined();
+    expect(S.autoCfg.ambassadors).toEqual([]);
   });
 });

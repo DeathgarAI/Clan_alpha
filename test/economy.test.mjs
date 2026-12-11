@@ -3,7 +3,7 @@
  *
  * Запуск: npx vitest run test/economy.test.mjs
  */
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const __setS = globalThis.__setS;
 
@@ -177,5 +177,208 @@ describe("minerYields — доход шахтёров по техам", () => {
     ].forEach((k) => {
       expect(y[k]).toBeGreaterThan(0);
     });
+  });
+});
+
+describe("constructCoeff / buildTick", () => {
+  beforeEach(() => globalThis.newGameForTests({ seed: 33 }));
+
+  it("constructCoeff учитывает только строителей и камнетёсов (праздные игнорируются)", () => {
+    newPerson({
+      name: "Праздный",
+      sex: "m",
+      age: 25,
+      job: null,
+      sk: { arch: 240 }, // 20 ур. arch, но без работы
+    });
+    expect(constructCoeff()).toBeCloseTo(1, 5);
+
+    newPerson({
+      name: "Строитель",
+      sex: "m",
+      age: 25,
+      job: "builder",
+      sk: { mason: 120 }, // 10 ур. mason -> +0.5
+    });
+    expect(constructCoeff()).toBeCloseTo(1.5, 5);
+  });
+
+  it("buildTick завершает постройку, а при открытом construction без строителей — ждёт", () => {
+    S.tech.construction = 1;
+    S.queue = [{ id: "hut", left: 1 }];
+    S.jobs.builder = 0;
+
+    buildTick();
+    expect(S.queue.length).toBe(1); // без строителей стройка стоит
+
+    S.demo.a = 2;
+    S.jobs.builder = 2;
+    const hutsBefore = bcount("hut");
+    buildTick();
+    expect(S.queue.length).toBe(0);
+    expect(bcount("hut")).toBe(hutsBefore + 1);
+  });
+});
+
+describe("produce / consume / applySpoilage / toolWearTick", () => {
+  beforeEach(() => globalThis.newGameForTests({ seed: 35 }));
+  afterEach(() => setRng(mulberry32(0)));
+
+  it("produce: лесоруб валит деревья, лесничий с питомником сажает лес, лидер качает dip", () => {
+    const r = ruler();
+    r.sk = { rule: 300, dip: 60 }; // уже эволюционировало в dip
+    const c = tileAt(S.map.cx, S.map.cy);
+    c.owned = true;
+    c.water = false;
+    c.treesMax = 200;
+    c.trees = 100;
+    rebuildTerritory();
+
+    S.demo.a = 3;
+    S.jobs = { wood: 1 };
+    const woodBefore = stock("wood");
+    produce(0);
+
+    expect(stock("wood")).toBeGreaterThan(woodBefore);
+    expect(r.sk.dip).toBeCloseTo(62.5, 5);
+    expect(r.sk.rule).toBe(300);
+
+    // Лесничий + питомник
+    S.tech.forestry_t = 1;
+    S.bld.nursery = 1;
+    S.jobs = { forester: 1 };
+    const treesBefore = T.trees;
+    produce(0);
+    expect(T.trees).toBeGreaterThan(treesBefore);
+  });
+
+  it("produce: ученик забирает 30% опыта наставника", () => {
+    const teacher = newPerson({
+      name: "Мастер",
+      sex: "m",
+      age: 30,
+      job: "knap",
+      sk: { knap: 0 },
+    });
+    const kid = newPerson({
+      name: "Ученик",
+      sex: "m",
+      age: 10,
+      sk: {},
+    });
+    teacher.childApprentice = kid.id;
+    kid.apprenticeOf = teacher.id;
+
+    setRng(() => 0.5); // g = 3 + 0.5*3 = 4.5 -> kid +1.35, teacher +3.15
+    produce(0);
+
+    expect(kid.sk.knap).toBeCloseTo(1.35, 5);
+    expect(teacher.sk.knap).toBeCloseTo(3.15, 5);
+  });
+
+  it("consume: зимой без одежды тратит ×1.3, с одеждой ×1.1, при голоде снижает здоровье", () => {
+    S.people = [ruler()]; // 1 взрослый
+    S.demo = { a: 0, c: 0, e: 0 };
+    S.res = { berries: 10, clothes: 0 };
+
+    consume(3); // зима без одежды -> -1.3
+    expect(S.trend.need).toBeCloseTo(1.3, 5);
+
+    S.res = { berries: 10, clothes: 5 };
+    consume(3); // зима в одежде -> -1.1
+    expect(S.trend.need).toBeCloseTo(1.1, 5);
+
+    // Голод -> S.hunger++, -stability, -health
+    S.res = {};
+    const hpBefore = ruler().health;
+    consume(0);
+    expect(S.hunger).toBe(1);
+    expect(ruler().health).toBe(hpBefore - 5);
+  });
+
+  it("applySpoilage замедляется хранилищами и сушкой", () => {
+    S.res = { milk: 100 };
+    S.bld = {};
+    S.tech = {};
+    const spoilRaw = applySpoilage();
+
+    S.res = { milk: 100 };
+    S.bld = { store: 5 };
+    S.tech = { drying: 1 };
+    const spoilStored = applySpoilage();
+
+    expect(spoilStored).toBeLessThan(spoilRaw);
+  });
+
+  it("toolWearTick изнашивает инструменты и оружие во время войны", () => {
+    S.demo.a = 5;
+    S.jobs = { wood: 2, hunt: 1, warrior: 2 };
+    S.res = { axe: 3, spear: 2, armor: 2, steelsword: 2 };
+
+    setRng(() => 0.0); // все chance(>0) срабатывают
+    toolWearTick(0, 2.5);
+
+    expect(stock("axe")).toBe(2);
+    expect(stock("steelsword")).toBe(1);
+    expect(stock("armor")).toBe(1);
+  });
+});
+
+describe("queueTech / researchTick / updateEra / autoCraftTick (потолок и уголь)", () => {
+  beforeEach(() => globalThis.newGameForTests({ seed: 40 }));
+
+  it("queueTech(id, true) выстраивает всю цепочку, а moveQueueTech не даёт обогнать зависимость", () => {
+    const ok = queueTech("bronze_t", true);
+    expect(ok).toBe(true);
+    expect(S.research).toBe("mining");
+    expect(S.resQueue).toEqual(["copper_t", "bronze_t"]);
+
+    // Нельзя поднять bronze_t выше copper_t
+    expect(moveQueueTech("bronze_t", -1)).toBe(false);
+
+    // Удаление copper_t автоматически убирает зависимый bronze_t
+    const dropped = unqueueTech("copper_t");
+    expect(dropped).toBe(1);
+    expect(S.resQueue).toEqual([]);
+  });
+
+  it("researchTick без autoPourKn не трогает S.knowledge и переносит остаток в очередь", () => {
+    S.autoCfg.autoPourKn = false;
+    S.knowledge = 50;
+    S.research = "drying";
+    S.resQueue = ["sewing"];
+    S.resProg = { drying: 195 };
+    S.trend.kn = 15; // +15 -> закроет drying (нужно 5) и перенесёт 10 в sewing
+
+    researchTick();
+
+    expect(has("drying")).toBe(true);
+    expect(S.research).toBe("sewing");
+    expect(S.knowledge).toBe(50); // не тронуто
+    expect(S.resProg.sewing).toBe(10);
+  });
+
+  it("updateEra при изучении satellite_t раскрывает всех wild-соседей", () => {
+    expect(S.world.ents.some((e) => e.status === "wild")).toBe(true);
+    S.tech.satellite_t = 1;
+    updateEra();
+
+    expect(S.era).toBe(11);
+    expect(S.world.ents.every((e) => e.status !== "wild")).toBe(true);
+  });
+
+  it("autoCraftTick масштабируется от числа кузниц/мастерских и не стопорится на 6 угля при избытке дерева", () => {
+    S.tech.copper_t = 1;
+    S.bld = { forge: 2, workshop: 2 }; // cap = 5 -> runs = 5 (без конвейера)
+    S.res = { copperOre: 20, coal: 6, wood: 20, copper: 0 };
+    S.auto = { copper: true };
+    S.autoCfg.craftLimits = true;
+    S.autoCfg.craftRawMin = 6;
+    setAutoLimit("copper", 20);
+
+    autoCraftTick();
+
+    expect(stock("copper")).toBe(5);
+    expect(stock("coal")).toBe(1);
   });
 });

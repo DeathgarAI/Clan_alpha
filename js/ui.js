@@ -505,11 +505,16 @@ function diplomacyCardHtml() {
             "btn-g",
           );
           const r = ruler();
+          const marryCost = 12 + S.stage * 5;
           A(
             "marry",
             "💞 Брак",
-            "Правитель без супруга",
-            !r || r.spouse != null,
+            `−${marryCost} пищи · отн. ≥ 0, +20 к отн.`,
+            !r ||
+              !r.alive ||
+              r.spouse != null ||
+              e.rel < 0 ||
+              foodUnits() < marryCost,
           );
           if (
             typeof autoUnlocked === "function" &&
