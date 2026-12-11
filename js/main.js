@@ -273,6 +273,104 @@ async function pickSavesFolder() {
       toast("Не удалось подключить папку", "warn");
   }
 }
+function loadSaveFromJsonText(text) {
+  try {
+    const parsed = JSON.parse(String(text || ""));
+    if (typeof validateSaveData === "function" && !validateSaveData(parsed)) {
+      toast("Этот JSON не является сохранением игры РОД", "bad");
+      return false;
+    }
+    const d = migrateSave(parsed);
+    if (!d) {
+      toast("Повреждённое или неподходящее сохранение", "bad");
+      return false;
+    }
+    S = d;
+    rebuildTerritory();
+    save(true);
+    closeModal();
+    resumeGame();
+    toast("Летопись загружена из файла", "ok", "📂");
+    return true;
+  } catch (err) {
+    toast("Не удалось прочитать JSON-файл сохранения", "bad");
+    return false;
+  }
+}
+
+async function openImportPicker() {
+  if (
+    typeof window.showOpenFilePicker === "function" &&
+    location.protocol !== "file:"
+  ) {
+    try {
+      const [fh] = await window.showOpenFilePicker({
+        id: "rod_saves",
+        startIn: savesDirHandle || undefined,
+        types: [
+          {
+            description: "Сохранения РОД (*.json)",
+            accept: { "application/json": [".json"] },
+          },
+        ],
+        multiple: false,
+      });
+      if (!fh) return;
+      const f = await fh.getFile();
+      if (f.size <= 0 || f.size > 10 * 1024 * 1024) {
+        toast("Недопустимый размер файла сохранения", "bad");
+        return;
+      }
+      loadSaveFromJsonText(await f.text());
+      return;
+    } catch (e) {
+      if (e && e.name === "AbortError") return;
+    }
+  }
+  const inp = $("inSaveFile");
+  if (inp) {
+    inp.value = "";
+    inp.click();
+  }
+}
+
+async function openSavesDirModal() {
+  if (!savesDirHandle) {
+    await openImportPicker();
+    return;
+  }
+  try {
+    const perm = await savesDirHandle.queryPermission({ mode: "read" });
+    if (perm !== "granted") {
+      const req = await savesDirHandle.requestPermission({ mode: "read" });
+      if (req !== "granted") return;
+    }
+    const files = [];
+    for await (const [name, handle] of savesDirHandle.entries()) {
+      if (handle.kind === "file" && /\.json$/i.test(name)) files.push(name);
+    }
+    files.sort().reverse();
+    const listHtml = files.length
+      ? files
+          .map(
+            (n) =>
+              `<button class="btn" style="justify-content:flex-start;width:100%;text-align:left" data-a="loadDirSave" data-name="${esc(n)}">📜 ${esc(n)}</button>`,
+          )
+          .join("")
+      : `<p class="hint">В папке ${esc(savesDirHandle.name)} пока нет .json сохранений.</p>`;
+    openModal(
+      `<h2>📂 Сохранения (${esc(savesDirHandle.name)})</h2>
+       <div style="display:flex;flex-direction:column;gap:8px;max-height:300px;overflow:auto;margin:12px 0">${listHtml}</div>
+       <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+         <button class="btn" data-a="importSavePicker">Выбрать другой файл…</button>
+         <button class="btn btn-p" data-a="modalClose">Отмена</button>
+       </div>`,
+      true,
+    );
+  } catch (e) {
+    await openImportPicker();
+  }
+}
 function save(silent) {
   if (!S) return;
   try {
@@ -969,12 +1067,29 @@ document.addEventListener("click", (e) => {
     case "pickSavesDir":
       pickSavesFolder();
       break;
-    case "importSave": {
-      const inp = $("inSaveFile");
-      if (inp) {
-        inp.value = "";
-        inp.click();
-      }
+    case "importSave":
+      if (savesDirHandle) openSavesDirModal();
+      else openImportPicker();
+      break;
+    case "importSavePicker":
+      openImportPicker();
+      break;
+    case "loadDirSave": {
+      const fname = el.dataset.name;
+      if (!savesDirHandle || !fname) break;
+      (async () => {
+        try {
+          const fh = await savesDirHandle.getFileHandle(fname);
+          const f = await fh.getFile();
+          if (f.size <= 0 || f.size > 10 * 1024 * 1024) {
+            toast("Недопустимый размер файла сохранения", "bad");
+            return;
+          }
+          loadSaveFromJsonText(await f.text());
+        } catch (err) {
+          toast("Не удалось открыть файл сохранения", "bad");
+        }
+      })();
       break;
     }
     case "help":
@@ -1595,25 +1710,16 @@ window.addEventListener("beforeunload", () => {
     saveFileInput.addEventListener("change", () => {
       const f = saveFileInput.files && saveFileInput.files[0];
       if (!f) return;
+      if (f.size <= 0 || f.size > 10 * 1024 * 1024) {
+        toast("Недопустимый размер файла сохранения", "bad");
+        return;
+      }
+      if (!/\.json$/i.test(f.name) && f.type && f.type !== "application/json") {
+        toast("Выберите файл сохранения в формате .json", "warn");
+        return;
+      }
       const rd = new FileReader();
-      rd.onload = () => {
-        try {
-          const parsed = JSON.parse(String(rd.result || ""));
-          const d = migrateSave(parsed);
-          if (!d) {
-            toast("Повреждённый или неподходящий файл сохранения", "bad");
-            return;
-          }
-          S = d;
-          rebuildTerritory();
-          save(true);
-          closeModal();
-          resumeGame();
-          toast("Летопись загружена из файла", "ok", "📂");
-        } catch (err) {
-          toast("Не удалось прочитать файл сохранения", "bad");
-        }
-      };
+      rd.onload = () => loadSaveFromJsonText(rd.result);
       rd.readAsText(f);
     });
   }

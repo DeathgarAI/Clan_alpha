@@ -584,8 +584,41 @@ function applyAutoPreset(mode) {
   }
 }
 
+function validateSaveData(d) {
+  if (!d || typeof d !== "object" || Array.isArray(d)) return false;
+  if (d.app != null && d.app !== "rod_chronicle") return false;
+  if (typeof d.v !== "number" || !Number.isFinite(d.v) || d.v < 1 || d.v > 4)
+    return false;
+  if (typeof d.tick !== "number" || !Number.isFinite(d.tick) || d.tick < 0)
+    return false;
+  if (typeof d.setName !== "string" || !d.setName.trim()) return false;
+  if (!d.map || typeof d.map !== "object" || Array.isArray(d.map)) return false;
+  const sz = d.map.size;
+  if (typeof sz !== "number" || !Number.isInteger(sz) || sz < 5 || sz > 64)
+    return false;
+  if (!Array.isArray(d.map.tiles) || d.map.tiles.length !== sz * sz)
+    return false;
+  const t0 = d.map.tiles[0];
+  if (
+    !t0 ||
+    typeof t0 !== "object" ||
+    typeof t0.x !== "number" ||
+    typeof t0.y !== "number" ||
+    typeof t0.terr !== "string"
+  )
+    return false;
+  if (!Array.isArray(d.people)) return false;
+  if (!d.world || typeof d.world !== "object" || !Array.isArray(d.world.ents))
+    return false;
+  if (!d.res || typeof d.res !== "object" || Array.isArray(d.res)) return false;
+  if (!d.tech || typeof d.tech !== "object" || Array.isArray(d.tech))
+    return false;
+  if (!d.bld || typeof d.bld !== "object" || Array.isArray(d.bld)) return false;
+  return true;
+}
+
 function migrateSave(d) {
-  if (!d || typeof d !== "object") return null;
+  if (!d || typeof d !== "object" || Array.isArray(d)) return null;
   if (!d.v || d.v < 4) {
     try {
       localStorage.setItem(
@@ -595,7 +628,11 @@ function migrateSave(d) {
     } catch (e) {}
     d.v = 4;
   }
-  if (!d.map) return null;
+  if (!d.map || typeof d.map !== "object" || Array.isArray(d.map)) return null;
+  if (!Array.isArray(d.people)) d.people = [];
+  if (!d.world || typeof d.world !== "object" || Array.isArray(d.world))
+    d.world = { region: 0, ents: [] };
+  if (!Array.isArray(d.world.ents)) d.world.ents = [];
   if (!d.demo || typeof d.demo !== "object") d.demo = { a: 0, c: 0, e: 0 };
   d.unrest = clamp(Number(d.unrest) || 0, 0, 3);
   d.demo.a = Math.max(0, Math.floor(Number(d.demo.a) || 0));
@@ -749,6 +786,8 @@ if (typeof module !== "undefined" && module.exports) {
     getAutoLimit,
     setAutoLimit,
     applyAutoPreset,
+    saveGamePrefs,
+    validateSaveData,
   });
   module.exports = {
     $,
@@ -819,6 +858,8 @@ if (typeof module !== "undefined" && module.exports) {
     getAutoLimit,
     setAutoLimit,
     applyAutoPreset,
+    saveGamePrefs,
+    validateSaveData,
     get S() {
       return S;
     },
