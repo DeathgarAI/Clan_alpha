@@ -47,9 +47,7 @@ function wolfInflictInjury(shielded = false, note = "") {
   if (!candidates.length) candidates = alive();
   if (!candidates.length) return;
   const nonRuler = candidates.filter((p) => p.id !== S.rulerId);
-  const victim = pick(
-    nonRuler.length && chance(0.75) ? nonRuler : candidates,
-  );
+  const victim = pick(nonRuler.length && chance(0.75) ? nonRuler : candidates);
   let dmg = 25 + irnd(21); // 25..45
   if (shielded) dmg = Math.max(10, Math.round(dmg * 0.5));
   const prevHp = victim.health;
@@ -76,23 +74,41 @@ const EVENTS = [
     ch: [
       {
         t: "Принять",
-        h: "+2–3 взрослых",
+        h: () => {
+          const free = Math.max(0, housingCap() - popTotal());
+          return free >= 3
+            ? "+2–3 взрослых (+2 ⚖️)"
+            : "+2–3 взрослых (в хижинах станет тесно: −3 ⚖️)";
+        },
         fx: () => {
           const n = 2 + irnd(2);
           S.demo.a += n;
-          S.stability = clamp(S.stability + 3, 0, 100);
-          log(
-            "people",
-            "👣",
-            `К вашему костру присоединились странники (${n} чел.).`,
-          );
+          const over = popTotal() > housingCap();
+          if (over) {
+            S.stability = clamp(S.stability - 3, 0, 100);
+            log(
+              "people",
+              "👣",
+              `К вашему костру присоединились странники (${n} чел.), но мест в хижинах не хватило — началось перенаселение (−3 ⚖️).`,
+            );
+          } else {
+            S.stability = clamp(S.stability + 2, 0, 100);
+            log(
+              "people",
+              "👣",
+              `К вашему костру присоединились странники (${n} чел.).`,
+            );
+          }
+          D.people = 1;
+          D.settle = 1;
+          D.status = 1;
         },
       },
       {
         t: "Прогнать",
-        h: "−согласие",
+        h: "Отказ чужакам (−2 ⚖️)",
         fx: () => {
-          S.stability = clamp(S.stability - 3, 0, 100);
+          S.stability = clamp(S.stability - 2, 0, 100);
           log("people", "🚶", "Странники ушли обратно в туман.");
         },
       },
@@ -135,7 +151,9 @@ const EVENTS = [
           sp.spouse = r.id;
           r.spouse = sp.id;
           const candidates = S.world.ents.filter(
-            (e) => e.status !== "war" && !["conquered", "assimilated"].includes(e.status),
+            (e) =>
+              e.status !== "war" &&
+              !["conquered", "assimilated"].includes(e.status),
           );
           const targetNb = candidates.length ? pick(candidates) : null;
           if (targetNb) {
@@ -147,7 +165,11 @@ const EVENTS = [
               `Династический брак: <b>${esc(nm)}</b> из земель «${esc(targetNb.name)}». Отношения с соседом окрепли (+20).`,
             );
           } else {
-            log("rod", "💞", `Свадьба: у очага появилась пара — <b>${esc(nm)}</b>.`);
+            log(
+              "rod",
+              "💞",
+              `Свадьба: у очага появилась пара — <b>${esc(nm)}</b>.`,
+            );
           }
           SFX.birth();
           D.rod = 1;
@@ -184,17 +206,25 @@ const EVENTS = [
           if (stock("herbs") < 2) return "Нет трав (нужно 2 🌿)";
           const he = workersOf("healer");
           const r = ruler();
+          const bestNamed = he.named.reduce(
+            (max, p) => Math.max(max, lvl(p, "heal")),
+            0,
+          );
           const pct = Math.round(
             clamp(
-              0.45 +
-                (he.count > 0 ? Math.min(0.35, he.avg * 0.04) : 0) +
-                (has("medicine") ? 0.12 : 0) +
+              0.4 +
+                (bestNamed > 0
+                  ? Math.min(0.35, bestNamed * 0.07)
+                  : he.count > 0
+                    ? 0.08
+                    : 0) +
+                (has("medicine") ? 0.15 : 0) +
                 (r && r.traits.includes("lucky") ? 0.08 : 0),
-              0.45,
+              0.4,
               0.95,
             ) * 100,
           );
-          return `−2 🌿 травы · шанс успеха ${pct}%`;
+          return `−2 🌿 травы · шанс успеха ${pct}% (зависит от уровня целителя)`;
         },
         disabled: () => stock("herbs") < 2,
         fx: () => {
@@ -202,17 +232,39 @@ const EVENTS = [
           if (!r || !r.alive || stock("herbs") < 2) return;
           addRes("herbs", -2);
           const he = workersOf("healer");
+          const bestNamed = he.named.reduce(
+            (max, p) => Math.max(max, lvl(p, "heal")),
+            0,
+          );
           const pSuccess = clamp(
-            0.45 +
-              (he.count > 0 ? Math.min(0.35, he.avg * 0.04) : 0) +
-              (has("medicine") ? 0.12 : 0) +
+            0.4 +
+              (bestNamed > 0
+                ? Math.min(0.35, bestNamed * 0.07)
+                : he.count > 0
+                  ? 0.08
+                  : 0) +
+              (has("medicine") ? 0.15 : 0) +
               (r.traits.includes("lucky") ? 0.08 : 0),
-            0.45,
+            0.4,
             0.95,
           );
           if (chance(pSuccess)) {
+            namedWorkers("healer").forEach((hl) => {
+              let sk = "heal";
+              while (
+                SKILLS[sk] &&
+                SKILLS[sk][2] &&
+                hl.sk[SKILLS[sk][2]] != null
+              )
+                sk = SKILLS[sk][2];
+              hl.sk[sk] = (hl.sk[sk] || 0) + 6;
+            });
             r.health = clamp(r.health + 10, 0, 100);
-            log("rod", "🌿", "Травы поставили правителя на ноги.");
+            log(
+              "rod",
+              "🌿",
+              "Травы поставили правителя на ноги (+10 ❤️, целители получили опыт).",
+            );
           } else {
             r.health -= 30;
             log(
@@ -258,11 +310,21 @@ const EVENTS = [
     text: () => "Мороз трещит в костях, сугробы намело по пояс.",
     ch: [
       {
-        t: "Урезать пайки",
-        h: "−согласие",
+        t: "Строгий учёт и рационирование",
+        h: "Безопасно: неприкосновенный запас еды (−2 ⚖️, без риска для людей)",
         fx: () => {
-          S.stability = clamp(S.stability - 4, 0, 100);
-          log("people", "❄️", "Впроголодь, зато все живы.");
+          S.stability = clamp(S.stability - 2, 0, 100);
+          if (S.hunger > 0) S.hunger = 0;
+          const conserved = Math.min(12, Math.round(popTotal() * 0.4));
+          if (conserved > 0) {
+            addRes("grain", Math.round(conserved * 0.5));
+            addRes("berries", Math.round(conserved * 0.5));
+          }
+          log(
+            "people",
+            "❄️",
+            `Ввели строгий учёт пайков: выдан неприкосновенный запас (+${conserved} ед. пищи), люди ропщут (−2 ⚖️), но никто не рискует в пурге.`,
+          );
         },
       },
       {
@@ -333,37 +395,60 @@ const EVENTS = [
     ch: [
       {
         t: "Отогнать от логова",
-        h: () =>
-          workersOf("warrior").count > 0
-            ? "Шанс отбить без потерь (выше с отрядом и копьями)"
-            : "Нет воинов — высокий риск потерь!",
+        h: () => {
+          const namedW = namedWorkers("warrior").length;
+          const totalW = workersOf("warrior").count;
+          if (totalW === 0) return "Нет воинов — стая нападёт на беззащитных!";
+          if (namedW === 0)
+            return "Только ополченцы: слабый отпор, риск потерь среди бойцов";
+          return `Воины готовы (${namedW} опытных бойцов)`;
+        },
         fx: () => {
+          const namedW = namedWorkers("warrior").length;
           const wc = workersOf("warrior").count;
           if (wc > 0) {
             const winP = clamp(
-              0.45 +
-                wc * 0.15 +
+              0.35 +
+                namedW * 0.15 +
+                (wc - namedW) * 0.06 +
                 (stock("spear") >= 1 ? 0.1 : 0) +
                 (has("dog") ? 0.1 : 0),
-              0.5,
+              0.4,
               0.92,
             );
             if (chance(winP)) {
               const rd = rulingDyn();
-              if (rd) rd.rep = clamp(rd.rep + 2, 0, 200);
+              if (rd && namedW > 0) rd.rep = clamp(rd.rep + 2, 0, 200);
               S.stability = clamp(S.stability + 2, 0, 100);
               namedWorkers("warrior").forEach(
                 (p) => (p.sk.war = (p.sk.war || 0) + 4),
               );
-              log("war", "🐺", "Воины отогнали волчью стаю.");
+              if (namedW === 0 && S.demo.a > 0 && chance(0.2)) {
+                S.demo.a--;
+                if ((S.jobs.warrior || 0) > 0) S.jobs.warrior--;
+                S.stats.deaths++;
+                log(
+                  "war",
+                  "🐺",
+                  "Волчью стаю отогнали, но один из ополченцев погиб в схватке.",
+                );
+              } else {
+                log("war", "🐺", "Воины отогнали волчью стаю.");
+              }
             } else {
-              namedWorkers("warrior").forEach(
-                (p) => (p.sk.war = (p.sk.war || 0) + 2),
-              );
+              namedWorkers("warrior").forEach((p) => {
+                p.sk.war = (p.sk.war || 0) + 2;
+                p.health = clamp(p.health - (12 + irnd(14)), 0, 100);
+              });
+              if (namedW === 0 && S.demo.a > 0) {
+                S.demo.a--;
+                if ((S.jobs.warrior || 0) > 0) S.jobs.warrior--;
+                S.stats.deaths++;
+              }
               S.stability = clamp(S.stability - 3, 0, 100);
               wolfInflictInjury(
                 stock("spear") >= 1 || bcount("walls") > 0,
-                "Воины не удержали стаю, и звери прорвались:",
+                "Защитники не удержали стаю, и волки ворвались в лагерь:",
               );
             }
           } else if (S.demo.c > 0) {
@@ -388,8 +473,7 @@ const EVENTS = [
       },
       {
         t: "Откупиться мясом",
-        h: () =>
-          stock("meat") >= 8 ? "−8 🍖 мяса" : "Нет мяса (нужно 8 🍖)",
+        h: () => (stock("meat") >= 8 ? "−8 🍖 мяса" : "Нет мяса (нужно 8 🍖)"),
         disabled: () => stock("meat") < 8,
         fx: () => {
           if (stock("meat") < 8) return;
@@ -451,19 +535,26 @@ const EVENTS = [
     wiki: "jobs:healer",
     text: (v) => {
       const p = byId(v.pid);
-      if (!p || !p.alive) return "Раненый не дождался помощи.";
+      if (!p || !p.alive) return "Раненый не дождался помощи и скончался.";
       return `Волки тяжело ранили <b>${esc(p.name)}</b> (−${v.dmg} ❤️, осталось ${Math.round(p.health)}/100). Без помощи рана может воспалиться.`;
     },
     ch: [
       {
         t: "Лечить у целителя с травами",
+        cond: (v) => {
+          const p = byId(v.pid);
+          return !!(p && p.alive);
+        },
         h: () => {
           const h = workersOf("healer");
           if (h.count === 0) return "Нет назначенного целителя";
           if (stock("herbs") < 2) return "Не хватает трав (нужно 2 🌿)";
           const pct = Math.round(
-            clamp(0.45 + h.avg * 0.08 + (has("medicine") ? 0.25 : 0), 0.45, 0.95) *
-              100,
+            clamp(
+              0.45 + h.avg * 0.08 + (has("medicine") ? 0.25 : 0),
+              0.45,
+              0.95,
+            ) * 100,
           );
           return `−2 🌿 травы · шанс успеха ${pct}%`;
         },
@@ -480,9 +571,16 @@ const EVENTS = [
             0.95,
           );
           if (chance(pSuccess)) {
-            namedWorkers("healer").forEach(
-              (hl) => (hl.sk.heal = (hl.sk.heal || 0) + 6),
-            );
+            namedWorkers("healer").forEach((hl) => {
+              let sk = "heal";
+              while (
+                SKILLS[sk] &&
+                SKILLS[sk][2] &&
+                hl.sk[SKILLS[sk][2]] != null
+              )
+                sk = SKILLS[sk][2];
+              hl.sk[sk] = (hl.sk[sk] || 0) + 6;
+            });
             const heal = 18 + Math.round(h.avg * 2) + (has("medicine") ? 8 : 0);
             p.health = clamp(p.health + heal, 0, 100);
             log(
@@ -509,7 +607,12 @@ const EVENTS = [
       },
       {
         t: "Перевязать своими силами",
-        cond: () => stock("cloth") >= 1 || stock("fiber") >= 2,
+        cond: (v) => {
+          const p = byId(v.pid);
+          return (
+            !!(p && p.alive) && (stock("cloth") >= 1 || stock("fiber") >= 2)
+          );
+        },
         h: () =>
           stock("cloth") >= 1
             ? "−1 🧵 ткань · шанс 55%"
@@ -547,6 +650,10 @@ const EVENTS = [
       },
       {
         t: "Прижечь огнём и ждать",
+        cond: (v) => {
+          const p = byId(v.pid);
+          return !!(p && p.alive);
+        },
         h: (v) => {
           const p = byId(v.pid);
           return p && p.traits.includes("tough")
@@ -583,6 +690,21 @@ const EVENTS = [
                   : "скончался от заражения крови",
               );
           }
+        },
+      },
+      {
+        t: "Оплакать погибшего",
+        cond: (v) => {
+          const p = byId(v.pid);
+          return !p || !p.alive;
+        },
+        h: "Раненого не успели спасти",
+        fx: () => {
+          log(
+            "people",
+            "🕯️",
+            "Память погибшего от волчьих ран почтили у костра.",
+          );
         },
       },
     ],
@@ -752,7 +874,11 @@ const EVENTS = [
                 Math.hypot(a.x - m.cx, a.y - m.cy) -
                 Math.hypot(b.x - m.cx, b.y - m.cy),
             );
-            const neighbor = nearestEntToTile(unownedWater[0].x, unownedWater[0].y, false);
+            const neighbor = nearestEntToTile(
+              unownedWater[0].x,
+              unownedWater[0].y,
+              false,
+            );
             if (neighbor) neighbor.rel = clamp(neighbor.rel + 5, -100, 100);
           }
           S.stability = clamp(S.stability + 1, 0, 100);
@@ -771,25 +897,66 @@ const EVENTS = [
     text: () => "Две семьи не поделили лучшее место у огня.",
     ch: [
       {
-        t: "Рассудить",
-        h: "Проверка правления",
+        t: "Рассудить по справедливости",
+        h: () => {
+          const r = ruler();
+          const skilled =
+            r &&
+            (lvl(r, "rule") >= 3 ||
+              r.traits.includes("wise") ||
+              r.traits.includes("kind"));
+          return skilled
+            ? "Мудрый суд (+5 ⚖️, опыт правления)"
+            : "Рискнуть (шанс 40%): успех +4 ⚖️ / обида суда −4 ⚖️ и ропот";
+        },
         fx: () => {
           const r = ruler();
-          if ((r && lvl(r, "rule") > 4) || chance(0.6)) {
-            S.stability = clamp(S.stability + 4, 0, 100);
+          const skilled =
+            r &&
+            (lvl(r, "rule") >= 3 ||
+              r.traits.includes("wise") ||
+              r.traits.includes("kind"));
+          const winP = skilled ? 0.9 : 0.4;
+          if (chance(winP)) {
+            S.stability = clamp(S.stability + (skilled ? 5 : 4), 0, 100);
+            if (r) r.sk.rule = (r.sk.rule || 0) + 8;
             log("rod", "⚖️", "Спор рассудили по справедливости.");
           } else {
-            S.stability = clamp(S.stability - 3, 0, 100);
-            log("rod", "🗯️", "После спора остался неприятный осадок.");
+            S.stability = clamp(S.stability - 4, 0, 100);
+            S.unrest = Math.min(3, (S.unrest || 0) + 1);
+            log(
+              "rod",
+              "🗯️",
+              "Суд показался предвзятым — после спора затаился ропот.",
+            );
           }
         },
       },
       {
-        t: "Наказать обоих",
-        h: "Страх",
+        t: "Наказать обоих спорщиков",
+        h: "Гарантированный порядок (+2 ⚖️, сброс ропота), но риск злобы (черта «Гневливый»)",
         fx: () => {
-          S.stability = clamp(S.stability + 1, 0, 100);
-          log("rod", "🗯️", "Воцарилась тишина — настороженная и глухая.");
+          S.stability = clamp(S.stability + 2, 0, 100);
+          S.unrest = 0;
+          const cand = alive().filter(
+            (p) =>
+              p.id !== S.rulerId && age(p) >= 14 && !p.traits.includes("wrath"),
+          );
+          if (cand.length && chance(0.5)) {
+            const v = pick(cand);
+            v.traits.push("wrath");
+            log(
+              "rod",
+              "🗯️",
+              `Воцарился порядок, но несправедливое наказание ожесточило <b>${esc(v.name)}</b> (черта «Гневливый»).`,
+            );
+          } else {
+            log(
+              "rod",
+              "🗯️",
+              "Обоих спорщиков сурово осадили — воцарилась настороженная тишина.",
+            );
+          }
         },
       },
     ],
@@ -818,7 +985,7 @@ const EVENTS = [
         t: "Подавить силой",
         h: "−3 ⚖️ · при согласии ниже 25 вспыхнет бунт",
         fx: () => {
-          S.unrest++;
+          S.unrest = Math.min(3, (S.unrest || 0) + 1);
           S.stability = clamp(S.stability - 3, 0, 100);
           if (S.unrest >= 2 && S.stability < 25) {
             log("rod", "😠", "Подавление переполнило чашу терпения!");
@@ -957,7 +1124,11 @@ const EVENTS = [
           removeFood(15);
           addRes(S.era >= 3 ? "ironOre" : "tinOre", 6);
           S.knowledge += 4;
-          log("world", "🧳", "Торговец ушёл, оставив ценную руду и записи о ремесле (+4 📚).");
+          log(
+            "world",
+            "🧳",
+            "Торговец ушёл, оставив ценную руду и записи о ремесле (+4 📚).",
+          );
         },
       },
       {
@@ -995,7 +1166,11 @@ const EVENTS = [
         h: "Без затрат · пара дорожных слухов (+1 📚)",
         fx: () => {
           S.knowledge += 1;
-          log("world", "🧳", "Купец переночевал у костра и отправился дальше (+1 📚).");
+          log(
+            "world",
+            "🧳",
+            "Купец переночевал у костра и отправился дальше (+1 📚).",
+          );
         },
       },
     ],
@@ -1040,7 +1215,11 @@ const EVENTS = [
         h: "Без затрат еды · горечь совести (−3 ⚖️)",
         fx: () => {
           S.stability = clamp(S.stability - 3, 0, 100);
-          log("people", "🏚️", "Беженцев не впустили — они побрели дальше вдоль реки.");
+          log(
+            "people",
+            "🏚️",
+            "Беженцев не впустили — они побрели дальше вдоль реки.",
+          );
         },
       },
     ],
@@ -1263,28 +1442,95 @@ const EVENTS = [
     ch: [
       {
         t: "Карантин и травы",
-        h: "Проверка целителей",
-        fx: () => {
+        h: () => {
+          if (stock("herbs") < 4) return "Не хватает трав (нужно 4 🌿)";
           const h = workersOf("healer");
-          if (h.avg >= 4 || has("medicine")) {
+          const best = h.named.reduce(
+            (max, p) => Math.max(max, lvl(p, "heal")),
+            0,
+          );
+          const pct = Math.round(
+            clamp(
+              0.35 +
+                (best > 0
+                  ? Math.min(0.35, best * 0.08)
+                  : h.count > 0
+                    ? 0.08
+                    : 0) +
+                (has("medicine") ? 0.25 : 0),
+              0.35,
+              0.95,
+            ) * 100,
+          );
+          return `−4 🌿 травы · шанс остановить мор ${pct}%`;
+        },
+        disabled: () => stock("herbs") < 4,
+        fx: () => {
+          if (stock("herbs") < 4) return;
+          addRes("herbs", -4);
+          const h = workersOf("healer");
+          const best = h.named.reduce(
+            (max, p) => Math.max(max, lvl(p, "heal")),
+            0,
+          );
+          const pStop = clamp(
+            0.35 +
+              (best > 0
+                ? Math.min(0.35, best * 0.08)
+                : h.count > 0
+                  ? 0.08
+                  : 0) +
+              (has("medicine") ? 0.25 : 0),
+            0.35,
+            0.95,
+          );
+          if (chance(pStop)) {
+            namedWorkers("healer").forEach((hl) => {
+              let sk = "heal";
+              while (
+                SKILLS[sk] &&
+                SKILLS[sk][2] &&
+                hl.sk[SKILLS[sk][2]] != null
+              )
+                sk = SKILLS[sk][2];
+              hl.sk[sk] = (hl.sk[sk] || 0) + 6;
+            });
             S.demo.a = Math.max(0, S.demo.a - 1);
-            log("people", "🌿", "Целителям удалось остановить мор.");
+            S.stats.deaths++;
+            S.stability = clamp(S.stability - 2, 0, 100);
+            log(
+              "people",
+              "🌿",
+              "Целителям и карантину удалось остановить мор ценой одной жизни (+опыт лекарям).",
+            );
           } else {
             const d = 2 + irnd(3) + Math.floor(S.demo.a * 0.06);
             S.demo.a = Math.max(0, S.demo.a - d);
+            S.stats.deaths += d;
             S.stability = clamp(S.stability - 8, 0, 100);
-            log("people", "☠️", `Мор унёс жизни людей (${d} чел.).`);
+            log(
+              "people",
+              "☠️",
+              `Мор прорвал карантин и унёс жизни людей (${d} чел.).`,
+            );
           }
+          D.people = 1;
         },
       },
       {
-        t: "Жечь очаги",
-        h: "Жестоко",
+        t: "Жечь очаги мора",
+        h: "Без трав · жертва 1 чел., −30% шкур, −4 ⚖️ согласия",
         fx: () => {
           S.demo.a = Math.max(0, S.demo.a - 1);
+          S.stats.deaths++;
           S.stability = clamp(S.stability - 4, 0, 100);
           addRes("hides", -stock("hides") * 0.3);
-          log("people", "🔥", "Мор отступил перед огнём.");
+          log(
+            "people",
+            "🔥",
+            "Мор отступил перед огнём, но имущество пострадало.",
+          );
+          D.people = 1;
         },
       },
     ],
@@ -1431,11 +1677,7 @@ const EVENTS = [
             S.demo.a--;
             S.stats.deaths++;
             S.stability = clamp(S.stability - 2, 0, 100);
-            log(
-              "people",
-              "💀",
-              "Один из жителей погиб, сдерживая стену огня.",
-            );
+            log("people", "💀", "Один из жителей погиб, сдерживая стену огня.");
           } else {
             log("people", "🔥", "Пожар удалось отбить общими силами.");
           }
@@ -1628,7 +1870,8 @@ const EVENTS = [
           const e = S.world.ents.find((x) => x.id === v.eid);
           if (e) {
             e.status = "scouted";
-            e.rel = clamp(e.rel + 15, -100, 100);
+            e.truceUntil = S.tick + 24;
+            e.rel = clamp(Math.max(-10, e.rel + 20), -100, 100);
             e.leads = false;
             S.warScore[e.id] = 0;
           }
@@ -1662,7 +1905,9 @@ const EVENTS = [
             if (p.health <= 0)
               killPerson(
                 p,
-                p.sex === "f" ? "пала в ожесточённом бою" : "пал в ожесточённом бою",
+                p.sex === "f"
+                  ? "пала в ожесточённом бою"
+                  : "пал в ожесточённом бою",
               );
           });
           log(
@@ -1680,6 +1925,7 @@ function triggerEventById(eid, vars) {
   const ev = EVENTS.find((e) => e.id === eid);
   if (!ev) return;
   S.pendingDecision = { eid, vars };
+  save(true);
   renderDecision();
   SFX.event();
 }
@@ -1713,6 +1959,7 @@ function resolveChoice(i) {
   const ev = EVENTS.find((e) => e.id === pd.eid);
   if (!ev || !ev.ch[i]) return;
   const vars = pd.vars || {};
+  if (ev.ch[i].cond && !ev.ch[i].cond(vars)) return;
   if (ev.ch[i].disabled && ev.ch[i].disabled(vars)) return;
   S.pendingDecision = null;
   $("decision").innerHTML = "";
@@ -1720,6 +1967,7 @@ function resolveChoice(i) {
   rebuildTerritory();
   markAll();
   renderAll();
+  save(true);
 }
 /* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
 /* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */

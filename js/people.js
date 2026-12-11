@@ -34,8 +34,8 @@ function newPerson(o) {
   return p;
 }
 function inheritBirth(child, parents) {
-  const base = has("genetics") ? 0.15 : 0,
-    span = has("genetics") ? 0.45 : 0.5;
+  const base = has("genetics") ? 0.25 : 0.1,
+    span = has("genetics") ? 0.35 : 0.4;
   const share = base + rnd() * span;
   child.inheritShare = share;
   parents.forEach((par) => {
@@ -202,22 +202,40 @@ function assignApprentices() {
 function mentorPass() {
   for (const j in JOBS) {
     if (!jobUnlocked(j)) continue;
-    alive()
-      .filter((p) => p.job === j && age(p) >= 70)
-      .forEach((m) => {
-        const g = (3 + rnd() * 3) * 0.5;
-        let target = m.childApprentice != null ? byId(m.childApprentice) : null;
-        if (!target || !target.alive)
-          target = namedWorkers(j).sort((a, b) => age(a) - age(b))[0];
-        if (target) {
-          let tsk = JOBS[j].sk;
-          while (SKILLS[tsk] && SKILLS[tsk][2] && target.sk[SKILLS[tsk][2]] != null)
-            tsk = SKILLS[tsk][2];
-          target.sk[tsk] = (target.sk[tsk] || 0) + g;
-          m.apprenticeName = target.name;
-          target.mentorName = m.name;
-        }
-      });
+    const mentors = alive().filter((p) => p.job === j && age(p) >= 70);
+    if (!mentors.length) continue;
+    const candidates = namedWorkers(j)
+      .filter((p) => age(p) < 70)
+      .sort((a, b) => age(a) - age(b));
+    const usedTargets = new Set();
+    mentors.forEach((m) => {
+      let msk = JOBS[j].sk;
+      while (SKILLS[msk] && SKILLS[msk][2] && m.sk[SKILLS[msk][2]] != null)
+        msk = SKILLS[msk][2];
+      const mPool = m.sk[msk] || 0;
+      if (mPool <= 0) return;
+
+      let target = m.childApprentice != null ? byId(m.childApprentice) : null;
+      if (!target || !target.alive) {
+        target =
+          candidates.find((c) => !usedTargets.has(c.id)) || candidates[0];
+      }
+      if (target) {
+        usedTargets.add(target.id);
+        let tsk = JOBS[j].sk;
+        while (
+          SKILLS[tsk] &&
+          SKILLS[tsk][2] &&
+          target.sk[SKILLS[tsk][2]] != null
+        )
+          tsk = SKILLS[tsk][2];
+        const g = Math.min(3 + rnd() * 3, mPool);
+        m.sk[msk] = Math.max(0, mPool - g);
+        target.sk[tsk] = (target.sk[tsk] || 0) + g;
+        m.apprenticeName = target.name;
+        target.mentorName = m.name;
+      }
+    });
   }
 }
 function birthRoll() {
@@ -408,6 +426,31 @@ function killPerson(p, cause) {
   }
   const sp = spouseOf(p);
   if (sp && sp.alive) sp.spouse = null;
+  if (S.flags && S.flags.regent && p.id === S.regentId) {
+    log(
+      "rod",
+      "⚱️",
+      `Регент <b>${esc(p.name)}</b> ${cause}. Власть при малолетнем правителе пошатнулась!`,
+    );
+    const curR = ruler();
+    const newRegent = curR ? findBestRegent(curR) : null;
+    S.regentId = newRegent ? newRegent.id : null;
+    if (newRegent) {
+      S.stability = clamp(S.stability - 6, 0, 100);
+      log(
+        "rod",
+        "👑",
+        `Новым регентом назначен(а) <b>${esc(newRegent.name)}</b> (${age(newRegent)} лет, ур. ${lvl(newRegent, "rule")}).`,
+      );
+    } else {
+      S.stability = clamp(S.stability - 12, 0, 100);
+      log(
+        "rod",
+        "🔥",
+        "Взрослых защитников не осталось — делами заправляет растерянный совет.",
+      );
+    }
+  }
   if (p.dyn != null) {
     const d = S.dyn.find((x) => x.id === p.dyn);
     if (d) d.rep = Math.max(1, d.rep - 2);
@@ -426,6 +469,7 @@ function killPerson(p, cause) {
     );
     SFX.death();
     S.succession = { cause };
+    save(true);
     openSuccession(cause);
   } else {
     log("people", "⚱️", `<b>${esc(p.name)}</b> ${cause} на ${a}-м году жизни.`);
@@ -510,6 +554,27 @@ function yearlyPeople() {
     ab -= take;
   }
 }
+
+function findBestRegent(child) {
+  const adults = alive().filter((p) => p.id !== child.id && age(p) >= 16);
+  if (!adults.length) return null;
+  if (child.parents && child.parents.length) {
+    const parent = adults.find((p) => child.parents.includes(p.id));
+    if (parent) return parent;
+  }
+  if (child.dyn != null) {
+    const dynAdults = adults.filter((p) => p.dyn === child.dyn);
+    if (dynAdults.length) {
+      return dynAdults.sort(
+        (a, b) => lvl(b, "rule") * 2 + age(b) - (lvl(a, "rule") * 2 + age(a)),
+      )[0];
+    }
+  }
+  return adults.sort(
+    (a, b) => lvl(b, "rule") * 2 + age(b) - (lvl(a, "rule") * 2 + age(a)),
+  )[0];
+}
+
 function heirCandidates() {
   const r = byId(S.rulerId);
   if (!r) return [];
@@ -539,12 +604,24 @@ function crown(p, fromDyn) {
   if (fromDyn) S.stats.generations++;
   const a = age(p);
   S.flags.regent = a < 16;
-  S.stability = clamp(S.stability + (a < 16 ? -10 : 5), 0, 100);
-  log(
-    "rod",
-    "👑",
-    `<b>${esc(p.name)}</b> принимает костёр власти. ${fromDyn ? "На трон восходит представитель другого рода." : "Род избирает преемника из своих рядов."}`,
-  );
+  if (a < 16) {
+    const regent = findBestRegent(p);
+    S.regentId = regent ? regent.id : null;
+    S.stability = clamp(S.stability + (regent ? -5 : -10), 0, 100);
+    log(
+      "rod",
+      "👑",
+      `<b>${esc(p.name)}</b> принимает костёр власти в возрасте ${a} лет. Регентом ${regent ? `становится <b>${esc(regent.name)}</b> (${age(regent)} лет, правление ур. ${lvl(regent, "rule")})` : "выступает совет старейшин"}.`,
+    );
+  } else {
+    S.regentId = null;
+    S.stability = clamp(S.stability + 5, 0, 100);
+    log(
+      "rod",
+      "👑",
+      `<b>${esc(p.name)}</b> принимает костёр власти. ${fromDyn ? "На трон восходит представитель другого рода." : "Род избирает преемника из своих рядов."}`,
+    );
+  }
   toast(`Правит ${p.name}${a < 16 ? " (регентство)" : ""}`, "ok", "👑");
   SFX.win();
   closeModal();

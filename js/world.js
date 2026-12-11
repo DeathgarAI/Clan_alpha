@@ -309,6 +309,7 @@ function worldTick(newYear) {
       return;
     }
     if (e.status === "war") return;
+    if (e.truceUntil && S.tick < e.truceUntil) return;
     const hungry = e.food < e.pop * 1.5;
     if (
       (e.rel < -25 || (hungry && e.personality.aggr > 0.5)) &&

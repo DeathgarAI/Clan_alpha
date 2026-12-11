@@ -86,7 +86,7 @@ function audioInit() {
     // Шина генеративной музыки + мягкое эхо (delay -> lowpass -> feedback)
     AU.musicBus = AU.ctx.createGain();
     const musicOn = typeof getPref !== "function" || getPref("music") !== false;
-    AU.musicBus.gain.value = musicOn ? .8 : 0;
+    AU.musicBus.gain.value = musicOn ? 0.8 : 0;
     const dry = AU.ctx.createGain();
     dry.gain.value = 0.85;
     const del = AU.ctx.createDelay(1.0);

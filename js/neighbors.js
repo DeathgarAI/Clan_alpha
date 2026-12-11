@@ -93,7 +93,7 @@ function autoWorldTick(newYear) {
 /* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
 if (typeof module !== "undefined" && module.exports) {
   Object.assign(globalThis, {
-    toggleAmbassador, 
+    toggleAmbassador,
     autoWorldTick,
   });
   module.exports = {

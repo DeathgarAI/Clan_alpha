@@ -122,6 +122,11 @@ function renderRuler() {
  ${dyn ? `<span class="tag" style="color:${dyn.color};border-color:${dyn.color}">🏛️ ${dyn.name}</span>` : `<span class="tag">Безымянный род</span>`}</div></div>
  <div class="kv"><span>❤️ Здоровье</span><span class="meter ${hCls}" style="width:110px"><i style="width:${r.health}%"></i></span></div>
  <div class="kv"><span>👑 Правление</span><b class="mono">ур. ${lvl(r, "rule")}</b></div>
+ ${(() => {
+   if (!S.flags.regent) return "";
+   const reg = S.regentId != null ? byId(S.regentId) : null;
+   return `<div class="hint warn" style="margin:4px 0 6px">👑 Регент: ${reg && reg.alive ? `<b>${esc(reg.name)}</b> (${age(reg)} л., правление ур. ${lvl(reg, "rule")})` : "Совет старейшин"}</div>`;
+ })()}
  <div class="kv"><span>💞 Супруг(а)</span><span>${sp && sp.alive ? esc(sp.name) + ", " + age(sp) + " л." : "<span class='warn'>нет</span>"}</span></div>
  <div class="kv"><span>👶 Дети</span><span>${kids.length ? kids.map((k) => esc(k.name) + " (" + age(k) + ")").join(", ") : "<span class='warn'>нет</span>"}</span></div>
  <div class="traits">${r.traits.map((t) => `<span class="chip" data-tip="${TRAITS[t][1]}">${TRAITS[t][0]}</span>`).join("")}</div>
@@ -387,7 +392,8 @@ function viewSettle() {
       .map((q, i) => {
         const b = BUILDINGS[q.id];
         const pct = clamp((1 - q.left / b.time) * 100, 0, 100);
-        const stalled = i === 0 && has("construction") && workersOf("builder").count === 0;
+        const stalled =
+          i === 0 && has("construction") && workersOf("builder").count === 0;
         return `<div class="queue-item">${b.i} <b>${b.n}</b><span class="meter"><i style="width:${pct}%"></i></span><span class="mono hint">${stalled ? '<span class="warn">⏸ нужен строитель</span>' : Math.max(0, q.left).toFixed(1) + " сез."}</span>${i === 0 ? `<button class="btn btn-s" data-a="cancelBuild" data-i="${i}">✕</button>` : ""}</div>`;
       })
       .join("");
@@ -1145,9 +1151,10 @@ function jobEstimate(j, w) {
       : "ожидает строек";
   if (j === "healer") {
     const perPat = Math.min(8, (has("medicine") ? 4 : 2) * skillMult(w.avg));
-    out = w.count > 0
-      ? `🌿 до ${w.count * 2} ран. (+${perPat.toFixed(1)} ❤️, 0.5🌿)`
-      : `🌿 +${perPat.toFixed(1)} ❤️/ран. (0.5🌿)`;
+    out =
+      w.count > 0
+        ? `🌿 до ${w.count * 2} ран. (+${perPat.toFixed(1)} ❤️, 0.5🌿)`
+        : `🌿 +${perPat.toFixed(1)} ❤️/ран. (0.5🌿)`;
   }
   if (j === "herder") out += " · возврат зверя в угодья";
   return out || JOBS[j].note || "—";
@@ -1191,7 +1198,13 @@ function viewPeople() {
       for (const sk in SKILLS) {
         const ev = SKILLS[sk][2],
           et = SKILLS[sk][3];
-        if (ev && et && has(et) && p.sk[ev] == null && lvl(p, sk) >= EVOLVE_LVL) {
+        if (
+          ev &&
+          et &&
+          has(et) &&
+          p.sk[ev] == null &&
+          lvl(p, sk) >= EVOLVE_LVL
+        ) {
           evo = `<button class="btn btn-g btn-s" data-a="evolve" data-id="${p.id}" data-sk="${sk}" style="margin-top:7px">🧬 ${SKILLS[sk][0]} → ${SKILLS[ev][0]}</button>`;
           break;
         }

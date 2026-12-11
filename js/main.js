@@ -127,6 +127,10 @@ function newGame() {
   r.spouse = sp.id;
   sp.spouse = r.id;
   S.rulerId = r.id;
+  const initRng = typeof getRng === "function" ? getRng() : null;
+  if (initRng && typeof initRng.getState === "function") {
+    S.rngState = initRng.getState();
+  }
   genMap(0);
   genRegion(0);
   rebuildTerritory();
@@ -172,12 +176,20 @@ function newGame() {
   if (firstTime) {
     setTimeout(openWelcome, 120);
   } else {
-    toast("Игра на паузе — осмотритесь. «Пробел» или 1–4 запустят время", "info", "⏸");
+    toast(
+      "Игра на паузе — осмотритесь. «Пробел» или 1–4 запустят время",
+      "info",
+      "⏸",
+    );
   }
 }
 function save(silent) {
   if (!S) return;
   try {
+    const curRng = typeof getRng === "function" ? getRng() : null;
+    if (curRng && typeof curRng.getState === "function") {
+      S.rngState = curRng.getState();
+    }
     localStorage.setItem(SAVE_KEY, JSON.stringify(S));
     if (!silent) toast("Летопись сохранена", "ok", "💾");
     $("saveDot").classList.add("flash");
@@ -201,7 +213,7 @@ function resumeGame() {
   $("title").classList.add("hidden");
   $("app").classList.add("on");
   document.body.dataset.era = String(S.era);
-  if (S.rngSeed != null) setRng(mulberry32(S.rngSeed));
+  if (S.rngSeed != null) setRng(mulberry32(S.rngSeed, S.rngState));
   audioInit();
   if (AU.ctx && AU.ctx.state === "suspended") AU.ctx.resume();
   droneEra(S.era);
@@ -264,8 +276,8 @@ function tick() {
   if (newYear) {
     yearlyPeople();
     mapYear();
+    mentorPass();
   }
-  mentorPass();
   if (typeof autoEvolveTick === "function") autoEvolveTick();
   alive().forEach((p) => {
     for (const sk in p.sk) {
@@ -287,6 +299,15 @@ function tick() {
     }
   });
   const rNow = ruler();
+  const regent = S.flags.regent && S.regentId != null ? byId(S.regentId) : null;
+  const effectiveLeader = regent && regent.alive ? regent : rNow;
+  const effectiveRuleLvl =
+    effectiveLeader && effectiveLeader.alive ? lvl(effectiveLeader, "rule") : 0;
+  const regentPenalty = S.flags.regent
+    ? regent && regent.alive
+      ? Math.max(2, 6 - effectiveRuleLvl)
+      : 8
+    : 0;
   const target =
     58 +
     (S.hunger === 0 && foodUnits() > popTotal() * 3 ? 8 : 0) -
@@ -294,10 +315,10 @@ function tick() {
     (popTotal() > housingCap() ? 6 : 0) +
     bcount("temple") * 5 +
     bcount("palace") * 3 +
-    (rNow && rNow.alive ? lvl(rNow, "rule") * 0.4 : 0) +
-    (rNow && rNow.traits.includes("kind") ? 3 : 0) -
-    (rNow && rNow.traits.includes("wrath") ? 4 : 0) -
-    (S.flags.regent ? 8 : 0);
+    effectiveRuleLvl * 0.4 +
+    (effectiveLeader && effectiveLeader.traits.includes("kind") ? 3 : 0) -
+    (effectiveLeader && effectiveLeader.traits.includes("wrath") ? 4 : 0) -
+    regentPenalty;
   S.stability = clamp(S.stability + (target - S.stability) * 0.06, 0, 100);
   if (S.stability < 30) {
     if (!S.flags.lowStabWarned) {
@@ -306,16 +327,22 @@ function tick() {
         maybeAutoPause("crisis", "Автопауза: согласие ниже 30 — риск бунта!");
     }
   } else if (S.stability >= 35) S.flags.lowStabWarned = false;
+  if (S.stability >= 55) {
+    S.unrest = 0;
+  } else if (newYear && S.stability > 40) {
+    S.unrest = Math.max(0, (S.unrest || 0) - 1);
+  }
   if (newYear) {
-    if (S.stability > 50) S.unrest = Math.max(0, S.unrest - 1);
     const r = ruler();
     if (r && r.alive) {
       if (S.flags.regent && age(r) >= 16) {
         S.flags.regent = false;
+        const oldRegent = S.regentId != null ? byId(S.regentId) : null;
+        S.regentId = null;
         log(
           "rod",
           "👑",
-          `${esc(r.name)} ${r.sex === "f" ? "достигла" : "достиг"} совершеннолетия — регентство окончено.`,
+          `${esc(r.name)} ${r.sex === "f" ? "достигла" : "достиг"} совершеннолетия — регентство ${oldRegent ? `(<b>${esc(oldRegent.name)}</b>)` : "совета"} окончено.`,
         );
       }
       const a = age(r);
@@ -773,8 +800,16 @@ document.addEventListener("click", (e) => {
     case "autoPreset": {
       if (!S || typeof applyAutoPreset !== "function") break;
       applyAutoPreset(el.dataset.id);
-      const names = { manual: "Всё вручную", balanced: "Сбалансировано", full: "Всё на автомат" };
-      toast(`Автоматизация: ${names[el.dataset.id] || el.dataset.id}`, "info", "🤖");
+      const names = {
+        manual: "Всё вручную",
+        balanced: "Сбалансировано",
+        full: "Всё на автомат",
+      };
+      toast(
+        `Автоматизация: ${names[el.dataset.id] || el.dataset.id}`,
+        "info",
+        "🤖",
+      );
       SFX.click();
       markAll();
       renderAll();
@@ -788,7 +823,8 @@ document.addEventListener("click", (e) => {
         toast(on ? "Посол направлен" : "Посол отозван", "info", "🕊️");
         markAll();
         renderAll();
-        if (el.dataset.modal && typeof openAutoModal === "function") openAutoModal();
+        if (el.dataset.modal && typeof openAutoModal === "function")
+          openAutoModal();
       }
       break;
     }
@@ -1058,7 +1094,13 @@ document.addEventListener("click", (e) => {
     case "evolve": {
       const p = byId(+el.dataset.id),
         sk = el.dataset.sk;
-      if (p && SKILLS[sk] && SKILLS[sk][2] && p.sk[SKILLS[sk][2]] == null && lvl(p, sk) >= EVOLVE_LVL) {
+      if (
+        p &&
+        SKILLS[sk] &&
+        SKILLS[sk][2] &&
+        p.sk[SKILLS[sk][2]] == null &&
+        lvl(p, sk) >= EVOLVE_LVL
+      ) {
         const ev = SKILLS[sk][2];
         p.sk[ev] = 0;
         log(
@@ -1113,23 +1155,25 @@ document.addEventListener("change", (e) => {
       p.mentorName = null;
       markAll();
       renderAll();
-  if (el.dataset.ch === "autoCfg") {
-    if (typeof ensureAutoCfg === "function") ensureAutoCfg(S);
-    const k = el.dataset.k;
-    if (el.type === "checkbox") S.autoCfg[k] = el.checked;
-    else if (el.type === "number")
-      S.autoCfg[k] = Math.max(0, Math.round(Number(el.value) || 0));
-    else S.autoCfg[k] = el.value;
-    SFX.click();
-    markAll();
-    renderAll();
-    if (el.dataset.rerender && typeof openAutoModal === "function") openAutoModal();
-  }
-  if (el.dataset.ch === "autoLim") {
-    if (typeof setAutoLimit === "function") setAutoLimit(el.dataset.id, el.value);
-    markAll();
-    renderAll();
-  }
+      if (el.dataset.ch === "autoCfg") {
+        if (typeof ensureAutoCfg === "function") ensureAutoCfg(S);
+        const k = el.dataset.k;
+        if (el.type === "checkbox") S.autoCfg[k] = el.checked;
+        else if (el.type === "number")
+          S.autoCfg[k] = Math.max(0, Math.round(Number(el.value) || 0));
+        else S.autoCfg[k] = el.value;
+        SFX.click();
+        markAll();
+        renderAll();
+        if (el.dataset.rerender && typeof openAutoModal === "function")
+          openAutoModal();
+      }
+      if (el.dataset.ch === "autoLim") {
+        if (typeof setAutoLimit === "function")
+          setAutoLimit(el.dataset.id, el.value);
+        markAll();
+        renderAll();
+      }
     }
   }
   if (el.dataset.ch === "auto") {

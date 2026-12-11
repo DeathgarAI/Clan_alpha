@@ -8,15 +8,20 @@ const $ = (id) => document.getElementById(id);
  * чтобы игра была воспроизводимой при сохранении/загрузке и в тестах.
  * getRng() — текущая функция (нужна для подмены в тестах).
  */
-function mulberry32(seed) {
-  let a = seed >>> 0;
-  return function () {
+function mulberry32(seed, state) {
+  let a = (state != null ? state : seed) >>> 0;
+  const fn = function () {
     a |= 0;
     a = (a + 0x6d2b79f5) | 0;
     let t = Math.imul(a ^ (a >>> 15), 1 | a);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+  fn.getState = () => a >>> 0;
+  fn.setState = (s) => {
+    a = s >>> 0;
+  };
+  return fn;
 }
 let _rng = Math.random;
 function setRng(rng) {
@@ -339,43 +344,108 @@ const VALID_OVERLAYS = ["own", "diplomacy", "trees", "animals", "fish", "min"];
 
 /* === ОСНОВА СИСТЕМЫ АВТОМАТИЗАЦИИ === */
 const AUTO_DEFAULTS = {
-  master: true,           // Главный рубильник (false = всё строго вручную)
+  master: true, // Главный рубильник (false = всё строго вручную)
   // Этап 2: базовая рутина
-  idleAssign: "off",      // Куда девать свободные руки (💤): "off" | "food" | "balanced" | "<jobId>"
-  builderReserve: false,  // Временно переводить 1–2 рабочих на активную стройку
-  winterFood: false,      // Зимой при минусе еды временно усиливать добычу пищи
-  ecoGuard: false,        // «Бережный промысел»: не добивать лес, дичь и рыбу в ноль
-  craftLimits: true,      // Лимиты в авто-крафте и защита минимального сырья
-  craftLimitDef: 20,      // Целевой запас по умолчанию для авто-крафта
-  craftRawMin: 6,         // Сколько базового сырья оставлять нетронутым
-  autoFoodCraft: false,   // Авто-переработка пищи (мука, хлеб, сыр)
-  autoToolsCraft: false,  // Авто-поддержание базовых инструментов (топоры/копья/сети/горшки)
-  autoPourKn: false,      // Автоматически вливать свободные знания (📚) в исследование
+  idleAssign: "off", // Куда девать свободные руки (💤): "off" | "food" | "balanced" | "<jobId>"
+  builderReserve: false, // Временно переводить 1–2 рабочих на активную стройку
+  winterFood: false, // Зимой при минусе еды временно усиливать добычу пищи
+  ecoGuard: false, // «Бережный промысел»: не добивать лес, дичь и рыбу в ноль
+  craftLimits: true, // Лимиты в авто-крафте и защита минимального сырья
+  craftLimitDef: 20, // Целевой запас по умолчанию для авто-крафта
+  craftRawMin: 6, // Сколько базового сырья оставлять нетронутым
+  autoFoodCraft: false, // Авто-переработка пищи (мука, хлеб, сыр)
+  autoToolsCraft: false, // Авто-поддержание базовых инструментов (топоры/копья/сети/горшки)
+  autoPourKn: false, // Автоматически вливать свободные знания (📚) в исследование
   // Этап 3: делегирование по мере роста державы
-  autoHousing: false,     // Авто-постройка хижин при нехватке мест
-  autoEvolve: false,      // Авто-эволюция навыков на предельном уровне
-  autoWarReinforce: false,// Во время войны автоматически добирать воинов из свободных рук
-  autoScout: false,       // Служба разведки (по 1 неизвестному ❔ за сезон при запасе еды)
-  autoDiplomacy: false,   // Послы: постепенное сближение с отмеченными соседями
-  ambassadors: [],        // ID соседей, с которыми работают послы
+  autoHousing: false, // Авто-постройка хижин при нехватке мест
+  autoEvolve: false, // Авто-эволюция навыков на предельном уровне
+  autoWarReinforce: false, // Во время войны автоматически добирать воинов из свободных рук
+  autoScout: false, // Служба разведки (по 1 неизвестному ❔ за сезон при запасе еды)
+  autoDiplomacy: false, // Послы: постепенное сближение с отмеченными соседями
+  ambassadors: [], // ID соседей, с которыми работают послы
 };
 
 // TODO: для баланса можно перевести условия открытия (S.stage >= ...) на конкретные технологии (has("...")).
 const AUTO_RULES = {
-  idleAssign:       { label: "Занять свободные руки работой",         cat: "people", unlock: () => true, why: "" },
-  builderReserve:   { label: "Резерв строителей на стройку",     cat: "people", unlock: () => true, why: "" },
-  winterFood:       { label: "Зимняя страховка по еде",          cat: "people", unlock: () => true, why: "" },
-  ecoGuard:         { label: "Бережный промысел",   cat: "people", unlock: () => true, why: "" },
-  craftLimits:      { label: "Лимиты и защита сырья",            cat: "craft",  unlock: () => true, why: "" },
-  autoFoodCraft:    { label: "Авто-переработка пищи",            cat: "craft",  unlock: () => true, why: "" },
-  autoToolsCraft:   { label: "Авто-поддержание инструментов",      cat: "craft",  unlock: () => true, why: "" },
-  autoPourKn:       { label: "Авто-вливание знаний в науку",     cat: "tech",   unlock: () => true, why: "" },
+  idleAssign: {
+    label: "Занять свободные руки работой",
+    cat: "people",
+    unlock: () => true,
+    why: "",
+  },
+  builderReserve: {
+    label: "Резерв строителей на стройку",
+    cat: "people",
+    unlock: () => true,
+    why: "",
+  },
+  winterFood: {
+    label: "Зимняя страховка по еде",
+    cat: "people",
+    unlock: () => true,
+    why: "",
+  },
+  ecoGuard: {
+    label: "Бережный промысел",
+    cat: "people",
+    unlock: () => true,
+    why: "",
+  },
+  craftLimits: {
+    label: "Лимиты и защита сырья",
+    cat: "craft",
+    unlock: () => true,
+    why: "",
+  },
+  autoFoodCraft: {
+    label: "Авто-переработка пищи",
+    cat: "craft",
+    unlock: () => true,
+    why: "",
+  },
+  autoToolsCraft: {
+    label: "Авто-поддержание инструментов",
+    cat: "craft",
+    unlock: () => true,
+    why: "",
+  },
+  autoPourKn: {
+    label: "Авто-вливание знаний в науку",
+    cat: "tech",
+    unlock: () => true,
+    why: "",
+  },
   // TODO: возможно сделать открываемыми техами (construction, law, siege, writing, ocean)
-  autoHousing:      { label: "Авто-постройка хижин",             cat: "settle", unlock: () => !S || S.stage >= 1, why: "Откроется со строя «Поселение»" },
-  autoEvolve:       { label: "Авто-эволюция навыков",            cat: "people", unlock: () => !S || S.stage >= 1, why: "Откроется со строя «Поселение»" },
-  autoWarReinforce: { label: "Авто-пополнение воинов на войне",  cat: "war",    unlock: () => !S || S.stage >= 1, why: "Откроется со строя «Поселение»" },
-  autoScout:        { label: "Авто разведка (❔)",             cat: "world",  unlock: () => !S || S.stage >= 2, why: "Откроется со строя «Город»" },
-  autoDiplomacy:    { label: "Послы (сближение с соседями)",      cat: "world",  unlock: () => !S || S.stage >= 2, why: "Откроется со строя «Город»" },
+  autoHousing: {
+    label: "Авто-постройка хижин",
+    cat: "settle",
+    unlock: () => !S || S.stage >= 1,
+    why: "Откроется со строя «Поселение»",
+  },
+  autoEvolve: {
+    label: "Авто-эволюция навыков",
+    cat: "people",
+    unlock: () => !S || S.stage >= 1,
+    why: "Откроется со строя «Поселение»",
+  },
+  autoWarReinforce: {
+    label: "Авто-пополнение воинов на войне",
+    cat: "war",
+    unlock: () => !S || S.stage >= 1,
+    why: "Откроется со строя «Поселение»",
+  },
+  autoScout: {
+    label: "Авто разведка (❔)",
+    cat: "world",
+    unlock: () => !S || S.stage >= 2,
+    why: "Откроется со строя «Город»",
+  },
+  autoDiplomacy: {
+    label: "Послы (сближение с соседями)",
+    cat: "world",
+    unlock: () => !S || S.stage >= 2,
+    why: "Откроется со строя «Город»",
+  },
 };
 
 function ensureAutoCfg(s) {
@@ -458,6 +528,7 @@ function applyAutoPreset(mode) {
 function migrateSave(d) {
   if (!d || typeof d !== "object" || d.v !== 4 || !d.map) return null;
   if (!d.demo || typeof d.demo !== "object") d.demo = { a: 0, c: 0, e: 0 };
+  d.unrest = clamp(Number(d.unrest) || 0, 0, 3);
   d.demo.a = Math.max(0, Math.floor(Number(d.demo.a) || 0));
   d.demo.c = Math.max(0, Math.floor(Number(d.demo.c) || 0));
   d.demo.e = Math.max(0, Math.floor(Number(d.demo.e) || 0));
@@ -486,6 +557,7 @@ function migrateSave(d) {
   if (!Number.isFinite(d.stats.generations)) d.stats.generations = 1;
   if (!Number.isFinite(d.stats.raidsRepelled)) d.stats.raidsRepelled = 0;
   if (!Number.isFinite(d.stats.peakPop)) d.stats.peakPop = 0;
+  if (d.rngState != null) d.rngState = d.rngState >>> 0;
   if (!Array.isArray(d.resQueue)) d.resQueue = [];
   if (!Array.isArray(d.holdings)) d.holdings = [];
   if (!Array.isArray(d.lands)) d.lands = [];

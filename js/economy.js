@@ -122,11 +122,7 @@ function produce(s) {
               S.demo.a--;
               if ((S.jobs.hunt || 0) > 0) S.jobs.hunt--;
               S.stats.deaths++;
-              log(
-                "people",
-                "💀",
-                `Охотник погиб на охоте (${a.n}).`,
-              );
+              log("people", "💀", `Охотник погиб на охоте (${a.n}).`);
               D.people = 1;
               D.status = 1;
             }
@@ -207,6 +203,7 @@ function produce(s) {
         sk = SKILLS[sk][2];
       let g = 3 + rnd() * 3;
       if (j === "warrior") g *= heat;
+      if (j === "healer") g = 2 + rnd() * 1.5;
       const ch = p.childApprentice != null ? byId(p.childApprentice) : null;
       if (ch && ch.alive && age(ch) < 16) {
         let csk = JOBS[j].sk;
@@ -227,9 +224,12 @@ function produce(s) {
   foodIn += Math.min(6, stock("trap")) * 0.4;
   knIn += bcount("hearth") * 0.5 + bcount("library") * 1.5 + bcount("uni") * 4;
   const r = ruler();
-  if (r && r.alive) {
-    knIn += 0.2 + (r.traits.includes("wise") ? 0.4 : 0);
-    r.sk.rule = (r.sk.rule || 0) + 1.5;
+  const regent =
+    S.flags && S.flags.regent && S.regentId != null ? byId(S.regentId) : null;
+  const effLeader = regent && regent.alive ? regent : r;
+  if (effLeader && effLeader.alive) {
+    knIn += 0.2 + (effLeader.traits.includes("wise") ? 0.4 : 0);
+    effLeader.sk.rule = (effLeader.sk.rule || 0) + 1.5;
   }
   knIn += 0.1 + Math.min(2, popTotal() * 0.008);
   knIn *= knMult() * DIFF[S.diff].kn;
@@ -301,14 +301,25 @@ function produce(s) {
       .slice(0, Math.round(healers.count * 2));
     const baseBonus = has("medicine") ? 4 : 2;
     const maxBonus = Math.min(8, baseBonus * skillMult(healers.avg));
+    let patientsTreated = 0;
     wounded.forEach((p) => {
       let healAmt = 0.5;
       if (stock("herbs") >= 0.5) {
         addRes("herbs", -0.5);
         healAmt = maxBonus;
+        patientsTreated++;
       }
       p.health = clamp(p.health + healAmt, 0, 100);
     });
+    if (patientsTreated > 0) {
+      const burst = Math.min(6, patientsTreated * 1.5);
+      namedWorkers("healer").forEach((hl) => {
+        let sk = "heal";
+        while (SKILLS[sk] && SKILLS[sk][2] && hl.sk[SKILLS[sk][2]] != null)
+          sk = SKILLS[sk][2];
+        hl.sk[sk] = (hl.sk[sk] || 0) + burst;
+      });
+    }
   }
   toolWearTick(s, heat);
   S.trend.food = foodIn;
@@ -316,7 +327,6 @@ function produce(s) {
   S.trend.foodIn = foodIn;
   S.trend.spoil = 0;
 }
-
 
 function toolWearTick(s, heat) {
   const wear = (id, prob) => {
@@ -419,8 +429,20 @@ function consume(s) {
   S.stats.peakPop = Math.max(S.stats.peakPop || 0, realmPop());
 }
 const RAW_RESERVE_KEYS = new Set([
-  "wood", "sticks", "flint", "stone", "clay", "fiber", "hides",
-  "coal", "sand", "copperOre", "tinOre", "ironOre", "oil", "grain",
+  "wood",
+  "sticks",
+  "flint",
+  "stone",
+  "clay",
+  "fiber",
+  "hides",
+  "coal",
+  "sand",
+  "copperOre",
+  "tinOre",
+  "ironOre",
+  "oil",
+  "grain",
 ]);
 
 function canPayWithReserve(cost, minKeep) {
@@ -445,8 +467,7 @@ function autoToolTarget(id) {
     );
   if (id === "spear")
     return Math.max(1, workersOf("hunt").count + workersOf("warrior").count);
-  if (id === "net")
-    return T && T.water ? workersOf("fish").count * 4 : 0;
+  if (id === "net") return T && T.water ? workersOf("fish").count * 4 : 0;
   if (id === "clothes") return Math.ceil(popTotal() * 0.35);
   return getAutoLimit(id);
 }
@@ -503,13 +524,21 @@ function autoCraftTick() {
   // 3. Авто-поддержание базовых инструментов и полуфабрикатов
   if (typeof isAutoOn === "function" && isAutoOn("autoToolsCraft")) {
     const toolCap = Math.min(3, 1 + bcount("workshop"));
-    ["sharp", "cord", "basket", "pot", "trap", "net", "axe", "spear", "clothes"].forEach(
-      (id) => {
-        const r = RECIPES.find((x) => x.o === id);
-        const target = autoToolTarget(id);
-        if (target > 0) runAutoRecipe(r, target, rawMin, toolCap, "craft");
-      },
-    );
+    [
+      "sharp",
+      "cord",
+      "basket",
+      "pot",
+      "trap",
+      "net",
+      "axe",
+      "spear",
+      "clothes",
+    ].forEach((id) => {
+      const r = RECIPES.find((x) => x.o === id);
+      const target = autoToolTarget(id);
+      if (target > 0) runAutoRecipe(r, target, rawMin, toolCap, "craft");
+    });
   }
 }
 
@@ -534,7 +563,12 @@ function autoWorkersTick(s) {
 
   // 1. При истощении леса/рыбы переводим лишних добытчиков в восстановление
   if (eco) {
-    if (T && T.trees <= 20 && (S.jobs.wood || 0) > 0 && jobReady("forester").ok) {
+    if (
+      T &&
+      T.trees <= 20 &&
+      (S.jobs.wood || 0) > 0 &&
+      jobReady("forester").ok
+    ) {
       const move = S.jobs.wood;
       S.jobs.wood = 0;
       S.jobs.forester = (S.jobs.forester || 0) + move;
@@ -590,10 +624,7 @@ function autoWorkersTick(s) {
         const fromBld = Math.min(item.n, S.jobs.builder || 0);
         if (fromBld > 0) S.jobs.builder -= fromBld;
         if (item.from !== "_free") {
-          const fromFree = Math.min(
-            item.n - fromBld,
-            assigned().abstractFree,
-          );
+          const fromFree = Math.min(item.n - fromBld, assigned().abstractFree);
           const totalBack = fromBld + fromFree;
           if (totalBack > 0)
             S.jobs[item.from] = (S.jobs[item.from] || 0) + totalBack;
@@ -609,7 +640,10 @@ function autoWorkersTick(s) {
       s === 3 &&
       ((S.trend.food || 0) < 0 ||
         foodUnits() < (S.trend.need || popTotal()) * 5);
-    if (needWinter && (!S.autoMem.winterShifts || !S.autoMem.winterShifts.length)) {
+    if (
+      needWinter &&
+      (!S.autoMem.winterShifts || !S.autoMem.winterShifts.length)
+    ) {
       const foodJob = pickBestFoodJob(eco, s);
       if (foodJob) {
         let shiftNeed = Math.max(1, Math.ceil(S.demo.a * 0.25));
@@ -673,11 +707,21 @@ function autoWorkersTick(s) {
     const pickJob = () => {
       if (mode === "food") return pickBestFoodJob(eco, s);
       if (mode === "balanced") {
-        if ((S.trend.food || 0) < 0 || foodUnits() < (S.trend.need || popTotal()) * 4)
+        if (
+          (S.trend.food || 0) < 0 ||
+          foodUnits() < (S.trend.need || popTotal()) * 4
+        )
           return pickBestFoodJob(eco, s);
-        const rot = ["gather", "wood", "knap", "craft", "farmer", "miner", "scientist", "keeper"].filter(
-          (j) => jobReady(j).ok,
-        );
+        const rot = [
+          "gather",
+          "wood",
+          "knap",
+          "craft",
+          "farmer",
+          "miner",
+          "scientist",
+          "keeper",
+        ].filter((j) => jobReady(j).ok);
         if (!rot.length) return null;
         return rot.sort((a, b) => (S.jobs[a] || 0) - (S.jobs[b] || 0))[0];
       }
@@ -734,7 +778,10 @@ function autoWorkersTick(s) {
       if (p.id === S.rulerId || age(p) < 12 || age(p) >= 70 || p.job) return;
       if (mode === "food") p.job = pickBestFoodJob(eco, s);
       else if (mode === "balanced")
-        p.job = typeof autoJobFor === "function" ? autoJobFor(p) : pickBestFoodJob(eco, s);
+        p.job =
+          typeof autoJobFor === "function"
+            ? autoJobFor(p)
+            : pickBestFoodJob(eco, s);
       else if (JOBS[mode] && jobReady(mode).ok) p.job = mode;
     });
   }
@@ -784,7 +831,11 @@ function autoHousingTick() {
   if (S.queue.some((q) => q.id === "hut")) return;
   if (pay(hut.cost)) {
     S.queue.push({ id: "hut", left: hut.time });
-    log("people", "🏠", `Авто-жильё: заложена новая хижина (мест: ${housingCap()}, жителей: ${popTotal()}).`);
+    log(
+      "people",
+      "🏠",
+      `Авто-жильё: заложена новая хижина (мест: ${housingCap()}, жителей: ${popTotal()}).`,
+    );
     D.settle = 1;
   }
 }
@@ -795,13 +846,7 @@ function autoEvolveTick() {
     for (const sk in SKILLS) {
       const ev = SKILLS[sk][2],
         et = SKILLS[sk][3];
-      if (
-        ev &&
-        et &&
-        has(et) &&
-        p.sk[ev] == null &&
-        lvl(p, sk) >= EVOLVE_LVL
-      ) {
+      if (ev && et && has(et) && p.sk[ev] == null && lvl(p, sk) >= EVOLVE_LVL) {
         p.sk[ev] = 0;
         log(
           "people",
@@ -931,7 +976,11 @@ function researchTick() {
         break;
       }
       let pour = 0;
-      if (S.knowledge > 0 && typeof isAutoOn === "function" && isAutoOn("autoPourKn")) {
+      if (
+        S.knowledge > 0 &&
+        typeof isAutoOn === "function" &&
+        isAutoOn("autoPourKn")
+      ) {
         const need = Math.max(0, t[3] - (S.resProg[S.research] || 0));
         pour = Math.min(S.knowledge, need);
         S.knowledge -= pour;
