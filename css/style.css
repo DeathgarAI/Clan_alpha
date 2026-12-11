@@ -1304,6 +1304,32 @@ header::after {
   background: var(--glow);
   color: var(--acc1);
 }
+.dip-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.dip-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.dip-meta {
+  min-width: 180px;
+  flex: 1;
+}
+.dip-btns {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
 .ent-actions {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));

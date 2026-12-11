@@ -480,7 +480,7 @@ function diplomacyCardHtml() {
       conquered: "Покорены",
       assimilated: "Ассимилированы",
     };
-    let html = `<div class="card"><div class="rec-head"><span class="ri">${known ? STAGES[Math.min(e.stage, 10)][2] : "❔"}</span><b class="serif" style="font-size:18px">${known ? esc(e.name) : "Неизвестный участок / племя"}</b><span class="tag" style="margin-left:auto">${stNames[e.status]}</span></div>`;
+    let html = `<div class="card"><div class="rec-head"><span class="ri">${known ? STAGES[Math.min(e.stage, 10)][2] : "❔"}</span><b class="serif" style="font-size:18px">${known ? esc(e.name) : "Неизвестный участок / племя"}</b><span class="tag" style="margin-left:auto">${stNames[e.status]}</span><button class="btn btn-s" data-a="clearEnt" title="К списку всех связей">← Все связи</button></div>`;
     if (known) {
       const st = AI_STRAT[e.strategy] || AI_STRAT.grow;
       html += `<div class="hint">${e.race !== "люди" ? "👽 " + e.race + " · " : ""}${STAGES[Math.min(e.stage, 10)][0]} · ${fmt(e.pop)} душ · ${ERAS[e.era][0]}${e.laggard ? " · <span class='warn'>отстают в развитии</span>" : ""}</div>
@@ -597,6 +597,7 @@ function diplomacyCardHtml() {
     return html + `</div>`;
   }
 
+  let out = "";
   const sel = S.ui.selTile;
   if (sel) {
     const t = tileAt(sel.x, sel.y);
@@ -613,11 +614,95 @@ function diplomacyCardHtml() {
       } else if (nearAny) {
         extra = `<div class="ent-actions"><button class="btn btn-s" data-a="selEnt" data-id="${nearAny.id}">🕊️ Ближайший народ: ${esc(nearAny.name)}</button></div>`;
       }
-      return `<div class="card"><div class="rec-head"><span class="ri">❔</span><b>Неизвестные / чужие земли · ${t.x}:${t.y}</b><span class="tag" style="margin-left:auto">${tr.i} ${tr.n}</span></div>
-        <p class="hint">На самой клетке нет стоянки, но вы можете разведать ближайшее племя или выбрать народ из списка выше.</p>${extra}</div>`;
+      out += `<div class="card" style="margin-bottom:10px"><div class="rec-head"><span class="ri">❔</span><b>Участок ${t.x}:${t.y}</b><span class="tag" style="margin-left:auto">${tr.i} ${tr.n}</span></div>
+        <p class="hint">На самой клетке нет стоянки, но вы можете разведать ближайшее племя или выбрать народ из списка ниже.</p>${extra}</div>`;
     }
   }
-  return `<p class="hint">Нажмите на любую метку ❔ или народ на карте (либо выберите выше), чтобы разведать земли, торговать или начать войну.</p>`;
+
+  const stNames = {
+    scouted: "Разведаны",
+    trade: "Торговля",
+    ally: "Союз",
+    war: "ВОЙНА",
+    vassal: "Вассал",
+    conquered: "Покорены",
+    assimilated: "Ассимилированы",
+  };
+  const stRank = {
+    war: 0,
+    ally: 1,
+    trade: 2,
+    scouted: 3,
+    vassal: 4,
+    conquered: 5,
+    assimilated: 6,
+  };
+  const knownEnts = S.world.ents
+    .filter((x) => x.status !== "wild")
+    .sort(
+      (a, b) =>
+        (stRank[a.status] ?? 9) - (stRank[b.status] ?? 9) || b.rel - a.rel,
+    );
+  const wildEnts = S.world.ents
+    .filter((x) => x.status === "wild")
+    .sort(
+      (a, b) =>
+        Math.hypot(a.mx - S.map.cx, a.my - S.map.cy) -
+        Math.hypot(b.mx - S.map.cx, b.my - S.map.cy),
+    );
+  const giftCost = 10 + S.stage * 5;
+  const scoutCost = has("ocean") ? 3 : 5;
+
+  out += `<div class="card"><div class="rec-head"><span class="ri">🕊️</span>Дипломатические связи<span class="tag" style="margin-left:auto">${knownEnts.length}/${S.world.ents.length} изв.</span></div>`;
+  if (!knownEnts.length) {
+    out += `<p class="hint">Пока вы не знаете ни одного соседа. Нажмите на метку ❔ на карте или отправьте разведчиков в неизвестные земли ниже.</p>`;
+  } else {
+    out += `<div class="dip-list">${knownEnts
+      .map((x) => {
+        const subSt = ["conquered", "assimilated", "vassal"].includes(x.status);
+        const col = entStatusColor(x.status);
+        const sc = S.warScore[x.id] || 0;
+        const quickGift =
+          !subSt && x.status !== "war"
+            ? `<button class="btn btn-s" data-a="ent" data-id="${x.id}" data-do="gift" ${foodUnits() < giftCost ? "disabled" : ""} data-tip="Дар (−${giftCost} пищи)">🎁</button>`
+            : "";
+        const quickTrade =
+          x.status === "scouted" && x.rel >= 0
+            ? `<button class="btn btn-s" data-a="ent" data-id="${x.id}" data-do="trade" data-tip="Открыть торговлю">⚖️</button>`
+            : "";
+        return `<div class="dip-row" style="border-left:3px solid ${col}">
+          <div class="dip-meta">
+            <div><b>${STAGES[Math.min(x.stage, 10)][2]} ${esc(x.name)}</b> <span class="tag" style="color:${col};border-color:${col}55">${stNames[x.status]}</span></div>
+            <div class="hint">👥 ${fmt(x.pop)} · ⚔️ ${x.mil.toFixed(1)} · отн. <b class="${x.rel >= 20 ? "ok" : x.rel < 0 ? "bad" : ""}">${Math.round(x.rel)}</b>${x.status === "war" ? ` · <b class="${sc >= 0 ? "ok" : "bad"}">счёт ${Math.round(sc)}/100</b>` : ""} · ${x.mx}:${x.my}</div>
+          </div>
+          <div class="dip-btns">${quickGift}${quickTrade}<button class="btn btn-s btn-p" data-a="selEnt" data-id="${x.id}">Открыть</button></div>
+        </div>`;
+      })
+      .join("")}</div>`;
+  }
+  out += `</div>`;
+
+  if (wildEnts.length) {
+    out += `<div class="card" style="margin-top:10px"><div class="rec-head"><span class="ri">🧭</span>Неизвестные рубежи<span class="tag" style="margin-left:auto">${wildEnts.length}</span></div>
+      <p class="hint" style="margin-bottom:8px">Эти земли скрыты туманом — названия и сила племён откроются только после разведки.</p>
+      <div class="dip-list">${wildEnts
+        .map((w) => {
+          const wt = tileAt(w.mx, w.my);
+          const tr = wt ? TERRAIN[wt.terr] : null;
+          return `<div class="dip-row">
+            <div class="dip-meta">
+              <b>❔ Земли у ${w.mx}:${w.my}</b>
+              <div class="hint">${tr ? tr.i + " " + tr.n : "дальние земли"} · дикое племя</div>
+            </div>
+            <div class="dip-btns">
+              <button class="btn btn-s" data-a="selEnt" data-id="${w.id}" title="Показать на карте">👁️</button>
+              <button class="btn btn-s btn-p" data-a="ent" data-id="${w.id}" data-do="scout" ${foodUnits() < scoutCost ? "disabled" : ""}>🧭 Разведать (${scoutCost} 🍖)</button>
+            </div>
+          </div>`;
+        })
+        .join("")}</div></div>`;
+  }
+  return out;
 }
 
 function ttxTable(map, defs, isFish) {
@@ -668,7 +753,40 @@ function tileInfoHtml() {
 function mapSubPanelHtml() {
   let html = "";
   if (S.ui.overlay === "diplomacy") {
-    html += `<div class="region-chips">${S.world.ents.map((e) => `<button class="rchip ${S.ui.selEnt === e.id ? "sel" : ""}" data-a="selEnt" data-id="${e.id}">${e.status === "wild" ? "❔ ???" : STAGES[Math.min(e.stage, 10)][2] + " " + esc(e.name)}</button>`).join("")}</div>`;
+    const stRank = {
+      war: 0,
+      ally: 1,
+      trade: 2,
+      scouted: 3,
+      vassal: 4,
+      conquered: 5,
+      assimilated: 6,
+    };
+    const stIcon = {
+      war: "⚔️",
+      ally: "🕊️",
+      trade: "⚖️",
+      scouted: "🧭",
+      vassal: "👑",
+      conquered: "🏳️",
+      assimilated: "🤝",
+    };
+    const knownEnts = S.world.ents
+      .filter((e) => e.status !== "wild")
+      .sort(
+        (a, b) =>
+          (stRank[a.status] ?? 9) - (stRank[b.status] ?? 9) || b.rel - a.rel,
+      );
+    const wildCount = S.world.ents.length - knownEnts.length;
+    html += `<div class="region-chips">
+      <button class="rchip ${S.ui.selEnt == null ? "sel" : ""}" data-a="clearEnt">📜 Все связи (${knownEnts.length}${wildCount ? ` · ❔ ${wildCount}` : ""})</button>
+      ${knownEnts
+        .map(
+          (e) =>
+            `<button class="rchip ${S.ui.selEnt === e.id ? "sel" : ""}" data-a="selEnt" data-id="${e.id}" style="border-color:${entStatusColor(e.status)}66">${stIcon[e.status] || ""} ${esc(e.name)} <span class="mono" style="opacity:.75">${Math.round(e.rel)}</span></button>`,
+        )
+        .join("")}
+    </div>`;
     html += diplomacyCardHtml();
     if (S.ui.selTile && S.ui.selEnt == null)
       html += `<div id="tileInfo">${tileInfoHtml()}</div>`;

@@ -1614,14 +1614,25 @@ document.addEventListener("click", (e) => {
       break;
     }
     case "selEnt": {
-      const ent = S.world.ents.find((x) => x.id === +el.dataset.id);
-      S.ui.selEnt = +el.dataset.id;
-      if (ent) S.ui.selTile = { x: ent.mx, y: ent.my };
+      const id = +el.dataset.id;
+      if (S.ui.selEnt === id) {
+        S.ui.selEnt = null;
+      } else {
+        const ent = S.world.ents.find((x) => x.id === id);
+        S.ui.selEnt = id;
+        if (ent) S.ui.selTile = { x: ent.mx, y: ent.my };
+      }
       markAll();
       renderPanel(true);
       SFX.click();
       break;
     }
+    case "clearEnt":
+      S.ui.selEnt = null;
+      markAll();
+      renderPanel(true);
+      SFX.click();
+      break;
     case "ent":
       if (S && S.pendingDecision) {
         toast("Сначала примите решение по текущему событию!", "warn", "⏸");
