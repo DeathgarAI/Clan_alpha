@@ -48,7 +48,20 @@ function makeStage3State(overrides = {}) {
     __testMode: true,
     ...overrides,
   };
-  T = { trees: 200, animalTotal: 50, fishTotal: 0, water: false, berryCap: 10, fiberCap: 6, herbCap: 4, min: {}, idx: {}, cells: [], owned: 9, area: 144 };
+  T = {
+    trees: 200,
+    animalTotal: 50,
+    fishTotal: 0,
+    water: false,
+    berryCap: 10,
+    fiberCap: 6,
+    herbCap: 4,
+    min: {},
+    idx: {},
+    cells: [],
+    owned: 9,
+    area: 144,
+  };
 }
 
 describe("Этап 3: частичная автоматизация (делегирование)", () => {
@@ -100,7 +113,17 @@ describe("Этап 3: частичная автоматизация (делег�
   it("autoWarReinforce набирает воинов при войне и распускает резерв после мира", () => {
     S.stage = 1;
     S.autoCfg.autoWarReinforce = true;
-    S.world.ents = [{ id: 5, name: "Враг", status: "war", mil: 5, rel: -60, stage: 1, pop: 20 }];
+    S.world.ents = [
+      {
+        id: 5,
+        name: "Враг",
+        status: "war",
+        mil: 5,
+        rel: -60,
+        stage: 1,
+        pop: 20,
+      },
+    ];
 
     autoWorkersTick(0);
     expect(S.jobs.warrior).toBeGreaterThanOrEqual(2);
@@ -113,22 +136,34 @@ describe("Этап 3: частичная автоматизация (делег�
     expect(S.autoMem.warRecruited).toBe(0);
   });
 
-  it("autoScout открывает по 1 неизвестному племени за тик с stage>=2 при запасе еды", () => {
+  it("autoScout открывает по 1 неизвестному племени в год с stage>=2 при запасе еды", () => {
     S.stage = 2;
     S.autoCfg.autoScout = true;
     S.world.ents = [
       { id: 1, name: "Волчий Зуб", status: "wild", pop: 10, stage: 1, rel: 0 },
-      { id: 2, name: "Тихая Заводь", status: "wild", pop: 12, stage: 1, rel: 0 },
+      {
+        id: 2,
+        name: "Тихая Заводь",
+        status: "wild",
+        pop: 12,
+        stage: 1,
+        rel: 0,
+      },
     ];
 
+    // В обычный сезон (не новый год) разведка не срабатывает
     autoWorldTick(false);
+    expect(S.world.ents[0].status).toBe("wild");
+
+    // В новый год открывает ровно 1 племя
+    autoWorldTick(true);
     expect(S.world.ents[0].status).toBe("scouted");
-    expect(S.world.ents[1].status).toBe("wild"); // только 1 за сезон
+    expect(S.world.ents[1].status).toBe("wild");
     expect(S.knowledge).toBe(2);
 
     // Если еды мало — разведка не тратит последний паёк
     S.res = { berries: 4 };
-    autoWorldTick(false);
+    autoWorldTick(true);
     expect(S.world.ents[1].status).toBe("wild");
   });
 
@@ -136,8 +171,22 @@ describe("Этап 3: частичная автоматизация (делег�
     S.stage = 2;
     S.autoCfg.autoDiplomacy = true;
     S.world.ents = [
-      { id: 10, name: "Сосед-1", status: "scouted", pop: 15, stage: 1, rel: -4 },
-      { id: 11, name: "Сосед-2", status: "scouted", pop: 15, stage: 1, rel: 40 },
+      {
+        id: 10,
+        name: "Сосед-1",
+        status: "scouted",
+        pop: 15,
+        stage: 1,
+        rel: -4,
+      },
+      {
+        id: 11,
+        name: "Сосед-2",
+        status: "scouted",
+        pop: 15,
+        stage: 1,
+        rel: 40,
+      },
     ];
 
     toggleAmbassador(10);

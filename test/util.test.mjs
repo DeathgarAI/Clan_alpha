@@ -37,9 +37,10 @@ describe("clamp", () => {
   it("edge: дробные числа округлений не делают (без toFixed)", () => {
     expect(clamp(3.7, 0, 5)).toBe(3.7);
   });
-  it("edge: a > b — clamp всё равно работает через Math.max/min", () => {
-    // Math.max(10, Math.min(0, 5)) === Math.max(10, 0) === 10
-    expect(clamp(5, 10, 0)).toBe(10);
+  it("edge: a > b — clamp нормализует перепутанные границы", () => {
+    expect(clamp(5, 10, 0)).toBe(5);
+    expect(clamp(15, 10, 0)).toBe(10);
+    expect(clamp(-5, 10, 0)).toBe(0);
   });
 });
 
@@ -66,9 +67,13 @@ describe("fmt — форматирование больших чисел", () =>
     expect(fmt(1000000000)).toBe("1.0Млрд");
     expect(fmt(2500000000)).toBe("2.5Млрд");
   });
-  it('edge: NaN — toFixed(NaN) даёт "NaN"', () => {
-    // Math.floor(NaN) === NaN, NaN>=1e9 === false → String(NaN) === 'NaN'
-    expect(fmt(NaN)).toBe("NaN");
+  it('edge: NaN и Infinity возвращают "—"', () => {
+    expect(fmt(NaN)).toBe("—");
+    expect(fmt(Infinity)).toBe("—");
+  });
+  it("триллионы и квадриллионы (≥ 1e12)", () => {
+    expect(fmt(1e12)).toBe("1.0Трлн");
+    expect(fmt(2.5e15)).toBe("2.5Квдр");
   });
   it("дробь обрезается через Math.floor", () => {
     expect(fmt(123.99)).toBe("123");

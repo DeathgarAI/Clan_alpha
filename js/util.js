@@ -48,16 +48,16 @@ const esc = (s) =>
   );
 function fmt(n) {
   if (typeof n !== "number" || !Number.isFinite(n)) return "—";
+  if (Math.abs(n) < 1e4) return String(Math.floor(n));
   const sign = n < 0 ? "-" : "";
   const a = Math.floor(Math.abs(n));
-  if (a < 1e4) return a === 0 ? "0" : sign + String(a);
   const tiers = [
     [1e18, "Квнт"],
     [1e15, "Квдр"],
     [1e12, "Трлн"],
     [1e9, "Млрд"],
     [1e6, "М"],
-    [1e3, "К"],
+    [1e3, "к"],
   ];
   for (const [lim, suf] of tiers) {
     if (a >= lim) return sign + (a / lim).toFixed(1) + suf;
@@ -80,7 +80,7 @@ function addRes(id, n) {
   if (S.res[id] < 0) S.res[id] = 0;
 }
 function canPay(cost) {
-  for (const k in cost) if (stock(k) < cost[k]) return false;
+  for (const k in cost) if (stock(k) + 1e-6 < cost[k]) return false;
   return true;
 }
 function pay(cost) {
@@ -104,7 +104,10 @@ function removeFood(units) {
   }
   return rem <= 0.05;
 }
-const byId = (id) => S.people.find((p) => p.id === id);
+const byId = (id) =>
+  typeof S !== "undefined" && S && S.people
+    ? S.people.find((p) => p.id === id)
+    : undefined;
 const alive = () => S.people.filter((p) => p.alive);
 const ruler = () => (S.rulerId != null ? byId(S.rulerId) : null);
 const age = (p) => Math.floor((S.tick - p.birth) / 4);

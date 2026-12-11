@@ -37,7 +37,9 @@ function makeMinimalState(overrides = {}) {
         x: idx % 9,
         y: Math.floor(idx / 9),
         terr: "grass",
-        owned: Math.abs((idx % 9) - 4) <= 1 && Math.abs(Math.floor(idx / 9) - 4) <= 1,
+        owned:
+          Math.abs((idx % 9) - 4) <= 1 &&
+          Math.abs(Math.floor(idx / 9) - 4) <= 1,
         trees: 10,
         treesMax: 10,
         animals: {},
@@ -56,11 +58,27 @@ function makeMinimalState(overrides = {}) {
     warScore: {},
     holdings: [],
     stability: 60,
-    stats: { births: 0, deaths: 0, crafts: {}, warsWon: 0, generations: 1, raidsRepelled: 0, peakPop: 4 },
+    stats: {
+      births: 0,
+      deaths: 0,
+      crafts: {},
+      warsWon: 0,
+      generations: 1,
+      raidsRepelled: 0,
+      peakPop: 4,
+    },
     reigns: [],
     reignStart: 0,
     log: [],
-    ui: { tab: "settle", logFilter: "all", selEnt: null, selTile: null, unread: 0, overlay: "own", mv: { z: 1, ox: 0, oy: 0 } },
+    ui: {
+      tab: "settle",
+      logFilter: "all",
+      selEnt: null,
+      selTile: null,
+      unread: 0,
+      overlay: "own",
+      mv: { z: 1, ox: 0, oy: 0 },
+    },
     flags: {},
     __testMode: true,
     ...overrides,
@@ -70,7 +88,13 @@ function makeMinimalState(overrides = {}) {
 describe("Миграция сохранений при объединении Мир + Карта", () => {
   it("переводит старый сейв со вкладкой 'world' на 'map' с оверлеем 'diplomacy'", () => {
     const oldSave = makeMinimalState({
-      ui: { tab: "world", logFilter: "all", selEnt: 7, unread: 12, overlay: "own" },
+      ui: {
+        tab: "world",
+        logFilter: "all",
+        selEnt: 7,
+        unread: 12,
+        overlay: "own",
+      },
       resQueue: undefined,
     });
 
@@ -86,7 +110,12 @@ describe("Миграция сохранений при объединении М
 
   it("сохраняет выбранный режим карты у сейва, уже бывшего на 'map'", () => {
     const save = makeMinimalState({
-      ui: { tab: "map", overlay: "trees", unread: 3, mv: { z: 2, ox: 10, oy: -5 } },
+      ui: {
+        tab: "map",
+        overlay: "trees",
+        unread: 3,
+        mv: { z: 2, ox: 10, oy: -5 },
+      },
     });
     const migrated = migrateSave(save);
     expect(migrated.ui.tab).toBe("map");
@@ -94,11 +123,14 @@ describe("Миграция сохранений при объединении М
     expect(migrated.ui.mv).toEqual({ z: 2, ox: 10, oy: -5 });
   });
 
-  it("чинит повреждённый или неизвестный overlay на 'own' и отклоняет битые сейвы", () => {
-    const badOverlay = makeMinimalState({ ui: { tab: "map", overlay: "broken_mode" } });
+  it("чинит повреждённый или неизвестный overlay на 'own', мигрирует v3 и отклоняет битые сейвы", () => {
+    const badOverlay = makeMinimalState({
+      ui: { tab: "map", overlay: "broken_mode" },
+    });
     expect(migrateSave(badOverlay).ui.overlay).toBe("own");
     expect(migrateSave(null)).toBeNull();
-    expect(migrateSave({ v: 3, map: {} })).toBeNull();
+    expect(migrateSave({ v: 3, map: {} }).v).toBe(4);
+    expect(migrateSave({ v: 3 })).toBeNull();
     expect(migrateSave({ v: 4 })).toBeNull();
   });
 });

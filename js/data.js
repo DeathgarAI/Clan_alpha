@@ -1837,12 +1837,12 @@ const AI_EVENTS = [
     w: 2,
     run: (e) => {
       if (e.era >= 3 || e.personality.curiosity > 0.6) {
-        e.pop = Math.max(1, e.pop - 1);
+        e.pop = Math.max(0, e.pop - 1);
         e.stability -= 3;
-        return "остановил мор";
+        return e.pop < 1 ? "не пережил мор" : "остановил мор";
       }
-      const d = 2 + Math.floor(e.pop * 0.06);
-      e.pop = Math.max(1, e.pop - d);
+      const d = Math.min(e.pop, 2 + Math.floor(e.pop * 0.06));
+      e.pop = Math.max(0, e.pop - d);
       e.stability -= 6;
       return `потерял от мора ${d} чел.`;
     },
@@ -1898,9 +1898,9 @@ const AI_EVENTS = [
         e.stability += 2;
         return "отбил волков";
       }
-      e.pop = Math.max(1, e.pop - 1);
+      e.pop = Math.max(0, e.pop - 1);
       e.stability -= 4;
-      return "потерял ребёнка от волков";
+      return "потерял от волков человека";
     },
   },
   {

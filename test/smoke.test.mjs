@@ -166,6 +166,7 @@ describe("воспроизводимость: один сид → одна иг�
       tick: S.tick,
       stability: S.stability,
       popCount: S.people.length,
+      gameOver: !!S.gameOver,
     };
 
     newGameForTests({ seed: 999 });
@@ -174,12 +175,17 @@ describe("воспроизводимость: один сид → одна иг�
       tick: S.tick,
       stability: S.stability,
       popCount: S.people.length,
+      gameOver: !!S.gameOver,
     };
 
-    // tick будет одинаковый (100), но stability/popCount скорее всего разные
-    expect(a.tick).toBe(b.tick);
-    // хотя бы одно из двух должно различаться
-    const diff = a.stability !== b.stability || a.popCount !== b.popCount;
+    // Если ни один сид не закончился ранним gameOver, оба дошли до тика 100
+    if (!a.gameOver && !b.gameOver) expect(a.tick).toBe(b.tick);
+    // Состояния на разных сидах должны различаться
+    const diff =
+      a.tick !== b.tick ||
+      a.stability !== b.stability ||
+      a.popCount !== b.popCount ||
+      a.gameOver !== b.gameOver;
     expect(diff).toBe(true);
   });
 });

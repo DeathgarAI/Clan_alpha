@@ -954,13 +954,13 @@ describe("regenCell — регенерация клетки", () => {
     expect(c.animals.deer).toBeGreaterThan(10);
     expect(c.animals.deer).toBeLessThanOrEqual(26);
   });
-  it("животные с количеством 1 затухают (v > 0 && v < 2 → v -= 0.25)", () => {
+  it("животные с количеством < 1 затухают (v > 0 && v < 1 → v -= 0.25)", () => {
     const c = emptyCell();
     c.animalCap.deer = 26;
-    c.animals.deer = 1.5;
+    c.animals.deer = 0.5;
     regenCell(c);
-    // v=1.5 < 2 → v = max(0, 1.5 - 0.25) = 1.25
-    expect(c.animals.deer).toBeCloseTo(1.25, 5);
+    // v=0.5 < 1 → v = max(0, 0.5 - 0.25) = 0.25
+    expect(c.animals.deer).toBeCloseTo(0.25, 5);
   });
   it("рыба регенерирует к cap если >= 2", () => {
     const c = emptyCell();
@@ -970,7 +970,7 @@ describe("regenCell — регенерация клетки", () => {
     expect(c.fish.trout).toBeGreaterThan(50);
     expect(c.fish.trout).toBeLessThanOrEqual(150);
   });
-  it("berry/fiber/herb сбрасываются на cap", () => {
+  it("berry/fiber/herb восстанавливаются частично, не сбрасываясь сразу в cap", () => {
     const c = emptyCell();
     c.berryCap = 8;
     c.fiberCap = 5;
@@ -979,9 +979,9 @@ describe("regenCell — регенерация клетки", () => {
     c.fiber = 0;
     c.herb = 0;
     regenCell(c);
-    expect(c.berry).toBe(8);
-    expect(c.fiber).toBe(5);
-    expect(c.herb).toBe(3);
+    expect(c.berry).toBeCloseTo(2, 5);
+    expect(c.fiber).toBeCloseTo(1.25, 5);
+    expect(c.herb).toBeCloseTo(0.75, 5);
   });
   it("cell без animals/fish/trees — не падает", () => {
     const c = emptyCell();
@@ -1096,16 +1096,10 @@ describe("pickTribeSpot — место племени", () => {
       expect(d).toBeGreaterThanOrEqual(3);
     }
   });
-  it("fallback: если нет кандидатов — возвращает точку рядом с центром", () => {
-    // Заполним всю карту owned и поставим ents на все не-owned
+  it("fallback: если вся карта занята/вода — возвращает null вместо спавна на воде или землях игрока", () => {
     S.map.tiles.forEach((t) => (t.owned = true));
     S.world.ents = [];
-    const spot = pickTribeSpot(2);
-    // Ожидаем fallback {cx+3, cy+3} ограниченный размером
-    const expectedX = Math.min(S.map.cx + 3, S.map.size - 1);
-    const expectedY = Math.min(S.map.cy + 3, S.map.size - 1);
-    expect(spot.x).toBe(expectedX);
-    expect(spot.y).toBe(expectedY);
+    expect(pickTribeSpot(2)).toBeNull();
   });
 });
 

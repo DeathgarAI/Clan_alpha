@@ -81,10 +81,9 @@ describe("isCloseKin — близкое родство", () => {
     expect(isCloseKin(a, b)).toBe(false);
   });
 
-  it("edge: тот же человек (a === b по id) — не близкий (!!! не проверяется)", () => {
-    // isCloseKin не проверяет a.id === b.id, только parent-связи
+  it("edge: тот же человек (a === b по id) — близкий (нельзя жениться на себе)", () => {
     const a = makePerson({ id: 1, parents: null });
-    expect(isCloseKin(a, a)).toBe(false);
+    expect(isCloseKin(a, a)).toBe(true);
   });
 });
 

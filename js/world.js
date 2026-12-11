@@ -164,7 +164,7 @@ function aiTick(e, s, newYear) {
     e.hunger++;
     e.stability -= 4;
     if (e.hunger > 2 && chance(0.3)) {
-      e.pop = Math.max(1, e.pop - 1);
+      e.pop = Math.max(0, e.pop - 1);
       if (chance(0.25))
         log(
           "world",
@@ -230,7 +230,7 @@ function aiTick(e, s, newYear) {
       if (e.pop < 8) {
         if (chance(0.34)) e.pop++;
       } else e.pop += Math.max(1, Math.round(e.pop * 0.022));
-      if (e.era < 2 && chance(0.03)) e.pop = Math.max(1, e.pop - 1);
+      if (e.era < 2 && chance(0.03)) e.pop = Math.max(0, e.pop - 1);
     }
     e.rulerAge++;
     let mort = 0.0012 * DIFF[S.diff].mort;
@@ -267,7 +267,7 @@ function aiTick(e, s, newYear) {
     (e.hunger > 0 ? 18 : 0);
   e.stability = clamp(e.stability + (target - e.stability) * 0.06, 0, 100);
   if (e.stability < 22 && chance(0.12)) {
-    e.pop = Math.max(1, Math.round(e.pop * 0.9));
+    e.pop = Math.max(0, Math.floor(e.pop * 0.9));
     e.stability = 40;
     log("world", "🔥", `<b>${esc(e.name)}</b>: бунт! Население поредело.`);
   }
@@ -490,6 +490,12 @@ function worldTick(newYear) {
   if (dead.length) {
     dead.forEach((e) => {
       delete S.warScore[e.id];
+      if (S.ui && S.ui.selEnt === e.id) S.ui.selEnt = null;
+      if (S.autoCfg && Array.isArray(S.autoCfg.ambassadors)) {
+        S.autoCfg.ambassadors = S.autoCfg.ambassadors.filter(
+          (aid) => aid !== e.id,
+        );
+      }
       log("world", "🕯️", `Земли <b>${esc(e.name)}</b> опустели — народ угас.`);
     });
     S.world.ents = S.world.ents.filter((e) => !dead.includes(e));
@@ -544,8 +550,24 @@ function worldTick(newYear) {
           const loot = Math.min(b.food * 0.2, b.pop * 0.5);
           b.food -= loot;
           a.food += loot;
-          b.pop = Math.max(1, b.pop - 1);
-          if (chance(0.35))
+          b.pop = Math.max(0, b.pop - 1);
+          if (b.pop < 1) {
+            delete S.warScore[b.id];
+            if (S.ui && S.ui.selEnt === b.id) S.ui.selEnt = null;
+            if (S.autoCfg && Array.isArray(S.autoCfg.ambassadors)) {
+              S.autoCfg.ambassadors = S.autoCfg.ambassadors.filter(
+                (aid) => aid !== b.id,
+              );
+            }
+            S.world.ents = S.world.ents.filter((e) => e !== b);
+            log(
+              "war",
+              "🕯️",
+              `Народ <b>${esc(b.name)}</b> уничтожен в стычке с соседями (<b>${esc(a.name)}</b>).`,
+            );
+            D.world = 1;
+            D.map = 1;
+          } else if (chance(0.35))
             log(
               "war",
               "🗡️",
@@ -588,469 +610,479 @@ function worldTick(newYear) {
       D.world = 1;
       D.map = 1;
     }
-    S.holdings.forEach((h) => {
-      const hCap = stageBasePop(h.stage + 1) * 1.5;
-      if (h.pop < hCap) h.pop = Math.min(hCap, h.pop * 1.002);
-    });
   }
-  function warsTick() {
-    S.world.ents.forEach((e) => {
-      if (e.status !== "war") return;
-      S.flags.lastCombat = S.tick;
-      const our = militaryPower(),
-        their = e.mil;
-      let d = ((our - their) / (our + their + 1)) * 10 + (rnd() * 6 - 3);
-      const r = ruler();
-      const regent =
-        S.flags && S.flags.regent && S.regentId != null
-          ? byId(S.regentId)
-          : null;
-      const leader = S.flags && S.flags.regent ? regent : r;
-      if (e.leads && leader && leader.alive) {
-        d += 3;
-        leader.health -= 2 + rnd() * 3;
-        if (leader.health <= 0) {
-          e.leads = false;
-          killPerson(
-            leader,
-            leader.sex === "f" ? "пала во главе войска" : "пал во главе войска",
-          );
-          return;
-        }
-      }
-      S.warScore[e.id] = (S.warScore[e.id] || 0) + d;
-      const rawLoss = Math.min(S.jobs.warrior || 0, (their / (our + 1)) * 0.4);
-      const lost = Math.floor(rawLoss) + (chance(rawLoss % 1) ? 1 : 0);
-      if (lost > 0) {
-        const deadAb = Math.min(S.demo.a, lost);
-        S.jobs.warrior = Math.max(0, (S.jobs.warrior || 0) - lost);
-        S.demo.a -= deadAb;
-        S.stats.deaths += deadAb;
-        D.people = 1;
-        D.status = 1;
-      }
-      namedWorkers("warrior").forEach((p) => {
-        p.sk.war = (p.sk.war || 0) + 4;
-        if (chance(0.1)) {
-          p.health -= 8 + irnd(10);
-          if (p.health <= 0)
-            killPerson(p, p.sex === "f" ? "пала в бою" : "пал в бою");
-        }
-      });
-      e.mil = Math.max(1, e.mil - Math.max(0, (our / (their + 1)) * 0.5));
-      e.warriors = Math.max(
-        1,
-        e.warriors - Math.max(0, (our / (their + 1)) * 0.3),
-      );
-      const sc = S.warScore[e.id];
-      if (sc >= 100) {
-        S.stats.warsWon++;
-        S.stability = clamp(S.stability + 5, 0, 100);
-        const rd = rulingDyn();
-        if (rd) rd.rep = clamp(rd.rep + 10, 0, 200);
-        if (e.rel > 20) {
-          e.status = "assimilated";
-          const mig = e.joinedOnce ? 0 : Math.round(e.pop * 0.1);
-          if (mig > 0) {
-            e.pop = Math.max(1, e.pop - mig);
-            S.demo.a += mig;
-          }
-          log(
-            "war",
-            "🤝",
-            `Народ <b>${esc(e.name)}</b> принимает вашу власть${mig > 0 ? ` (переселенцев: ${fmt(mig)})` : ""}.`,
-          );
-        } else {
-          e.status = "conquered";
-          const mig = e.joinedOnce ? 0 : Math.round(e.pop * 0.15);
-          if (mig > 0) {
-            e.pop = Math.max(1, e.pop - mig);
-            S.demo.a += mig;
-          }
-          log(
-            "war",
-            "🏆",
-            `<b class="gold">Победа!</b> Земля <b>${esc(e.name)}</b> признаёт вашу власть.`,
-          );
-        }
-        e.joinedOnce = true;
-        e.rel = clamp(e.rel + 30, -100, 100);
+  S.holdings.forEach((h) => {
+    const hCap = stageBasePop(h.stage + 1) * 1.5;
+    if (h.pop < hCap) h.pop = Math.min(hCap, h.pop * 1.002);
+  });
+}
+function warsTick() {
+  S.world.ents.forEach((e) => {
+    if (e.status !== "war") return;
+    S.flags.lastCombat = S.tick;
+    const our = militaryPower(),
+      their = e.mil;
+    let d = ((our - their) / (our + their + 1)) * 10 + (rnd() * 6 - 3);
+    const r = ruler();
+    const regent =
+      S.flags && S.flags.regent && S.regentId != null ? byId(S.regentId) : null;
+    const leader = S.flags && S.flags.regent ? regent : r;
+    if (e.leads && leader && leader.alive) {
+      d += 3;
+      leader.health -= 2 + rnd() * 3;
+      if (leader.health <= 0) {
         e.leads = false;
-        e.defeatWarned = false;
-        claimTerritory(e);
-        toast(`Победа: ${e.name}`, "ok", "🏆");
-        SFX.win();
-        D.world = 1;
-      } else if (sc <= -100) {
-        e.status = "scouted";
-        e.truceUntil = S.tick + 24;
-        e.leads = false;
-        e.defeatWarned = false;
-        S.warScore[e.id] = 0;
-        e.rel = clamp(Math.max(-15, e.rel + 15), -100, 100);
-        const beforeFood = foodUnits();
-        FOOD_ORDER.forEach((f) => addRes(f, -stock(f) * 0.3));
-        const lostFood = Math.max(0, beforeFood - foodUnits());
-        for (const k in S.res)
-          if (RES[k] && RES[k][2] !== "food") addRes(k, -stock(k) * 0.2);
-        e.food += lostFood;
-        const lostPop = Math.min(
-          S.demo.a,
-          Math.max(1, Math.round(popTotal() * 0.1)),
+        killPerson(
+          leader,
+          leader.sex === "f" ? "пала во главе войска" : "пал во главе войска",
         );
-        if (lostPop > 0) {
-          S.demo.a -= lostPop;
-          S.stats.deaths += lostPop;
-          let ab = S.demo.a;
-          for (const j in S.jobs) {
-            const take = Math.min(S.jobs[j], ab);
-            S.jobs[j] = take;
-            ab -= take;
-          }
-        }
-        S.stability = clamp(S.stability - 15, 0, 100);
-        const rd = rulingDyn();
-        if (rd) rd.rep = Math.max(0, rd.rep - 10);
-        if (S.map && Array.isArray(S.map.tiles)) {
-          const outer = S.map.tiles
-            .filter(
-              (t) =>
-                t.owned &&
-                (Math.abs(t.x - S.map.cx) > 1 || Math.abs(t.y - S.map.cy) > 1),
-            )
-            .sort(
-              (a, b) =>
-                Math.hypot(a.x - e.mx, a.y - e.my) -
-                Math.hypot(b.x - e.mx, b.y - e.my),
-            )
-            .slice(0, 3);
-          outer.forEach((t) => (t.owned = false));
-          if (outer.length) rebuildTerritory();
+        return;
+      }
+    }
+    S.warScore[e.id] = (S.warScore[e.id] || 0) + d;
+    const rawLoss = Math.min(S.jobs.warrior || 0, (their / (our + 1)) * 0.4);
+    const lost = Math.floor(rawLoss) + (chance(rawLoss % 1) ? 1 : 0);
+    if (lost > 0) {
+      const deadAb = Math.min(S.demo.a, lost);
+      S.jobs.warrior = Math.max(0, (S.jobs.warrior || 0) - lost);
+      S.demo.a -= deadAb;
+      S.stats.deaths += deadAb;
+      D.people = 1;
+      D.status = 1;
+    }
+    namedWorkers("warrior").forEach((p) => {
+      p.sk.war = (p.sk.war || 0) + 4;
+      if (chance(0.1)) {
+        p.health -= 8 + irnd(10);
+        if (p.health <= 0)
+          killPerson(p, p.sex === "f" ? "пала в бою" : "пал в бою");
+      }
+    });
+    e.mil = Math.max(1, e.mil - Math.max(0, (our / (their + 1)) * 0.5));
+    e.warriors = Math.max(
+      1,
+      e.warriors - Math.max(0, (our / (their + 1)) * 0.3),
+    );
+    const sc = S.warScore[e.id];
+    if (sc >= 100) {
+      S.stats.warsWon++;
+      S.stability = clamp(S.stability + 5, 0, 100);
+      const rd = rulingDyn();
+      if (rd) rd.rep = clamp(rd.rep + 10, 0, 200);
+      if (e.rel > 20) {
+        e.status = "assimilated";
+        const mig = e.joinedOnce ? 0 : Math.round(e.pop * 0.1);
+        if (mig > 0) {
+          e.pop = Math.max(1, e.pop - mig);
+          S.demo.a += mig;
         }
         log(
           "war",
-          "💀",
-          `<b class="bad">Разгром!</b> Держава <b>${esc(e.name)}</b> принудила вас к тяжёлому миру (дань, потери${lostPop ? `: ${lostPop} чел.` : ""} и уступка пограничных земель).`,
+          "🤝",
+          `Народ <b>${esc(e.name)}</b> принимает вашу власть${mig > 0 ? ` (переселенцев: ${fmt(mig)})` : ""}.`,
         );
-        toast(`Поражение: ${e.name}`, "bad", "🏳️");
-        SFX.raid();
-        D.world = 1;
-        D.map = 1;
-        D.people = 1;
-        if (typeof maybeAutoPause === "function")
-          maybeAutoPause("war", `Автопауза: поражение в войне с ${e.name}!`);
-      } else if (sc <= -60 && !e.defeatWarned) {
-        e.defeatWarned = true;
-        triggerEventById("defeat", { en: e.name, eid: e.id });
+      } else {
+        e.status = "conquered";
+        const mig = e.joinedOnce ? 0 : Math.round(e.pop * 0.15);
+        if (mig > 0) {
+          e.pop = Math.max(1, e.pop - mig);
+          S.demo.a += mig;
+        }
+        log(
+          "war",
+          "🏆",
+          `<b class="gold">Победа!</b> Земля <b>${esc(e.name)}</b> признаёт вашу власть.`,
+        );
       }
-    });
-    const warIds = new Set(
-      S.world.ents.filter((e) => e.status === "war").map((e) => String(e.id)),
-    );
-    for (const id in S.warScore) {
-      if (!warIds.has(id)) delete S.warScore[id];
+      e.joinedOnce = true;
+      e.rel = clamp(e.rel + 30, -100, 100);
+      e.leads = false;
+      e.defeatWarned = false;
+      claimTerritory(e);
+      toast(`Победа: ${e.name}`, "ok", "🏆");
+      SFX.win();
+      D.world = 1;
+    } else if (sc <= -100) {
+      e.status = "scouted";
+      e.truceUntil = S.tick + 24;
+      e.leads = false;
+      e.defeatWarned = false;
+      S.warScore[e.id] = 0;
+      e.rel = clamp(Math.max(-15, e.rel + 15), -100, 100);
+      const beforeFood = foodUnits();
+      FOOD_ORDER.forEach((f) => addRes(f, -stock(f) * 0.3));
+      const lostFood = Math.max(0, beforeFood - foodUnits());
+      for (const k in S.res)
+        if (RES[k] && RES[k][2] !== "food") addRes(k, -stock(k) * 0.2);
+      e.food += lostFood;
+      const lostPop = Math.min(
+        S.demo.a,
+        Math.max(1, Math.round(popTotal() * 0.1)),
+      );
+      if (lostPop > 0) {
+        S.demo.a -= lostPop;
+        S.stats.deaths += lostPop;
+        let ab = S.demo.a;
+        for (const j in S.jobs) {
+          const take = Math.min(S.jobs[j], ab);
+          S.jobs[j] = take;
+          ab -= take;
+        }
+      }
+      S.stability = clamp(S.stability - 15, 0, 100);
+      const rd = rulingDyn();
+      if (rd) rd.rep = Math.max(0, rd.rep - 10);
+      if (S.map && Array.isArray(S.map.tiles)) {
+        const outer = S.map.tiles
+          .filter(
+            (t) =>
+              t.owned &&
+              (Math.abs(t.x - S.map.cx) > 1 || Math.abs(t.y - S.map.cy) > 1),
+          )
+          .sort(
+            (a, b) =>
+              Math.hypot(a.x - e.mx, a.y - e.my) -
+              Math.hypot(b.x - e.mx, b.y - e.my),
+          )
+          .slice(0, 3);
+        outer.forEach((t) => (t.owned = false));
+        if (outer.length) rebuildTerritory();
+      }
+      log(
+        "war",
+        "💀",
+        `<b class="bad">Разгром!</b> Держава <b>${esc(e.name)}</b> принудила вас к тяжёлому миру (дань, потери${lostPop ? `: ${lostPop} чел.` : ""} и уступка пограничных земель).`,
+      );
+      toast(`Поражение: ${e.name}`, "bad", "🏳️");
+      SFX.raid();
+      D.world = 1;
+      D.map = 1;
+      D.people = 1;
+      if (typeof maybeAutoPause === "function")
+        maybeAutoPause("war", `Автопауза: поражение в войне с ${e.name}!`);
+    } else if (sc <= -60 && !e.defeatWarned) {
+      e.defeatWarned = true;
+      triggerEventById("defeat", { en: e.name, eid: e.id });
     }
+  });
+  const warIds = new Set(
+    S.world.ents.filter((e) => e.status === "war").map((e) => String(e.id)),
+  );
+  for (const id in S.warScore) {
+    if (!warIds.has(id)) delete S.warScore[id];
   }
-  function entAction(id, act) {
-    const e = S.world.ents.find((x) => x.id === id);
-    if (!e) return;
-    const r = ruler(),
-      fail = (m) => {
-        toast(m, "warn");
-        SFX.error();
-      };
-    switch (act) {
-      case "scout": {
-        const c = has("ocean") ? 3 : 5;
-        if (foodUnits() < c) return fail(`Разведчикам требуется ${c} ед. пищи`);
-        removeFood(c);
-        e.status = "scouted";
-        S.knowledge += 2;
-        log(
-          "world",
-          "🧭",
-          `Разведка доносит: <b>${esc(e.name)}</b> (${STAGES[Math.min(e.stage, 10)][0].toLowerCase()}), жителей: ${fmt(e.pop)}, ${e.biome.water ? "есть водоём" : "без воды"}.`,
+}
+function entAction(id, act) {
+  const e = S.world.ents.find((x) => x.id === id);
+  if (!e) return;
+  const r = ruler(),
+    fail = (m) => {
+      toast(m, "warn");
+      SFX.error();
+    };
+  switch (act) {
+    case "scout": {
+      const c = has("ocean") ? 3 : 5;
+      if (foodUnits() < c) return fail(`Разведчикам требуется ${c} ед. пищи`);
+      removeFood(c);
+      e.status = "scouted";
+      S.knowledge += 2;
+      log(
+        "world",
+        "🧭",
+        `Разведка доносит: <b>${esc(e.name)}</b> (${STAGES[Math.min(e.stage, 10)][0].toLowerCase()}), жителей: ${fmt(e.pop)}, ${e.biome.water ? "есть водоём" : "без воды"}.`,
+      );
+      SFX.click();
+      break;
+    }
+    case "gift": {
+      const c = 10 + S.stage * 5;
+      if (foodUnits() < c) return fail(`Для дара требуется ${c} ед. пищи`);
+      removeFood(c);
+      e.rel = clamp(e.rel + 8, -100, 100);
+      log("world", "🎁", `Дары отправлены соседям (${esc(e.name)}).`);
+      break;
+    }
+    case "trade": {
+      if (e.rel < 0) return fail("При плохих отношениях торговля невозможна");
+      e.status = "trade";
+      log("world", "🤝", `Открыт торговый путь: <b>${esc(e.name)}</b>.`);
+      break;
+    }
+    case "untrade":
+      e.status = "scouted";
+      break;
+    case "ally": {
+      if (e.rel < 50) return fail("Для союза нужны отношения ≥ 50");
+      e.status = "ally";
+      log(
+        "world",
+        "🕊️",
+        `Заключён союз: <b>${esc(e.name)}</b>. Но союз — ещё не объединение.`,
+      );
+      break;
+    }
+    case "vassal": {
+      if (["assimilated", "conquered", "vassal"].includes(e.status))
+        return fail("Этот народ уже находится под вашей властью");
+      if (e.status === "war") return fail("Сначала необходимо заключить мир");
+      if (e.status === "wild")
+        return fail("Сначала необходимо разведать этот народ");
+      if (e.rel < 20) return fail("Нужны отношения ≥ 20");
+      const need = e.stage * 25 + e.pop * 0.05;
+      if (prestige() < need)
+        return fail(
+          `Недостаточно престижа (${Math.round(prestige())} из ${Math.round(need)})`,
         );
-        SFX.click();
-        break;
-      }
-      case "gift": {
-        const c = 10 + S.stage * 5;
-        if (foodUnits() < c) return fail(`Для дара требуется ${c} ед. пищи`);
-        removeFood(c);
-        e.rel = clamp(e.rel + 8, -100, 100);
-        log("world", "🎁", `Дары отправлены соседям (${esc(e.name)}).`);
-        break;
-      }
-      case "trade": {
-        if (e.rel < 0) return fail("При плохих отношениях торговля невозможна");
-        e.status = "trade";
-        log("world", "🤝", `Открыт торговый путь: <b>${esc(e.name)}</b>.`);
-        break;
-      }
-      case "untrade":
-        e.status = "scouted";
-        break;
-      case "ally": {
-        if (e.rel < 50) return fail("Для союза нужны отношения ≥ 50");
-        e.status = "ally";
-        log(
-          "world",
-          "🕊️",
-          `Заключён союз: <b>${esc(e.name)}</b>. Но союз — ещё не объединение.`,
+      e.status = "vassal";
+      claimTerritory(e);
+      log("world", "👑", `<b>${esc(e.name)}</b> признаёт ваше старшинство.`);
+      toast(`${e.name} — вассал`, "ok", "👑");
+      break;
+    }
+    case "raid": {
+      if (workersOf("warrior").count === 0) return fail("Нужны воины");
+      if (["conquered", "assimilated", "vassal"].includes(e.status))
+        return fail("Нельзя совершать набеги на подчинённые земли");
+      if (e.truceUntil && S.tick < e.truceUntil)
+        return fail("Действует перемирие!");
+      if (e.lastRaidTick != null && S.tick - e.lastRaidTick < 3)
+        return fail(
+          "Земли соседа настороже — повторный набег возможен через " +
+            (3 - (S.tick - e.lastRaidTick)) +
+            " сез.",
         );
-        break;
-      }
-      case "vassal": {
-        if (["assimilated", "conquered", "vassal"].includes(e.status))
-          return fail("Этот народ уже находится под вашей властью");
-        if (e.status === "war") return fail("Сначала необходимо заключить мир");
-        if (e.status === "wild")
-          return fail("Сначала необходимо разведать этот народ");
-        if (e.rel < 20) return fail("Нужны отношения ≥ 20");
-        const need = e.stage * 25 + e.pop * 0.05;
-        if (prestige() < need)
-          return fail(
-            `Недостаточно престижа (${Math.round(prestige())} из ${Math.round(need)})`,
-          );
-        e.status = "vassal";
-        claimTerritory(e);
-        log("world", "👑", `<b>${esc(e.name)}</b> признаёт ваше старшинство.`);
-        toast(`${e.name} — вассал`, "ok", "👑");
-        break;
-      }
-      case "raid": {
-        if (workersOf("warrior").count === 0) return fail("Нужны воины");
-        if (["conquered", "assimilated", "vassal"].includes(e.status))
-          return fail("Нельзя совершать набеги на подчинённые земли");
-        if (e.truceUntil && S.tick < e.truceUntil)
-          return fail("Действует перемирие!");
-        if (e.lastRaidTick != null && S.tick - e.lastRaidTick < 3)
-          return fail(
-            "Земли соседа настороже — повторный набег возможен через " +
-              (3 - (S.tick - e.lastRaidTick)) +
-              " сез.",
-          );
-        if (foodUnits() < 5)
-          return fail("Для похода требуется 5 ед. пищи на припасы отряду");
+      if (foodUnits() < 5)
+        return fail("Для похода требуется 5 ед. пищи на припасы отряду");
 
-        removeFood(5);
-        e.lastRaidTick = S.tick;
-        e.rel = clamp(e.rel - 25, -100, 100);
-        S.flags.lastCombat = S.tick;
+      removeFood(5);
+      e.lastRaidTick = S.tick;
+      e.rel = clamp(e.rel - 25, -100, 100);
+      S.flags.lastCombat = S.tick;
 
-        const rp = militaryPower(),
-          tp = e.mil * 0.65;
-        const winProb = clamp(rp / (rp + tp + 1), 0.15, 0.92);
+      const rp = militaryPower(),
+        tp = e.mil * 0.65;
+      const winProb = clamp(rp / (rp + tp + 1), 0.15, 0.92);
 
-        if (chance(winProb)) {
-          const loot = Math.min(
-            Math.max(1, e.pop * 0.12),
-            (e.food || 0) * 0.35 + 6,
+      if (chance(winProb)) {
+        const loot = Math.min(
+          Math.max(1, e.pop * 0.12),
+          (e.food || 0) * 0.35 + 6,
+        );
+        addRes(e.spec, Math.max(0.5, loot * 0.3));
+        addRes("meat", Math.max(1, loot * 0.5));
+        const popLoss = Math.max(1, Math.round(e.pop * 0.08));
+        e.pop = Math.max(0, e.pop - popLoss);
+        namedWorkers("warrior").forEach((p) => {
+          let sk = "war";
+          while (SKILLS[sk] && SKILLS[sk][2] && p.sk[SKILLS[sk][2]] != null)
+            sk = SKILLS[sk][2];
+          p.sk[sk] = (p.sk[sk] || 0) + 4;
+          if (chance(0.25)) p.health = clamp(p.health - (8 + irnd(10)), 0, 100);
+        });
+        if (e.pop < 1) {
+          delete S.warScore[e.id];
+          if (S.ui && S.ui.selEnt === e.id) S.ui.selEnt = null;
+          if (S.autoCfg && Array.isArray(S.autoCfg.ambassadors)) {
+            S.autoCfg.ambassadors = S.autoCfg.ambassadors.filter(
+              (aid) => aid !== e.id,
+            );
+          }
+          S.world.ents = S.world.ents.filter((x) => x !== e);
+          log(
+            "war",
+            "🔥",
+            `<b class="bad">Поселение уничтожено!</b> После вашего набега в землях <b>${esc(e.name)}</b> не осталось ни души.`,
           );
-          addRes(e.spec, Math.max(0.5, loot * 0.3));
-          addRes("meat", Math.max(1, loot * 0.5));
-          e.pop = Math.max(1, Math.round(e.pop * 0.92));
+          toast(`Уничтожено: ${e.name}`, "info", "🔥");
+          SFX.war();
+        } else {
           e.mil = Math.max(1, e.mil * 0.9);
           e.food = Math.max(0, e.food - loot);
-          namedWorkers("warrior").forEach((p) => {
-            let sk = "war";
-            while (SKILLS[sk] && SKILLS[sk][2] && p.sk[SKILLS[sk][2]] != null)
-              sk = SKILLS[sk][2];
-            p.sk[sk] = (p.sk[sk] || 0) + 4;
-            if (chance(0.25))
-              p.health = clamp(p.health - (8 + irnd(10)), 0, 100);
-          });
           log(
             "war",
             "🗡️",
             `Набег на земли «${esc(e.name)}» увенчался успехом.`,
           );
           SFX.war();
-        } else {
-          S.jobs.warrior = Math.max(0, (S.jobs.warrior || 0) - 1);
-          S.stability = clamp(S.stability - 3, 0, 100);
-          namedWorkers("warrior").forEach((p) => {
-            let sk = "war";
-            while (SKILLS[sk] && SKILLS[sk][2] && p.sk[SKILLS[sk][2]] != null)
-              sk = SKILLS[sk][2];
-            p.sk[sk] = (p.sk[sk] || 0) + 2;
-            p.health = clamp(p.health - (14 + irnd(16)), 0, 100);
-          });
-          log(
-            "war",
-            "💔",
-            `Набег на земли «${esc(e.name)}» был отбит с потерями.`,
-          );
-          SFX.error();
         }
-        break;
-      }
-      case "unally": {
-        if (e.status !== "ally")
-          return fail("Вы не состоите в союзе с этим народом");
-        e.status = "trade";
-        e.rel = clamp(e.rel - 20, -100, 100);
-        log(
-          "world",
-          "🕊️",
-          `Союз с народом <b>${esc(e.name)}</b> расторгнут. Отношения охладели (−20).`,
-        );
-        SFX.click();
-        break;
-      }
-      case "war": {
-        if (workersOf("warrior").count === 0) return fail("Нужны воины");
-        if (e.status === "war")
-          return fail("Вы уже ведёте войну с этим народом");
-        if (e.status === "wild")
-          return fail("Сначала необходимо разведать этот народ");
-        if (["conquered", "assimilated", "vassal"].includes(e.status))
-          return fail("Этот народ уже признал вашу власть");
-        if (e.status === "ally")
-          return fail(
-            "Нельзя объявить войну союзнику — сначала расторгните союз",
-          );
-        if (e.truceUntil && S.tick < e.truceUntil)
-          return fail(
-            "Действует перемирие (осталось " +
-              (e.truceUntil - S.tick) +
-              " сез.)",
-          );
-
-        e.status = "war";
-        e.defeatWarned = false;
-        S.warScore[e.id] = 0;
-        e.rel = clamp(e.rel - 40, -100, 100);
-        log(
-          "war",
-          "⚔️",
-          `<b>${esc(S.setName)} объявляет войну! Цель: ${esc(e.name)}.</b>`,
-        );
-        SFX.war();
-        break;
-      }
-      case "peace": {
-        if (e.status !== "war")
-          return fail("Заключить мир можно только во время войны");
-        const sc = S.warScore[e.id] || 0;
-        if (sc < -20) {
-          return fail(
-            "Враг побеждает и отвергает белый мир! Отдайте дань или сражайтесь.",
-          );
-        }
-        e.status = "scouted";
-        e.truceUntil = S.tick + 20;
-        e.rel = clamp(e.rel + 10, -100, 100);
-        e.leads = false;
-        e.defeatWarned = false;
-        S.warScore[e.id] = 0;
-        log(
-          "war",
-          "🕊️",
-          `Заключён белый мир с народом <b>${esc(e.name)}</b>. Объявлено перемирие.`,
-        );
-        SFX.click();
-        break;
-      }
-      case "assimilate": {
-        if (["assimilated", "conquered", "vassal"].includes(e.status))
-          return fail("Этот народ уже вошёл в состав вашей державы");
-        if (e.status === "war")
-          return fail("Нельзя ассимилировать врага во время войны");
-        if (e.status === "wild")
-          return fail("Сначала необходимо разведать этот народ");
-        if (e.rel < 60) return fail("Нужны отношения ≥ 60");
-
-        const fc = 30 + S.stage * 10;
-        if (S.knowledge >= 15) S.knowledge -= 15;
-        else if (foodUnits() >= fc) removeFood(fc);
-        else return fail(`Требуется 15 ед. знаний или ${fc} ед. пищи`);
-
-        e.status = "assimilated";
-        e.rel = 100;
-        const migrants = e.joinedOnce
-          ? 0
-          : Math.max(1, Math.round(e.pop * 0.3));
-        if (migrants > 0) {
-          e.pop = Math.max(1, e.pop - migrants);
-          S.demo.a += migrants;
-        }
-        e.joinedOnce = true;
-        claimTerritory(e);
-        log(
-          "world",
-          "🤝",
-          `Народ <b>${esc(e.name)}</b> вливается в вашу державу${migrants > 0 ? ` (переселенцев: ${migrants})` : ""}.`,
-        );
-        toast(`Соседи (${e.name}) присоединились`, "ok", "🤝");
-        SFX.win();
-        break;
-      }
-      case "marry": {
-        if (!r || !r.alive || r.spouse != null)
-          return fail("Правитель уже в браке");
-        const nm = pick(r.sex === "m" ? NAMES_F : NAMES_M);
-        const sp = newPerson({
-          name: nm,
-          sex: r.sex === "m" ? "f" : "m",
-          age: 18 + irnd(8),
-          sk: { lore: 30 + irnd(30) },
-          traits: ["kind"],
-          dyn: r.dyn,
+      } else {
+        S.jobs.warrior = Math.max(0, (S.jobs.warrior || 0) - 1);
+        S.stability = clamp(S.stability - 3, 0, 100);
+        namedWorkers("warrior").forEach((p) => {
+          let sk = "war";
+          while (SKILLS[sk] && SKILLS[sk][2] && p.sk[SKILLS[sk][2]] != null)
+            sk = SKILLS[sk][2];
+          p.sk[sk] = (p.sk[sk] || 0) + 2;
+          p.health = clamp(p.health - (14 + irnd(16)), 0, 100);
         });
-        sp.spouse = r.id;
-        r.spouse = sp.id;
-        e.rel = clamp(e.rel + 30, -100, 100);
-        if (e.status === "wild") e.status = "scouted";
         log(
-          "rod",
-          "💞",
-          `Династический брак: ${esc(nm)} из земель «${esc(e.name)}».`,
+          "war",
+          "💔",
+          `Набег на земли «${esc(e.name)}» был отбит с потерями.`,
         );
-        SFX.birth();
-        break;
+        SFX.error();
       }
-      case "lead": {
-        if (r && age(r) < 16) {
-          const regent = S.regentId != null ? byId(S.regentId) : null;
-          if (!regent || !regent.alive)
-            return fail(
-              "Малолетний правитель не может вести войско без регента",
-            );
-          e.leads = true;
-          log(
-            "war",
-            "👑",
-            `Регент <b>${esc(regent.name)}</b> возглавляет поход от имени юного правителя.`,
-          );
-          break;
-        }
-        e.leads = true;
-        log("war", "👑", `${esc(r ? r.name : "Правитель")} возглавляет поход.`);
-        break;
-      }
-      case "unlead":
-        e.leads = false;
-        break;
+      break;
     }
-    markAll();
-    renderAll();
+    case "unally": {
+      if (e.status !== "ally")
+        return fail("Вы не состоите в союзе с этим народом");
+      e.status = "trade";
+      e.rel = clamp(e.rel - 20, -100, 100);
+      log(
+        "world",
+        "🕊️",
+        `Союз с народом <b>${esc(e.name)}</b> расторгнут. Отношения охладели (−20).`,
+      );
+      SFX.click();
+      break;
+    }
+    case "war": {
+      if (workersOf("warrior").count === 0) return fail("Нужны воины");
+      if (e.status === "war") return fail("Вы уже ведёте войну с этим народом");
+      if (e.status === "wild")
+        return fail("Сначала необходимо разведать этот народ");
+      if (["conquered", "assimilated", "vassal"].includes(e.status))
+        return fail("Этот народ уже признал вашу власть");
+      if (e.status === "ally")
+        return fail(
+          "Нельзя объявить войну союзнику — сначала расторгните союз",
+        );
+      if (e.truceUntil && S.tick < e.truceUntil)
+        return fail(
+          "Действует перемирие (осталось " + (e.truceUntil - S.tick) + " сез.)",
+        );
+
+      e.status = "war";
+      e.defeatWarned = false;
+      S.warScore[e.id] = 0;
+      e.rel = clamp(e.rel - 40, -100, 100);
+      log(
+        "war",
+        "⚔️",
+        `<b>${esc(S.setName)} объявляет войну! Цель: ${esc(e.name)}.</b>`,
+      );
+      SFX.war();
+      break;
+    }
+    case "peace": {
+      if (e.status !== "war")
+        return fail("Заключить мир можно только во время войны");
+      const sc = S.warScore[e.id] || 0;
+      if (sc < -20) {
+        return fail(
+          "Враг побеждает и отвергает белый мир! Отдайте дань или сражайтесь.",
+        );
+      }
+      e.status = "scouted";
+      e.truceUntil = S.tick + 20;
+      e.rel = clamp(e.rel + 10, -100, 100);
+      e.leads = false;
+      e.defeatWarned = false;
+      S.warScore[e.id] = 0;
+      log(
+        "war",
+        "🕊️",
+        `Заключён белый мир с народом <b>${esc(e.name)}</b>. Объявлено перемирие.`,
+      );
+      SFX.click();
+      break;
+    }
+    case "assimilate": {
+      if (["assimilated", "conquered", "vassal"].includes(e.status))
+        return fail("Этот народ уже вошёл в состав вашей державы");
+      if (e.status === "war")
+        return fail("Нельзя ассимилировать врага во время войны");
+      if (e.status === "wild")
+        return fail("Сначала необходимо разведать этот народ");
+      if (e.rel < 60) return fail("Нужны отношения ≥ 60");
+
+      const fc = 30 + S.stage * 10;
+      if (S.knowledge >= 15) S.knowledge -= 15;
+      else if (foodUnits() >= fc) removeFood(fc);
+      else return fail(`Требуется 15 ед. знаний или ${fc} ед. пищи`);
+
+      e.status = "assimilated";
+      e.rel = 100;
+      const migrants = e.joinedOnce ? 0 : Math.max(1, Math.round(e.pop * 0.3));
+      if (migrants > 0) {
+        e.pop = Math.max(1, e.pop - migrants);
+        S.demo.a += migrants;
+      }
+      e.joinedOnce = true;
+      claimTerritory(e);
+      log(
+        "world",
+        "🤝",
+        `Народ <b>${esc(e.name)}</b> вливается в вашу державу${migrants > 0 ? ` (переселенцев: ${migrants})` : ""}.`,
+      );
+      toast(`Соседи (${e.name}) присоединились`, "ok", "🤝");
+      SFX.win();
+      break;
+    }
+    case "marry": {
+      if (!r || !r.alive || r.spouse != null)
+        return fail("Правитель уже в браке");
+      const nm = pick(r.sex === "m" ? NAMES_F : NAMES_M);
+      const sp = newPerson({
+        name: nm,
+        sex: r.sex === "m" ? "f" : "m",
+        age: 18 + irnd(8),
+        sk: { lore: 30 + irnd(30) },
+        traits: ["kind"],
+        dyn: r.dyn,
+      });
+      sp.spouse = r.id;
+      r.spouse = sp.id;
+      e.rel = clamp(e.rel + 30, -100, 100);
+      if (e.status === "wild") e.status = "scouted";
+      log(
+        "rod",
+        "💞",
+        `Династический брак: ${esc(nm)} из земель «${esc(e.name)}».`,
+      );
+      SFX.birth();
+      break;
+    }
+    case "lead": {
+      if (r && age(r) < 16) {
+        const regent = S.regentId != null ? byId(S.regentId) : null;
+        if (!regent || !regent.alive)
+          return fail("Малолетний правитель не может вести войско без регента");
+        e.leads = true;
+        log(
+          "war",
+          "👑",
+          `Регент <b>${esc(regent.name)}</b> возглавляет поход от имени юного правителя.`,
+        );
+        break;
+      }
+      e.leads = true;
+      log("war", "👑", `${esc(r ? r.name : "Правитель")} возглавляет поход.`);
+      break;
+    }
+    case "unlead":
+      e.leads = false;
+      break;
   }
-  /* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
-  /* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
-  if (typeof module !== "undefined" && module.exports) {
-    Object.assign(globalThis, {
-      aiWeapon,
-      aiTechIdx,
-      genEntity,
-      genRegion,
-      aiTick,
-      knMultAI,
-      worldTick,
-      warsTick,
-      entAction,
-    });
-    module.exports = { aiWeapon, aiTechIdx, knMultAI };
-  }
+  markAll();
+  renderAll();
+}
+
+/* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
+/* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
+if (typeof module !== "undefined" && module.exports) {
+  Object.assign(globalThis, {
+    aiWeapon,
+    aiTechIdx,
+    genEntity,
+    genRegion,
+    aiTick,
+    knMultAI,
+    worldTick,
+    warsTick,
+    entAction,
+  });
+  module.exports = { aiWeapon, aiTechIdx, knMultAI };
 }
