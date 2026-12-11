@@ -2843,8 +2843,14 @@ header::after {
   color: var(--acc1);
 }
 
+.map-shell {
+  overscroll-behavior: contain;
+}
+.map-scale {
+  pointer-events: none;
+}
 /* Снятие залипшего :hover при скролле без движения мыши */
-body.is-scrolling #panel *,
+body.is-scrolling #panel *:not(#mapCanvas),
 body.is-scrolling #leftHome *,
 body.is-scrolling #chronicle *,
 body.is-scrolling .wiki-main * {

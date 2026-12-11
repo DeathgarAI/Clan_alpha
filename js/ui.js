@@ -870,6 +870,8 @@ function bindMapCanvas() {
     "wheel",
     (e) => {
       e.preventDefault();
+      e.stopPropagation();
+      hideTip();
       const p = pos(e);
       const factor = Math.exp(-clamp(e.deltaY, -180, 180) * 0.0014);
       zoomMap(factor, p.x, p.y);
@@ -2122,7 +2124,20 @@ document.addEventListener(
 );
 
 document.addEventListener("scroll", dismissTipOnScroll, true);
-document.addEventListener("wheel", dismissTipOnScroll, { passive: true });
+document.addEventListener(
+  "wheel",
+  (e) => {
+    if (
+      e.defaultPrevented ||
+      (e.target && e.target.closest && e.target.closest("#mapCanvas"))
+    ) {
+      hideTip();
+      return;
+    }
+    dismissTipOnScroll();
+  },
+  { passive: true },
+);
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && tip.style.display === "block") {
     hideTip();
