@@ -1205,6 +1205,20 @@ function viewPeople() {
         .filter((k) => p.sk[k] >= 12)
         .sort((x, y) => p.sk[y] - p.sk[x])
         .slice(0, 3);
+      let activeSk = p.job && JOBS[p.job] ? JOBS[p.job].sk : null;
+      while (
+        activeSk &&
+        SKILLS[activeSk] &&
+        SKILLS[activeSk][2] &&
+        p.sk[SKILLS[activeSk][2]] != null
+      )
+        activeSk = SKILLS[activeSk][2];
+      if (activeSk && p.sk[activeSk] != null && !top.includes(activeSk))
+        top.push(activeSk);
+      for (const sk in SKILLS) {
+        const ev = SKILLS[sk][2];
+        if (ev && p.sk[ev] != null && !top.includes(ev)) top.push(ev);
+      }
       const dyn = p.dyn != null ? dynMap.get(p.dyn) : null;
       const jobOpts = unlockedJobs
         .map((j) => {

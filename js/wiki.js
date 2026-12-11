@@ -149,70 +149,7 @@ const WIKI = {
           <ul>${items.map(([k, v]) => `<li><b>${v[1]} ${v[0]}</b> — ${v[5]}${v[3] > 0 ? ` · <span class="muted">портится ${v[3]}/год</span>` : ""}${v[4] > 0 ? ` · <span class="inf">питательность ${v[4]}</span>` : ""}</li>`).join("")}</ul>`,
         };
       });
-      const key = [
-        "berries",
-        "meat",
-        "fish",
-        "grain",
-        "flour",
-        "bread",
-        "milk",
-        "cheese",
-        "herbs",
-        "sticks",
-        "wood",
-        "flint",
-        "stone",
-        "clay",
-        "fiber",
-        "hides",
-        "leather",
-        "sharp",
-        "cord",
-        "axe",
-        "spear",
-        "trap",
-        "basket",
-        "pot",
-        "clothes",
-        "wheel",
-        "plow",
-        "sail",
-        "net",
-        "bronzesword",
-        "steelsword",
-        "armor",
-        "musket",
-        "book",
-        "copper",
-        "tin",
-        "bronze",
-        "iron",
-        "steel",
-        "coal",
-        "powder",
-        "paper",
-        "glass",
-        "oil",
-        "plastic",
-        "silicon",
-        "chip",
-        "fuel",
-        "uranium",
-        "parts",
-        "steam",
-        "engine",
-        "turbine",
-        "electronics",
-        "reactor",
-        "ai",
-        "rocket",
-        "satellite",
-        "probe",
-        "ark",
-        "warp",
-      ];
-      key.forEach((k) => {
+      Object.keys(RES).forEach((k) => {
         const r = RES[k];
         if (!r) return;
         let extra = "";
@@ -273,19 +210,22 @@ const WIKI = {
           icon: j.i,
           body: `<p>Профессия опирается на навык <a class="wlink" data-wl="skills:${j.sk}">${sk[1]} ${sk[0]}</a>. ${j.t ? `Открывается технологией <a class="wlink" data-wl="techs:${j.t}">${(TECHS.find((t) => t[0] === j.t) || [null, j.t])[1]}</a>.` : "Доступна с самого начала игры."}</p>
           ${j.note ? `<p><b>Особенность:</b> ${j.note}</p>` : ""}
-          ${
-            j.y
-              ? `<p><b>Выработка за сезон (на 1-м уровне):</b> ${
-                  Object.entries(j.y({}))
-                    .map(
-                      ([k, v]) =>
-                        `${(+v).toFixed(1)} ${RES[k] ? RES[k][1] : k}`,
-                    )
-                    .join(", ") ||
-                  "зависит от богатства угодий (леса, зверя, рыбы)"
-                }</p>`
-              : `<p>Добыча зависит от внешних условий — состояния угодий, численности зверя и рыбы. Подробнее см. <a class="wlink" data-wl="mechanics:gather">Конечность мира</a>.</p>`
-          }
+          ${(() => {
+            if (!j.y)
+              return `<p>Добыча зависит от внешних условий — состояния угодий, численности зверя и рыбы. Подробнее см. <a class="wlink" data-wl="mechanics:gather">Конечность мира</a>.</p>`;
+            const ys = [0, 1, 2, 3].map((s) => j.y(s));
+            const out = Object.entries(ys[0])
+              .map(([k, v0]) => {
+                const ic = RES[k] ? RES[k][1] : k;
+                const vals = ys.map((y) => +(y[k] || 0));
+                const varies = vals.some((v) => Math.abs(v - v0) > 1e-6);
+                return varies
+                  ? `${(+v0).toFixed(1)} ${ic} (весна; лето ${vals[1].toFixed(1)}, осень ${vals[2].toFixed(1)}, зима ${vals[3].toFixed(1)})`
+                  : `${(+v0).toFixed(1)} ${ic}`;
+              })
+              .join(", ");
+            return `<p><b>Выработка за сезон (на 1-м уровне):</b> ${out || "зависит от богатства угодий (леса, зверя, рыбы)"}</p>`;
+          })()}
           ${j.kn ? `<p><b>Вклад в науку:</b> даёт множитель ×${j.kn} к получению знаний.</p>` : ""}
           <p><b>Продуктивность:</b> базовая эффективность составляет 100% и увеличивается на +5% за каждый уровень навыка. Уровень растёт каждые 12 единиц опыта; достигнув 10-го уровня, работник становится мастером и основывает род.</p>`,
         };
@@ -365,7 +305,7 @@ const WIKI = {
   skills: {
     title: "Навыки",
     icon: "🧬",
-    blurb: "22 умения — основа продуктивности и наследия",
+    blurb: `${Object.keys(SKILLS).length} умения — основа продуктивности и наследия`,
     articles: (() => {
       const out = {};
       Object.entries(SKILLS).forEach(([k, s]) => {
@@ -393,7 +333,7 @@ const WIKI = {
         icon: "🍖",
         body: `<div class="wiki-tip"><b>💡 Коротко:</b> в первые годы кормите племя ягодами и рыбой — они надёжнее охоты. Изучите «Сушку и хранение» и постройте хранилища, чтобы еда не пропадала, а для бонуса к согласию держите запас минимум на 3 сезона вперёд.</div>
         <p>Каждый сезон каждый житель от 12 лет (включая старейшин и безымянных взрослых) потребляет <b>1 ед.</b> пищи, а ребёнок до 12 лет — <b>0.5 ед.</b> Зимой расход возрастает на <b>30%</b> (или лишь на <b>10%</b>, если одеждой обеспечено от 30% населения). Если припасов не хватает, наступает <b>голод</b>: согласие падает, здоровье снижается, а при затяжном голоде люди начинают погибать.</p>
-        <p>Продукты расходуются в строгом порядке: <a class="wlink" data-wl="resources:berries">ягоды</a> → <a class="wlink" data-wl="resources:fish">рыба</a> → <a class="wlink" data-wl="resources:meat">мясо</a> → <a class="wlink" data-wl="resources:milk">молоко</a> → <a class="wlink" data-wl="resources:flour">мука</a> → <a class="wlink" data-wl="resources:grain">зерно</a> → <a class="wlink" data-wl="resources:bread">хлеб</a> → <a class="wlink" data-wl="resources:cheese">сыр</a>.</p>
+        <p>Продукты расходуются в строгом порядке: <a class="wlink" data-wl="resources:milk">молоко</a> → <a class="wlink" data-wl="resources:fish">рыба</a> → <a class="wlink" data-wl="resources:meat">мясо</a> → <a class="wlink" data-wl="resources:berries">ягоды</a> → <a class="wlink" data-wl="resources:bread">хлеб</a> → <a class="wlink" data-wl="resources:cheese">сыр</a> → <a class="wlink" data-wl="resources:flour">мука</a> → <a class="wlink" data-wl="resources:grain">зерно</a>.</p>
         <p><b>Питательность</b> продуктов различается: например, хлеб даёт 1.5 ед. пищи, мясо — 1, а мука — лишь 0.5. Поэтому зерно и муку выгоднее перерабатывать в хлеб.</p>
         <p><b>Порча припасов:</b> со временем еда портится. Быстрее всего пропадают молоко (35/год), рыба (28/год) и ягоды (20/год), медленнее всего — сыр (3/год). Замедлить порчу помогают <a class="wlink" data-wl="buildings:store">хранилища</a> (−10% каждое), <a class="wlink" data-wl="resources:basket">корзины</a> (−2%), <a class="wlink" data-wl="resources:pot">горшки</a> (−3%) и очаг (−5%).</p>
         <p>Если запасов хватает более чем на 3 сезона вперёд, в поселении царит достаток (+8 к согласию). При голоде согласие падает (−18).</p>`,
@@ -677,12 +617,13 @@ const WIKI = {
           <p><b>Места обитания:</b> ${a.terr.map((t) => TERRAIN[t].n).join(", ")}.</p>`,
         };
       });
-      Object.entries(FISH).forEach(([k, f]) => {
+      Object.entries(Object.assign({}, FISH, XENOFISH)).forEach(([k, f]) => {
+        const xeno = !!XENOFISH[k];
         out["f_" + k] = {
           title: f.n,
           icon: f.i,
           body: `<p>${f.d}</p>
-          <p><b>Мясо:</b> ${f.meat} · <b>Шанс улова:</b> ${Math.round(f.diff * 100)}% · <b>Риск:</b> ${Math.round(f.danger * 100)}% · <b>Годовой прирост:</b> ${Math.round(f.regen * 100)}% · <b>Макс. популяция:</b> ${f.cap} · <b>Водоём:</b> ${f.water}</p>`,
+          <p><b>Мясо:</b> ${f.meat} · <b>Шанс улова:</b> ${Math.round(f.diff * 100)}% · <b>Риск:</b> ${Math.round(f.danger * 100)}% · <b>Годовой прирост:</b> ${Math.round(f.regen * 100)}% · <b>Макс. популяция:</b> ${f.cap} · <b>Водоём:</b> ${f.water}${xeno ? " · <b>Обитание:</b> чужие миры (с 8-го строя)" : ""}</p>`,
         };
       });
       return out;

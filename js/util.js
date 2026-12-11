@@ -31,6 +31,7 @@ function getRng() {
   return _rng;
 }
 const rnd = () => _rng();
+const uiRnd = () => Math.random();
 const irnd = (n) => (n > 0 ? Math.floor(_rng() * n) : 0);
 const pick = (a) => (!a || !a.length ? undefined : a[irnd(a.length)]);
 const chance = (p) => _rng() < p;
@@ -215,6 +216,12 @@ function prestige() {
     (rulingDyn() ? rulingDyn().rep : 0) * 0.4 +
     bcount("palace") * 15 +
     bcount("temple") * 5 +
+    bcount("uni") * 4 +
+    bcount("factory") * 3 +
+    bcount("power") * 5 +
+    bcount("launchpad") * 15 +
+    (Array.isArray(S.lands) ? S.lands.length : 0) * 8 +
+    Math.log10(Math.max(1, realmPop())) * 6 +
     Object.keys(S.tech).length * 0.6 +
     submitted().length * 5;
   if (has("fusion")) p += 20;
@@ -628,7 +635,13 @@ function migrateSave(d) {
     } catch (e) {}
     d.v = 4;
   }
-  if (!d.map || typeof d.map !== "object" || Array.isArray(d.map)) return null;
+  if (
+    !d.map ||
+    typeof d.map !== "object" ||
+    Array.isArray(d.map) ||
+    !Array.isArray(d.map.tiles)
+  )
+    return null;
   if (!Array.isArray(d.people)) d.people = [];
   if (!d.world || typeof d.world !== "object" || Array.isArray(d.world))
     d.world = { region: 0, ents: [] };
@@ -648,8 +661,19 @@ function migrateSave(d) {
   if (!d.tech || typeof d.tech !== "object")
     d.tech = { fire: 1, knapping: 1, weaving: 1 };
   if (!d.seen || typeof d.seen !== "object") d.seen = {};
-  if (!d.jobs || typeof d.jobs !== "object") d.jobs = {};
-  if (!d.bld || typeof d.bld !== "object") d.bld = {};
+  if (!d.jobs || typeof d.jobs !== "object" || Array.isArray(d.jobs))
+    d.jobs = {};
+  for (const k in d.jobs) {
+    if (typeof JOBS !== "undefined" && !JOBS[k]) delete d.jobs[k];
+    else if (!Number.isFinite(d.jobs[k]) || d.jobs[k] < 0) d.jobs[k] = 0;
+    else d.jobs[k] = Math.floor(d.jobs[k]);
+  }
+  if (!d.bld || typeof d.bld !== "object" || Array.isArray(d.bld)) d.bld = {};
+  for (const k in d.bld) {
+    if (typeof BUILDINGS !== "undefined" && !BUILDINGS[k]) delete d.bld[k];
+    else if (!Number.isFinite(d.bld[k]) || d.bld[k] < 0) d.bld[k] = 0;
+    else d.bld[k] = Math.floor(d.bld[k]);
+  }
   if (!Array.isArray(d.queue)) d.queue = [];
   if (!d.trend || typeof d.trend !== "object") d.trend = {};
   if (!d.flags || typeof d.flags !== "object") d.flags = {};
@@ -720,6 +744,7 @@ if (typeof module !== "undefined" && module.exports) {
     setRng,
     getRng,
     rnd,
+    uiRnd,
     irnd,
     pick,
     chance,
@@ -786,7 +811,6 @@ if (typeof module !== "undefined" && module.exports) {
     getAutoLimit,
     setAutoLimit,
     applyAutoPreset,
-    saveGamePrefs,
     validateSaveData,
   });
   module.exports = {
@@ -795,6 +819,7 @@ if (typeof module !== "undefined" && module.exports) {
     setRng,
     getRng,
     rnd,
+    uiRnd,
     irnd,
     pick,
     chance,
@@ -858,7 +883,6 @@ if (typeof module !== "undefined" && module.exports) {
     getAutoLimit,
     setAutoLimit,
     applyAutoPreset,
-    saveGamePrefs,
     validateSaveData,
     get S() {
       return S;

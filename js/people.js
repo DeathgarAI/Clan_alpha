@@ -281,8 +281,7 @@ function mentorPass() {
           target.sk[SKILLS[tsk][2]] != null
         )
           tsk = SKILLS[tsk][2];
-        const g = Math.min(3 + rnd() * 3, mPool);
-        m.sk[msk] = Math.max(0, mPool - g);
+        const g = Math.min(3 + rnd() * 3, mPool * 0.5);
         target.sk[tsk] = (target.sk[tsk] || 0) + g;
         m.apprenticeName = target.name;
         target.mentorName = m.name;
@@ -291,7 +290,10 @@ function mentorPass() {
   }
 }
 function birthRoll() {
-  if (popTotal() >= housingCap()) {
+  const r = ruler();
+  const needRulerHeir =
+    r && r.alive && S.hunger === 0 && kidsOf(r.id).length < 2;
+  if (popTotal() >= housingCap() && !needRulerHeir) {
     if (!S.flags.noHouseBirthWarn) {
       S.flags.noHouseBirthWarn = 1;
       log(
@@ -302,8 +304,7 @@ function birthRoll() {
     }
     return;
   }
-  S.flags.noHouseBirthWarn = 0;
-  const r = ruler();
+  if (popTotal() < housingCap()) S.flags.noHouseBirthWarn = 0;
   if (!r || !r.alive) return;
   const sp = spouseOf(r);
   if (!sp || !sp.alive) return;
@@ -323,7 +324,7 @@ function birthRoll() {
   if (chance(p)) {
     const sex = chance(0.5) ? "m" : "f",
       nm = pick(sex === "m" ? NAMES_M : NAMES_F);
-    if (alive().length < 26) {
+    if (alive().length < 26 || kidsOf(r.id).length < 3) {
       const c = newPerson({
         name: nm,
         sex,
@@ -484,6 +485,15 @@ function killPerson(p, cause) {
     }
     p.childApprentice = null;
   }
+  if (p.apprenticeOf != null) {
+    const m = byId(p.apprenticeOf);
+    if (m && m.childApprentice === p.id) {
+      m.childApprentice = null;
+      m.apprenticeName = null;
+    }
+    p.apprenticeOf = null;
+    p.mentorName = null;
+  }
   if (p.job) {
     const heirs = alive()
       .filter((q) => q.job === p.job && age(q) >= 12)
@@ -608,15 +618,16 @@ function yearlyPeople() {
   const secure = foodUnits() > popTotal() * 2;
   const growth = (secure ? 0.022 : 0.004) + (has("colonies") ? 0.01 : 0);
   const g = S.demo.a * growth;
+  const probRound = (x) => Math.floor(x) + (chance(x % 1) ? 1 : 0);
   const freeRooms = Math.max(0, housingCap() - popTotal());
-  S.demo.a += Math.min(freeRooms, Math.floor(g) + (chance(g % 1) ? 1 : 0));
-  const up = Math.floor(S.demo.c / 14);
+  S.demo.a += Math.min(freeRooms, probRound(g));
+  const up = Math.min(S.demo.c, probRound(S.demo.c / 14));
   S.demo.c -= up;
   S.demo.a += up;
-  const old = Math.floor(S.demo.a / 48);
+  const old = Math.min(S.demo.a, probRound(S.demo.a / 48));
   S.demo.a -= old;
   S.demo.e += old;
-  const elderDead = Math.floor(S.demo.e / 13);
+  const elderDead = Math.min(S.demo.e, probRound(S.demo.e / 13));
   S.demo.e = Math.max(0, S.demo.e - elderDead);
   let starve = 0;
   if (S.hunger > 1) {

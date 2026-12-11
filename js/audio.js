@@ -27,7 +27,7 @@ function audioInit() {
     const crack = AU.ctx.createBuffer(1, len, AU.ctx.sampleRate);
     const cd = crack.getChannelData(0);
     for (let i = 0; i < len; i++)
-      cd[i] = (rnd() * 2 - 1) * Math.pow(rnd(), 9) * 0.9;
+      cd[i] = (uiRnd() * 2 - 1) * Math.pow(uiRnd(), 9) * 0.9;
     const cs = AU.ctx.createBufferSource();
     cs.buffer = crack;
     cs.loop = true;
@@ -45,7 +45,7 @@ function audioInit() {
     const wd = wind.getChannelData(0);
     let lp = 0;
     for (let i = 0; i < len; i++) {
-      lp = (lp + (rnd() * 2 - 1) * 0.02) * 0.98;
+      lp = (lp + (uiRnd() * 2 - 1) * 0.02) * 0.98;
       wd[i] = lp * 8;
     }
     const ws = AU.ctx.createBufferSource();
@@ -258,7 +258,7 @@ function noiseHit(dur = 0.08, freq = 900, vol = 0.2, delay = 0) {
     const len = Math.floor(AU.ctx.sampleRate * dur);
     const b = AU.ctx.createBuffer(1, len, AU.ctx.sampleRate);
     const d = b.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = (rnd() * 2 - 1) * (1 - i / len);
+    for (let i = 0; i < len; i++) d[i] = (uiRnd() * 2 - 1) * (1 - i / len);
     const s = AU.ctx.createBufferSource();
     s.buffer = b;
     const f = AU.ctx.createBiquadFilter();

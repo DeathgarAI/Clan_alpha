@@ -403,7 +403,10 @@ function loadSave() {
       }
     }
     if (!raw) return false;
-    const d = migrateSave(JSON.parse(raw));
+    const parsed = JSON.parse(raw);
+    if (typeof validateSaveData === "function" && !validateSaveData(parsed))
+      return false;
+    const d = migrateSave(parsed);
     if (!d) return false;
     S = d;
     rebuildTerritory();
@@ -552,7 +555,9 @@ function tick() {
   const regent = S.flags.regent && S.regentId != null ? byId(S.regentId) : null;
   const effectiveLeader = regent && regent.alive ? regent : rNow;
   const effectiveRuleLvl =
-    effectiveLeader && effectiveLeader.alive ? lvl(effectiveLeader, "rule") : 0;
+    effectiveLeader && effectiveLeader.alive
+      ? lvl(effectiveLeader, "rule") + lvl(effectiveLeader, "dip")
+      : 0;
   const regentPenalty = S.flags.regent
     ? regent && regent.alive
       ? Math.max(2, 6 - effectiveRuleLvl)
@@ -623,7 +628,7 @@ function tick() {
   renderAll();
 }
 function objDesc(i) {
-  if (S && S.launched) {
+  if (S && S.launched && S.stage >= STAGES.length - 1) {
     return {
       t: "Звёздная вечность",
       d: "Ковчег достиг чужих звёзд — победа достигнута! Держава перешла в режим свободной песочницы.",
@@ -762,9 +767,10 @@ function objDesc(i) {
   };
 }
 function checkObjectives() {
-  if (!S || S.launched) return;
+  if (!S) return;
+  const atFinalStage = S.stage >= STAGES.length - 1 && S.launched;
   let guard = 0;
-  while (!S.gameOver && !S.pendingProclaim && guard++ < 3) {
+  while (!atFinalStage && !S.gameOver && !S.pendingProclaim && guard++ < 3) {
     const o = objDesc(S.objIndex);
     const [cur, max] = o.p();
     if (cur >= max && max > 0) {
@@ -778,10 +784,24 @@ function checkObjectives() {
       if (o.proclaim) {
         S.pendingProclaim = true;
         S.proclaimReady = true;
-        openProclaim();
+        if (!$("modalRoot").classList.contains("on")) openProclaim();
         break;
       }
     } else break;
+  }
+  const canProclaim =
+    S.world &&
+    Array.isArray(S.world.ents) &&
+    S.world.ents.length > 0 &&
+    submitted().length === S.world.ents.length &&
+    (S.stage !== 7 || S.launched);
+  if (canProclaim && !S.proclaimReady) {
+    S.proclaimReady = true;
+    S.pendingProclaim = true;
+    D.settle = 1;
+    D.map = 1;
+    D.tabs = 1;
+    if (!$("modalRoot").classList.contains("on")) openProclaim();
   }
 }
 const nextStageName = () =>
@@ -790,6 +810,7 @@ const nextStageName = () =>
     : "Держава Предела-" + (S.stage + 1 - 10);
 function proclaim() {
   S.stage++;
+  S.objIndex = Math.max(S.objIndex, 6 + (S.stage - 1) * 3);
   S.pendingProclaim = false;
   S.proclaimReady = false;
   submitted().forEach((e) =>
@@ -801,6 +822,14 @@ function proclaim() {
   genRegion(S.stage);
   rebuildTerritory();
   S.demo.a += 15 * S.stage;
+  const minCore = Math.round(stageBasePop(S.stage) * 0.25);
+  if (popTotal() < minCore) S.demo.a += minCore - popTotal();
+  const minRealm = stageBasePop(S.stage);
+  if (realmPop() < minRealm) {
+    if (S.holdings.length)
+      S.holdings[S.holdings.length - 1].pop += minRealm - realmPop();
+    else S.demo.a += minRealm - realmPop();
+  }
   S.stability = clamp(S.stability + 15, 0, 100);
   S.knowledge += 20 * S.stage;
   const rd = rulingDyn();
@@ -834,11 +863,21 @@ function distribute() {
   FOOD_JOBS.forEach((j) => {
     if (jobReady(j).ok) food += workersOf(j).count * 3.5;
   });
+  const maxHunt = T ? Math.floor(T.animalTotal / 15) : 0;
+  const maxFish = T && T.water ? Math.floor(T.fishTotal / 30) : 0;
+  const maxWood = T ? Math.floor(T.trees / 25) : 0;
+  const jobAtCap = (j) => {
+    const cur = workersOf(j).count;
+    if (j === "hunt") return cur >= maxHunt;
+    if (j === "fish") return cur >= maxFish;
+    if (j === "wood") return cur >= maxWood;
+    return false;
+  };
   let ab = S.demo.a;
   for (const j of ["fish", "herder", "farmer", "gather", "hunt"].filter(
     (x) => jobReady(x).ok,
   )) {
-    while (food < need && ab > 0) {
+    while (food < need && ab > 0 && !jobAtCap(j)) {
       S.jobs[j] = (S.jobs[j] || 0) + 1;
       ab--;
       food += 3.5;
@@ -884,8 +923,14 @@ function distribute() {
   );
   let i = 0;
   while (ab > 0 && spread.length) {
+    const availPool = pool.filter((x) => !jobAtCap(x));
+    const availSpread = spread.filter((x) => !jobAtCap(x));
     const j =
-      pool.length && chance(0.8) ? pick(pool) : spread[i % spread.length];
+      availPool.length && chance(0.8)
+        ? pick(availPool)
+        : availSpread.length
+          ? availSpread[i % availSpread.length]
+          : "gather";
     S.jobs[j] = (S.jobs[j] || 0) + 1;
     ab--;
     i++;
@@ -1213,6 +1258,11 @@ document.addEventListener("click", (e) => {
       proclaim();
       break;
     case "craft": {
+      if (S && S.pendingDecision) {
+        toast("Сначала примите решение по текущему событию!", "warn", "⏸");
+        SFX.error();
+        break;
+      }
       const r = RECIPES.find((x) => x.o === el.dataset.id);
       if (!r || !recUnlocked(r)) break;
       let n = +el.dataset.n,
@@ -1293,6 +1343,11 @@ document.addEventListener("click", (e) => {
       break;
     }
     case "pour": {
+      if (S && S.pendingDecision) {
+        toast("Сначала примите решение по текущему событию!", "warn", "⏸");
+        SFX.error();
+        break;
+      }
       if (!S.research || S.knowledge < 1) break;
       const t = TECHS.find((x) => x[0] === S.research);
       const need = t[3] - (S.resProg[S.research] || 0);
@@ -1306,6 +1361,11 @@ document.addEventListener("click", (e) => {
       break;
     }
     case "build": {
+      if (S && S.pendingDecision) {
+        toast("Сначала примите решение по текущему событию!", "warn", "⏸");
+        SFX.error();
+        break;
+      }
       const b = BUILDINGS[el.dataset.id];
       if (!b || S.queue.length >= 3 || bcount(el.dataset.id) >= b.max) break;
       if (pay(b.cost)) {
@@ -1322,6 +1382,11 @@ document.addEventListener("click", (e) => {
       break;
     }
     case "cancelBuild": {
+      if (S && S.pendingDecision) {
+        toast("Сначала примите решение по текущему событию!", "warn", "⏸");
+        SFX.error();
+        break;
+      }
       const idx = Number(el.dataset.i);
       if (!Number.isInteger(idx) || idx < 0 || idx >= S.queue.length) break;
       const q = S.queue[idx],
@@ -1401,6 +1466,11 @@ document.addEventListener("click", (e) => {
       break;
     }
     case "ent":
+      if (S && S.pendingDecision) {
+        toast("Сначала примите решение по текущему событию!", "warn", "⏸");
+        SFX.error();
+        break;
+      }
       entAction(+el.dataset.id, el.dataset.do);
       break;
     case "launch": {
@@ -1549,14 +1619,14 @@ let parts = [],
   DPR = Math.min(1.75, window.devicePixelRatio || 1);
 function spawnPart(any) {
   return {
-    x: rnd() * innerWidth,
-    y: any ? rnd() * innerHeight : innerHeight + 10,
-    vy: 0.25 + rnd() * 0.7,
-    vx: (rnd() - 0.5) * 0.3,
-    r: 0.8 + rnd() * 2.2,
-    a: rnd() * Math.PI * 2,
-    tw: 0.5 + rnd() * 2,
-    c: rnd(),
+    x: uiRnd() * innerWidth,
+    y: any ? uiRnd() * innerHeight : innerHeight + 10,
+    vy: 0.25 + uiRnd() * 0.7,
+    vx: (uiRnd() - 0.5) * 0.3,
+    r: 0.8 + uiRnd() * 2.2,
+    a: uiRnd() * Math.PI * 2,
+    tw: 0.5 + uiRnd() * 2,
+    c: uiRnd(),
   };
 }
 function sizeCanvas() {
@@ -1743,11 +1813,13 @@ window.addEventListener("beforeunload", () => {
     }
     if (raw) {
       const parsed = JSON.parse(raw);
-      const d = migrateSave(parsed);
-      if (d && d.map) {
-        $("contWrap").style.display = "block";
-        $("btnCont").innerHTML =
-          `📜 Продолжить: год ${Math.floor(d.tick / 4) + 1} · ${ERAS[d.era || 0][0]} · ${esc(d.setName || "Народ")}`;
+      if (typeof validateSaveData !== "function" || validateSaveData(parsed)) {
+        const d = migrateSave(parsed);
+        if (d && d.map) {
+          $("contWrap").style.display = "block";
+          $("btnCont").innerHTML =
+            `📜 Продолжить: год ${Math.floor(d.tick / 4) + 1} · ${ERAS[d.era || 0][0]} · ${esc(d.setName || "Народ")}`;
+        }
       }
     }
   } catch (e) {}

@@ -179,6 +179,8 @@ setTimeout(() => {
     ["jobReady defined", typeof w.jobReady === "function"],
     ["skillMult defined", isDef(evalGlobal("skillMult"))],
     ["knMultAI defined", typeof w.knMultAI === "function"],
+    ["autoWorldTick defined", typeof w.autoWorldTick === "function"],
+    ["toggleAmbassador defined", typeof w.toggleAmbassador === "function"],
     ["pickTribeSpot defined", typeof w.pickTribeSpot === "function"],
     ["biomeOf defined", typeof w.biomeOf === "function"],
     ["mulberry32 defined", typeof w.mulberry32 === "function"],

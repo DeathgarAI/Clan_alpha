@@ -129,7 +129,8 @@ describe("Миграция сохранений при объединении М
     });
     expect(migrateSave(badOverlay).ui.overlay).toBe("own");
     expect(migrateSave(null)).toBeNull();
-    expect(migrateSave({ v: 3, map: {} }).v).toBe(4);
+    expect(migrateSave({ v: 3, map: { tiles: [] } }).v).toBe(4);
+    expect(migrateSave({ v: 4, map: {} })).toBeNull();
     expect(migrateSave({ v: 3 })).toBeNull();
     expect(migrateSave({ v: 4 })).toBeNull();
   });

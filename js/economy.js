@@ -33,11 +33,13 @@ function constructCoeff() {
   let knap = 0,
     mason = 0,
     arch = 0;
-  alive().forEach((p) => {
-    knap = Math.max(knap, lvl(p, "knap"));
-    mason = Math.max(mason, lvl(p, "mason"));
-    arch = Math.max(arch, lvl(p, "arch"));
-  });
+  alive()
+    .filter((p) => p.job === "builder" || p.job === "knap")
+    .forEach((p) => {
+      knap = Math.max(knap, lvl(p, "knap"));
+      mason = Math.max(mason, lvl(p, "mason"));
+      arch = Math.max(arch, lvl(p, "arch"));
+    });
   let c = 1 + knap * 0.02 + mason * 0.05 + arch * 0.08;
   if (has("construction")) c *= 1.25;
   if (has("concrete")) c *= 1.4;
@@ -235,7 +237,14 @@ function produce(s) {
   const effLeader = regent && regent.alive ? regent : r;
   if (effLeader && effLeader.alive) {
     knIn += 0.2 + (effLeader.traits.includes("wise") ? 0.4 : 0);
-    effLeader.sk.rule = (effLeader.sk.rule || 0) + 1.5;
+    let rsk = "rule";
+    while (
+      SKILLS[rsk] &&
+      SKILLS[rsk][2] &&
+      effLeader.sk[SKILLS[rsk][2]] != null
+    )
+      rsk = SKILLS[rsk][2];
+    effLeader.sk[rsk] = (effLeader.sk[rsk] || 0) + 2.5;
   }
   knIn += 0.1 + Math.min(2, popTotal() * 0.008);
   knIn *= knMult() * DIFF[S.diff].kn;
@@ -246,8 +255,10 @@ function produce(s) {
   if (has("internet")) knIn *= 1.3;
   let tributeFood = 0,
     tributeKn = 0;
+  const leaderDip = effLeader && effLeader.alive ? lvl(effLeader, "dip") : 0;
   const tradeMult =
     1 +
+    leaderDip * 0.02 +
     (has("coin") ? 0.25 : 0) +
     (has("banking") ? 0.5 : 0) +
     (has("trireme") ? 0.3 : 0) +
@@ -469,7 +480,10 @@ function canPayWithReserve(cost, minKeep) {
   if (!canPay(cost)) return false;
   if (!minKeep || minKeep <= 0) return true;
   for (const k in cost) {
-    if (RAW_RESERVE_KEYS.has(k) && stock(k) - cost[k] < minKeep) return false;
+    if (!RAW_RESERVE_KEYS.has(k)) continue;
+    const keep =
+      k === "coal" ? (stock("wood") > 10 ? 0 : Math.min(2, minKeep)) : minKeep;
+    if (stock(k) - cost[k] < keep) return false;
   }
   return true;
 }
@@ -520,7 +534,7 @@ function autoCraftTick() {
   RECIPES.forEach((r) => {
     if (!r.auto || !S.auto[r.o] || !recUnlocked(r) || bcount(r.auto) === 0)
       return;
-    const runs = Math.min(cap, has("conveyor") ? 4 : 2);
+    const runs = Math.min(8, cap * (has("conveyor") ? 2 : 1));
     const job =
       r.auto === "forge"
         ? "smelter"

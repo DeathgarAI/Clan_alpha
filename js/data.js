@@ -274,14 +274,14 @@ const RES = {
   ],
 };
 const FOOD_ORDER = [
-  "berries",
+  "milk",
   "fish",
   "meat",
-  "milk",
-  "flour",
-  "grain",
+  "berries",
   "bread",
   "cheese",
+  "flour",
+  "grain",
 ];
 const FOOD_JOBS = ["gather", "hunt", "fish", "farmer", "herder"];
 /* ---- ТТХ добычи: зверь ---- */
@@ -952,7 +952,7 @@ const SKILLS = {
   arch: ["Зодчество", "🏛️", null, null],
 };
 function smult(s, arr) {
-  return arr[s];
+  return arr[typeof s === "number" ? s : 0];
 }
 /* Базовая добыча = 100%. Каждый уровень навыка даёт +5%. */
 const JOBS = {

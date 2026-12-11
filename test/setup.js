@@ -120,6 +120,7 @@ require("../js/map.js");
 require("../js/people.js");
 require("../js/economy.js");
 require("../js/world.js");
+require("../js/neighbors.js");
 require("../js/events.js");
 
 // ---- 5. Заглушки для DOM-зависимых функций (определены в ui.js/main.js) ----

@@ -306,13 +306,13 @@ describe("removeFood — поедание по FOOD_ORDER", () => {
     addRes("berries", 2);
     expect(removeFood(10)).toBe(false);
   });
-  it("сначала ест berries, потом fish, meat, ...", () => {
+  it("сначала ест скоропортящееся (meat), потом berries", () => {
     addRes("berries", 5); // 5*1 = 5
     addRes("meat", 5); // 5*1 = 5
     removeFood(7);
-    // berries полностью съедены (5), осталось 2 мяса
-    expect(stock("berries")).toBe(0);
-    expect(stock("meat")).toBeCloseTo(3, 5);
+    // meat съедено первым (5), осталось 3 ягоды
+    expect(stock("meat")).toBe(0);
+    expect(stock("berries")).toBeCloseTo(3, 5);
   });
   it("edge: removeFood(0) → true, ничего не меняет", () => {
     addRes("berries", 5);

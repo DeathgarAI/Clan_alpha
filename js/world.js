@@ -19,7 +19,16 @@ function knMultAI(e) {
 function genEntity(stage, ring, i, total, laggard) {
   const st = Math.max(0, stage),
     era = Math.min(st, 11),
-    pop = stageBasePop(st);
+    basePop = stageBasePop(st),
+    pop =
+      st === 0
+        ? basePop
+        : Math.max(
+            4,
+            Math.round(
+              Math.max(basePop * 0.4, realmPop() * (0.6 + rnd() * 0.5)),
+            ),
+          );
   const spot = pickTribeSpot(2 + Math.min(3, st));
   if (!spot) return null;
   const biome = biomeOf(spot.x, spot.y, 1);
@@ -299,7 +308,9 @@ function aiTick(e, s, newYear) {
 }
 function worldTick(newYear) {
   const def = defensePower(),
-    dead = [];
+    dead = [],
+    rNow = ruler(),
+    dipLvl = rNow && rNow.alive ? lvl(rNow, "dip") : 0;
   S.world.ents.forEach((e) => {
     if (["conquered", "assimilated", "vassal"].includes(e.status)) {
       const popCap = stageBasePop(e.stage + 1) * 1.5;
@@ -308,10 +319,12 @@ function worldTick(newYear) {
         if (e.status === "conquered") {
           if (S.stability < 45 || S.flags.regent || def < e.mil * 1.2)
             e.rel = clamp(e.rel - (S.flags.regent ? 3 : 1.5), -100, 100);
-          else if (S.stability >= 65) e.rel = clamp(e.rel + 1, -100, 100);
+          else if (S.stability >= 65 || dipLvl >= 3)
+            e.rel = clamp(e.rel + 1 + dipLvl * 0.15, -100, 100);
         } else if (e.status === "vassal") {
           if (S.stability < 45 || S.flags.regent || prestige() < e.stage * 20)
             e.rel = clamp(e.rel - 2, -100, 100);
+          else if (dipLvl >= 3) e.rel = clamp(e.rel + dipLvl * 0.15, -100, 100);
         }
         const canRebel =
           (e.status !== "assimilated" || e.rel < 0) &&
@@ -324,6 +337,7 @@ function worldTick(newYear) {
           if (e.status === "conquered") rebP *= 1.3;
           if (e.status === "vassal" && has("feudalism")) rebP *= 0.7;
           if (def > e.mil * 2) rebP *= 0.35;
+          if (dipLvl > 0) rebP *= Math.max(0.5, 1 - dipLvl * 0.02);
           if (chance(clamp(rebP, 0, 0.45))) {
             e.status = "war";
             e.defeatWarned = false;
@@ -651,7 +665,10 @@ function warsTick() {
       D.status = 1;
     }
     namedWorkers("warrior").forEach((p) => {
-      p.sk.war = (p.sk.war || 0) + 4;
+      let wsk = "war";
+      while (SKILLS[wsk] && SKILLS[wsk][2] && p.sk[SKILLS[wsk][2]] != null)
+        wsk = SKILLS[wsk][2];
+      p.sk[wsk] = (p.sk[wsk] || 0) + 4;
       if (chance(0.1)) {
         p.health -= 8 + irnd(10);
         if (p.health <= 0)
@@ -799,7 +816,8 @@ function entAction(id, act) {
       const c = 10 + S.stage * 5;
       if (foodUnits() < c) return fail(`Для дара требуется ${c} ед. пищи`);
       removeFood(c);
-      e.rel = clamp(e.rel + 8, -100, 100);
+      const dipB = r && r.alive ? Math.round(lvl(r, "dip") * 0.35) : 0;
+      e.rel = clamp(e.rel + 8 + dipB, -100, 100);
       log("world", "🎁", `Дары отправлены соседям (${esc(e.name)}).`);
       break;
     }
@@ -829,10 +847,13 @@ function entAction(id, act) {
       if (e.status === "wild")
         return fail("Сначала необходимо разведать этот народ");
       if (e.rel < 20) return fail("Нужны отношения ≥ 20");
-      const need = e.stage * 25 + e.pop * 0.05;
-      if (prestige() < need)
+      const need =
+        e.stage * 25 + Math.round(Math.log10(Math.max(10, e.pop)) * 12);
+      const forceOk =
+        prestige() >= e.stage * 22 && militaryPower() >= e.mil * 1.15;
+      if (prestige() < need && !forceOk)
         return fail(
-          `Недостаточно престижа (${Math.round(prestige())} из ${Math.round(need)})`,
+          `Недостаточно престижа (${Math.round(prestige())} из ${need}) или военной мощи (${militaryPower().toFixed(1)} из ${(e.mil * 1.15).toFixed(1)})`,
         );
       e.status = "vassal";
       claimTerritory(e);
@@ -907,7 +928,15 @@ function entAction(id, act) {
           SFX.war();
         }
       } else {
-        S.jobs.warrior = Math.max(0, (S.jobs.warrior || 0) - 1);
+        if ((S.jobs.warrior || 0) > 0) {
+          S.jobs.warrior--;
+          if (S.demo.a > 0) {
+            S.demo.a--;
+            S.stats.deaths++;
+          }
+          D.people = 1;
+          D.status = 1;
+        }
         S.stability = clamp(S.stability - 3, 0, 100);
         namedWorkers("warrior").forEach((p) => {
           let sk = "war";

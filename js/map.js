@@ -263,7 +263,6 @@ function genMap(stage) {
       const t = at(rx, ry);
       const nt = makeTile(rx, ry, "water", rng, stage);
       nt.river = true;
-      t.tiles = null;
       Object.assign(t, nt);
       t.x = rx;
       t.y = ry;
@@ -635,22 +634,27 @@ function pickWeighted(map) {
   return null;
 }
 function huntOnce(successMult, minKeep = 0) {
-  const sp = pickWeighted(T.animals);
+  const req = 1 + minKeep;
+  let elig = T.animals;
+  if (minKeep > 0) {
+    elig = {};
+    for (const k in T.animals) {
+      const cells = T.idx["a:" + k];
+      if (cells && cells.some((c) => (c.animals[k] || 0) >= req)) {
+        elig[k] = T.animals[k];
+      }
+    }
+  }
+  const sp = pickWeighted(elig);
   if (!sp) return null;
   const a = ANIMALS[sp];
   const p = clamp(a.diff * successMult, 0.03, 0.95);
   if (!chance(p)) return { miss: true, sp };
   const arr = T.idx["a:" + sp];
   if (!arr || !arr.length) return null;
-  const sorted = arr
-    .filter((c) => (c.animals[sp] || 0) >= 1)
+  const pool = arr
+    .filter((c) => (c.animals[sp] || 0) >= req)
     .sort((x, y) => (y.animals[sp] || 0) - (x.animals[sp] || 0));
-  if (!sorted.length) return null;
-  const req = 1 + minKeep;
-  let pool = sorted.filter((c) => (c.animals[sp] || 0) >= req);
-  if (!pool.length && minKeep > 1)
-    pool = sorted.filter((c) => (c.animals[sp] || 0) >= 2);
-  if (!pool.length && minKeep === 0) pool = sorted;
   if (!pool.length) return null;
   const c = pool[0];
   c.animals[sp] -= 1;
@@ -661,7 +665,18 @@ function huntOnce(successMult, minKeep = 0) {
 }
 
 function fishOnce(successMult, minKeep = 0) {
-  const sp = pickWeighted(T.fish);
+  const req = 1 + minKeep;
+  let elig = T.fish;
+  if (minKeep > 0) {
+    elig = {};
+    for (const k in T.fish) {
+      const cells = T.idx["f:" + k];
+      if (cells && cells.some((c) => (c.fish[k] || 0) >= req)) {
+        elig[k] = T.fish[k];
+      }
+    }
+  }
+  const sp = pickWeighted(elig);
   if (!sp) return null;
   const ft = fishTable(),
     f = ft[sp] || FISH[sp];
@@ -670,15 +685,9 @@ function fishOnce(successMult, minKeep = 0) {
   if (!chance(p)) return { miss: true, sp };
   const arr = T.idx["f:" + sp];
   if (!arr || !arr.length) return null;
-  const sorted = arr
-    .filter((c) => (c.fish[sp] || 0) >= 1)
+  const pool = arr
+    .filter((c) => (c.fish[sp] || 0) >= req)
     .sort((x, y) => (y.fish[sp] || 0) - (x.fish[sp] || 0));
-  if (!sorted.length) return null;
-  const req = 1 + minKeep;
-  let pool = sorted.filter((c) => (c.fish[sp] || 0) >= req);
-  if (!pool.length && minKeep > 1)
-    pool = sorted.filter((c) => (c.fish[sp] || 0) >= 2);
-  if (!pool.length && minKeep === 0) pool = sorted;
   if (!pool.length) return null;
   const c = pool[0];
   c.fish[sp] -= 1;

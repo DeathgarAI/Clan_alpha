@@ -453,6 +453,7 @@ const EVENTS = [
             }
           } else if (S.demo.c > 0) {
             S.demo.c = Math.max(0, S.demo.c - 1);
+            S.stats.deaths++;
             S.stability = clamp(S.stability - 5, 0, 100);
             log("people", "💀", "Волки утащили ребёнка.");
           } else {
@@ -973,18 +974,40 @@ const EVENTS = [
     ch: [
       {
         t: "Раздать запасы",
-        h: () => {
-          const minFood = Math.max(4, Math.round(popTotal() * 0.5));
-          if (foodUnits() < minFood)
-            return `Не хватает пищи на складе (нужно минимум ${minFood} ед.)`;
-          const take = Math.max(minFood, Math.round(foodUnits() * 0.25));
+        h: (v) => {
+          const minFood =
+            v.minFood != null
+              ? v.minFood
+              : Math.max(4, Math.round(popTotal() * 0.5));
+          const take =
+            v.dueFood != null
+              ? v.dueFood
+              : Math.max(minFood, Math.round(foodUnits() * 0.25));
+          if (foodUnits() + 1e-6 < take)
+            return `Не хватает пищи на складе (нужно ${take} ед.)`;
           return `−${take} ед. пищи (25%, мин. ${minFood}) · +12 ⚖️`;
         },
-        disabled: () => foodUnits() < Math.max(4, Math.round(popTotal() * 0.5)),
-        fx: () => {
-          const minFood = Math.max(4, Math.round(popTotal() * 0.5));
-          if (foodUnits() < minFood) return;
-          const take = Math.max(minFood, foodUnits() * 0.25);
+        disabled: (v) => {
+          const minFood =
+            v.minFood != null
+              ? v.minFood
+              : Math.max(4, Math.round(popTotal() * 0.5));
+          const take =
+            v.dueFood != null
+              ? v.dueFood
+              : Math.max(minFood, Math.round(foodUnits() * 0.25));
+          return foodUnits() + 1e-6 < take;
+        },
+        fx: (v) => {
+          const minFood =
+            v.minFood != null
+              ? v.minFood
+              : Math.max(4, Math.round(popTotal() * 0.5));
+          const take =
+            v.dueFood != null
+              ? v.dueFood
+              : Math.max(minFood, foodUnits() * 0.25);
+          if (foodUnits() + 1e-6 < take) return;
           removeFood(take);
           S.stability = clamp(S.stability + 12, 0, 100);
           S.unrest = 0;
@@ -1059,29 +1082,57 @@ const EVENTS = [
       },
       {
         t: "Уступить",
-        h: () => {
-          const minFood = Math.max(4, Math.round(popTotal() * 0.5));
+        h: (v) => {
+          const minFood =
+            v.minFood != null
+              ? v.minFood
+              : Math.max(4, Math.round(popTotal() * 0.5));
           let mats = 0;
           for (const k in S.res)
             if (RES[k] && RES[k][2] !== "food") mats += stock(k);
-          if (foodUnits() < minFood && mats < 8)
+          if (
+            v.canPay === false ||
+            (v.canPay == null && foodUnits() < minFood && mats < 8)
+          )
             return `Нечем откупиться (нужно ${minFood} ед. пищи или 8 материалов)`;
-          return "−30% пищи (или остаток), −15% материалов";
+          const df =
+            v.dueFood != null ? v.dueFood : Math.round(foodUnits() * 0.3);
+          return `−${df} ед. пищи, −15% материалов`;
         },
-        disabled: () => {
-          const minFood = Math.max(4, Math.round(popTotal() * 0.5));
+        disabled: (v) => {
+          const minFood =
+            v.minFood != null
+              ? v.minFood
+              : Math.max(4, Math.round(popTotal() * 0.5));
           let mats = 0;
           for (const k in S.res)
             if (RES[k] && RES[k][2] !== "food") mats += stock(k);
-          return foodUnits() < minFood && mats < 8;
+          if (
+            v.canPay === false ||
+            (v.canPay == null && foodUnits() < minFood && mats < 8)
+          )
+            return true;
+          if (v.dueFood != null && foodUnits() + 1e-6 < v.dueFood) return true;
+          if (v.dueMats)
+            for (const k in v.dueMats)
+              if (stock(k) + 1e-6 < v.dueMats[k]) return true;
+          return false;
         },
-        fx: () => {
-          const minFood = Math.max(4, Math.round(popTotal() * 0.5));
-          if (foodUnits() >= minFood)
-            removeFood(Math.max(minFood, foodUnits() * 0.3));
-          else FOOD_ORDER.forEach((f) => addRes(f, -stock(f) * 0.3));
-          for (const k in S.res)
-            if (RES[k] && RES[k][2] !== "food") addRes(k, -stock(k) * 0.15);
+        fx: (v) => {
+          if (v.dueFood != null) {
+            if (v.dueFood > 0) removeFood(Math.min(foodUnits(), v.dueFood));
+          } else {
+            const minFood = Math.max(4, Math.round(popTotal() * 0.5));
+            if (foodUnits() >= minFood)
+              removeFood(Math.max(minFood, foodUnits() * 0.3));
+            else FOOD_ORDER.forEach((f) => addRes(f, -stock(f) * 0.3));
+          }
+          if (v.dueMats) {
+            for (const k in v.dueMats) addRes(k, -v.dueMats[k]);
+          } else {
+            for (const k in S.res)
+              if (RES[k] && RES[k][2] !== "food") addRes(k, -stock(k) * 0.15);
+          }
           S.stability = 45;
           S.unrest = 0;
           log("rod", "🤝", "Заключён худой мир с толпой.");
@@ -1214,17 +1265,31 @@ const EVENTS = [
     ch: [
       {
         t: "Принять беженцев",
-        h: () => {
-          const minFood = 10 + S.stage * 3;
-          if (foodUnits() < minFood)
-            return `Не хватает пищи на размещение (нужно ${minFood})`;
-          return `−${minFood} ед. пищи (или 25% запасов) · взрослые работники`;
+        h: (v) => {
+          const minFood = v.minFood != null ? v.minFood : 10 + S.stage * 3;
+          const cost =
+            v.dueFood != null
+              ? v.dueFood
+              : Math.max(minFood, Math.round(foodUnits() * 0.25));
+          if (foodUnits() + 1e-6 < cost)
+            return `Не хватает пищи на размещение (нужно ${cost})`;
+          return `−${cost} ед. пищи (25%, мин. ${minFood}) · взрослые работники`;
         },
-        disabled: () => foodUnits() < 10 + S.stage * 3,
-        fx: () => {
-          const minFood = 10 + S.stage * 3;
-          if (foodUnits() < minFood) return;
-          const cost = Math.max(minFood, foodUnits() * 0.25);
+        disabled: (v) => {
+          const minFood = v.minFood != null ? v.minFood : 10 + S.stage * 3;
+          const cost =
+            v.dueFood != null
+              ? v.dueFood
+              : Math.max(minFood, Math.round(foodUnits() * 0.25));
+          return foodUnits() + 1e-6 < cost;
+        },
+        fx: (v) => {
+          const minFood = v.minFood != null ? v.minFood : 10 + S.stage * 3;
+          const cost =
+            v.dueFood != null
+              ? v.dueFood
+              : Math.max(minFood, foodUnits() * 0.25);
+          if (foodUnits() + 1e-6 < cost) return;
           removeFood(cost);
           const n = 3 + irnd(3) + S.stage;
           S.demo.a += n;
@@ -1714,10 +1779,25 @@ const EVENTS = [
       },
       {
         t: "Спасать людей",
-        h: "Без жертв и +2 ⚖️, но −70% шкур, −35% дерева и −75 дер.",
-        fx: () => {
-          addRes("hides", -stock("hides") * 0.7);
-          addRes("wood", -stock("wood") * 0.35);
+        h: (v) => {
+          const dh =
+            v.dueHides != null
+              ? v.dueHides
+              : Math.round(stock("hides") * 0.7 * 10) / 10;
+          const dw =
+            v.dueWood != null
+              ? v.dueWood
+              : Math.round(stock("wood") * 0.35 * 10) / 10;
+          return `Без жертв и +2 ⚖️, но −${dh} 🦌 шкур, −${dw} 🌲 дерева и −75 дер.`;
+        },
+        disabled: (v) =>
+          (v.dueHides != null && stock("hides") + 1e-6 < v.dueHides) ||
+          (v.dueWood != null && stock("wood") + 1e-6 < v.dueWood),
+        fx: (v) => {
+          const dh = v.dueHides != null ? v.dueHides : stock("hides") * 0.7;
+          const dw = v.dueWood != null ? v.dueWood : stock("wood") * 0.35;
+          addRes("hides", -dh);
+          addRes("wood", -dw);
           takeTrees(75);
           S.stability = clamp(S.stability + 2, 0, 100);
           log(
@@ -1892,9 +1972,21 @@ const EVENTS = [
     ch: [
       {
         t: "Отдать дань за мир",
-        h: "−15% пищи · перемирие, враг умиротворён (+15 к отн.), −3 ⚖️",
+        h: (v) => {
+          const df =
+            v.dueFood != null
+              ? v.dueFood
+              : Math.round(foodUnits() * 0.15 * 10) / 10;
+          return `${df > 0 ? `−${df} ед. пищи (15%) · ` : ""}перемирие, враг умиротворён (+20 к отн.), −3 ⚖️`;
+        },
+        disabled: (v) =>
+          v.dueFood != null && v.dueFood > 0 && foodUnits() + 1e-6 < v.dueFood,
         fx: (v) => {
-          FOOD_ORDER.forEach((f) => addRes(f, -stock(f) * 0.15));
+          if (v.dueFood != null) {
+            if (v.dueFood > 0) removeFood(Math.min(foodUnits(), v.dueFood));
+          } else {
+            FOOD_ORDER.forEach((f) => addRes(f, -stock(f) * 0.15));
+          }
           const e = S.world.ents.find((x) => x.id === v.eid);
           if (e) {
             e.status = "scouted";
@@ -1925,6 +2017,8 @@ const EVENTS = [
           }
           if ((S.jobs.warrior || 0) > 0) {
             S.jobs.warrior--;
+            if (S.demo.a > 0) S.demo.a--;
+            S.stats.deaths++;
           } else if (S.demo.a > 0) {
             S.demo.a--;
             S.stats.deaths++;
@@ -1953,6 +2047,35 @@ const EVENTS = [
 function triggerEventById(eid, vars) {
   const ev = EVENTS.find((e) => e.id === eid);
   if (!ev) return;
+  vars = Object.assign({}, vars || {});
+  if (eid === "defeat") {
+    vars.dueFood = Math.round(foodUnits() * 0.15 * 10) / 10;
+  } else if (eid === "fire") {
+    vars.dueHides = Math.round(stock("hides") * 0.7 * 10) / 10;
+    vars.dueWood = Math.round(stock("wood") * 0.35 * 10) / 10;
+  } else if (eid === "grumble") {
+    vars.minFood = Math.max(4, Math.round(popTotal() * 0.5));
+    vars.dueFood = Math.max(vars.minFood, Math.round(foodUnits() * 0.25));
+  } else if (eid === "refugees") {
+    vars.minFood = 10 + S.stage * 3;
+    vars.dueFood = Math.max(vars.minFood, Math.round(foodUnits() * 0.25));
+  } else if (eid === "rebellion") {
+    vars.minFood = Math.max(4, Math.round(popTotal() * 0.5));
+    let mats = 0;
+    for (const k in S.res) if (RES[k] && RES[k][2] !== "food") mats += stock(k);
+    vars.canPay = foodUnits() >= vars.minFood || mats >= 8;
+    vars.dueFood =
+      foodUnits() >= vars.minFood
+        ? Math.max(vars.minFood, Math.round(foodUnits() * 0.3))
+        : Math.round(foodUnits() * 0.3 * 10) / 10;
+    vars.dueMats = {};
+    for (const k in S.res) {
+      if (RES[k] && RES[k][2] !== "food" && stock(k) > 0) {
+        const amt = Math.round(stock(k) * 0.15 * 10) / 10;
+        if (amt > 0) vars.dueMats[k] = amt;
+      }
+    }
+  }
   if (!S.regenUsed) S.regenUsed = {};
   S.regenUsed[eid] = S.tick;
   S.pendingDecision = { eid, vars };
