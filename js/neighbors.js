@@ -15,8 +15,8 @@ function autoWorldTick(newYear) {
   if (!S || !S.world || !Array.isArray(S.world.ents)) return;
   if (!S.autoCfg || !S.autoCfg.master) return;
 
-  // 1. Служба разведки (по 1 неизвестному племени за сезон при запасе еды)
-  if (typeof isAutoOn === "function" && isAutoOn("autoScout")) {
+  // 1. Служба разведки (по 1 неизвестному племени в год при запасе еды)
+  if (newYear && typeof isAutoOn === "function" && isAutoOn("autoScout")) {
     const target = S.world.ents.find((e) => e.status === "wild");
     if (target) {
       const cost = has("ocean") ? 3 : 5;

@@ -31,22 +31,38 @@ function getRng() {
   return _rng;
 }
 const rnd = () => _rng();
-const irnd = (n) => Math.floor(_rng() * n);
-const pick = (a) => a[irnd(a.length)];
+const irnd = (n) => (n > 0 ? Math.floor(_rng() * n) : 0);
+const pick = (a) => (!a || !a.length ? undefined : a[irnd(a.length)]);
 const chance = (p) => _rng() < p;
 
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const clamp = (v, a, b) => {
+  const lo = Math.min(a, b),
+    hi = Math.max(a, b);
+  if (typeof v !== "number" || Number.isNaN(v)) return lo;
+  return Math.max(lo, Math.min(hi, v));
+};
 const esc = (s) =>
   String(s).replace(
     /[&<>"]/g,
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
   );
 function fmt(n) {
-  n = Math.floor(n);
-  if (n >= 1e9) return (n / 1e9).toFixed(1) + "Млрд";
-  if (n >= 1e6) return (n / 1e6).toFixed(1) + "М";
-  if (n >= 1e4) return (n / 1e3).toFixed(1) + "к";
-  return String(n);
+  if (typeof n !== "number" || !Number.isFinite(n)) return "—";
+  const sign = n < 0 ? "-" : "";
+  const a = Math.floor(Math.abs(n));
+  if (a < 1e4) return a === 0 ? "0" : sign + String(a);
+  const tiers = [
+    [1e18, "Квнт"],
+    [1e15, "Квдр"],
+    [1e12, "Трлн"],
+    [1e9, "Млрд"],
+    [1e6, "М"],
+    [1e3, "К"],
+  ];
+  for (const [lim, suf] of tiers) {
+    if (a >= lim) return sign + (a / lim).toFixed(1) + suf;
+  }
+  return sign + String(a);
 }
 function fmt1(n) {
   return (n >= 0 ? "+" : "−") + Math.abs(n).toFixed(1);
@@ -263,7 +279,12 @@ function toast(msg, type = "info", icon) {
   if (S && S.__testMode) return;
   const t = document.createElement("div");
   t.className = "toast t-" + type;
-  t.innerHTML = `<span>${icon || { ok: "✅", bad: "⚠️", warn: "🔶", info: "✦" }[type]}</span><span>${msg}</span>`;
+  const iEl = document.createElement("span");
+  iEl.textContent =
+    icon || { ok: "✅", bad: "⚠️", warn: "🔶", info: "✦" }[type] || "✦";
+  const mEl = document.createElement("span");
+  mEl.textContent = String(msg);
+  t.append(iEl, mEl);
   $("toasts").append(t);
   while ($("toasts").children.length > 4) $("toasts").firstChild.remove();
   setTimeout(() => {

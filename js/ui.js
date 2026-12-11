@@ -346,7 +346,7 @@ function territoryCard() {
   <div class="res-chip" data-tip="Деревья. Вырубка без посадок истощает лес"><span class="ri">🌲</span>Деревья<b>${fmt(a.trees)}</b></div>
   <div class="res-chip" data-tip="Численность дикого зверя. Без разведения запасы иссякнут"><span class="ri">🦌</span>Зверь<b>${fmt(a.animalTotal)}</b></div>
   <div class="res-chip ${a.water ? "" : "lack"}" data-tip="${a.water ? "Рыба в водоёмах владений" : "Во владениях нет водоёма — рыбалка недоступна"}"><span class="ri">🐟</span>Рыба<b>${a.water ? fmt(a.fishTotal) : "—"}</b></div>
-  <div class="res-chip" data-tip="Сезонный урожай ягодников"><span class="ri">🍓</span>Ягодники<b>${fmt(a.berryCap)}</b></div>
+  <div class="res-chip" data-tip="Текущий запас / максимум ягодников во владениях"><span class="ri">🍓</span>Ягодники<b>${fmt(a.berry != null ? a.berry : a.berryCap)}/${fmt(a.berryCap)}</b></div>
  </div>
  <div class="chain" style="margin-top:9px">${minerals.map((k) => `<span class="chip" data-tip="Запас в породе: ${RES[k][0]}">${RES[k][1]} ${fmt(a.min[k])}</span>`).join("") || '<span class="hint">Недра ещё не разведаны</span>'}</div>
  ${!a.water ? '<div class="hint warn" style="margin-top:7px">🚫 Водоёма во владениях нет. Займите чужой берег — и откроется рыбалка.</div>' : '<div class="hint ok" style="margin-top:7px">💧 Водоём есть: при зарыблении рыбалка станет надёжным источником пищи.</div>'}
@@ -397,7 +397,8 @@ function viewSettle() {
         const pct = clamp((1 - q.left / b.time) * 100, 0, 100);
         const stalled =
           i === 0 && has("construction") && workersOf("builder").count === 0;
-        return `<div class="queue-item">${b.i} <b>${b.n}</b><span class="meter"><i style="width:${pct}%"></i></span><span class="mono hint">${stalled ? '<span class="warn">⏸ нужен строитель</span>' : Math.max(0, q.left).toFixed(1) + " сез."}</span>${i === 0 ? `<button class="btn btn-s" data-a="cancelBuild" data-i="${i}">✕</button>` : ""}</div>`;
+        const fullRef = i > 0 || q.left >= b.time;
+        return `<div class="queue-item">${b.i} <b>${b.n}</b><span class="meter"><i style="width:${pct}%"></i></span><span class="mono hint">${stalled ? '<span class="warn">⏸ нужен строитель</span>' : Math.max(0, q.left).toFixed(1) + " сез."}</span><button class="btn btn-s" data-a="cancelBuild" data-i="${i}" title="${fullRef ? "Убрать из очереди (возврат 100%)" : "Отменить стройку (возврат 50%)"}">✕</button></div>`;
       })
       .join("");
   html += `<div class="grid-cards">`;
@@ -553,6 +554,15 @@ function diplomacyCardHtml() {
         }
       } else {
         html += `<div class="hint ok" style="margin-top:6px">Их земли теперь часть вашей зоны добычи.</div>`;
+        if (e.status !== "assimilated" && e.rel < 25)
+          html += `<div class="hint warn" style="margin-top:4px">⚠ Низкая лояльность (${Math.round(e.rel)}) — возможен мятеж! Укрепляйте отношения дарами или держите сильное войско.</div>`;
+        if (e.rel < 80)
+          A(
+            "gift",
+            "🎁 Умиротворить",
+            "−" + (10 + S.stage * 5) + " пищи · +8 к отношениям",
+            foodUnits() < 10 + S.stage * 5,
+          );
       }
       html += `<div class="ent-actions">${acts.join("")}</div>`;
     } else {
@@ -619,9 +629,9 @@ function tileInfoHtml() {
   }
   html += `<div class="tile-grid">
   <div class="res-chip"><span class="ri">🌲</span>Деревья<b>${Math.floor(t.trees)}/${Math.floor(t.treesMax)}</b></div>
-  <div class="res-chip"><span class="ri">🍓</span>Ягодники<b>${t.berryCap.toFixed(1)}/сез</b></div>
-  <div class="res-chip"><span class="ri">🍃</span>Волокно<b>${t.fiberCap.toFixed(1)}/сез</b></div>
-  <div class="res-chip"><span class="ri">🌿</span>Травы<b>${t.herbCap.toFixed(1)}/сез</b></div></div>`;
+  <div class="res-chip"><span class="ri">🍓</span>Ягодники<b>${(t.berry != null ? t.berry : t.berryCap).toFixed(1)}/${t.berryCap.toFixed(1)}</b></div>
+  <div class="res-chip"><span class="ri">🍃</span>Волокно<b>${(t.fiber != null ? t.fiber : t.fiberCap).toFixed(1)}/${t.fiberCap.toFixed(1)}</b></div>
+  <div class="res-chip"><span class="ri">🌿</span>Травы<b>${(t.herb != null ? t.herb : t.herbCap).toFixed(1)}/${t.herbCap.toFixed(1)}</b></div></div>`;
   const mins = Object.keys(t.min).filter((k) => t.min[k] >= 1 && RES[k]);
   if (mins.length)
     html += `<div class="chain" style="margin-top:9px">${mins.map((k) => `<span class="chip">${RES[k][1]} ${RES[k][0]} ${fmt(t.min[k])}</span>`).join("")}</div>`;
@@ -1134,7 +1144,9 @@ function jobEstimate(j, w) {
   }
   if (j === "gather") {
     const y = JOBS[j].y(s);
-    return `≈${Math.min(y.berries * power, T.berryCap * skillMult(w.avg)).toFixed(1)} 🍓 + ${Math.min(y.fiber * power, T.fiberCap).toFixed(1)} 🍃 (сезонно)`;
+    const availB = T.berry != null ? T.berry : T.berryCap;
+    const availF = T.fiber != null ? T.fiber : T.fiberCap;
+    return `≈${Math.min(y.berries * power, availB).toFixed(1)} 🍓 + ${Math.min(y.fiber * power, availF).toFixed(1)} 🍃 (запас: ${fmt(availB)}/${fmt(T.berryCap)})`;
   }
   const y = JOBS[j].y(s);
   let out = Object.keys(y)
@@ -1164,22 +1176,26 @@ function jobEstimate(j, w) {
 }
 function viewPeople() {
   const idle = assigned();
+  const aliveList = alive();
+  const pMap = new Map(S.people.map((p) => [p.id, p]));
+  const dynMap = new Map(S.dyn.map((d) => [d.id, d]));
+  const unlockedJobs = Object.keys(JOBS).filter(jobUnlocked);
+  const jobReadyMap = new Map(unlockedJobs.map((j) => [j, jobReady(j)]));
   let html = `<div class="sect" style="margin-top:0">👥 Народ — ${fmt(popTotal())} душ <button class="wiki-q" data-wl="mechanics:legacy" title="О навыках и наследии">?</button></div>
  <p class="hint">Добыча: база 100% и <b>+5% за уровень</b> навыка. Дети наследуют от 0 до 50% опыта. Ребёнок-ученик получает 30% опыта учителя, а наставник старше 70 лет отдаёт 50%. Эволюция профессии — на ${EVOLVE_LVL}-м уровне.</p>
  <div style="display:flex;gap:8px;margin:10px 0;flex-wrap:wrap"><button class="btn btn-s" data-a="distribute">🧭 Распределить разумно</button><span class="hint">Без дела: ${idle.abstractFree + idle.namedIdle}</span></div>`;
-  for (const j in JOBS) {
-    if (!jobUnlocked(j)) continue;
+  for (const j of unlockedJobs) {
     const def = JOBS[j],
       w = workersOf(j),
-      ready = jobReady(j);
-    const mentors = alive().filter((p) => p.job === j && age(p) >= 70).length;
+      ready = jobReadyMap.get(j);
+    const mentors = aliveList.filter((p) => p.job === j && age(p) >= 70).length;
     html += `<div class="job-row ${ready.ok ? "" : "blocked"}" data-tip="<b>${def.n}</b><br>${def.note || ""}<br>Навык: ${SKILLS[def.sk][0]}" data-wiki="jobs:${j}"><span class="ji">${def.i}</span><span class="job-name">${def.n}</span><span class="job-out">${jobEstimate(j, w)}</span>
   ${w.named.length ? `<span class="hint" data-tip="${w.named.map((p) => esc(p.name) + " (ур. " + jlvl(p, j) + ")").join(", ")}">👤${w.named.length}</span>` : ""}
   ${mentors ? `<span class="hint ok" data-tip="Наставники старше 70 лет отдают 50% опыта">🕯️${mentors}</span>` : ""}
   <span class="stepper"><button data-a="jobMinus" data-id="${j}" ${(S.jobs[j] || 0) <= 0 ? "disabled" : ""}>−</button><b>${S.jobs[j] || 0}</b><button data-a="jobPlus" data-id="${j}" ${idle.abstractFree <= 0 || !ready.ok ? "disabled" : ""}>+</button></span></div>`;
   }
   html += `<div class="sect">👥 Именованные жители</div><div class="grid-cards">`;
-  alive()
+  aliveList
     .slice()
     .sort((a, b) => (b.id === S.rulerId ? 1 : 0) - (a.id === S.rulerId ? 1 : 0))
     .forEach((p) => {
@@ -1189,12 +1205,11 @@ function viewPeople() {
         .filter((k) => p.sk[k] >= 12)
         .sort((x, y) => p.sk[y] - p.sk[x])
         .slice(0, 3);
-      const dyn = p.dyn != null ? S.dyn.find((d) => d.id === p.dyn) : null;
-      const jobOpts = Object.keys(JOBS)
-        .filter(jobUnlocked)
+      const dyn = p.dyn != null ? dynMap.get(p.dyn) : null;
+      const jobOpts = unlockedJobs
         .map((j) => {
-          const r = jobReady(j);
-          return `<option value="${j}" ${p.job === j ? "selected" : ""}>${JOBS[j].n}${r.ok ? "" : " (" + r.why.replace(/^[^ ]+ /, "") + ")"}</option>`;
+          const r = jobReadyMap.get(j);
+          return `<option value="${j}" ${p.job === j ? "selected" : ""} ${r.ok || p.job === j ? "" : "disabled"}>${JOBS[j].n}${r.ok ? "" : " (" + r.why.replace(/^[^ ]+ /, "") + ")"}</option>`;
         })
         .join("");
       let evo = "";
@@ -1212,7 +1227,7 @@ function viewPeople() {
           break;
         }
       }
-      const sp = spouseOf(p);
+      const sp = p.spouse != null ? pMap.get(p.spouse) : null;
       html += `<div class="person-card"><div class="p-head"><div class="p-ava">${esc(p.name[0])}</div><div><b>${isR ? "👑 " : p.sex === "m" ? "♂ " : "♀ "}${esc(p.name)}</b><div class="hint">${a} лет ${a >= 70 ? "· наставник" : a < 12 ? "· ребёнок" : ""} ${dyn ? `· <span style="color:${dyn.color}">${dyn.name}</span>` : ""}</div></div></div>
   ${p.inheritShare != null && a < 16 ? `<div class="hint">🧬 наследие ${Math.round(p.inheritShare * 100)}%</div>` : ""}
   ${sp && sp.alive ? `<div class="hint">💞 ${esc(sp.name)}</div>` : ""}
@@ -1226,8 +1241,8 @@ function viewPeople() {
   ${evo}${p.health < 50 ? `<div class="hint bad" style="margin-top:5px">❤️ ${Math.round(p.health)} — ${p.sex === "f" ? "слаба" : "слаб"}</div>` : ""}</div>`;
     });
   html += `</div>`;
-  if (popTotal() > alive().length)
-    html += `<p class="hint" style="margin-top:10px">…и ещё ${fmt(popTotal() - alive().length)} безымянных жителей (уровень эпохи: ${eraAvg()}).</p>`;
+  if (popTotal() > aliveList.length)
+    html += `<p class="hint" style="margin-top:10px">…и ещё ${fmt(popTotal() - aliveList.length)} безымянных жителей (уровень эпохи: ${eraAvg()}).</p>`;
   return html;
 }
 function viewCraft() {
@@ -1694,7 +1709,7 @@ function openAutoModal() {
       ${chkRow("autoHousing", "🏠", "Авто-постройка хижин", "Закладывать хижину, когда жильцов становится >= мест")}
       ${chkRow("autoEvolve", "🧬", "Авто-эволюция навыков", `Переводить навык на следующую ступень на ${EVOLVE_LVL}-м уровне`)}
       ${chkRow("autoWarReinforce", "⚔️", "Мобилизация во время войны", "Добирать воинов из свободных рук и распускать после мира")}
-      ${chkRow("autoScout", "🧭", "Служба разведки (❔)", "Открывать по 1 неизвестному соседу за сезон при запасе еды")}
+      ${chkRow("autoScout", "🧭", "Служба разведки (❔)", "Открывать по 1 неизвестному соседу в год при запасе еды")}
       ${chkRow("autoDiplomacy", "🕊️", "Послы (сближение с соседями)", "Раз в год укреплять отношения дарами до 65 и открывать торговлю")}
     </div>
 

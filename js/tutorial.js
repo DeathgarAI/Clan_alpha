@@ -102,6 +102,7 @@ const TUT_STEPS = [
 let tutIndex = 0;
 let tutActive = false;
 let tutPollTimer = null;
+let tutSavedSpeed = 0;
 
 function startTutorial() {
   tutIndex = 0;
@@ -110,6 +111,8 @@ function startTutorial() {
   if (typeof hideTip === "function") hideTip();
   hideAdvisorUI();
   if (S) {
+    tutSavedSpeed = S.speed > 0 ? S.speed : S.prevSpeed || 1;
+    S.prevSpeed = tutSavedSpeed;
     S.speed = 0;
     document
       .querySelectorAll(".spd")
@@ -134,12 +137,14 @@ function endTutorial(skip) {
   markOnboarded();
   if (S) {
     if (S.speed === 0) {
-      S.speed = 1;
-      S.prevSpeed = 1;
+      const restore = tutSavedSpeed > 0 ? tutSavedSpeed : S.prevSpeed || 1;
+      S.speed = restore;
+      S.prevSpeed = restore;
       document
         .querySelectorAll(".spd")
-        .forEach((b) => b.classList.toggle("sel", +b.dataset.id === 1));
+        .forEach((b) => b.classList.toggle("sel", +b.dataset.id === restore));
     }
+    tutSavedSpeed = 0;
     toast(
       skip
         ? "Обучение пропущено. Пауза — клавиша «Пробел»."

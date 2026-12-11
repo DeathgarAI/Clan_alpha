@@ -416,7 +416,44 @@ function absorbMap() {
   land.fiber = land.fiberCap;
   land.herb = land.herbCap;
   S.lands.push(land);
-  if (S.lands.length > 14) S.lands.shift();
+  if (S.lands.length > 14) {
+    const old = S.lands.shift();
+    const dst = S.lands[0];
+    dst.area = (dst.area || 0) + (old.area || 0);
+    dst.trees += old.trees;
+    dst.treesMax += old.treesMax;
+    for (const k in old.animals) {
+      dst.animals[k] = (dst.animals[k] || 0) + old.animals[k];
+      dst.animalCap[k] = (dst.animalCap[k] || 0) + (old.animalCap[k] || 0);
+    }
+    for (const k in old.fish) {
+      dst.fish[k] = (dst.fish[k] || 0) + old.fish[k];
+      dst.fishCap[k] = (dst.fishCap[k] || 0) + (old.fishCap[k] || 0);
+    }
+    for (const k in old.min) dst.min[k] = (dst.min[k] || 0) + old.min[k];
+    dst.berry =
+      (dst.berry != null ? dst.berry : dst.berryCap) +
+      (old.berry != null ? old.berry : old.berryCap);
+    dst.berryCap += old.berryCap;
+    dst.fiber =
+      (dst.fiber != null ? dst.fiber : dst.fiberCap) +
+      (old.fiber != null ? old.fiber : old.fiberCap);
+    dst.fiberCap += old.fiberCap;
+    dst.herb =
+      (dst.herb != null ? dst.herb : dst.herbCap) +
+      (old.herb != null ? old.herb : old.herbCap);
+    dst.herbCap += old.herbCap;
+    if (old.water) dst.water = true;
+    if (old.river) dst.river = true;
+    if (old.lake) dst.lake = true;
+    dst.mergedCount = (dst.mergedCount || 1) + (old.mergedCount || 1);
+    dst.name = `Древние владения (${dst.mergedCount})`;
+    log(
+      "sys",
+      "🗺️",
+      `Старейшие угодья (<b>${esc(old.name)}</b>) объединены в «${esc(dst.name)}» — запасы полностью сохранены.`,
+    );
+  }
   log(
     "sys",
     "🗺️",
@@ -439,6 +476,9 @@ function rebuildTerritory() {
     animalTotal: 0,
     fishTotal: 0,
     water: false,
+    berry: 0,
+    fiber: 0,
+    herb: 0,
     berryCap: 0,
     fiberCap: 0,
     herbCap: 0,
@@ -457,12 +497,16 @@ function rebuildTerritory() {
       add("trees", c);
     }
     if (c.water) T.water = true;
+    T.berry += c.berry != null ? c.berry : c.berryCap;
+    T.fiber += c.fiber != null ? c.fiber : c.fiberCap;
+    T.herb += c.herb != null ? c.herb : c.herbCap;
     T.berryCap += c.berryCap;
     T.fiberCap += c.fiberCap;
     T.herbCap += c.herbCap;
+    const ft = fishTable();
     for (const k in c.animals) {
       const v = c.animals[k];
-      if (v >= 1) {
+      if (ANIMALS[k] && v >= 1) {
         T.animals[k] = (T.animals[k] || 0) + v;
         T.animalTotal += v;
         add("a:" + k, c);
@@ -470,7 +514,7 @@ function rebuildTerritory() {
     }
     for (const k in c.fish) {
       const v = c.fish[k];
-      if (v >= 1) {
+      if ((ft[k] || FISH[k]) && v >= 1) {
         T.fish[k] = (T.fish[k] || 0) + v;
         T.fishTotal += v;
         add("f:" + k, c);
@@ -515,6 +559,42 @@ function takeMin(res, n) {
   }
   T.min[res] = Math.max(0, (T.min[res] || 0) - got);
   return got;
+}
+
+function takeFlora(field, capField, n) {
+  let left = n,
+    got = 0;
+  for (let i = 0; i < T.cells.length && left > 0; i++) {
+    const c = T.cells[i];
+    if (c[field] == null) c[field] = c[capField] || 0;
+    const have = c[field];
+    if (have <= 0) continue;
+    const take = Math.min(have, left);
+    c[field] = have - take;
+    left -= take;
+    got += take;
+  }
+  T[field] = Math.max(0, (T[field] || 0) - got);
+  return got;
+}
+function floraSeasonTick(s) {
+  const rate = [0.35, 0.45, 0.3, 0.05][s] || 0.2;
+  const grow = (c) => {
+    const step = (field, capField) => {
+      const cap = c[capField] || 0;
+      if (cap <= 0) return;
+      const cur = c[field] != null ? c[field] : cap;
+      c[field] = Math.min(cap, cur + cap * rate);
+    };
+    step("berry", "berryCap");
+    step("fiber", "fiberCap");
+    step("herb", "herbCap");
+  };
+  if (S && S.map && Array.isArray(S.map.tiles)) {
+    S.map.tiles.forEach(grow);
+    if (Array.isArray(S.lands)) S.lands.forEach(grow);
+    rebuildTerritory();
+  }
 }
 function pickWeighted(map) {
   let tot = 0;
@@ -641,8 +721,12 @@ function regenCell(c) {
   if (c.treesMax > 0 && c.trees > 0)
     c.trees = Math.min(c.treesMax, c.trees + c.treesMax * 0.015);
   for (const k in c.animals) {
-    const cap = c.animalCap[k] || ANIMALS[k].cap,
-      a = ANIMALS[k];
+    const a = ANIMALS[k];
+    if (!a) {
+      delete c.animals[k];
+      continue;
+    }
+    const cap = c.animalCap[k] || a.cap;
     let v = c.animals[k];
     if (v >= 1) v = Math.min(cap, v * (1 + a.regen * (1 - v / cap)));
     else if (v > 0) v = Math.max(0, v - 0.25);
@@ -658,9 +742,14 @@ function regenCell(c) {
     else if (v > 0) v = Math.max(0, v - 0.2);
     c.fish[k] = v;
   }
-  c.berry = c.berryCap;
-  c.fiber = c.fiberCap;
-  c.herb = c.herbCap;
+  const recoverFlora = (val, cap) => {
+    if (!cap || cap <= 0) return 0;
+    const cur = val != null ? val : cap;
+    return Math.min(cap, cur + Math.max(cap * 0.05, (cap - cur) * 0.25));
+  };
+  c.berry = recoverFlora(c.berry, c.berryCap);
+  c.fiber = recoverFlora(c.fiber, c.fiberCap);
+  c.herb = recoverFlora(c.herb, c.herbCap);
 }
 function mapYear() {
   S.map.tiles.forEach(regenCell);
@@ -704,6 +793,10 @@ function tileAt(x, y) {
 function pickTribeSpot(minDist) {
   const m = S.map,
     cands = [];
+  const freeFromEnts = (x, y, gap) =>
+    !S.world.ents.some(
+      (e) => Math.abs(e.mx - x) < gap && Math.abs(e.my - y) < gap,
+    );
   for (let i = 0; i < 400; i++) {
     const x = irnd(m.size),
       y = irnd(m.size),
@@ -711,19 +804,24 @@ function pickTribeSpot(minDist) {
     if (!t || t.water || t.owned) continue;
     const d = Math.max(Math.abs(x - m.cx), Math.abs(y - m.cy));
     if (d < minDist) continue;
-    if (
-      S.world.ents.some((e) => Math.abs(e.mx - x) < 2 && Math.abs(e.my - y) < 2)
-    )
-      continue;
+    if (!freeFromEnts(x, y, 2)) continue;
     cands.push({ x, y, t });
     if (cands.length > 40) break;
   }
-  if (!cands.length)
-    return {
-      x: clamp(m.cx + 3, 0, m.size - 1),
-      y: clamp(m.cy + 3, 0, m.size - 1),
-    };
-  return pick(cands);
+  if (cands.length) return pick(cands);
+  const scan = (reqDist, gap) => {
+    const res = [];
+    for (let i = 0; i < m.tiles.length; i++) {
+      const t = m.tiles[i];
+      if (!t || t.water || t.owned) continue;
+      const d = Math.max(Math.abs(t.x - m.cx), Math.abs(t.y - m.cy));
+      if (d < reqDist) continue;
+      if (!freeFromEnts(t.x, t.y, gap)) continue;
+      res.push({ x: t.x, y: t.y, t });
+    }
+    return res.length ? pick(res) : null;
+  };
+  return scan(minDist, 2) || scan(2, 2) || scan(1, 1);
 }
 function biomeOf(x, y, r) {
   const b = { trees: 0, animals: 0, fish: 0, water: false, berry: 0 };
@@ -811,6 +909,8 @@ if (typeof module !== "undefined" && module.exports) {
     rebuildTerritory,
     takeTrees,
     takeMin,
+    takeFlora,
+    floraSeasonTick,
     pickWeighted,
     huntOnce,
     fishOnce,
@@ -841,6 +941,8 @@ if (typeof module !== "undefined" && module.exports) {
     rebuildTerritory,
     takeTrees,
     takeMin,
+    takeFlora,
+    floraSeasonTick,
     pickWeighted,
     huntOnce,
     fishOnce,

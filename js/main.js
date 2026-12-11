@@ -2,8 +2,13 @@
 let titleDiff = "normal",
   titleSex = "m";
 function newGame() {
-  const nm = esc($("inName").value.trim()) || pick(NAMES_M);
-  const st = esc($("inSet").value.trim()) || pick(SET_NAMES);
+  const cleanName = (v, max) =>
+    v
+      .replace(/[\u0000-\u001f\u007f<>]/g, "")
+      .trim()
+      .slice(0, max);
+  const nm = cleanName($("inName").value, 18) || pick(NAMES_M);
+  const st = cleanName($("inSet").value, 22) || pick(SET_NAMES);
   S = {
     v: 4,
     diff: titleDiff,
@@ -1096,12 +1101,20 @@ document.addEventListener("click", (e) => {
       break;
     }
     case "cancelBuild": {
-      const q = S.queue[+el.dataset.i];
-      if (q) {
-        const b = BUILDINGS[q.id];
-        for (const k in b.cost) addRes(k, b.cost[k] * 0.5);
-        S.queue.splice(+el.dataset.i, 1);
-        toast("Стройка отменена", "info");
+      const idx = Number(el.dataset.i);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= S.queue.length) break;
+      const q = S.queue[idx],
+        b = q && BUILDINGS[q.id];
+      if (q && b) {
+        const refund = idx === 0 && q.left < b.time ? 0.5 : 1;
+        for (const k in b.cost) addRes(k, b.cost[k] * refund);
+        S.queue.splice(idx, 1);
+        toast(
+          refund < 1
+            ? "Стройка отменена (возврат 50%)"
+            : "Убрано из очереди (возврат 100%)",
+          "info",
+        );
         markAll();
         renderAll();
       }
@@ -1190,53 +1203,73 @@ document.addEventListener("click", (e) => {
 document.addEventListener("change", (e) => {
   const el = e.target.closest("[data-ch]");
   if (!el || !S) return;
-  if (el.dataset.ch === "job") {
-    const p = byId(+el.dataset.id);
-    if (p) {
-      p.job = el.value || null;
-      p.mentorName = null;
+  switch (el.dataset.ch) {
+    case "job": {
+      const p = byId(+el.dataset.id);
+      if (p) {
+        if (el.value && !jobReady(el.value).ok) {
+          toast(
+            jobReady(el.value).why || "Эта работа сейчас недоступна",
+            "warn",
+          );
+          SFX.error();
+          el.value = p.job || "";
+          break;
+        }
+        p.job = el.value || null;
+        p.mentorName = null;
+        markAll();
+        renderAll();
+      }
+      break;
+    }
+    case "autoCfg": {
+      if (typeof ensureAutoCfg === "function") ensureAutoCfg(S);
+      const k = el.dataset.k;
+      if (el.type === "checkbox") S.autoCfg[k] = el.checked;
+      else if (el.type === "number")
+        S.autoCfg[k] = Math.max(0, Math.round(Number(el.value) || 0));
+      else S.autoCfg[k] = el.value;
+      SFX.click();
       markAll();
       renderAll();
-      if (el.dataset.ch === "autoCfg") {
-        if (typeof ensureAutoCfg === "function") ensureAutoCfg(S);
-        const k = el.dataset.k;
-        if (el.type === "checkbox") S.autoCfg[k] = el.checked;
-        else if (el.type === "number")
-          S.autoCfg[k] = Math.max(0, Math.round(Number(el.value) || 0));
-        else S.autoCfg[k] = el.value;
-        SFX.click();
-        markAll();
-        renderAll();
-        if (el.dataset.rerender && typeof openAutoModal === "function")
-          openAutoModal();
-      }
-      if (el.dataset.ch === "autoLim") {
-        if (typeof setAutoLimit === "function")
-          setAutoLimit(el.dataset.id, el.value);
-        markAll();
-        renderAll();
-      }
+      if (el.dataset.rerender && typeof openAutoModal === "function")
+        openAutoModal();
+      break;
     }
-  }
-  if (el.dataset.ch === "auto") {
-    S.auto[el.dataset.id] = el.checked;
-    SFX.click();
-  }
-  if (el.dataset.ch === "pref" && typeof setPref === "function") {
-    const val = el.type === "checkbox" ? el.checked : el.value;
-    setPref(el.dataset.pref, val);
-    if (el.dataset.pref === "music" && typeof setMusicEnabled === "function")
-      setMusicEnabled(val);
-    if (el.dataset.pref === "sfx" && typeof setSfxEnabled === "function")
-      setSfxEnabled(val);
-    SFX.click();
-  }
-  if (el.dataset.ch === "prefAdv" && typeof loadAdvisorState === "function") {
-    const st = loadAdvisorState();
-    st.off = !el.checked;
-    saveAdvisorState(st);
-    if (typeof renderAdvisor === "function") renderAdvisor();
-    SFX.click();
+    case "autoLim": {
+      if (typeof setAutoLimit === "function")
+        setAutoLimit(el.dataset.id, el.value);
+      markAll();
+      renderAll();
+      break;
+    }
+    case "auto": {
+      S.auto[el.dataset.id] = el.checked;
+      SFX.click();
+      markAll();
+      break;
+    }
+    case "pref": {
+      if (typeof setPref !== "function") break;
+      const val = el.type === "checkbox" ? el.checked : el.value;
+      setPref(el.dataset.pref, val);
+      if (el.dataset.pref === "music" && typeof setMusicEnabled === "function")
+        setMusicEnabled(val);
+      if (el.dataset.pref === "sfx" && typeof setSfxEnabled === "function")
+        setSfxEnabled(val);
+      SFX.click();
+      break;
+    }
+    case "prefAdv": {
+      if (typeof loadAdvisorState !== "function") break;
+      const st = loadAdvisorState();
+      st.off = !el.checked;
+      saveAdvisorState(st);
+      if (typeof renderAdvisor === "function") renderAdvisor();
+      SFX.click();
+      break;
+    }
   }
 });
 document.addEventListener("keydown", (e) => {

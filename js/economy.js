@@ -161,12 +161,18 @@ function produce(s) {
       }
     } else if (j === "gather") {
       const y = def.y(s);
-      const capB = T.berryCap * sm * tm,
-        capF = T.fiberCap * sm * tm,
-        capH = T.herbCap * sm * tm;
-      const b = Math.min(y.berries * power, capB),
-        f = Math.min(y.fiber * power, capF),
-        h = Math.min(y.herbs * power, capH);
+      const b =
+        typeof takeFlora === "function"
+          ? takeFlora("berry", "berryCap", y.berries * power)
+          : Math.min(y.berries * power, T.berryCap * sm * tm);
+      const f =
+        typeof takeFlora === "function"
+          ? takeFlora("fiber", "fiberCap", y.fiber * power)
+          : Math.min(y.fiber * power, T.fiberCap * sm * tm);
+      const h =
+        typeof takeFlora === "function"
+          ? takeFlora("herb", "herbCap", y.herbs * power)
+          : Math.min(y.herbs * power, T.herbCap * sm * tm);
       addRes("berries", b);
       addRes("fiber", f);
       addRes("herbs", h);
@@ -322,6 +328,7 @@ function produce(s) {
     }
   }
   toolWearTick(s, heat);
+  if (typeof floraSeasonTick === "function") floraSeasonTick(s);
   S.trend.food = foodIn;
   S.trend.kn = knIn;
   S.trend.foodIn = foodIn;
