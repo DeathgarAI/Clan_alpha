@@ -1078,6 +1078,8 @@ document.addEventListener("click", (e) => {
     }
     case "overlay":
       S.ui.overlay = el.dataset.id;
+      if (S.ui.overlay === "diplomacy" && S.ui.selEnt == null)
+        S.ui.selTile = null;
       D.map = 1;
       renderPanel(true);
       SFX.click();
@@ -1153,16 +1155,26 @@ document.addEventListener("click", (e) => {
     case "menu": {
       const md = $("menuDrop");
       if (md && !md.querySelector('[data-a="autoMenu"]')) {
-        const b = document.createElement("button");
-        b.dataset.a = "autoMenu";
-        b.textContent = "🤖 Автоматизация";
+        const bAuto = document.createElement("button");
+        bAuto.dataset.a = "autoMenu";
+        bAuto.textContent = "🤖 Автоматизация";
+        const bBon = document.createElement("button");
+        bBon.dataset.a = "bonusesMenu";
+        bBon.textContent = "⚡ Бонусы державы";
         const ref = md.querySelector('[data-a="settingsMenu"]');
-        if (ref) md.insertBefore(b, ref);
-        else md.append(b);
+        if (ref) {
+          md.insertBefore(bAuto, ref);
+          md.insertBefore(bBon, ref);
+        } else {
+          md.append(bAuto, bBon);
+        }
       }
       if (md) md.classList.toggle("on");
       break;
     }
+    case "bonusesMenu":
+      if (typeof openBonusesModal === "function") openBonusesModal();
+      break;
     case "autoMenu":
       if (typeof openAutoModal === "function") openAutoModal();
       break;
@@ -1617,6 +1629,7 @@ document.addEventListener("click", (e) => {
       const id = +el.dataset.id;
       if (S.ui.selEnt === id) {
         S.ui.selEnt = null;
+        S.ui.selTile = null;
       } else {
         const ent = S.world.ents.find((x) => x.id === id);
         S.ui.selEnt = id;
@@ -1629,6 +1642,7 @@ document.addEventListener("click", (e) => {
     }
     case "clearEnt":
       S.ui.selEnt = null;
+      S.ui.selTile = null;
       markAll();
       renderPanel(true);
       SFX.click();

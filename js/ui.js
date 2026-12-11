@@ -93,15 +93,17 @@ function renderStatus() {
   const winBadge = S.launched
     ? `<span class="stat stat-inf" data-tip="Колония у звёзд основана! Основной путь летописи завершён." data-wiki="world:victory">🏆 <b>Победа</b></span>`
     : "";
+  const popCls = house > cap ? "bad" : house === cap ? "warn" : "";
+  const popTip = `<b>Народ и жильё</b>: ${fmt(house)} чел. / ${fmt(cap)} мест<br>Всего в державе: ${fmt(realmPop())} душ${house > cap ? "<br><span class='bad'>⚠️ Перенаселение! −6 к согласию, дети не рождаются</span>" : house === cap ? "<br><span class='warn'>Все места заняты — для роста нужны хижины</span>" : `<br><span class='ok'>Свободных мест: ${fmt(cap - house)}</span>`}`;
   $("status").innerHTML = `
- ${winBadge}<span class="stat" data-tip="Население державы: ${fmt(realmPop())} душ">👥 <b>${fmt(popTotal())}</b></span>
+ ${winBadge}<span class="stat ${popCls}" data-a="tab" data-id="people" style="cursor:pointer" data-tip="${popTip}" data-wiki="buildings:hut">👥 <b>${fmt(house)}/${fmt(cap)}</b></span>
  <span class="stat" data-tip="Расход: ${(S.trend.need || 0).toFixed(1)}/сез. · Добыча: ${(S.trend.foodIn || 0).toFixed(1)} · Порча: ${(S.trend.spoil || 0).toFixed(1)}" data-wiki="mechanics:food">🍖 <b>${fmt(f)}</b><span class="${trend >= 0 ? "trend-up" : "trend-down"}">${fmt1(trend)}</span></span>
  <span class="stat" data-tip="Деревья во владениях. Без лесопосадок запасы иссякнут" data-wiki="mechanics:gather">🌲 <b>${fmt(T ? T.trees : 0)}</b></span>
- <span class="stat" data-tip="Численность зверя во владениях" data-wiki="mechanics:gather">🦌 <b>${fmt(T ? T.animalTotal : 0)}</b></span>
+ <span class="stat" data-tip="Численность дикого зверя. Без разведения запасы иссякнут" data-wiki="mechanics:gather">🦌 <b>${fmt(T ? T.animalTotal : 0)}</b></span>
  <span class="stat" data-tip="${T && T.water ? "Рыба в водоёмах владений" : "Во владениях нет водоёма — рыбалка недоступна"}" data-wiki="mechanics:water">🐟 <b>${T && T.water ? fmt(T.fishTotal) : "—"}</b></span>
  <span class="stat ${techIdle ? "stat-inf" : ""}" data-a="tab" data-id="tech" style="cursor:pointer" data-tip="${techIdle ? "<b>Исследование не выбрано!</b> Нажмите, чтобы перейти в «Знания»" : "Знания: население даёт ×" + knMult().toFixed(2)}" data-wiki="mechanics:knowledge">📚 <b>${fmt(S.knowledge)}</b><span class="trend-up">${fmt1(S.trend.kn || 0)}</span></span>
  <span class="stat" data-tip="Согласие народа. При падении ниже 30 возможен бунт" data-wiki="mechanics:stability">⚖️ <span class="meter ${stabCls}"><i style="width:${S.stability}%"></i></span><b>${Math.round(S.stability)}</b></span>
- <span class="stat ${house > cap ? "bad" : ""}" data-a="tab" data-id="settle" style="cursor:pointer" data-tip="Жильё: ${fmt(house)}/${fmt(cap)}. Нажмите, чтобы открыть «Поселение»" data-wiki="buildings:hut">🏠 <b>${fmt(house)}/${fmt(cap)}</b></span>
+ <span class="stat ${house > cap ? "bad" : ""}" data-a="tab" data-id="settle" style="cursor:pointer" data-tip="Жильё: ${fmt(house)}/${fmt(cap)} мест (хижин: ${bcount("hut")}). Нажмите, чтобы открыть «Поселение»" data-wiki="buildings:hut">🏠 <b>${fmt(cap)}</b></span>
  <span class="stat" data-tip="Военная мощь / оборона" data-wiki="mechanics:war">⚔️ <b>${militaryPower().toFixed(1)}/${defensePower().toFixed(1)}</b>${warHeat() > 1 ? " 🔥" : ""}</span>
  <span class="stat ${S.tick >= 2 && idleSum > 0 ? "stat-alert" : ""}" data-a="tab" data-id="people" style="cursor:pointer" data-tip="Праздные руки — свободные работники без дела. Нажмите, чтобы назначить">💤 <b>${idleSum}</b></span>${quick}`;
 }
@@ -139,8 +141,10 @@ function renderMini() {
   const r = ruler();
   if (!r) return;
   const h = heirCandidates()[0];
+  const house = popTotal(),
+    cap = housingCap();
   $("miniRuler").innerHTML =
-    `<b class="serif" style="color:var(--acc1)">${esc(r.name)}</b><span>${age(r)} лет</span><span>❤️ ${Math.round(r.health)}</span><span>🌲${fmt(T ? T.trees : 0)} 🦌${fmt(T ? T.animalTotal : 0)} 🐟${T && T.water ? fmt(T.fishTotal) : "—"}</span><span>${h ? "👑 " + esc(h.name) : "<span class='bad'>нет наследника</span>"}</span>`;
+    `<b class="serif" style="color:var(--acc1)">${esc(r.name)}</b><span>${age(r)} лет</span><span>❤️ ${Math.round(r.health)}</span><span class="${house > cap ? "bad" : ""}">👥 ${fmt(house)}/${fmt(cap)}</span><span>🌲${fmt(T ? T.trees : 0)} 🦌${fmt(T ? T.animalTotal : 0)} 🐟${T && T.water ? fmt(T.fishTotal) : "—"}</span><span>${h ? "👑 " + esc(h.name) : "<span class='bad'>нет наследника</span>"}</span>`;
 }
 function renderObjs() {
   let html = `<div class="sect" style="margin-top:0">🎯 Путь рода <button class="wiki-q" data-wl="basics:objectives" title="О целях и развитии">?</button></div>`;
@@ -369,8 +373,14 @@ function territoryCard() {
  </div>`;
 }
 function viewSettle() {
+  const house = popTotal(),
+    cap = housingCap();
+  const houseNote =
+    house > cap
+      ? `<span class="bad">🏠 перенаселение: ${fmt(house)}/${fmt(cap)} (−6 ⚖️)</span>`
+      : `🏠 жильё: <b>${fmt(house)}/${fmt(cap)}</b>`;
   let html = `<div class="sect" style="margin-top:0">${STAGES[Math.min(S.stage, 10)][2]} ${esc(S.setName)} <button class="wiki-q" data-wl="stages:${Math.min(S.stage, STAGES.length - 1)}" title="О текущем строе">?</button></div>
- <p class="hint">${S.stage < STAGES.length ? STAGES[S.stage][0] : "Держава Предела"} · регион «${REGIONS[Math.min(S.world.region, REGIONS.length - 1)] || "Предел-" + S.world.region}» · население державы: ${fmt(realmPop())} · престиж: ${Math.round(prestige())}</p>`;
+ <p class="hint">${S.stage < STAGES.length ? STAGES[S.stage][0] : "Держава Предела"} · регион «${REGIONS[Math.min(S.world.region, REGIONS.length - 1)] || "Предел-" + S.world.region}» · ${houseNote} · держава: ${fmt(realmPop())} · престиж: ${Math.round(prestige())}</p>`;
   if (S.proclaimReady)
     html += `<div class="proclaim-banner"><button class="btn btn-p" data-a="proclaimOpen">👑 Провозгласить: ${nextStageName()}!</button></div>`;
   if (bcount("launchpad") > 0) {
@@ -384,7 +394,7 @@ function viewSettle() {
     html += `<div class="card" style="margin:10px 0;border-color:var(--acc2)"><b>🌠 Космодром</b> <span class="hint">${note}</span> <button class="btn btn-p btn-s" data-a="launch" ${S.launched || S.voyage > 0 || stock("ark") < 1 ? "disabled" : ""}>🛸 Запустить</button></div>`;
   }
   html += territoryCard();
-  html += `<div class="sect">⚖️ Баланс сезона <button class="wiki-q" data-wl="mechanics:food" title="О пище и балансе">?</button></div><table class="prod-table">
+  html += `<div class="sect"><span>⚖️ Баланс сезона</span> <button class="btn btn-s" data-a="bonusesMenu" style="margin-left:auto">⚡ Все бонусы</button> <button class="wiki-q" data-wl="mechanics:food" title="О пище и балансе">?</button></div><table class="prod-table">
  <tr><td>🍖 Добыча пищи</td><td class="ok">+${(S.trend.foodIn || 0).toFixed(1)}</td></tr>
  <tr><td>🏹 в т. ч. охота (добыто: ${S.trend.killed || 0})</td><td>${(S.trend.huntMeat || 0).toFixed(1)}</td></tr>
  <tr><td>🎣 в т. ч. рыбалка (улов: ${S.trend.caught || 0})</td><td>${(S.trend.fishMeat || 0).toFixed(1)}</td></tr>
@@ -788,23 +798,21 @@ function mapSubPanelHtml() {
         .join("")}
     </div>`;
     html += diplomacyCardHtml();
-    if (S.ui.selTile && S.ui.selEnt == null)
-      html += `<div id="tileInfo">${tileInfoHtml()}</div>`;
   } else {
     html += `<div id="tileInfo">${tileInfoHtml()}</div>`;
+    html += `<div class="sect">🏞️ Прежние земли (${S.lands.length})</div>`;
+    if (!S.lands.length)
+      html += `<p class="hint">Пока это первая земля рода. При провозглашении нового строя вся она целиком войдёт в зону добычи.</p>`;
+    else
+      html += S.lands
+        .slice()
+        .reverse()
+        .map(
+          (l) =>
+            `<div class="land-row"><b>${esc(l.name)}</b><span class="hint">${l.area} уч. · строй ${l.stage}</span><span class="chip">🌲 ${fmt(l.trees)}</span><span class="chip">🦌 ${fmt(animalSum(l))}</span><span class="chip ${l.water ? "" : "lack"}">🐟 ${l.water ? fmt(fishSum(l)) : "—"}</span></div>`,
+        )
+        .join("");
   }
-  html += `<div class="sect">🏞️ Прежние земли (${S.lands.length})</div>`;
-  if (!S.lands.length)
-    html += `<p class="hint">Пока это первая земля рода. При провозглашении нового строя вся она целиком войдёт в зону добычи.</p>`;
-  else
-    html += S.lands
-      .slice()
-      .reverse()
-      .map(
-        (l) =>
-          `<div class="land-row"><b>${esc(l.name)}</b><span class="hint">${l.area} уч. · строй ${l.stage}</span><span class="chip">🌲 ${fmt(l.trees)}</span><span class="chip">🦌 ${fmt(animalSum(l))}</span><span class="chip ${l.water ? "" : "lack"}">🐟 ${l.water ? fmt(fishSum(l)) : "—"}</span></div>`,
-      )
-      .join("");
   return html;
 }
 
@@ -1402,12 +1410,30 @@ function viewPeople() {
   const step = Math.max(1, Number(S.ui.jobStep || 1));
   const assignedAb = Object.values(S.jobs).reduce((s, v) => s + v, 0);
   const idleSum = idle.abstractFree + idle.namedIdle;
-  let html = `<div class="sect" style="margin-top:0">👥 Народ — ${fmt(popTotal())} душ <button class="wiki-q" data-wl="mechanics:legacy" title="О навыках и наследии">?</button></div>
+  const house = popTotal(),
+    cap = housingCap();
+  const houseBadge =
+    house > cap
+      ? `<span class="tag bad" style="margin-left:auto;font-size:11.5px" data-tip="Людей больше, чем мест в хижинах. Это снижает согласие (−6 ⚖️) и останавливает рождение детей!">⚠️ Жильё: <b>${fmt(house)}/${fmt(cap)}</b> (тесно!)</span>`
+      : house === cap
+        ? `<span class="tag warn" style="margin-left:auto;font-size:11.5px" data-tip="Все жилые места заняты. Чтобы рождались новые дети, постройте хижину.">🏠 Жильё: <b>${fmt(house)}/${fmt(cap)}</b> (заполнено)</span>`
+        : `<span class="tag ok" style="margin-left:auto;font-size:11.5px" data-tip="Жилых мест достаточно для роста племени.">🏠 Жильё: <b>${fmt(house)}/${fmt(cap)}</b> (своб.: ${fmt(cap - house)})</span>`;
+  const canBuildHut =
+    BUILDINGS.hut &&
+    canPay(BUILDINGS.hut.cost) &&
+    S.queue.length < 3 &&
+    bcount("hut") < BUILDINGS.hut.max;
+  const quickHutBtn =
+    house >= cap
+      ? `<button class="btn btn-s ${canBuildHut ? "btn-p" : ""}" data-a="build" data-id="hut" ${!canBuildHut ? "disabled" : ""} data-tip="Заложить хижину (+4 жилых места)">🏠 +Хижина</button>`
+      : "";
+  let html = `<div class="sect" style="margin-top:0">👥 Народ — ${fmt(house)} душ ${houseBadge} <button class="wiki-q" data-wl="buildings:hut" title="О жилье и хижинах">?</button></div>
  <p class="hint">Добыча: база 100% и <b>+5% за уровень</b> навыка. Дети наследуют от 0 до 50% опыта. Ребёнок-ученик получает 30% опыта учителя, а наставник старше 70 лет отдаёт 50%. Эволюция профессии — на ${EVOLVE_LVL}-м уровне.</p>
  <div class="ppl-bar">
   <button class="btn btn-s" data-a="distribute" data-tip="Сбросить и оптимально перераспределить всех свободных и безымянных работников">🧭 Распределить разумно</button>
   <button class="btn btn-s ${idleSum > 0 ? "btn-p" : ""}" data-a="assignIdle" ${idleSum === 0 ? "disabled" : ""} data-tip="Направить только свободных людей, не трогая текущие назначения">⚡ Занять свободных${idleSum > 0 ? " (" + fmt(idleSum) + ")" : ""}</button>
   <button class="btn btn-s" data-a="clearJobs" ${assignedAb === 0 ? "disabled" : ""} data-tip="Освободить всех безымянных работников для ручной перестановки">↩️ Освободить</button>
+  ${quickHutBtn}
   <span class="seg" title="Шаг кнопок − / + для профессий">${[1, 5, 10, 50].map((v) => `<button data-a="jobStep" data-id="${v}" class="${step === v ? "sel" : ""}">${v}×</button>`).join("")}</span>
   <span class="ppl-idle ${idleSum > 0 ? "warn" : "ok"}">${idleSum > 0 ? `💤 Свободно: <b>${fmt(idle.abstractFree)}</b> рук${idle.namedIdle ? ` + <b>${idle.namedIdle}</b> имен.` : ""}` : "✓ Все при деле"}</span>
  </div>`;
@@ -1989,6 +2015,127 @@ function openAutoModal() {
     <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px">
       <button class="btn" data-a="settingsMenu">🎛️ К настройкам</button>
       <button class="btn btn-p" data-a="modalClose">Готово</button>
+    </div>`);
+}
+
+function openBonusesModal() {
+  if (!S) return;
+  const house = popTotal();
+  const cap = housingCap();
+  const wc = workersOf("warrior").count;
+  const hunters = workersOf("hunt").count;
+  const fishers = workersOf("fish").count;
+  const woodAndStone = workersOf("wood").count + workersOf("knap").count;
+  const farmers = workersOf("farmer").count;
+  const sailors = workersOf("sailor").count;
+  const r = ruler();
+  const regent =
+    S.flags && S.flags.regent && S.regentId != null ? byId(S.regentId) : null;
+  const leader = regent && regent.alive ? regent : r;
+  const dipLvl = leader && leader.alive ? lvl(leader, "dip") : 0;
+  const ruleLvl = leader && leader.alive ? lvl(leader, "rule") : 0;
+
+  // Расчёт порчи
+  const storeDiscount = bcount("store") * 10;
+  const hearthDiscount = bcount("hearth") * 5;
+  const basketCount = Math.min(4, stock("basket"));
+  const basketDiscount = basketCount * 2;
+  const potCount = Math.min(4, stock("pot"));
+  const potDiscount = potCount * 3;
+  const dryingDiscount = has("drying") ? 10 : 0;
+  const totalSpoilProtection = Math.min(
+    85,
+    storeDiscount +
+      hearthDiscount +
+      basketDiscount +
+      potDiscount +
+      dryingDiscount,
+  );
+
+  // Одежда
+  const clothesNeeded = Math.ceil(house * 0.3);
+  const clothed = stock("clothes") >= clothesNeeded;
+
+  // Оружие
+  let weaponText = "Без оружия (база)";
+  let weaponBonus = "+0%";
+  if (stock("musket") > 0) {
+    weaponText = `Мушкеты (${stock("musket")} шт.)`;
+    weaponBonus = `+${Math.round(220 * Math.min(1, stock("musket") / Math.max(1, wc)))}%`;
+  } else if (stock("steelsword") > 0) {
+    weaponText = `Стальные мечи (${stock("steelsword")} шт.)`;
+    weaponBonus = `+${Math.round(140 * Math.min(1, stock("steelsword") / Math.max(1, wc)))}%`;
+  } else if (stock("bronzesword") > 0) {
+    weaponText = `Бронзовые мечи (${stock("bronzesword")} шт.)`;
+    weaponBonus = `+${Math.round(70 * Math.min(1, stock("bronzesword") / Math.max(1, wc)))}%`;
+  } else if (stock("spear") > 0) {
+    weaponText = `Копья (${stock("spear")} шт.)`;
+    weaponBonus = `+${Math.round(25 * Math.min(1, stock("spear") / Math.max(1, wc)))}%`;
+  }
+
+  const row = (name, icon, have, max, effect, active, note = "") => `
+    <div class="bon-row ${active ? "active" : ""}">
+      <div class="bon-name"><span class="ri">${icon}</span><b>${name}</b> ${have != null ? `<span class="mono hint">(${have}${max ? `/${max}` : ""})</span>` : ""}</div>
+      <div class="bon-val ${active ? "ok" : "dim"}">${effect}</div>
+      ${note ? `<div class="bon-note">${note}</div>` : ""}
+    </div>`;
+
+  openModal(`<h2>⚡ Сводка бонусов державы</h2>
+    <p class="lede">В игре действует <b>общественный инвентарь</b>: предметы лежат на складе и автоматически усиливают поселение, производство и армию без ручной экипировки.</p>
+
+    <div class="sect" style="margin-top:0">📦 Складское оснащение и утварь</div>
+    <div class="bon-list">
+      ${row("Корзины", "🧺", stock("basket"), 4, `−${basketDiscount}% порчи`, basketCount > 0, "Каждая корзина снижает порчу еды на −2% (до 4 шт.)")}
+      ${row("Горшки", "🥘", stock("pot"), 4, `−${potDiscount}% порчи`, potCount > 0, "Каждый горшок снижает порчу еды на −3% (до 4 шт.)")}
+      ${row("Ловушки", "🕸️", stock("trap"), 6, `+${(Math.min(6, stock("trap")) * 0.4).toFixed(1)} 🍖/сез.`, stock("trap") > 0, "Пассивная добыча мяса: +0.4/сез. за штуку (до 6 шт.)")}
+      ${row("Одежда", "🧥", stock("clothes"), clothesNeeded, clothed ? "Зима: ×1.1 еды (комфорт)" : "Зима: ×1.3 еды (холод)", clothed, `Нужно одеть от 30% народа (${clothesNeeded} шт.)`)}
+      ${row("Топоры / орудия", "🔨", stock("axe") + stock("bronzetool") * 2, woodAndStone * 2, `+${Math.round((toolMult("wood") - (DIFF[S.diff].food !== 1 ? 0 : 0)) * 100 - 100)}% добычи`, stock("axe") + stock("bronzetool") > 0, "Ускоряют лесорубов и камнетёсов до +40%")}
+      ${row("Копья охотников", "🔱", stock("spear"), hunters, `+${Math.round(25 * Math.min(1, stock("spear") / Math.max(1, hunters)))}% к охоте`, stock("spear") > 0 && hunters > 0, "Оснащение до 1 копья на охотника")}
+      ${row("Рыбацкие сети", "🕸️", stock("net"), fishers * 4, `+${Math.round(20 * Math.min(4, stock("net") / Math.max(1, fishers)))}% к лову`, stock("net") > 0 && fishers > 0, "До 4 сетей на одного рыбака (+20% за сеть)")}
+      ${row("Плуги", "🐂", stock("plow"), 3, `+${Math.round(30 * Math.min(3, stock("plow")))}% к урожаю`, stock("plow") > 0, "До 3 плугов (+30% к зерну за каждый)")}
+      ${row("Колёса", "☸️", stock("wheel"), 3, `+${Math.round(15 * Math.min(3, stock("wheel")))}% скорости`, stock("wheel") > 0, "Ускоряют стройку до +45% (по +15% за колесо)")}
+      ${row("Паруса", "⛵", stock("sail"), 3, `+${Math.round(20 * Math.min(3, stock("sail")))}% выгоды`, stock("sail") > 0, "Усиливают торговлю и мореходов (до 3 парусов)")}
+      ${row("Книги", "📖", stock("book"), 10, `+${Math.round(5 * Math.min(10, stock("book")))}% к науке`, stock("book") > 0, "Каждая книга ускоряет прирост знаний на +5% (до 10 шт.)")}
+      ${row("Доспехи", "🛡️", stock("armor"), 10, `+${Math.min(10, stock("armor")) * 4} к обороне`, stock("armor") > 0, "По +4 к обороне поселения за комплект (до 10 шт.)")}
+      ${row("Оружие воинов", "🗡️", null, null, `${weaponText} → ${weaponBonus}`, stock("musket") + stock("steelsword") + stock("bronzesword") + stock("spear") > 0 && wc > 0, "Воины берут лучшее доступное оружие со склада")}
+    </div>
+
+    <div class="sect">🦠 Защита припасов от порчи: <b>${totalSpoilProtection}%</b> (макс. 85%)</div>
+    <div class="meter m-ok" style="margin-bottom:12px"><i style="width:${(totalSpoilProtection / 85) * 100}%"></i></div>
+
+    <div class="sect">🏗️ Эффекты строений</div>
+    <div class="bon-list">
+      ${row("Очаг", "🔥", bcount("hearth"), 1, "+0.5 📚/сез. · −5% порчи", bcount("hearth") > 0)}
+      ${row("Хранилища", "📦", bcount("store"), 5, `−${storeDiscount}% порчи еды`, bcount("store") > 0, "По −10% порчи за каждое здание")}
+      ${row("Шахты", "⛏️", bcount("mine"), 5, `+${bcount("mine") * 50}% к добыче руд`, bcount("mine") > 0, "По +50% к выработке шахтёров")}
+      ${row("Стены", "🧱", bcount("walls"), 3, `+${bcount("walls") * 8} к обороне`, bcount("walls") > 0, "По +8 к защите от набегов")}
+      ${row("Порты", "⚓", bcount("port"), 2, `+${bcount("port") * 50}% к торговле`, bcount("port") > 0, "По +50% к прибыли со сделок")}
+      ${row("Библиотеки", "📚", bcount("library"), 3, `+${(bcount("library") * 1.5).toFixed(1)} 📚/сез.`, bcount("library") > 0)}
+      ${row("Университеты", "🎓", bcount("uni"), 3, `+${bcount("uni") * 4} 📚/сез.`, bcount("uni") > 0, "Также дают +30% к выработке учёных")}
+      ${row("Электростанции", "⚡", bcount("power"), 2, `+${bcount("power") * 15}% к производству`, bcount("power") > 0, "Общий множитель ко всем профессиям")}
+      ${row("Дворцы и храмы", "🏛️", bcount("palace") + bcount("temple"), null, `+${bcount("palace") * 3 + bcount("temple") * 5} к согласию`, bcount("palace") + bcount("temple") > 0, "Поддерживают порядок и приносят престиж")}
+    </div>
+
+    <div class="sect">📚 Наука, технологии и культура</div>
+    <div class="bon-list">
+      ${row("Множитель от населения", "👥", null, null, `×${knMult().toFixed(2)} к знаниям`, knMult() > 1, `Растёт от душ в державе: ${fmt(realmPop())}`)}
+      ${row("Научные технологии", "💡", null, null, `+${(has("math") ? 15 : 0) + (has("printing") ? 20 : 0) + (has("internet") ? 30 : 0)}% к знаниям`, has("math") || has("printing") || has("internet"), "Математика (+15%), Печатный станок (+20%), Сеть (+30%)")}
+      ${row("Скорость стройки", "🏗️", null, null, `×${constructCoeff().toFixed(2)} (макс. ×6.0)`, constructCoeff() > 1, "Каменное дело строителей + технологии стройки")}
+      ${row("Робототехника", "🤖", null, null, has("robotics") ? "+20% ко всему" : "Не изучено", has("robotics"), "Глобальный бонус выработки")}
+      ${row("Охотничья собака", "🐕", null, null, has("dog") ? "+15% к охоте" : "Не приручена", has("dog"))}
+      ${row("Военные техи", "⚔️", null, null, `×${((has("chariot") ? 1.2 : 1) * (has("siege") ? 1.2 : 1) * (has("aviation") ? 1.3 : 1)).toFixed(2)} к мощи`, has("chariot") || has("siege") || has("aviation"), "Колесницы, осадное дело, авиация")}
+    </div>
+
+    <div class="sect">👑 Правитель, дипломатия и мир</div>
+    <div class="bon-list">
+      ${row("Правление и дипломатия", "👑", null, null, `+${((ruleLvl + dipLvl) * 0.4).toFixed(1)} к согласию`, ruleLvl + dipLvl > 0, `Правление ур. ${ruleLvl}, Дипломатия ур. ${dipLvl}`)}
+      ${row("Дипломатия правителя", "🤝", null, null, `+${dipLvl * 2}% к торговле / дарам`, dipLvl > 0, "Снижает риск мятежей вассалов")}
+      ${row("Черты лидера", "🎭", null, null, leader && leader.traits.length ? leader.traits.map((t) => (TRAITS[t] ? TRAITS[t][0] : t)).join(", ") : "Без черт", leader && leader.traits.length > 0)}
+      ${row("Сложность мира", "⚖️", null, null, DIFF[S.diff].food !== 1 ? `Еда ×${DIFF[S.diff].food}, Наука ×${DIFF[S.diff].kn}` : "1.0 (честный баланс)", true, `Смертность ×${DIFF[S.diff].mort}, агрессия ×${DIFF[S.diff].aggr}`)}
+    </div>
+
+    <div style="text-align:center;margin-top:16px">
+      <button class="btn btn-p" data-a="modalClose">Закрыть</button>
     </div>`);
 }
 
