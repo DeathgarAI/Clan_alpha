@@ -45,9 +45,28 @@ function autoWorldTick(newYear) {
       !["conquered", "assimilated", "vassal"].includes(e.status);
 
     if (Array.isArray(S.autoCfg.ambassadors)) {
-      S.autoCfg.ambassadors = S.autoCfg.ambassadors.filter((id) =>
-        validTarget(S.world.ents.find((x) => x.id === id)),
-      );
+      const remaining = [];
+      for (const id of S.autoCfg.ambassadors) {
+        const ent = S.world.ents.find((x) => x.id === id);
+        if (validTarget(ent)) {
+          remaining.push(id);
+        } else if (ent) {
+          const reason = ["conquered", "assimilated", "vassal"].includes(
+            ent.status,
+          )
+            ? "земли присоединены"
+            : ent.status === "war"
+              ? "началась война"
+              : "цель недоступна";
+          log(
+            "world",
+            "🕊️",
+            `Посол отозван: народ <b>${esc(ent.name)}</b> (${reason}).`,
+          );
+          D.world = 1;
+        }
+      }
+      S.autoCfg.ambassadors = remaining;
     }
 
     let targets = [];

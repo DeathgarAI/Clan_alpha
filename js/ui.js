@@ -90,8 +90,11 @@ function renderStatus() {
     .forEach((k) => {
       quick += `<span class="stat" data-tip="<b>${RES[k][0]}</b><br>${RES[k][5]}" data-wiki="resources:${k}">${RES[k][1]} <b>${fmt(stock(k))}</b></span>`;
     });
+  const winBadge = S.launched
+    ? `<span class="stat stat-inf" data-tip="Колония у звёзд основана! Основной путь летописи завершён." data-wiki="world:victory">🏆 <b>Победа</b></span>`
+    : "";
   $("status").innerHTML = `
- <span class="stat" data-tip="Население державы: ${fmt(realmPop())} душ">👥 <b>${fmt(popTotal())}</b></span>
+ ${winBadge}<span class="stat" data-tip="Население державы: ${fmt(realmPop())} душ">👥 <b>${fmt(popTotal())}</b></span>
  <span class="stat" data-tip="Расход: ${(S.trend.need || 0).toFixed(1)}/сез. · Добыча: ${(S.trend.foodIn || 0).toFixed(1)} · Порча: ${(S.trend.spoil || 0).toFixed(1)}" data-wiki="mechanics:food">🍖 <b>${fmt(f)}</b><span class="${trend >= 0 ? "trend-up" : "trend-down"}">${fmt1(trend)}</span></span>
  <span class="stat" data-tip="Деревья во владениях. Без лесопосадок запасы иссякнут" data-wiki="mechanics:gather">🌲 <b>${fmt(T ? T.trees : 0)}</b></span>
  <span class="stat" data-tip="Численность зверя во владениях" data-wiki="mechanics:gather">🦌 <b>${fmt(T ? T.animalTotal : 0)}</b></span>
@@ -489,12 +492,9 @@ function diplomacyCardHtml() {
               "+отношения",
               e.rel < 0 || e.status === "ally",
             );
-          A(
-            "ally",
-            "🕊️ Союз",
-            "Отношения ≥ 50",
-            e.rel < 50 || e.status === "ally",
-          );
+          if (e.status === "ally")
+            A("unally", "🚫 Разорвать союз", "−20 к отношениям", false);
+          else A("ally", "🕊️ Союз", "Отношения ≥ 50", e.rel < 50);
           A("vassal", "👑 Старшинство", "+земли и дань", e.rel < 20, "btn-g");
           A(
             "assimilate",
@@ -539,14 +539,17 @@ function diplomacyCardHtml() {
         } else {
           A("peace", "🏳️ Мир", "Закончить без победы", false);
           if (e.leads) A("unlead", "🏕️ Вернуться", "Уйти с передовой", false);
-          else
-            A(
-              "lead",
-              "👑 Возглавить",
-              "+3 к счёту/сез., риск для жизни",
-              false,
-              "btn-d",
-            );
+          else {
+            const isChild = r && age(r) < 16;
+            const reg = S.regentId != null ? byId(S.regentId) : null;
+            const canLead = !isChild || (reg && reg.alive);
+            const leadTip = isChild
+              ? reg && reg.alive
+                ? `+3 к счёту/сез., риск ранения регента (${esc(reg.name)})`
+                : "Малолетний правитель без регента не может вести войска"
+              : "+3 к счёту/сез., риск для жизни";
+            A("lead", "👑 Возглавить", leadTip, !canLead, "btn-d");
+          }
         }
       } else {
         html += `<div class="hint ok" style="margin-top:6px">Их земли теперь часть вашей зоны добычи.</div>`;
@@ -1454,21 +1457,26 @@ function openSuccession(cause) {
     const dyns = S.dyn
       .map((d) => ({
         d,
-        mem: alive().filter((p) => p.dyn === d.id && age(p) >= 16),
+        mem: alive().filter((p) => p.dyn === d.id),
       }))
       .filter((x) => x.mem.length > 0)
       .sort((a, b) => b.d.rep - a.d.rep);
     if (dyns.length) {
       html += `<p class="lede bad">Род прервался. Трон предлагается другим родам по репутации.</p><div class="heir-grid">`;
       dyns.forEach(({ d, mem }) => {
-        const best = mem.sort(
-          (a, b) =>
+        const best = mem.sort((a, b) => {
+          const aa = age(a) >= 16 ? 1 : 0,
+            bb = age(b) >= 16 ? 1 : 0;
+          if (aa !== bb) return bb - aa;
+          return (
             lvl(b, "rule") * 3 +
             Object.values(b.sk).reduce((s, v) => s + v, 0) -
             (lvl(a, "rule") * 3 +
-              Object.values(a.sk).reduce((s, v) => s + v, 0)),
-        )[0];
-        html += `<button class="heir-card" data-a="dyn" data-id="${d.id}"><b class="serif" style="font-size:17px;color:${d.color}">🏛️ ${d.name}</b><div class="dyn-rep"><span class="hint">Репутация</span><span class="meter"><i style="width:${clamp(d.rep, 0, 100)}%"></i></span><b class="mono">${Math.round(d.rep)}</b></div><div class="hint" style="margin-top:6px">Кандидат: <b>${esc(best.name)}</b>, ${age(best)} лет</div></button>`;
+              Object.values(a.sk).reduce((s, v) => s + v, 0))
+          );
+        })[0];
+        const isChild = age(best) < 16;
+        html += `<button class="heir-card" data-a="dyn" data-id="${d.id}"><b class="serif" style="font-size:17px;color:${d.color}">🏛️ ${d.name}</b><div class="dyn-rep"><span class="hint">Репутация</span><span class="meter"><i style="width:${clamp(d.rep, 0, 100)}%"></i></span><b class="mono">${Math.round(d.rep)}</b></div><div class="hint" style="margin-top:6px">Кандидат: <b>${esc(best.name)}</b>, ${age(best)} лет${isChild ? " <span class='warn'>(регентство)</span>" : ""}</div></button>`;
       });
       html += `</div>`;
     } else {
@@ -1501,6 +1509,9 @@ function showGameOver() {
 }
 function showVictory() {
   SFX.stage();
+  if (typeof pauseGame === "function") {
+    pauseGame("Победа: Ковчег поколений достиг чужой звезды!");
+  }
   log("sys", "🌌", "<b class='gold'>КОЛОНИЯ У ПРОКСИМЫ ОСНОВАНА.</b>");
   openModal(
     `<div class="stage-rays"><div style="font-size:52px;margin:12px 0">🛸✨</div><div class="big">РОД СРЕДИ ЗВЁЗ</div>

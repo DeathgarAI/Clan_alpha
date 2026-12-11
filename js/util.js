@@ -104,7 +104,8 @@ function jlvl(p, j) {
 }
 const kidsOf = (id) =>
   alive().filter((p) => p.parents && p.parents.includes(id));
-const spouseOf = (p) => (p.spouse != null ? byId(p.spouse) : null);
+const spouseOf = (p) =>
+  p && p.alive && p.spouse != null ? byId(p.spouse) : null;
 const popTotal = () => S.demo.a + S.demo.c + S.demo.e + alive().length;
 function submittedPop() {
   return S.world.ents.reduce(
@@ -526,7 +527,17 @@ function applyAutoPreset(mode) {
 }
 
 function migrateSave(d) {
-  if (!d || typeof d !== "object" || d.v !== 4 || !d.map) return null;
+  if (!d || typeof d !== "object") return null;
+  if (!d.v || d.v < 4) {
+    try {
+      localStorage.setItem(
+        "rod_chronicle_backup_v" + (d.v || "old"),
+        JSON.stringify(d),
+      );
+    } catch (e) {}
+    d.v = 4;
+  }
+  if (!d.map) return null;
   if (!d.demo || typeof d.demo !== "object") d.demo = { a: 0, c: 0, e: 0 };
   d.unrest = clamp(Number(d.unrest) || 0, 0, 3);
   d.demo.a = Math.max(0, Math.floor(Number(d.demo.a) || 0));
@@ -547,6 +558,7 @@ function migrateSave(d) {
   if (!Array.isArray(d.queue)) d.queue = [];
   if (!d.trend || typeof d.trend !== "object") d.trend = {};
   if (!d.flags || typeof d.flags !== "object") d.flags = {};
+  if (!Number.isFinite(d.eventCd) || d.eventCd < 0) d.eventCd = 7;
   if (!d.regenUsed || typeof d.regenUsed !== "object") d.regenUsed = {};
   if (!d.stats || typeof d.stats !== "object") d.stats = {};
   if (!d.stats.crafts || typeof d.stats.crafts !== "object")

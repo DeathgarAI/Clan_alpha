@@ -1873,6 +1873,7 @@ const EVENTS = [
             e.truceUntil = S.tick + 24;
             e.rel = clamp(Math.max(-10, e.rel + 20), -100, 100);
             e.leads = false;
+            e.defeatWarned = false;
             S.warScore[e.id] = 0;
           }
           S.stability = clamp(S.stability - 3, 0, 100);
@@ -1924,6 +1925,8 @@ const EVENTS = [
 function triggerEventById(eid, vars) {
   const ev = EVENTS.find((e) => e.id === eid);
   if (!ev) return;
+  if (!S.regenUsed) S.regenUsed = {};
+  S.regenUsed[eid] = S.tick;
   S.pendingDecision = { eid, vars };
   save(true);
   renderDecision();

@@ -140,11 +140,63 @@ function foundCadet(p) {
   D.rod = 1;
   D.people = 1;
 }
+function getFamilyLineage(person) {
+  const parents = person && person.parents ? person.parents : [];
+  const grandparents = [];
+  for (const pid of parents) {
+    const p = byId(pid);
+    if (p && p.parents) grandparents.push(...p.parents);
+  }
+  return { parents, grandparents };
+}
+
 function isCloseKin(a, b) {
-  if (a.parents && a.parents.includes(b.id)) return true;
-  if (b.parents && b.parents.includes(a.id)) return true;
-  if (a.parents && b.parents && a.parents.some((x) => b.parents.includes(x)))
+  if (!a || !b) return false;
+  if (a.id === b.id) return true;
+
+  const linA = getFamilyLineage(a);
+  const linB = getFamilyLineage(b);
+
+  // 1. АБСОЛЮТНЫЙ ЗАПРЕТ ДЛЯ ВСЕХ ЭПОХ:
+  // Прямая линия (родитель-ребёнок, дедушка/бабушка-внук)
+  if (linA.parents.includes(b.id) || linB.parents.includes(a.id)) return true;
+  if (linA.grandparents.includes(b.id) || linB.grandparents.includes(a.id))
     return true;
+  // Родные братья и сёстры (общий родитель)
+  if (linA.parents.some((id) => linB.parents.includes(id))) return true;
+
+  const era = typeof S !== "undefined" && S ? S.era || 0 : 0;
+
+  // В Каменном веке, Неолите и Бронзе (эпохи 0–2) племя выживает за счёт кузенов и боковых ветвей
+  if (era < 3) return false;
+
+  // 2. АНТИЧНОСТЬ, СРЕДНЕВЕКОВЬЕ И ДАЛЕЕ (эпоха 3+):
+  // Табу на брак с дядями и тётями (родитель одного — брат/сестра другого)
+  if (linA.parents.some((id) => linB.grandparents.includes(id))) return true;
+  if (linB.parents.some((id) => linA.grandparents.includes(id))) return true;
+
+  // 3. ЭРА ГЕНЕТИКИ (эпоха 9+):
+  // Осознание вреда инбридинга: кузены избегают брака, если в племени есть не-родственники
+  const hasGenetics = typeof has === "function" && has("genetics");
+  if (hasGenetics && linA.grandparents.length && linB.grandparents.length) {
+    if (linA.grandparents.some((id) => linB.grandparents.includes(id))) {
+      // Запрещаем только если есть хоть один альтернативный не-родственный партнёр
+      const hasAlternative = alive().some(
+        (q) =>
+          q.id !== a.id &&
+          q.id !== b.id &&
+          q.sex !== a.sex &&
+          q.spouse == null &&
+          age(q) >= 18 &&
+          age(q) <= 35 &&
+          !linA.grandparents.some((gid) =>
+            getFamilyLineage(q).grandparents.includes(gid),
+          ),
+      );
+      if (hasAlternative) return true;
+    }
+  }
+
   return false;
 }
 function heirPresumptive() {
@@ -339,6 +391,32 @@ function cadetBirths() {
 }
 function familyYear() {
   const heirId = heirPresumptive();
+  const r = ruler();
+  if (
+    r &&
+    r.alive &&
+    r.spouse == null &&
+    age(r) < 48 &&
+    popTotal() <= 3 &&
+    alive().length < 26
+  ) {
+    const sp = newPerson({
+      name: pick(r.sex === "m" ? NAMES_F : NAMES_M),
+      sex: r.sex === "m" ? "f" : "m",
+      age: Math.min(32, Math.max(18, age(r) - 2)),
+      sk: { gather: 20 },
+      dyn: r.dyn,
+    });
+    r.spouse = sp.id;
+    sp.spouse = r.id;
+    log(
+      "rod",
+      "💞",
+      `К угасающему костру прибился путник: <b>${esc(sp.name)}</b> разделяет очаг с правителем — род ещё может возродиться.`,
+    );
+    D.rod = 1;
+    D.people = 1;
+  }
   alive()
     .slice()
     .forEach((p) => {
@@ -426,6 +504,7 @@ function killPerson(p, cause) {
   }
   const sp = spouseOf(p);
   if (sp && sp.alive) sp.spouse = null;
+  p.spouse = null;
   if (S.flags && S.flags.regent && p.id === S.regentId) {
     log(
       "rod",
@@ -595,6 +674,10 @@ function heirCandidates() {
   });
 }
 function crown(p, fromDyn) {
+  if (!p || !p.alive) {
+    if (S && S.succession) openSuccession(S.succession.cause || "трон пуст");
+    return;
+  }
   S.rulerId = p.id;
   p.job = null;
   p.mentorName = null;

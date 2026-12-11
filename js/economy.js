@@ -426,6 +426,19 @@ function consume(s) {
     gameOverFn("Народ вымер. Последний костёр погас над пустой землёй.");
     return;
   }
+  const curR = ruler();
+  if (
+    popTotal() === 1 &&
+    curR &&
+    curR.alive &&
+    spouseOf(curR) == null &&
+    age(curR) >= 50
+  ) {
+    gameOverFn(
+      "Последний хранитель костра остался один на склоне лет. Род угас без потомков.",
+    );
+    return;
+  }
   S.stats.peakPop = Math.max(S.stats.peakPop || 0, realmPop());
 }
 const RAW_RESERVE_KEYS = new Set([

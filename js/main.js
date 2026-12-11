@@ -161,6 +161,9 @@ function newGame() {
   // см. js/tutorial.js: isFirstTimePlayer() смотрит отдельный флаг в
   // localStorage (rod_onboarded_v1), а не сам сейв — так welcome покажется
   // ровно один раз, даже если игрок потом удалит сохранение.
+  last = performance.now();
+  acc = 0;
+  mapAcc = 0;
   const firstTime = isFirstTimePlayer();
   S.speed = 0;
   S.prevSpeed = 1;
@@ -198,7 +201,21 @@ function save(silent) {
 }
 function loadSave() {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    let raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) {
+      const legacyKeys = [
+        "rod_chronicle_v3",
+        "rod_chronicle_v2",
+        "rod_chronicle",
+      ];
+      for (const lk of legacyKeys) {
+        const legacyRaw = localStorage.getItem(lk);
+        if (legacyRaw) {
+          raw = legacyRaw;
+          break;
+        }
+      }
+    }
     if (!raw) return false;
     const d = migrateSave(JSON.parse(raw));
     if (!d) return false;
@@ -210,6 +227,9 @@ function loadSave() {
   }
 }
 function resumeGame() {
+  last = performance.now();
+  acc = 0;
+  mapAcc = 0;
   $("title").classList.add("hidden");
   $("app").classList.add("on");
   document.body.dataset.era = String(S.era);
@@ -234,6 +254,8 @@ function resumeGame() {
 function goTitle() {
   S = null;
   T = null;
+  acc = 0;
+  mapAcc = 0;
   $("app").classList.remove("on");
   $("title").classList.remove("hidden");
   $("contWrap").style.display = "none";
@@ -265,6 +287,50 @@ function tick() {
   const s = S.tick % 4,
     newYear = s === 0;
   rebuildTerritory();
+
+  if (newYear) {
+    const r = ruler();
+    if (r && r.alive) {
+      if (S.flags.regent && age(r) >= 16) {
+        S.flags.regent = false;
+        const oldRegent = S.regentId != null ? byId(S.regentId) : null;
+        S.regentId = null;
+        log(
+          "rod",
+          "👑",
+          `${esc(r.name)} ${r.sex === "f" ? "достигла" : "достиг"} совершеннолетия — регентство ${oldRegent ? `(<b>${esc(oldRegent.name)}</b>)` : "совета"} окончено.`,
+        );
+      }
+      const a = age(r);
+      let m = 0.0012 * DIFF[S.diff].mort;
+      if (a > 48)
+        m +=
+          (a - 48) *
+          0.0042 *
+          DIFF[S.diff].mort *
+          Math.max(0.3, 1 - S.era * 0.06);
+      if (r.traits.includes("tough")) m *= 0.7;
+      if (r.traits.includes("frail")) m *= 1.4;
+      if (has("medicine")) m *= 0.85;
+      if (has("genetics")) m *= 0.8;
+      if (chance(m))
+        killPerson(
+          r,
+          r.sex === "f"
+            ? a > 58
+              ? "ушла к предкам от старости"
+              : "скончалась от болезни"
+            : a > 58
+              ? "ушёл к предкам от старости"
+              : "скончался от болезни",
+        );
+    }
+    if (S.succession || S.gameOver) return;
+    yearlyPeople();
+    mapYear();
+    mentorPass();
+  }
+
   if (typeof autoWorkersTick === "function") autoWorkersTick(s);
   produce(s);
   consume(s);
@@ -273,11 +339,6 @@ function tick() {
   buildTick();
   if (typeof autoHousingTick === "function") autoHousingTick();
   researchTick();
-  if (newYear) {
-    yearlyPeople();
-    mapYear();
-    mentorPass();
-  }
   if (typeof autoEvolveTick === "function") autoEvolveTick();
   alive().forEach((p) => {
     for (const sk in p.sk) {
@@ -332,44 +393,6 @@ function tick() {
   } else if (newYear && S.stability > 40) {
     S.unrest = Math.max(0, (S.unrest || 0) - 1);
   }
-  if (newYear) {
-    const r = ruler();
-    if (r && r.alive) {
-      if (S.flags.regent && age(r) >= 16) {
-        S.flags.regent = false;
-        const oldRegent = S.regentId != null ? byId(S.regentId) : null;
-        S.regentId = null;
-        log(
-          "rod",
-          "👑",
-          `${esc(r.name)} ${r.sex === "f" ? "достигла" : "достиг"} совершеннолетия — регентство ${oldRegent ? `(<b>${esc(oldRegent.name)}</b>)` : "совета"} окончено.`,
-        );
-      }
-      const a = age(r);
-      let m = 0.0012 * DIFF[S.diff].mort;
-      if (a > 48)
-        m +=
-          (a - 48) *
-          0.0042 *
-          DIFF[S.diff].mort *
-          Math.max(0.3, 1 - S.era * 0.06);
-      if (r.traits.includes("tough")) m *= 0.7;
-      if (r.traits.includes("frail")) m *= 1.4;
-      if (has("medicine")) m *= 0.85;
-      if (has("genetics")) m *= 0.8;
-      if (chance(m))
-        killPerson(
-          r,
-          r.sex === "f"
-            ? a > 58
-              ? "ушла к предкам от старости"
-              : "скончалась от болезни"
-            : a > 58
-              ? "ушёл к предкам от старости"
-              : "скончался от болезни",
-        );
-    }
-  }
   if (S.succession || S.gameOver) return;
   worldTick(newYear);
   if (typeof autoWorldTick === "function") autoWorldTick(newYear);
@@ -411,6 +434,17 @@ function tick() {
   renderAll();
 }
 function objDesc(i) {
+  if (S && S.launched) {
+    return {
+      t: "Звёздная вечность",
+      d: "Ковчег достиг чужих звёзд — победа достигнута! Держава перешла в режим свободной песочницы.",
+      p: () => [1, 1],
+      rw: {},
+      icon: "🛸",
+      tip: "Основная цель летописи выполнена. Вы можете открывать варп-технологии и развивать миры дальше.",
+      wiki: "world:victory",
+    };
+  }
   const base = [
     {
       t: "Костёр должен гореть",
@@ -539,6 +573,7 @@ function objDesc(i) {
   };
 }
 function checkObjectives() {
+  if (!S || S.launched) return;
   let guard = 0;
   while (!S.gameOver && !S.pendingProclaim && guard++ < 3) {
     const o = objDesc(S.objIndex);
@@ -919,22 +954,29 @@ document.addEventListener("click", (e) => {
       break;
     case "heir": {
       const p = byId(+el.dataset.id);
-      if (p) crown(p, false);
+      if (p && p.alive) crown(p, false);
+      else if (S.succession) openSuccession(S.succession.cause || "трон пуст");
       break;
     }
     case "dyn": {
       const d = S.dyn.find((x) => x.id === +el.dataset.id);
       if (d) {
         const mem = alive()
-          .filter((p) => p.dyn === d.id && age(p) >= 16)
-          .sort(
-            (x, y) =>
-              lvl(y, "rule") * 3 +
-              Object.values(y.sk).reduce((s, v) => s + v, 0) -
-              (lvl(x, "rule") * 3 +
-                Object.values(x.sk).reduce((s, v) => s + v, 0)),
-          )[0];
-        if (mem) crown(mem, true);
+          .filter((p) => p.dyn === d.id)
+          .sort((a, b) => {
+            const aa = age(a) >= 16 ? 1 : 0,
+              bb = age(b) >= 16 ? 1 : 0;
+            if (aa !== bb) return bb - aa;
+            return (
+              lvl(b, "rule") * 3 +
+              Object.values(b.sk).reduce((s, v) => s + v, 0) -
+              (lvl(a, "rule") * 3 +
+                Object.values(a.sk).reduce((s, v) => s + v, 0))
+            );
+          })[0];
+        if (mem && mem.alive) crown(mem, true);
+        else if (S.succession)
+          openSuccession(S.succession.cause || "трон пуст");
       }
       break;
     }
@@ -1388,13 +1430,28 @@ window.addEventListener("beforeunload", () => {
   $("inName").value = pick(NAMES_M);
   $("inSet").value = pick(SET_NAMES);
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    let raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) {
+      const legacyKeys = [
+        "rod_chronicle_v3",
+        "rod_chronicle_v2",
+        "rod_chronicle",
+      ];
+      for (const lk of legacyKeys) {
+        const legacyRaw = localStorage.getItem(lk);
+        if (legacyRaw) {
+          raw = legacyRaw;
+          break;
+        }
+      }
+    }
     if (raw) {
-      const d = JSON.parse(raw);
-      if (d && d.v === 4 && d.map) {
+      const parsed = JSON.parse(raw);
+      const d = migrateSave(parsed);
+      if (d && d.map) {
         $("contWrap").style.display = "block";
         $("btnCont").innerHTML =
-          `📜 Продолжить: год ${Math.floor(d.tick / 4) + 1} · ${ERAS[d.era][0]} · ${esc(d.setName)}`;
+          `📜 Продолжить: год ${Math.floor(d.tick / 4) + 1} · ${ERAS[d.era || 0][0]} · ${esc(d.setName || "Народ")}`;
       }
     }
   } catch (e) {}
