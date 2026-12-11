@@ -1409,9 +1409,23 @@ document.addEventListener("click", (e) => {
       }
       const r = RECIPES.find((x) => x.o === el.dataset.id);
       if (!r || !recUnlocked(r)) break;
+      const cap = typeof ITEM_CAPS !== "undefined" ? ITEM_CAPS[r.o] : null;
+      const curStock = stock(r.o);
+      if (cap != null && curStock >= cap) {
+        toast(
+          `Достигнут предел бонуса для «${RES[r.o][0]}» (${cap} шт.)`,
+          "warn",
+          "⚠️",
+        );
+        SFX.error();
+        break;
+      }
       let n = +el.dataset.n,
         made = 0;
+      if (cap != null)
+        n = Math.min(n, Math.max(1, Math.ceil((cap - curStock) / r.q)));
       while (n-- > 0 && canPay(r.in)) {
+        if (cap != null && stock(r.o) >= cap) break;
         pay(r.in);
         addRes(r.o, r.q);
         made += r.q;

@@ -951,6 +951,20 @@ const SKILLS = {
   forestry: ["Лесоводство", "🌱", null, null],
   arch: ["Зодчество", "🏛️", null, null],
 };
+
+const ITEM_CAPS = {
+  basket: 4,
+  pot: 4,
+  trap: 6,
+  wheel: 3,
+  plow: 3,
+  sail: 3,
+  armor: 10,
+  book: 10,
+  ark: 1,
+  warp: 1,
+};
+
 function smult(s, arr) {
   return arr[typeof s === "number" ? s : 0];
 }
@@ -1938,6 +1952,7 @@ if (typeof module !== "undefined" && module.exports) {
     TERRAIN,
     MAP_SCALE,
     RECIPES,
+    ITEM_CAPS,
     SKILLS,
     JOBS,
     BUILDINGS,
@@ -1976,6 +1991,7 @@ if (typeof module !== "undefined" && module.exports) {
     TERRAIN,
     MAP_SCALE,
     RECIPES,
+    ITEM_CAPS,
     SKILLS,
     JOBS,
     BUILDINGS,

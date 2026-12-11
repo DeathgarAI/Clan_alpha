@@ -381,4 +381,23 @@ describe("queueTech / researchTick / updateEra / autoCraftTick (потолок �
     expect(stock("copper")).toBe(5);
     expect(stock("coal")).toBe(1);
   });
+
+  it("ITEM_CAPS ограничивает полезный крафт корзин (макс 4) и колёс (макс 3)", () => {
+    expect(ITEM_CAPS.basket).toBe(4);
+    expect(ITEM_CAPS.pot).toBe(4);
+    expect(ITEM_CAPS.wheel).toBe(3);
+    expect(ITEM_CAPS.ark).toBe(1);
+
+    // При достижении капа planCraft не предлагает крафтить лишнее
+    S.res.basket = 4;
+    expect(planCraft("basket", 1)).toBeNull();
+
+    S.res.basket = 3;
+    S.res.fiber = 50;
+    const plan = planCraft("basket", 5);
+    expect(plan).not.toBeNull();
+    // Из 5 запрошенных должен запланировать только 1 недостающую до 4
+    const totalOut = plan.steps.reduce((s, st) => s + st.r.q * st.batches, 0);
+    expect(totalOut).toBe(1);
+  });
 });

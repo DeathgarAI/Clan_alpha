@@ -490,8 +490,8 @@ function canPayWithReserve(cost, minKeep) {
 
 function autoToolTarget(id) {
   if (S && S.autoLim && typeof S.autoLim[id] === "number") return S.autoLim[id];
-  if (id === "basket" || id === "pot") return 4;
-  if (id === "trap") return 6;
+  if (typeof ITEM_CAPS !== "undefined" && ITEM_CAPS[id] != null)
+    return ITEM_CAPS[id];
   if (id === "sharp" || id === "cord") return 4;
   if (id === "axe")
     return Math.max(
@@ -1143,6 +1143,11 @@ function planCostCraft(cost) {
 }
 function planCraft(resId, needAmt) {
   if (!S || !resId || needAmt <= 0) return null;
+  if (typeof ITEM_CAPS !== "undefined" && ITEM_CAPS[resId] != null) {
+    const cur = stock(resId);
+    if (cur >= ITEM_CAPS[resId]) return null;
+    needAmt = Math.min(needAmt, ITEM_CAPS[resId] - cur);
+  }
   return planCostCraft({ [resId]: stock(resId) + needAmt });
 }
 function execCraftPlan(plan) {

@@ -1561,17 +1561,37 @@ function viewCraft() {
         afford = canPay(r.in),
         out = RES[r.o],
         autoOk = r.auto && bcount(r.auto) > 0,
-        t = r.t ? TECHS.find((x) => x[0] === r.t) : null;
-      html += `<div class="rec-card ${un ? "" : "locked"}" data-tip="<b>${out[0]}</b><br>${r.d}<br><i>${out[5]}</i>" data-wiki="resources:${r.o}"><div class="rec-head"><span class="ri">${out[1]}</span>${out[0]}${r.q > 1 ? ` <span class="tag">×${r.q}</span>` : ""}${stock(r.o) >= 1 ? `<span class="hint mono" style="margin-left:auto">есть ${fmt(stock(r.o))}</span>` : ""}</div>
+        t = r.t ? TECHS.find((x) => x[0] === r.t) : null,
+        cap = typeof ITEM_CAPS !== "undefined" ? ITEM_CAPS[r.o] : null,
+        cur = stock(r.o),
+        isMaxed = cap != null && cur >= cap;
+      const stockBadge =
+        cap != null
+          ? isMaxed
+            ? `<span class="tag ok" style="margin-left:auto" title="Достигнут предел максимального бонуса (${cap} шт.)">Предел (${fmt(cur)}/${cap})</span>`
+            : `<span class="hint mono" style="margin-left:auto">${fmt(cur)}/${cap}</span>`
+          : cur >= 1
+            ? `<span class="hint mono" style="margin-left:auto">есть ${fmt(cur)}</span>`
+            : "";
+      const capTip =
+        cap != null
+          ? `<br><span class='dim'>Максимальный полезный запас: ${cap} шт.</span>`
+          : "";
+      html += `<div class="rec-card ${un ? "" : "locked"}" data-tip="<b>${out[0]}</b><br>${r.d}<br><i>${out[5]}</i>${capTip}" data-wiki="resources:${r.o}"><div class="rec-head"><span class="ri">${out[1]}</span>${out[0]}${r.q > 1 ? ` <span class="tag">×${r.q}</span>` : ""}${stockBadge}</div>
    <div class="chain">${resChips(r.in)}<span class="arr">→</span><span class="chip">${out[1]} ${r.q}</span></div>
    ${(() => {
      if (!un)
        return `<div class="lockline">🔒 ${t ? t[1] : ""}${r.need && !bcount(r.need) ? " · " + BUILDINGS[r.need].n : ""}</div>`;
+     if (isMaxed)
+       return `<div class="rec-actions"><button class="btn btn-s" disabled data-tip="Достигнут максимальный полезный запас (${cap} шт.) — дальнейший крафт не даёт эффекта">Предел (${cap}/${cap})</button></div>`;
      const craftPlan =
        !afford && typeof planCostCraft === "function"
          ? planCostCraft(r.in)
          : null;
-     return `<div class="rec-actions"><button class="btn btn-s ${afford ? "btn-p" : ""}" data-a="craft" data-id="${r.o}" data-n="1" ${afford ? "" : "disabled"}>Создать</button><button class="btn btn-s" data-a="craft" data-id="${r.o}" data-n="5" ${afford ? "" : "disabled"}>×5</button>${craftPlan ? `<button class="btn btn-s btn-g" data-a="quickCraftCost" data-kind="rec" data-id="${r.o}" data-tip="Создать недостающие компоненты: ${esc(craftSpendStr(craftPlan.netSpent))}">⚒️ Докрафтить</button>` : ""}
+     const remain = cap != null ? cap - cur : Infinity;
+     const n5 = Math.min(5, Math.ceil(remain / r.q));
+     const n5Label = n5 < 5 ? `+${n5} (макс)` : "×5";
+     return `<div class="rec-actions"><button class="btn btn-s ${afford ? "btn-p" : ""}" data-a="craft" data-id="${r.o}" data-n="1" ${afford ? "" : "disabled"}>Создать</button>${n5 > 1 ? `<button class="btn btn-s" data-a="craft" data-id="${r.o}" data-n="${n5}" ${afford ? "" : "disabled"}>${n5Label}</button>` : ""}${craftPlan ? `<button class="btn btn-s btn-g" data-a="quickCraftCost" data-kind="rec" data-id="${r.o}" data-tip="Создать недостающие компоненты: ${esc(craftSpendStr(craftPlan.netSpent))}">⚒️ Докрафтить</button>` : ""}
    ${r.auto ? `<label class="auto-t"><input type="checkbox" data-ch="auto" data-id="${r.o}" ${S.auto[r.o] ? "checked" : ""} ${autoOk ? "" : "disabled"}> авто${typeof isAutoOn === "function" && isAutoOn("craftLimits") ? ` (до ${getAutoLimit(r.o)})` : ""}</label>` : ""}</div>`;
    })()}</div>`;
     });
@@ -2195,6 +2215,8 @@ function openWarehouseModal(filter, search) {
           const pinFull = S.pinnedRes.length >= 8;
           const rec = RECIPES.find((x) => x.o === k && recUnlocked(x));
           const canCraft = rec && canPay(rec.in);
+          const cap = typeof ITEM_CAPS !== "undefined" ? ITEM_CAPS[k] : null;
+          const isMaxed = cap != null && stock(k) >= cap;
           const isFood = r[2] === "food";
           const spoilNote =
             isFood && r[3] > 0
@@ -2214,12 +2236,13 @@ function openWarehouseModal(filter, search) {
                 <div class="hint" style="margin-top:2px">${nutNote} ${spoilNote}</div>
               </div>
               <div class="wh-stock">
-                <span class="mono" style="font-size:18px;font-weight:700">${fmt(stock(k))}</span>
+                <span class="mono" style="font-size:18px;font-weight:700">${fmt(stock(k))}${cap != null ? `<span style="font-size:12px;opacity:.65">/${cap}</span>` : ""}</span>
+                ${isMaxed ? `<div class="tag ok" style="margin-top:2px;font-size:10px">предел</div>` : ""}
               </div>
             </div>
             <div class="wh-actions">
               <button class="btn btn-s ${isPinned ? "btn-p" : ""}" data-a="togglePin" data-id="${k}" ${!isPinned && pinFull ? "disabled" : ""} data-tip="${isPinned ? "Снять с верхней планели" : pinFull ? "Лимит 8/8 достигнут" : "Закрепить на верхней панели"}">${isPinned ? "📌 В шапке" : "📌 Закрепить"}</button>
-              ${rec ? `<button class="btn btn-s ${canCraft ? "btn-g" : ""}" data-a="craft" data-id="${k}" data-n="1" ${canCraft ? "" : "disabled"} data-tip="Создать 1 шт.">⚒️ Скрафтить</button>` : ""}
+              ${rec ? (isMaxed ? `<button class="btn btn-s" disabled title="Достигнут предел бонуса">Предел (${cap})</button>` : `<button class="btn btn-s ${canCraft ? "btn-g" : ""}" data-a="craft" data-id="${k}" data-n="1" ${canCraft ? "" : "disabled"} data-tip="Создать 1 шт.">⚒️ Скрафтить</button>`) : ""}
             </div>
           </div>`;
         })
