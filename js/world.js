@@ -115,7 +115,8 @@ function genRegion(stage) {
 }
 function aiTick(e, s, newYear) {
   // Сезоны игрока (собирательство, земледелие, зимний расход) — в data.js и economy.js
-  const wf = Math.max(1, e.pop * 0.6),
+  const known = e.status !== "wild",
+    wf = Math.max(1, e.pop * 0.6),
     need = e.pop * (s === 3 ? 1.25 : 1),
     b = e.biome;
   const threat =
@@ -174,7 +175,7 @@ function aiTick(e, s, newYear) {
     e.stability -= 4;
     if (e.hunger > 2 && chance(0.3)) {
       e.pop = Math.max(0, e.pop - 1);
-      if (chance(0.25))
+      if (known && chance(0.25))
         log(
           "world",
           "💀",
@@ -215,12 +216,13 @@ function aiTick(e, s, newYear) {
       const gi = ERA_GATES.indexOf(id);
       if (gi > 0 && gi > e.era) {
         e.era = Math.min(e.era + 1, gi);
-        log(
-          "world",
-          "🌅",
-          `<b>${esc(e.name)}</b> — новая эпоха: ${ERAS[e.era][0]}.`,
-        );
-      } else if (chance(0.2))
+        if (known)
+          log(
+            "world",
+            "🌅",
+            `<b>${esc(e.name)}</b> — новая эпоха: ${ERAS[e.era][0]}.`,
+          );
+      } else if (known && chance(0.2))
         log("world", "📚", `${esc(e.name)}: освоено знание «${t[1]}».`);
     }
   } else e.knowledge += kn;
@@ -249,11 +251,12 @@ function aiTick(e, s, newYear) {
       e.rulerName = pick(NAMES_M);
       e.rulerAge = 18 + irnd(12);
       e.stability -= 8;
-      log(
-        "world",
-        "⚱️",
-        `${esc(e.name)}: правитель ${esc(old)} ушёл из жизни; преемник — ${esc(e.rulerName)}.`,
-      );
+      if (known)
+        log(
+          "world",
+          "⚱️",
+          `${esc(e.name)}: правитель ${esc(old)} ушёл из жизни; преемник — ${esc(e.rulerName)}.`,
+        );
     }
     if (chance(0.3)) {
       let tot = AI_EVENTS.reduce((a, x) => a + x.w, 0),
@@ -267,7 +270,8 @@ function aiTick(e, s, newYear) {
         }
       }
       const msg = ev.run(e);
-      if (chance(0.3)) log("world", "🔮", `Народ «${esc(e.name)}» ${msg}.`);
+      if (known && chance(0.3))
+        log("world", "🔮", `Народ «${esc(e.name)}» ${msg}.`);
     }
   }
   const target =
@@ -278,7 +282,8 @@ function aiTick(e, s, newYear) {
   if (e.stability < 22 && chance(0.12)) {
     e.pop = Math.max(0, Math.floor(e.pop * 0.9));
     e.stability = 40;
-    log("world", "🔥", `<b>${esc(e.name)}</b>: бунт! Население поредело.`);
+    if (known)
+      log("world", "🔥", `<b>${esc(e.name)}</b>: бунт! Население поредело.`);
   }
   if (
     e.pop >= stageBasePop(e.stage + 1) * 0.85 &&
@@ -297,13 +302,15 @@ function aiTick(e, s, newYear) {
       "планета под единой властью",
       "выход к звёздам",
     ];
-    log(
-      "world",
-      "🌍",
-      `Вести: <b>${esc(e.name)}</b> — ${labels[Math.min(e.stage - 1, 7)]}.`,
-    );
-    D.world = 1;
-    D.map = 1;
+    if (known) {
+      log(
+        "world",
+        "🌍",
+        `Вести: <b>${esc(e.name)}</b> — ${labels[Math.min(e.stage - 1, 7)]}.`,
+      );
+      D.world = 1;
+      D.map = 1;
+    }
   }
 }
 function worldTick(newYear) {
@@ -510,7 +517,12 @@ function worldTick(newYear) {
           (aid) => aid !== e.id,
         );
       }
-      log("world", "🕯️", `Земли <b>${esc(e.name)}</b> опустели — народ угас.`);
+      if (e.status !== "wild")
+        log(
+          "world",
+          "🕯️",
+          `Земли <b>${esc(e.name)}</b> опустели — народ угас.`,
+        );
     });
     S.world.ents = S.world.ents.filter((e) => !dead.includes(e));
     D.world = 1;
@@ -524,6 +536,8 @@ function worldTick(newYear) {
       const a = pick(free),
         b = pick(free);
       if (a !== b && a.stage === b.stage) {
+        const knownA = a.status !== "wild",
+          knownB = b.status !== "wild";
         if (a.mil > b.mil * 2.2) {
           a.pop += b.pop;
           a.food += b.food;
@@ -548,16 +562,21 @@ function worldTick(newYear) {
               );
             }
           }
-          if (b.status !== "wild" && a.status === "wild") a.status = "scouted";
+          if (knownB && !knownA) a.status = "scouted";
+          const bLabel = knownB
+            ? `<b>${esc(b.name)}</b>`
+            : "неизвестного племени";
           a.name = a.name + " и " + b.name.split(" ")[0];
           S.world.ents = S.world.ents.filter((e) => e !== b);
           if (S.ui && S.ui.selEnt === b.id)
             S.ui.selEnt = a.status !== "wild" ? a.id : null;
-          log(
-            "world",
-            "🌍",
-            `Народ <b>${esc(b.name)}</b> поглощён соседями (<b>${esc(a.name)}</b>).`,
-          );
+          if (knownA || knownB) {
+            log(
+              "world",
+              "🌍",
+              `Народ ${bLabel} поглощён соседями (<b>${esc(a.name)}</b>).`,
+            );
+          }
           D.world = 1;
           D.map = 1;
         } else {
@@ -574,19 +593,24 @@ function worldTick(newYear) {
               );
             }
             S.world.ents = S.world.ents.filter((e) => e !== b);
-            log(
-              "war",
-              "🕯️",
-              `Народ <b>${esc(b.name)}</b> уничтожен в стычке с соседями (<b>${esc(a.name)}</b>).`,
-            );
+            if (knownA || knownB) {
+              log(
+                "war",
+                "🕯️",
+                `Народ ${knownB ? `<b>${esc(b.name)}</b>` : "неизвестного племени"} уничтожен в стычке с ${knownA ? `соседями (<b>${esc(a.name)}</b>)` : "неизвестным племенем"}.`,
+              );
+            }
             D.world = 1;
             D.map = 1;
-          } else if (chance(0.35))
+          } else if ((knownA || knownB) && chance(0.35)) {
+            const na = knownA ? `<b>${esc(a.name)}</b>` : "неизвестное племя";
+            const nb = knownB ? `<b>${esc(b.name)}</b>` : "неизвестное племя";
             log(
               "war",
               "🗡️",
-              `Стычка у соседей: <b>${esc(a.name)}</b> и <b>${esc(b.name)}</b> сошлись в бою. Войны идут и без вас.`,
+              `Стычка у соседей: ${na} и ${nb} сошлись в бою. Войны идут и без вас.`,
             );
+          }
         }
       }
     }
@@ -618,8 +642,8 @@ function worldTick(newYear) {
         "world",
         "🌍",
         S.stage >= 8
-          ? `На дальних рубежах обнаружен новый мир: <b>${esc(ent.name)}</b>.`
-          : `Из-за дальних холмов пришло новое племя: <b>${esc(ent.name)}</b>.`,
+          ? "На дальних рубежах замечены слабые сигналы нового мира (метка ❔)."
+          : "Из-за дальних холмов доходят слухи о новом племени (метка ❔).",
       );
       D.world = 1;
       D.map = 1;

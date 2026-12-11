@@ -936,6 +936,80 @@ function distribute() {
     i++;
   }
 }
+function assignIdle() {
+  alive().forEach((p) => {
+    if (p.id !== S.rulerId && age(p) >= 12 && age(p) < 70 && !p.job)
+      p.job = autoJobFor(p);
+  });
+  let ab = assigned().abstractFree;
+  if (ab <= 0) return;
+  const maxHunt = T ? Math.floor(T.animalTotal / 15) : 0;
+  const maxFish = T && T.water ? Math.floor(T.fishTotal / 30) : 0;
+  const maxWood = T ? Math.floor(T.trees / 25) : 0;
+  const jobAtCap = (j) => {
+    const cur = workersOf(j).count;
+    if (j === "hunt") return cur >= maxHunt;
+    if (j === "fish") return cur >= maxFish;
+    if (j === "wood") return cur >= maxWood;
+    return false;
+  };
+  const needFood =
+    (S.trend.food || 0) < 0 || foodUnits() < (S.trend.need || popTotal()) * 4;
+  if (needFood) {
+    for (const j of ["fish", "herder", "farmer", "gather", "hunt"].filter(
+      (x) => jobReady(x).ok && !jobAtCap(x),
+    )) {
+      if (ab <= 0) break;
+      const take =
+        j === "gather" ? ab : Math.min(ab, Math.max(1, Math.ceil(ab * 0.4)));
+      S.jobs[j] = (S.jobs[j] || 0) + take;
+      ab -= take;
+    }
+  }
+  const rot = [
+    "gather",
+    "wood",
+    "knap",
+    "craft",
+    "farmer",
+    "herder",
+    "miner",
+    "scientist",
+    "keeper",
+  ].filter((j) => jobReady(j).ok && !jobAtCap(j));
+  let i = 0;
+  while (ab > 0) {
+    const avail = rot.filter((j) => !jobAtCap(j));
+    const j = avail.length ? avail[i % avail.length] : "gather";
+    S.jobs[j] = (S.jobs[j] || 0) + 1;
+    ab--;
+    i++;
+  }
+}
+function runQuickCraft(resId, needAmt, anchorEl) {
+  if (!S) return;
+  if (S.pendingDecision) {
+    toast("Сначала примите решение по текущему событию!", "warn", "⏸");
+    SFX.error();
+    return;
+  }
+  const plan =
+    typeof planCraft === "function" ? planCraft(resId, needAmt) : null;
+  const made =
+    plan && typeof execCraftPlan === "function" ? execCraftPlan(plan) : null;
+  if (made && made[resId]) {
+    if (anchorEl && anchorEl.isConnected)
+      floaty(anchorEl, "+" + made[resId] + " " + RES[resId][1]);
+    SFX.craft();
+    const extra = Object.entries(made)
+      .map(([k, v]) => `<b>${RES[k][0]}</b> ×${v}`)
+      .join(", ");
+    log("people", RES[resId][1], `Создано: ${extra}.`);
+    checkObjectives();
+    markAll();
+    renderAll();
+  } else SFX.error();
+}
 document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-a]");
   if (!el) {
@@ -1019,14 +1093,35 @@ document.addEventListener("click", (e) => {
     case "zoom": {
       const g = mapGeom();
       if (el.dataset.id === "fit") {
-        S.ui.mv = { z: 1, ox: 0, oy: 0 };
-        drawMap();
+        S.ui.mv.center = true;
+        const co = centerOffsetFor(1);
+        animateMapTo(1, co.ox, co.oy);
+        const btn = $("mapCenterBtn");
+        if (btn) {
+          btn.classList.add("sel");
+          btn.textContent = "🎯 Центр: вкл";
+        }
       } else
         zoomMap(
-          el.dataset.id === "in" ? 1.25 : 1 / 1.25,
+          el.dataset.id === "in" ? 1.22 : 1 / 1.22,
           g ? g.w / 2 : null,
           g ? g.h / 2 : null,
         );
+      SFX.click();
+      break;
+    }
+    case "mapCenter": {
+      const on = S.ui.mv.center === false;
+      S.ui.mv.center = on;
+      if (on) {
+        const co = centerOffsetFor(S.ui.mv.z || 1);
+        animateMapTo(S.ui.mv.z || 1, co.ox, co.oy);
+      }
+      const btn = $("mapCenterBtn");
+      if (btn) {
+        btn.classList.toggle("sel", on);
+        btn.textContent = `Центрировать: ${on ? "вкл" : "выкл"}`;
+      }
       SFX.click();
       break;
     }
@@ -1302,6 +1397,42 @@ document.addEventListener("click", (e) => {
       } else SFX.error();
       break;
     }
+    case "quickCraft": {
+      if (typeof runQuickCraft === "function")
+        runQuickCraft(el.dataset.id, Number(el.dataset.need || 0), el);
+      break;
+    }
+    case "quickCraftCost": {
+      if (S && S.pendingDecision) {
+        toast("Сначала примите решение по текущему событию!", "warn", "⏸");
+        SFX.error();
+        break;
+      }
+      const cost =
+        el.dataset.kind === "bld"
+          ? BUILDINGS[el.dataset.id] && BUILDINGS[el.dataset.id].cost
+          : (RECIPES.find((x) => x.o === el.dataset.id) || {}).in;
+      const plan =
+        cost && typeof planCostCraft === "function"
+          ? planCostCraft(cost)
+          : null;
+      const made =
+        plan && typeof execCraftPlan === "function"
+          ? execCraftPlan(plan)
+          : null;
+      if (made) {
+        const msg = Object.entries(made)
+          .map(([k, v]) => `${RES[k][0]} ×${v}`)
+          .join(", ");
+        floaty(el, "⚒️ Готово");
+        SFX.craft();
+        log("people", "⚒️", `Докрафчено для задачи: <b>${msg}</b>.`);
+        checkObjectives();
+        markAll();
+        renderAll();
+      } else SFX.error();
+      break;
+    }
     case "research": {
       if (queueTech(el.dataset.id, false)) {
         SFX.click();
@@ -1408,8 +1539,11 @@ document.addEventListener("click", (e) => {
     }
     case "jobPlus": {
       const j = el.dataset.id;
-      if (assigned().abstractFree > 0 && jobReady(j).ok) {
-        S.jobs[j] = (S.jobs[j] || 0) + 1;
+      const free = assigned().abstractFree;
+      const step = Math.max(1, Number(el.dataset.step || S.ui.jobStep || 1));
+      const add = Math.min(step, free);
+      if (add > 0 && jobReady(j).ok) {
+        S.jobs[j] = (S.jobs[j] || 0) + add;
         SFX.click();
         markAll();
         renderAll();
@@ -1418,17 +1552,40 @@ document.addEventListener("click", (e) => {
     }
     case "jobMinus": {
       const j = el.dataset.id;
-      if ((S.jobs[j] || 0) > 0) {
-        S.jobs[j]--;
+      const cur = S.jobs[j] || 0;
+      const step = Math.max(1, Number(el.dataset.step || S.ui.jobStep || 1));
+      const sub = Math.min(step, cur);
+      if (sub > 0) {
+        S.jobs[j] = cur - sub;
         SFX.click();
         markAll();
         renderAll();
       }
       break;
     }
+    case "jobStep":
+      S.ui.jobStep = Math.max(1, +el.dataset.id || 1);
+      D.people = 1;
+      renderPanel(true);
+      SFX.click();
+      break;
     case "distribute":
       distribute();
       toast("Работники распределены", "ok", "🧭");
+      markAll();
+      renderAll();
+      break;
+    case "assignIdle":
+      assignIdle();
+      toast("Свободные руки направлены в дело", "ok", "⚡");
+      SFX.click();
+      markAll();
+      renderAll();
+      break;
+    case "clearJobs":
+      S.jobs = {};
+      toast("Безымянные работники освобождены", "info", "↩️");
+      SFX.click();
       markAll();
       renderAll();
       break;

@@ -119,6 +119,20 @@ describe("genRegion / genEntity / aiTick — соседи и развитие И
     aiTick(e, 3, false);
     expect(e.hunger).toBeGreaterThan(0);
   });
+
+  it("неразведанное (wild) племя не попадает с именем в летопись при событиях ИИ", () => {
+    const e = S.world.ents[0];
+    e.status = "wild";
+    e.stability = 10;
+    e.prog = 999999;
+    const lenBefore = S.log.length;
+
+    setRng(() => 0.0);
+    aiTick(e, 0, true);
+
+    const added = S.log.slice(lenBefore);
+    expect(added.some((x) => x.html.includes(e.name))).toBe(false);
+  });
 });
 
 describe("entAction — дипломатия, вассалитет, брак, набеги и война", () => {

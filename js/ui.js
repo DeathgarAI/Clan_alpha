@@ -319,12 +319,28 @@ function layout() {
   renderObjs();
   renderPanel(true);
 }
+function craftSpendStr(netSpent) {
+  return Object.entries(netSpent)
+    .map(([k, v]) => `${v % 1 ? v.toFixed(1) : v} ${RES[k] ? RES[k][1] : k}`)
+    .join(" + ");
+}
 function resChips(cost) {
   return Object.keys(cost)
-    .map(
-      (k) =>
-        `<span class="chip ${stock(k) < cost[k] ? "lack" : ""}" data-tip="<b>${RES[k][0]}</b><br>${RES[k][5]}">${RES[k][1]} ${fmt(stock(k))}/${fmt(cost[k])}</span>`,
-    )
+    .map((k) => {
+      const lack = stock(k) + 1e-6 < cost[k];
+      if (!lack)
+        return `<span class="chip" data-tip="<b>${RES[k][0]}</b><br>${RES[k][5]}">${RES[k][1]} ${fmt(stock(k))}/${fmt(cost[k])}</span>`;
+      const miss = Math.max(0, cost[k] - stock(k));
+      const plan = typeof planCraft === "function" ? planCraft(k, miss) : null;
+      if (plan) {
+        const outAmt = plan.steps
+          .filter((s) => s.r.o === k)
+          .reduce((sum, s) => sum + s.r.q * s.batches, 0);
+        const spend = craftSpendStr(plan.netSpent);
+        return `<button type="button" class="chip lack craftable" data-a="quickCraft" data-id="${k}" data-need="${miss}" data-craft-res="${k}" data-craft-need="${miss}" data-craft-out="${outAmt}" data-craft-spend="${esc(spend)}" data-tip="<b>${RES[k][0]}</b><br>${RES[k][5]}<br><span class='ok'>⚒️ Можно создать +${outAmt} из: ${esc(spend)}</span>">${RES[k][1]} ${fmt(stock(k))}/${fmt(cost[k])} <b>⚒️</b></button>`;
+      }
+      return `<span class="chip lack" data-tip="<b>${RES[k][0]}</b><br>${RES[k][5]}">${RES[k][1]} ${fmt(stock(k))}/${fmt(cost[k])}</span>`;
+    })
     .join("");
 }
 function territoryCard() {
@@ -409,8 +425,12 @@ function viewSettle() {
     const cnt = bcount(id),
       maxed = cnt >= b.max,
       afford = canPay(b.cost);
+    const craftPlan =
+      un && !afford && !maxed && typeof planCostCraft === "function"
+        ? planCostCraft(b.cost)
+        : null;
     html += `<div class="bld-card ${un ? "" : "locked"}" data-tip="<b>${b.n}</b><br>${b.d}" data-wiki="buildings:${id}"><div class="rec-head"><span class="ri">${b.i}</span>${b.n} ${cnt ? `<span class="tag">×${cnt}</span>` : ""}</div><div class="hint" style="margin-bottom:7px">${b.d} · ${b.time} сез. работы</div>
-  ${un ? `<div class="chain">${resChips(b.cost)}</div><button class="btn btn-s ${afford && !maxed && S.queue.length < 3 ? "btn-p" : ""}" data-a="build" data-id="${id}" ${!afford || maxed || S.queue.length >= 3 ? "disabled" : ""}>${maxed ? "Предел" : S.queue.length >= 3 ? "Очередь полна" : "Построить"}</button>` : `<div class="lockline">🔒 ${TECHS.find((t) => t[0] === b.t)[1]}</div>`}</div>`;
+  ${un ? `<div class="chain">${resChips(b.cost)}</div><div class="rec-actions"><button class="btn btn-s ${afford && !maxed && S.queue.length < 3 ? "btn-p" : ""}" data-a="build" data-id="${id}" ${!afford || maxed || S.queue.length >= 3 ? "disabled" : ""}>${maxed ? "Предел" : S.queue.length >= 3 ? "Очередь полна" : "Построить"}</button>${craftPlan ? `<button class="btn btn-s btn-g" data-a="quickCraftCost" data-kind="bld" data-id="${id}" data-tip="Создать недостающие детали из запасов: ${esc(craftSpendStr(craftPlan.netSpent))}">⚒️ Докрафтить</button>` : ""}</div>` : `<div class="lockline">🔒 ${TECHS.find((t) => t[0] === b.t)[1]}</div>`}</div>`;
   }
   return html + `</div>`;
 }
@@ -683,7 +703,7 @@ function viewMap() {
   const m = S.map;
   return `<div id="mapHeader">${mapHeaderHtml()}</div>
  <div class="map-toolbar">${OVERLAYS.map(([k, n]) => `<button class="ov-chip ${S.ui.overlay === k ? "sel" : ""}" data-a="overlay" data-id="${k}">${n}</button>`).join("")}
- <span class="hint" style="margin-left:auto">колесо — масштаб · перетаскивание — обзор · клик — ${S.ui.overlay === "diplomacy" ? "разведка/дипломатия" : "участок"}</span></div>
+ <button class="ov-chip ${S.ui.mv.center !== false ? "sel" : ""}" id="mapCenterBtn" data-a="mapCenter" style="margin-left:auto" data-tip="При включении приближение, отдаление и обзор удерживают центр на вашем поселении">Центр: ${S.ui.mv.center !== false ? "вкл" : "выкл"}</button></div>
  <div class="map-shell"><canvas id="mapCanvas"></canvas>
   <div class="map-zoom"><button data-a="zoom" data-id="in" aria-label="Приблизить">+</button><button data-a="zoom" data-id="out" aria-label="Отдалить">−</button><button data-a="zoom" data-id="fit" aria-label="Вписать">⤢</button></div>
   <div class="map-scale" id="mapScale">${mapScaleLabel(m.stage)} · под контролем ${T ? T.owned : 0}/${m.size * m.size}</div>
@@ -746,6 +766,7 @@ function bindMapCanvas() {
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
   cv.addEventListener("pointerdown", (e) => {
+    mapAnim.active = false;
     cv.setPointerCapture(e.pointerId);
     mapDrag = { ...pos(e), moved: 0 };
     cv.classList.add("drag");
@@ -756,6 +777,14 @@ function bindMapCanvas() {
       const dx = p.x - mapDrag.x,
         dy = p.y - mapDrag.y;
       mapDrag.moved += Math.abs(dx) + Math.abs(dy);
+      if (mapDrag.moved >= 6 && S.ui.mv.center !== false) {
+        S.ui.mv.center = false;
+        const btn = $("mapCenterBtn");
+        if (btn) {
+          btn.classList.remove("sel");
+          btn.textContent = "Центр: выкл";
+        }
+      }
       S.ui.mv.ox += dx;
       S.ui.mv.oy += dy;
       mapDrag.x = p.x;
@@ -842,10 +871,59 @@ function bindMapCanvas() {
     (e) => {
       e.preventDefault();
       const p = pos(e);
-      zoomMap(e.deltaY < 0 ? 1.15 : 1 / 1.15, p.x, p.y);
+      const factor = Math.exp(-clamp(e.deltaY, -180, 180) * 0.0014);
+      zoomMap(factor, p.x, p.y);
     },
     { passive: false },
   );
+}
+
+let mapAnim = { active: false, tz: 1, tox: 0, toy: 0, raf: 0 };
+
+function centerOffsetFor(z) {
+  const cv = $("mapCanvas");
+  if (!cv || !S || !S.map) return { ox: 0, oy: 0 };
+  const w = cv.clientWidth || 600,
+    h = cv.clientHeight || 420,
+    m = S.map;
+  const cs = (Math.min(w, h) / m.size) * z;
+  return {
+    ox: (m.size / 2 - (m.cx + 0.5)) * cs,
+    oy: (m.size / 2 - (m.cy + 0.5)) * cs,
+  };
+}
+
+function animateMapTo(tz, tox, toy) {
+  mapAnim.tz = tz;
+  mapAnim.tox = tox;
+  mapAnim.toy = toy;
+  mapAnim.active = true;
+  if (mapAnim.raf) return;
+  const step = () => {
+    mapAnim.raf = 0;
+    if (!mapAnim.active || !S || !S.ui || !S.ui.mv || S.ui.tab !== "map") {
+      mapAnim.active = false;
+      return;
+    }
+    const v = S.ui.mv;
+    const dz = mapAnim.tz - v.z,
+      dx = mapAnim.tox - v.ox,
+      dy = mapAnim.toy - v.oy;
+    if (Math.abs(dz) < 0.002 && Math.abs(dx) < 0.3 && Math.abs(dy) < 0.3) {
+      v.z = mapAnim.tz;
+      v.ox = mapAnim.tox;
+      v.oy = mapAnim.toy;
+      mapAnim.active = false;
+      drawMap();
+      return;
+    }
+    v.z += dz * 0.28;
+    v.ox += dx * 0.28;
+    v.oy += dy * 0.28;
+    drawMap();
+    mapAnim.raf = requestAnimationFrame(step);
+  };
+  mapAnim.raf = requestAnimationFrame(step);
 }
 
 function mapGeom() {
@@ -873,19 +951,31 @@ function mapTileAt(px, py) {
 function zoomMap(f, px, py) {
   const g = mapGeom();
   if (!g) return;
-  const v = S.ui.mv,
-    nz = clamp(v.z * f, 0.6, 6);
-  if (px != null) {
-    const wx = (px - g.ox) / g.cs,
-      wy = (py - g.oy) / g.cs;
-    const cs2 = (Math.min(g.w, g.h) / S.map.size) * nz;
+  const v = S.ui.mv;
+  const curZ = mapAnim.active ? mapAnim.tz : v.z;
+  const curOx = mapAnim.active ? mapAnim.tox : v.ox;
+  const curOy = mapAnim.active ? mapAnim.toy : v.oy;
+  const nz = clamp(curZ * f, 0.6, 6);
+  let targetOx = curOx,
+    targetOy = curOy;
+  if (v.center !== false) {
+    const co = centerOffsetFor(nz);
+    targetOx = co.ox;
+    targetOy = co.oy;
+  } else if (px != null) {
+    const base = Math.min(g.w, g.h) / S.map.size;
+    const cs1 = base * curZ;
+    const ox1 = (g.w - cs1 * S.map.size) / 2 + curOx;
+    const oy1 = (g.h - cs1 * S.map.size) / 2 + curOy;
+    const wx = (px - ox1) / cs1,
+      wy = (py - oy1) / cs1;
+    const cs2 = base * nz;
     const ox2 = (g.w - cs2 * S.map.size) / 2,
       oy2 = (g.h - cs2 * S.map.size) / 2;
-    v.ox += px - (ox2 + wx * cs2);
-    v.oy += py - (oy2 + wy * cs2);
+    targetOx = px - (ox2 + wx * cs2);
+    targetOy = py - (oy2 + wy * cs2);
   }
-  v.z = nz;
-  drawMap();
+  animateMapTo(nz, targetOx, targetOy);
 }
 
 function drawMap() {
@@ -1083,6 +1173,9 @@ function drawMap() {
     }
   }
   ctx.textBaseline = "alphabetic";
+  const ms = $("mapScale");
+  if (ms)
+    ms.textContent = `${mapScaleLabel(m.stage)} · ${Math.round((S.ui.mv.z || 1) * 100)}% · под контролем ${T ? T.owned : 0}/${m.size * m.size}`;
 }
 
 function showTipAt(cx, cy, html) {
@@ -1186,18 +1279,51 @@ function viewPeople() {
   const dynMap = new Map(S.dyn.map((d) => [d.id, d]));
   const unlockedJobs = Object.keys(JOBS).filter(jobUnlocked);
   const jobReadyMap = new Map(unlockedJobs.map((j) => [j, jobReady(j)]));
+  const step = Math.max(1, Number(S.ui.jobStep || 1));
+  const assignedAb = Object.values(S.jobs).reduce((s, v) => s + v, 0);
+  const idleSum = idle.abstractFree + idle.namedIdle;
   let html = `<div class="sect" style="margin-top:0">👥 Народ — ${fmt(popTotal())} душ <button class="wiki-q" data-wl="mechanics:legacy" title="О навыках и наследии">?</button></div>
  <p class="hint">Добыча: база 100% и <b>+5% за уровень</b> навыка. Дети наследуют от 0 до 50% опыта. Ребёнок-ученик получает 30% опыта учителя, а наставник старше 70 лет отдаёт 50%. Эволюция профессии — на ${EVOLVE_LVL}-м уровне.</p>
- <div style="display:flex;gap:8px;margin:10px 0;flex-wrap:wrap"><button class="btn btn-s" data-a="distribute">🧭 Распределить разумно</button><span class="hint">Без дела: ${idle.abstractFree + idle.namedIdle}</span></div>`;
+ <div class="ppl-bar">
+  <button class="btn btn-s" data-a="distribute" data-tip="Сбросить и оптимально перераспределить всех свободных и безымянных работников">🧭 Распределить разумно</button>
+  <button class="btn btn-s ${idleSum > 0 ? "btn-p" : ""}" data-a="assignIdle" ${idleSum === 0 ? "disabled" : ""} data-tip="Направить только свободных людей, не трогая текущие назначения">⚡ Занять свободных${idleSum > 0 ? " (" + fmt(idleSum) + ")" : ""}</button>
+  <button class="btn btn-s" data-a="clearJobs" ${assignedAb === 0 ? "disabled" : ""} data-tip="Освободить всех безымянных работников для ручной перестановки">↩️ Освободить</button>
+  <span class="seg" title="Шаг кнопок − / + для профессий">${[1, 5, 10, 50].map((v) => `<button data-a="jobStep" data-id="${v}" class="${step === v ? "sel" : ""}">${v}×</button>`).join("")}</span>
+  <span class="ppl-idle ${idleSum > 0 ? "warn" : "ok"}">${idleSum > 0 ? `💤 Свободно: <b>${fmt(idle.abstractFree)}</b> рук${idle.namedIdle ? ` + <b>${idle.namedIdle}</b> имен.` : ""}` : "✓ Все при деле"}</span>
+ </div>`;
   for (const j of unlockedJobs) {
     const def = JOBS[j],
       w = workersOf(j),
       ready = jobReadyMap.get(j);
     const mentors = aliveList.filter((p) => p.job === j && age(p) >= 70).length;
-    html += `<div class="job-row ${ready.ok ? "" : "blocked"}" data-tip="<b>${def.n}</b><br>${def.note || ""}<br>Навык: ${SKILLS[def.sk][0]}" data-wiki="jobs:${j}"><span class="ji">${def.i}</span><span class="job-name">${def.n}</span><span class="job-out">${jobEstimate(j, w)}</span>
+    html += `<div class="job-row ${ready.ok ? "" : "blocked"} ${(S.jobs[j] || 0) > 0 ? "active" : ""}" data-tip="<b>${def.n}</b><br>${def.note || ""}<br>Навык: ${SKILLS[def.sk][0]}" data-wiki="jobs:${j}"><span class="ji">${def.i}</span><span class="job-name">${def.n}</span><span class="job-out">${jobEstimate(j, w)}</span>
   ${w.named.length ? `<span class="hint" data-tip="${w.named.map((p) => esc(p.name) + " (ур. " + jlvl(p, j) + ")").join(", ")}">👤${w.named.length}</span>` : ""}
   ${mentors ? `<span class="hint ok" data-tip="Наставники старше 70 лет отдают 50% опыта">🕯️${mentors}</span>` : ""}
-  <span class="stepper"><button data-a="jobMinus" data-id="${j}" ${(S.jobs[j] || 0) <= 0 ? "disabled" : ""}>−</button><b>${S.jobs[j] || 0}</b><button data-a="jobPlus" data-id="${j}" ${idle.abstractFree <= 0 || !ready.ok ? "disabled" : ""}>+</button></span></div>`;
+  <span class="stepper"><button data-a="jobMinus" data-id="${j}" ${(S.jobs[j] || 0) <= 0 ? "disabled" : ""}>−</button><b>${fmt(S.jobs[j] || 0)}</b><button data-a="jobPlus" data-id="${j}" ${idle.abstractFree <= 0 || !ready.ok ? "disabled" : ""}>+</button></span></div>`;
+  }
+  const unnamedTot = S.demo.a + S.demo.c + S.demo.e;
+  if (unnamedTot > 0) {
+    const activeJobs = Object.keys(S.jobs)
+      .filter((j) => S.jobs[j] > 0 && JOBS[j])
+      .sort((a, b) => S.jobs[b] - S.jobs[a]);
+    html += `<div class="card demo-card">
+      <div class="rec-head"><span class="ri">👥</span>Безымянные жители · ${fmt(unnamedTot)} душ <span class="tag" style="margin-left:auto">навык эпохи: ур. ${eraAvg()} (+${eraAvg() * 5}%)</span></div>
+      <div class="tile-grid" style="margin-top:6px">
+        <div class="res-chip"><span class="ri">👷</span>Взрослые (занято/своб.)<b>${fmt(assignedAb)}/${fmt(idle.abstractFree)}</b></div>
+        <div class="res-chip"><span class="ri">👶</span>Дети<b>${fmt(S.demo.c)}</b></div>
+        <div class="res-chip"><span class="ri">🕯️</span>Старейшины<b>${fmt(S.demo.e)}</b></div>
+      </div>
+      ${
+        activeJobs.length
+          ? `<div class="chain" style="margin-top:9px;margin-bottom:0">${activeJobs
+              .map(
+                (j) =>
+                  `<span class="chip">${JOBS[j].i} ${JOBS[j].n} <b>×${fmt(S.jobs[j])}</b> <button class="chip-x" data-a="jobMinus" data-id="${j}" data-step="${step}" title="Снять ${step}">−</button></span>`,
+              )
+              .join("")}</div>`
+          : `<div class="hint" style="margin-top:7px">${S.demo.a > 0 ? "Ни один безымянный рабочий ещё не назначен на дело." : "Свободных взрослых пока нет."}</div>`
+      }
+    </div>`;
   }
   html += `<div class="sect">👥 Именованные жители</div><div class="grid-cards">`;
   aliveList
@@ -1260,8 +1386,6 @@ function viewPeople() {
   ${evo}${p.health < 50 ? `<div class="hint bad" style="margin-top:5px">❤️ ${Math.round(p.health)} — ${p.sex === "f" ? "слаба" : "слаб"}</div>` : ""}</div>`;
     });
   html += `</div>`;
-  if (popTotal() > aliveList.length)
-    html += `<p class="hint" style="margin-top:10px">…и ещё ${fmt(popTotal() - aliveList.length)} безымянных жителей (уровень эпохи: ${eraAvg()}).</p>`;
   return html;
 }
 function viewCraft() {
@@ -1291,12 +1415,16 @@ function viewCraft() {
         t = r.t ? TECHS.find((x) => x[0] === r.t) : null;
       html += `<div class="rec-card ${un ? "" : "locked"}" data-tip="<b>${out[0]}</b><br>${r.d}<br><i>${out[5]}</i>" data-wiki="resources:${r.o}"><div class="rec-head"><span class="ri">${out[1]}</span>${out[0]}${r.q > 1 ? ` <span class="tag">×${r.q}</span>` : ""}${stock(r.o) >= 1 ? `<span class="hint mono" style="margin-left:auto">есть ${fmt(stock(r.o))}</span>` : ""}</div>
    <div class="chain">${resChips(r.in)}<span class="arr">→</span><span class="chip">${out[1]} ${r.q}</span></div>
-   ${
-     un
-       ? `<div class="rec-actions"><button class="btn btn-s ${afford ? "btn-p" : ""}" data-a="craft" data-id="${r.o}" data-n="1" ${afford ? "" : "disabled"}>Создать</button><button class="btn btn-s" data-a="craft" data-id="${r.o}" data-n="5" ${afford ? "" : "disabled"}>×5</button>
-   ${r.auto ? `<label class="auto-t"><input type="checkbox" data-ch="auto" data-id="${r.o}" ${S.auto[r.o] ? "checked" : ""} ${autoOk ? "" : "disabled"}> авто${typeof isAutoOn === "function" && isAutoOn("craftLimits") ? ` (до ${getAutoLimit(r.o)})` : ""}</label>` : ""}</div>`
-       : `<div class="lockline">🔒 ${t ? t[1] : ""}${r.need && !bcount(r.need) ? " · " + BUILDINGS[r.need].n : ""}</div>`
-   }</div>`;
+   ${(() => {
+     if (!un)
+       return `<div class="lockline">🔒 ${t ? t[1] : ""}${r.need && !bcount(r.need) ? " · " + BUILDINGS[r.need].n : ""}</div>`;
+     const craftPlan =
+       !afford && typeof planCostCraft === "function"
+         ? planCostCraft(r.in)
+         : null;
+     return `<div class="rec-actions"><button class="btn btn-s ${afford ? "btn-p" : ""}" data-a="craft" data-id="${r.o}" data-n="1" ${afford ? "" : "disabled"}>Создать</button><button class="btn btn-s" data-a="craft" data-id="${r.o}" data-n="5" ${afford ? "" : "disabled"}>×5</button>${craftPlan ? `<button class="btn btn-s btn-g" data-a="quickCraftCost" data-kind="rec" data-id="${r.o}" data-tip="Создать недостающие компоненты: ${esc(craftSpendStr(craftPlan.netSpent))}">⚒️ Докрафтить</button>` : ""}
+   ${r.auto ? `<label class="auto-t"><input type="checkbox" data-ch="auto" data-id="${r.o}" ${S.auto[r.o] ? "checked" : ""} ${autoOk ? "" : "disabled"}> авто${typeof isAutoOn === "function" && isAutoOn("craftLimits") ? ` (до ${getAutoLimit(r.o)})` : ""}</label>` : ""}</div>`;
+   })()}</div>`;
     });
     html += `</div>`;
   });
@@ -1866,11 +1994,17 @@ function showTipFor(el) {
       hasWikiLink = true;
     }
   }
+  const cRes = el.dataset.craftRes,
+    cNeed = Number(el.dataset.craftNeed || 0);
+  if (cRes && cNeed > 0 && !inTut && RES[cRes]) {
+    const out = el.dataset.craftOut || cNeed;
+    html += `<div class="tip-craft"><button type="button" class="btn btn-g btn-s" data-tip-craft="${cRes}:${cNeed}">⚒️ Создать +${out} ${RES[cRes][1]}</button></div>`;
+  }
   html += `<div class="tip-lockbar"><i></i></div>`;
 
   tip.innerHTML = html;
   tip.style.display = "block";
-  tip.classList.toggle("has-wiki", hasWikiLink);
+  tip.classList.toggle("has-wiki", hasWikiLink || !!(cRes && cNeed > 0));
 
   const r = el.getBoundingClientRect();
   const tipW = tip.offsetWidth || 290;
@@ -1910,6 +2044,16 @@ function showTipFor(el) {
         openWiki(cc, kk);
         hideTip();
       }
+    };
+  });
+  tip.querySelectorAll("[data-tip-craft]").forEach((b) => {
+    b.onclick = (ev) => {
+      ev.preventDefault();
+      const [id, need] = b.dataset.tipCraft.split(":");
+      const srcEl = tipSourceEl || b;
+      hideTip();
+      if (typeof runQuickCraft === "function")
+        runQuickCraft(id, Number(need), srcEl);
     };
   });
 }

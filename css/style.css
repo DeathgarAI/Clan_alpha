@@ -356,6 +356,24 @@ select {
   border-color: rgba(255, 92, 92, 0.55);
   color: #ffb3b3;
 }
+.chip.lack.craftable {
+  border-color: rgba(111, 214, 111, 0.65);
+  border-style: dashed;
+  color: #d6ffd6;
+  cursor: pointer;
+  background: rgba(111, 214, 111, 0.12);
+  transition: transform 0.12s, filter 0.15s, background 0.15s;
+}
+.chip.lack.craftable:hover {
+  transform: translateY(-1px);
+  background: rgba(111, 214, 111, 0.22);
+  filter: brightness(1.15);
+}
+.tip-craft {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px dashed rgba(111, 214, 111, 0.35);
+}
 .tag {
   display: inline-block;
   padding: 2px 8px;
@@ -2778,6 +2796,53 @@ header::after {
   cursor: pointer;
   flex-shrink: 0;
 }
+/* Панель управления народом и карточка безымянных */
+.ppl-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 10px 0 12px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.24);
+  border: 1px solid var(--line);
+}
+.ppl-bar .seg button {
+  padding: 5px 9px;
+  font-size: 11.5px;
+  font-family: var(--fm);
+}
+.ppl-idle {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 600;
+}
+.job-row.active {
+  border-color: var(--line2);
+  background: linear-gradient(90deg, var(--glow), rgba(0, 0, 0, 0.22));
+}
+.demo-card {
+  margin-top: 12px;
+}
+.chip-x {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 2px;
+}
+.chip-x:hover {
+  background: var(--glow);
+  color: var(--acc1);
+}
+
 /* Снятие залипшего :hover при скролле без движения мыши */
 body.is-scrolling #panel *,
 body.is-scrolling #leftHome *,

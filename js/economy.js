@@ -1087,6 +1087,94 @@ function updateEra() {
     markAll();
   }
 }
+function planCostCraft(cost) {
+  if (!S || !cost) return null;
+  const sim = {};
+  const getSim = (k) => (sim[k] != null ? sim[k] : (sim[k] = stock(k)));
+  const steps = [];
+  const recMap = new Map();
+  RECIPES.forEach((r) => {
+    if (recUnlocked(r) && !recMap.has(r.o)) recMap.set(r.o, r);
+  });
+  const craftNeed = (id, amt, visiting) => {
+    const r = recMap.get(id);
+    if (!r || visiting.has(id)) return false;
+    visiting.add(id);
+    const batches = Math.ceil((amt - 1e-6) / r.q);
+    if (batches <= 0) {
+      visiting.delete(id);
+      return true;
+    }
+    for (const inKey in r.in) {
+      const req = r.in[inKey] * batches;
+      const have = getSim(inKey);
+      if (have + 1e-6 < req) {
+        if (!craftNeed(inKey, req - have, visiting)) {
+          visiting.delete(id);
+          return false;
+        }
+        if (getSim(inKey) + 1e-6 < req) {
+          visiting.delete(id);
+          return false;
+        }
+      }
+      sim[inKey] = getSim(inKey) - req;
+    }
+    sim[id] = getSim(id) + batches * r.q;
+    steps.push({ r, batches });
+    visiting.delete(id);
+    return true;
+  };
+  let neededAny = false;
+  for (const k in cost) {
+    const have = getSim(k);
+    if (have + 1e-6 < cost[k]) {
+      neededAny = true;
+      if (!craftNeed(k, cost[k] - have, new Set())) return null;
+    }
+  }
+  if (!neededAny || !steps.length) return null;
+  const netSpent = {};
+  for (const k in sim) {
+    const used = stock(k) - sim[k];
+    if (used > 1e-6) netSpent[k] = Math.round(used * 100) / 100;
+  }
+  return { steps, netSpent };
+}
+function planCraft(resId, needAmt) {
+  if (!S || !resId || needAmt <= 0) return null;
+  return planCostCraft({ [resId]: stock(resId) + needAmt });
+}
+function execCraftPlan(plan) {
+  if (!S || !plan || !Array.isArray(plan.steps) || !plan.steps.length)
+    return null;
+  const made = {};
+  for (const st of plan.steps) {
+    const r = st.r;
+    if (!r || !recUnlocked(r)) return null;
+    const job = ["copper", "tin", "bronze", "iron", "steel", "glass"].includes(
+      r.o,
+    )
+      ? "smelter"
+      : "craft";
+    const p =
+      namedWorkers(job).sort((x, y) => jlvl(y, job) - jlvl(x, job))[0] ||
+      alive().find((x) => x.id !== S.rulerId && age(x) >= 12);
+    for (let i = 0; i < st.batches; i++) {
+      if (!pay(r.in)) return null;
+      addRes(r.o, r.q);
+      made[r.o] = (made[r.o] || 0) + r.q;
+      S.stats.crafts[r.o] = (S.stats.crafts[r.o] || 0) + r.q;
+      if (p) {
+        let sk = JOBS[job].sk;
+        while (SKILLS[sk] && SKILLS[sk][2] && p.sk[SKILLS[sk][2]] != null)
+          sk = SKILLS[sk][2];
+        p.sk[sk] = (p.sk[sk] || 0) + 6;
+      }
+    }
+  }
+  return made;
+}
 /* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
 /* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
 if (typeof module !== "undefined" && module.exports) {
@@ -1114,6 +1202,9 @@ if (typeof module !== "undefined" && module.exports) {
     autoHousingTick,
     autoEvolveTick,
     toolWearTick,
+    planCostCraft,
+    planCraft,
+    execCraftPlan,
   });
   module.exports = {
     toolMult,
@@ -1139,5 +1230,8 @@ if (typeof module !== "undefined" && module.exports) {
     autoHousingTick,
     autoEvolveTick,
     toolWearTick,
+    planCostCraft,
+    planCraft,
+    execCraftPlan,
   };
 }
