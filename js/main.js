@@ -9,12 +9,13 @@ function newGame() {
       .slice(0, max);
   const nm = cleanName($("inName").value, 18) || pick(NAMES_M);
   const st = cleanName($("inSet").value, 22) || pick(SET_NAMES);
+  const gp = typeof loadGamePrefs === "function" ? loadGamePrefs() : {};
   S = {
     v: 4,
     diff: titleDiff,
     speed: 0,
     prevSpeed: 1,
-    muted: false,
+    muted: !!gp.muted,
     tick: 0,
     era: 0,
     stage: 0,
@@ -51,9 +52,11 @@ function newGame() {
     nextDyn: 1,
     bld: { hearth: 1, hut: 1 },
     queue: [],
-    auto: {},
-    autoLim: {},
-    autoCfg: Object.assign({}, AUTO_DEFAULTS, { ambassadors: [] }),
+    auto: Object.assign({}, gp.auto || {}),
+    autoLim: Object.assign({}, gp.autoLim || {}),
+    autoCfg: Object.assign({}, AUTO_DEFAULTS, gp.autoCfg || {}, {
+      ambassadors: [],
+    }),
     autoMem: {},
     map: null,
     lands: [],
@@ -160,7 +163,8 @@ function newGame() {
   audioInit();
   if (AU.ctx && AU.ctx.state === "suspended") AU.ctx.resume();
   droneEra(0);
-  $("muteBtn").textContent = "🔊";
+  if (AU.master) AU.master.gain.value = S.muted ? 0 : 0.5;
+  $("muteBtn").textContent = S.muted ? "🔇" : "🔊";
 
   // === СТАРТ НА ПАУЗЕ ДЛЯ НОВИЧКОВ + WELCOME ============================
   // см. js/tutorial.js: isFirstTimePlayer() смотрит отдельный флаг в
@@ -191,14 +195,93 @@ function newGame() {
     );
   }
 }
+let savesDirHandle = null;
+function buildSavePayload() {
+  if (!S) return null;
+  const curRng = typeof getRng === "function" ? getRng() : null;
+  if (curRng && typeof curRng.getState === "function") {
+    S.rngState = curRng.getState();
+  }
+  return JSON.stringify(S, null, 2);
+}
+function saveFileName() {
+  const base =
+    (S && S.setName ? S.setName : "rod")
+      .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "_")
+      .trim() || "rod";
+  const y = S ? Math.floor(S.tick / 4) + 1 : 1;
+  return `rod_${base}_y${y}.json`;
+}
+async function writeSaveToDir(json, filename) {
+  if (!savesDirHandle) return false;
+  try {
+    const perm = await savesDirHandle.queryPermission({ mode: "readwrite" });
+    if (perm !== "granted") {
+      const req = await savesDirHandle.requestPermission({ mode: "readwrite" });
+      if (req !== "granted") return false;
+    }
+    const fh = await savesDirHandle.getFileHandle(filename, { create: true });
+    const w = await fh.createWritable();
+    await w.write(json);
+    await w.close();
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+async function exportSaveFile() {
+  const json = buildSavePayload();
+  if (!json) return;
+  const fname = saveFileName();
+  if (savesDirHandle && (await writeSaveToDir(json, fname))) {
+    toast(`Сохранено в папку: ${fname}`, "ok", "📁");
+    return;
+  }
+  const blob = new Blob([json], { type: "application/json;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fname;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast(`Файл скачан: ${fname}`, "ok", "📤");
+}
+async function pickSavesFolder() {
+  if (
+    typeof window.showDirectoryPicker !== "function" ||
+    location.protocol === "file:"
+  ) {
+    toast(
+      "Выбор папки напрямую работает через http://localhost (не file://)",
+      "warn",
+    );
+    return;
+  }
+  try {
+    savesDirHandle = await window.showDirectoryPicker({
+      id: "rod_saves",
+      mode: "readwrite",
+    });
+    const btn = $("btnPickSavesDir");
+    if (btn) btn.textContent = `📁 Папка: ${savesDirHandle.name}`;
+    toast(`Папка подключена: ${savesDirHandle.name}`, "ok", "📁");
+    if (S) await exportSaveFile();
+  } catch (e) {
+    if (e && e.name !== "AbortError")
+      toast("Не удалось подключить папку", "warn");
+  }
+}
 function save(silent) {
   if (!S) return;
   try {
-    const curRng = typeof getRng === "function" ? getRng() : null;
-    if (curRng && typeof curRng.getState === "function") {
-      S.rngState = curRng.getState();
+    const json = buildSavePayload();
+    if (!json) return;
+    localStorage.setItem(SAVE_KEY, json);
+    if (savesDirHandle) {
+      writeSaveToDir(json, silent ? "autosave.json" : saveFileName());
     }
-    localStorage.setItem(SAVE_KEY, JSON.stringify(S));
     if (!silent) toast("Летопись сохранена", "ok", "💾");
     $("saveDot").classList.add("flash");
     setTimeout(() => $("saveDot").classList.remove("flash"), 900);
@@ -242,7 +325,10 @@ function resumeGame() {
   audioInit();
   if (AU.ctx && AU.ctx.state === "suspended") AU.ctx.resume();
   droneEra(S.era);
+  if (AU.master) AU.master.gain.value = S.muted ? 0 : 0.5;
   $("muteBtn").textContent = S.muted ? "🔇" : "🔊";
+  if (!S.pendingDecision && $("decision")) $("decision").innerHTML = "";
+  if (!S.gameOver && !S.succession && !S.pendingProclaim) closeModal();
   document
     .querySelectorAll(".spd")
     .forEach((b) => b.classList.toggle("sel", +b.dataset.id === S.speed));
@@ -721,6 +807,8 @@ document.addEventListener("click", (e) => {
       document
         .querySelectorAll(".diff")
         .forEach((d) => d.classList.toggle("sel", d === el));
+      if (typeof saveGamePrefs === "function")
+        saveGamePrefs({ diff: titleDiff });
       SFX.click();
       break;
     case "sex":
@@ -728,6 +816,7 @@ document.addEventListener("click", (e) => {
       document
         .querySelectorAll("#sexSeg button")
         .forEach((b) => b.classList.toggle("sel", b === el));
+      if (typeof saveGamePrefs === "function") saveGamePrefs({ sex: titleSex });
       break;
     case "diceRuler":
       $("inName").value = pick(titleSex === "m" ? NAMES_M : NAMES_F);
@@ -814,6 +903,8 @@ document.addEventListener("click", (e) => {
       S.muted = !S.muted;
       if (AU.master) AU.master.gain.value = S.muted ? 0 : 0.5;
       $("muteBtn").textContent = S.muted ? "🔇" : "🔊";
+      if (typeof saveGamePrefs === "function")
+        saveGamePrefs({ muted: S.muted });
       toast(
         S.muted ? "Звук выключен" : "Звук включён",
         "info",
@@ -840,6 +931,7 @@ document.addEventListener("click", (e) => {
     case "autoPreset": {
       if (!S || typeof applyAutoPreset !== "function") break;
       applyAutoPreset(el.dataset.id);
+      if (typeof saveGamePrefs === "function") saveGamePrefs();
       const names = {
         manual: "Всё вручную",
         balanced: "Сбалансировано",
@@ -871,6 +963,20 @@ document.addEventListener("click", (e) => {
     case "save":
       save();
       break;
+    case "exportSave":
+      exportSaveFile();
+      break;
+    case "pickSavesDir":
+      pickSavesFolder();
+      break;
+    case "importSave": {
+      const inp = $("inSaveFile");
+      if (inp) {
+        inp.value = "";
+        inp.click();
+      }
+      break;
+    }
     case "help":
       showHelp();
       break;
@@ -1230,6 +1336,7 @@ document.addEventListener("change", (e) => {
       else if (el.type === "number")
         S.autoCfg[k] = Math.max(0, Math.round(Number(el.value) || 0));
       else S.autoCfg[k] = el.value;
+      if (typeof saveGamePrefs === "function") saveGamePrefs();
       SFX.click();
       markAll();
       renderAll();
@@ -1240,12 +1347,14 @@ document.addEventListener("change", (e) => {
     case "autoLim": {
       if (typeof setAutoLimit === "function")
         setAutoLimit(el.dataset.id, el.value);
+      if (typeof saveGamePrefs === "function") saveGamePrefs();
       markAll();
       renderAll();
       break;
     }
     case "auto": {
       S.auto[el.dataset.id] = el.checked;
+      if (typeof saveGamePrefs === "function") saveGamePrefs();
       SFX.click();
       markAll();
       break;
@@ -1316,6 +1425,7 @@ document.addEventListener("keydown", (e) => {
     S.muted = !S.muted;
     if (AU.master) AU.master.gain.value = S.muted ? 0 : 0.5;
     $("muteBtn").textContent = S.muted ? "🔇" : "🔊";
+    if (typeof saveGamePrefs === "function") saveGamePrefs({ muted: S.muted });
   }
 });
 const cv = $("embers"),
@@ -1460,7 +1570,54 @@ window.addEventListener("beforeunload", () => {
 });
 
 (function boot() {
-  $("inName").value = pick(NAMES_M);
+  const gp = typeof loadGamePrefs === "function" ? loadGamePrefs() : {};
+  if (gp.diff && DIFF[gp.diff]) {
+    titleDiff = gp.diff;
+    document
+      .querySelectorAll(".diff")
+      .forEach((d) => d.classList.toggle("sel", d.dataset.id === titleDiff));
+  }
+  if (gp.sex === "m" || gp.sex === "f") {
+    titleSex = gp.sex;
+    document
+      .querySelectorAll("#sexSeg button")
+      .forEach((b) => b.classList.toggle("sel", b.dataset.id === titleSex));
+  }
+  if (
+    typeof window.showDirectoryPicker === "function" &&
+    location.protocol !== "file:"
+  ) {
+    const pb = $("btnPickSavesDir");
+    if (pb) pb.style.display = "";
+  }
+  const saveFileInput = $("inSaveFile");
+  if (saveFileInput) {
+    saveFileInput.addEventListener("change", () => {
+      const f = saveFileInput.files && saveFileInput.files[0];
+      if (!f) return;
+      const rd = new FileReader();
+      rd.onload = () => {
+        try {
+          const parsed = JSON.parse(String(rd.result || ""));
+          const d = migrateSave(parsed);
+          if (!d) {
+            toast("Повреждённый или неподходящий файл сохранения", "bad");
+            return;
+          }
+          S = d;
+          rebuildTerritory();
+          save(true);
+          closeModal();
+          resumeGame();
+          toast("Летопись загружена из файла", "ok", "📂");
+        } catch (err) {
+          toast("Не удалось прочитать файл сохранения", "bad");
+        }
+      };
+      rd.readAsText(f);
+    });
+  }
+  $("inName").value = pick(titleSex === "m" ? NAMES_M : NAMES_F);
   $("inSet").value = pick(SET_NAMES);
   try {
     let raw = localStorage.getItem(SAVE_KEY);

@@ -314,6 +314,9 @@ function birthRoll() {
   if (mother.traits.includes("fertile") || r.traits.includes("fertile"))
     p += 0.15;
   if (foodUnits() > popTotal() * 3) p += 0.08;
+  const youngKids = alive().filter((x) => age(x) < 12).length + S.demo.c;
+  if (foodUnits() < popTotal() * 2.5) p *= 0.35;
+  else if (youngKids >= 2 && foodUnits() < popTotal() * 4) p *= 0.5;
   if (S.diff === "hard") p -= 0.06;
   if (S.flags.heirAdvice) p += 0.06;
   if (has("colonies")) p += 0.05;

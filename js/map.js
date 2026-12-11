@@ -296,6 +296,33 @@ function genMap(stage) {
     }
   /* Центр — суша, стартовые угодья богаты */
   const c = Math.floor(size / 2);
+  const centerTile = at(c, c);
+  if (centerTile.water || (space && centerTile.terr !== "planet")) {
+    Object.assign(
+      centerTile,
+      makeTile(c, c, space ? "planet" : "forest", rng, stage),
+    );
+  }
+  let landCount = 0;
+  for (let y = c - 1; y <= c + 1; y++)
+    for (let x = c - 1; x <= c + 1; x++) {
+      const t = at(x, y);
+      if (!t.water && (!space || t.terr === "planet")) landCount++;
+    }
+  if (landCount < 4) {
+    for (let y = c - 1; y <= c + 1 && landCount < 4; y++)
+      for (let x = c - 1; x <= c + 1 && landCount < 4; x++) {
+        if (x === c + 1 && y === c) continue;
+        const t = at(x, y);
+        if (t.water || (space && t.terr !== "planet")) {
+          Object.assign(
+            t,
+            makeTile(x, y, space ? "planet" : "forest", rng, stage),
+          );
+          landCount++;
+        }
+      }
+  }
   for (let y = c - 1; y <= c + 1; y++)
     for (let x = c - 1; x <= c + 1; x++) {
       const t = at(x, y);

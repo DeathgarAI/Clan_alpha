@@ -973,9 +973,19 @@ const EVENTS = [
     ch: [
       {
         t: "Раздать запасы",
-        h: "−25% пищи",
+        h: () => {
+          const minFood = Math.max(4, Math.round(popTotal() * 0.5));
+          if (foodUnits() < minFood)
+            return `Не хватает пищи на складе (нужно минимум ${minFood} ед.)`;
+          const take = Math.max(minFood, Math.round(foodUnits() * 0.25));
+          return `−${take} ед. пищи (25%, мин. ${minFood}) · +12 ⚖️`;
+        },
+        disabled: () => foodUnits() < Math.max(4, Math.round(popTotal() * 0.5)),
         fx: () => {
-          FOOD_ORDER.forEach((f) => addRes(f, -stock(f) * 0.25));
+          const minFood = Math.max(4, Math.round(popTotal() * 0.5));
+          if (foodUnits() < minFood) return;
+          const take = Math.max(minFood, foodUnits() * 0.25);
+          removeFood(take);
           S.stability = clamp(S.stability + 12, 0, 100);
           S.unrest = 0;
           log("rod", "🍖", "Народ накормлен, и ропот утих.");
@@ -1049,9 +1059,27 @@ const EVENTS = [
       },
       {
         t: "Уступить",
-        h: "−30% пищи, −15% материалов",
+        h: () => {
+          const minFood = Math.max(4, Math.round(popTotal() * 0.5));
+          let mats = 0;
+          for (const k in S.res)
+            if (RES[k] && RES[k][2] !== "food") mats += stock(k);
+          if (foodUnits() < minFood && mats < 8)
+            return `Нечем откупиться (нужно ${minFood} ед. пищи или 8 материалов)`;
+          return "−30% пищи (или остаток), −15% материалов";
+        },
+        disabled: () => {
+          const minFood = Math.max(4, Math.round(popTotal() * 0.5));
+          let mats = 0;
+          for (const k in S.res)
+            if (RES[k] && RES[k][2] !== "food") mats += stock(k);
+          return foodUnits() < minFood && mats < 8;
+        },
         fx: () => {
-          FOOD_ORDER.forEach((f) => addRes(f, -stock(f) * 0.3));
+          const minFood = Math.max(4, Math.round(popTotal() * 0.5));
+          if (foodUnits() >= minFood)
+            removeFood(Math.max(minFood, foodUnits() * 0.3));
+          else FOOD_ORDER.forEach((f) => addRes(f, -stock(f) * 0.3));
           for (const k in S.res)
             if (RES[k] && RES[k][2] !== "food") addRes(k, -stock(k) * 0.15);
           S.stability = 45;

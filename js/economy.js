@@ -382,7 +382,7 @@ function applySpoilage() {
     );
   let spoil = 0;
   for (const f of FOOD_ORDER) {
-    const loss = ((stock(f) * RES[f][3]) / 100) * spoilMult;
+    const loss = ((stock(f) * RES[f][3]) / 400) * spoilMult;
     addRes(f, -loss);
     spoil += loss * RES[f][4];
   }

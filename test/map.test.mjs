@@ -429,6 +429,14 @@ describe("genMap — генерация карты", () => {
       }
     expect(hasLand).toBe(true);
   });
+  it("центральная клетка (cx, cy) всегда суша (даже на seed=0, где раньше было озеро)", () => {
+    for (const seed of [0, 1, 2, 7, 42, 999]) {
+      __setS({ rngSeed: seed });
+      genMap(0);
+      const center = tileAt(S.map.cx, S.map.cy);
+      expect(center.water).toBe(false);
+    }
+  });
 });
 
 /* ============================================================

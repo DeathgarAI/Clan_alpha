@@ -134,6 +134,11 @@
               📜 Продолжить летопись
             </button>
           </div>
+          <div class="t-cont" style="margin-top: 8px">
+            <button class="btn" data-a="importSave">
+              📂 Загрузить из файла (.json)
+            </button>
+          </div>
         </div>
         <div class="t-foot">
           Автосохранение каждый год · Пробел — пауза · 1–4 — скорость · M — звук
@@ -181,6 +186,9 @@
             <button class="icon-btn" data-a="menu" aria-label="Меню">⚙️</button>
             <span class="menu-drop" id="menuDrop">
               <button data-a="save">💾 Сохранить сейчас</button>
+              <button data-a="exportSave">📤 Сохранить в файл (.json)</button>
+              <button data-a="importSave">📥 Загрузить из файла</button>
+              <button data-a="pickSavesDir" id="btnPickSavesDir" style="display: none">📁 Папка saves</button>
               <button data-a="help">📖 Кодекс мира</button>
               <button data-a="tutorialMenu">🎓 Обучение</button>
               <button data-a="advisorMenu">💡 Советы Хранителя</button>
@@ -225,6 +233,7 @@
     </div>
     <div id="toasts"></div>
     <div id="tip"></div>
+    <input type="file" id="inSaveFile" accept=".json,application/json" style="display: none" />
 
     <script src="js/data.js"></script>
     <script src="js/util.js"></script>

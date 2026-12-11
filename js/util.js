@@ -348,6 +348,40 @@ function resetPrefs() {
   savePrefs(p);
   return p;
 }
+const GAME_PREFS_KEY = "rod_game_prefs_v1";
+function loadGamePrefs() {
+  try {
+    const raw = localStorage.getItem(GAME_PREFS_KEY);
+    if (raw) {
+      const d = JSON.parse(raw);
+      if (d && typeof d === "object") return d;
+    }
+  } catch (e) {}
+  return {};
+}
+function saveGamePrefs(patch) {
+  try {
+    const cur = loadGamePrefs();
+    if (patch && typeof patch === "object") Object.assign(cur, patch);
+    else if (typeof S !== "undefined" && S) {
+      cur.muted = !!S.muted;
+      cur.diff = S.diff || cur.diff || "normal";
+      if (S.autoCfg && typeof S.autoCfg === "object") {
+        const cfg = Object.assign({}, S.autoCfg);
+        delete cfg.ambassadors;
+        cur.autoCfg = cfg;
+      }
+      if (S.autoLim && typeof S.autoLim === "object")
+        cur.autoLim = Object.assign({}, S.autoLim);
+      if (S.auto && typeof S.auto === "object")
+        cur.auto = Object.assign({}, S.auto);
+    }
+    localStorage.setItem(GAME_PREFS_KEY, JSON.stringify(cur));
+    return cur;
+  } catch (e) {
+    return {};
+  }
+}
 function maybeAutoPause(kind, msg) {
   if (!S || S.__testMode || S.speed === 0) return;
   if (typeof tutActive !== "undefined" && tutActive) return;
@@ -702,6 +736,9 @@ if (typeof module !== "undefined" && module.exports) {
     getPref,
     setPref,
     resetPrefs,
+    GAME_PREFS_KEY,
+    loadGamePrefs,
+    saveGamePrefs,
     maybeAutoPause,
     migrateSave,
     AUTO_DEFAULTS,
@@ -769,6 +806,9 @@ if (typeof module !== "undefined" && module.exports) {
     getPref,
     setPref,
     resetPrefs,
+    GAME_PREFS_KEY,
+    loadGamePrefs,
+    saveGamePrefs,
     maybeAutoPause,
     migrateSave,
     AUTO_DEFAULTS,
