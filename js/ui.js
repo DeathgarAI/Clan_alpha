@@ -82,14 +82,17 @@ function renderStatus() {
     `Год ${Math.floor(S.tick / 4) + 1} · ${SEASON_I[S.tick % 4]} ${SEASONS[S.tick % 4]}`;
   const stabCls =
     S.stability > 55 ? "m-ok" : S.stability > 30 ? "m-warn" : "m-bad";
-  let quick = "";
-  Object.keys(S.seen)
-    .filter((k) => RES[k] && RES[k][2] !== "food" && stock(k) >= 1)
-    .sort((a, b) => stock(b) - stock(a))
-    .slice(0, 5)
-    .forEach((k) => {
-      quick += `<span class="stat" data-tip="<b>${RES[k][0]}</b><br>${RES[k][5]}" data-wiki="resources:${k}">${RES[k][1]} <b>${fmt(stock(k))}</b></span>`;
+  if (!Array.isArray(S.pinnedRes)) S.pinnedRes = [];
+  const pinnedKeys = S.pinnedRes.filter((k) => RES[k] && S.seen[k]).slice(0, 8);
+  let pinnedHtml = "";
+  if (pinnedKeys.length) {
+    pinnedHtml += `<span class="stat-sep" title="Отслеживаемые ресурсы склада"></span>`;
+    pinnedKeys.forEach((k) => {
+      pinnedHtml += `<span class="stat stat-pinned" data-a="openWarehouse" data-tip="<b>${RES[k][0]}</b><br>${RES[k][5]}<br><span class='dim'>клик — открыть склад</span>" data-wiki="resources:${k}">${RES[k][1]} <b>${fmt(stock(k))}</b></span>`;
     });
+  }
+  pinnedHtml += `<button class="stat stat-pin-btn" data-a="openWarehouse" data-tip="<b>Отслеживание склада</b><br>Закрепить до 8 ресурсов на верхней панели">📌 ${pinnedKeys.length ? `${pinnedKeys.length}/8` : "+ Отслеживать"}</button>`;
+
   const winBadge = S.launched
     ? `<span class="stat stat-inf" data-tip="Колония у звёзд основана! Основной путь летописи завершён." data-wiki="world:victory">🏆 <b>Победа</b></span>`
     : "";
@@ -105,7 +108,7 @@ function renderStatus() {
  <span class="stat" data-tip="Согласие народа. При падении ниже 30 возможен бунт" data-wiki="mechanics:stability">⚖️ <span class="meter ${stabCls}"><i style="width:${S.stability}%"></i></span><b>${Math.round(S.stability)}</b></span>
  <span class="stat ${house > cap ? "bad" : ""}" data-a="tab" data-id="settle" style="cursor:pointer" data-tip="Жильё: ${fmt(house)}/${fmt(cap)} мест (хижин: ${bcount("hut")}). Нажмите, чтобы открыть «Поселение»" data-wiki="buildings:hut">🏠 <b>${fmt(cap)}</b></span>
  <span class="stat" data-tip="Военная мощь / оборона" data-wiki="mechanics:war">⚔️ <b>${militaryPower().toFixed(1)}/${defensePower().toFixed(1)}</b>${warHeat() > 1 ? " 🔥" : ""}</span>
- <span class="stat ${S.tick >= 2 && idleSum > 0 ? "stat-alert" : ""}" data-a="tab" data-id="people" style="cursor:pointer" data-tip="Праздные руки — свободные работники без дела. Нажмите, чтобы назначить">💤 <b>${idleSum}</b></span>${quick}`;
+ <span class="stat ${S.tick >= 2 && idleSum > 0 ? "stat-alert" : ""}" data-a="tab" data-id="people" style="cursor:pointer" data-tip="Праздные руки — свободные работники без дела. Нажмите, чтобы назначить">💤 <b>${idleSum}</b></span>${pinnedHtml}`;
 }
 function renderRuler() {
   const r = ruler(),
@@ -404,7 +407,7 @@ function viewSettle() {
  <tr><td>🪓 Срублено / 🌱 посажено</td><td>${(S.trend.felled || 0).toFixed(1)} / ${(S.trend.planted || 0).toFixed(1)}</td></tr>
  <tr><td>🏗️ Скорость стройки (мастерство камня ×${constructCoeff().toFixed(2)})</td><td>${(S.trend.buildSpeed || 0).toFixed(2)} сез./сез.</td></tr>
  <tr><td>📚 Знания (население ×${knMult().toFixed(2)})</td><td class="inf">+${(S.trend.kn || 0).toFixed(2)}</td></tr></table>
- <div class="sect">📦 Запасы</div><div class="grid-res">`;
+ <div class="sect"><span>📦 Запасы на складе</span> <button class="btn btn-s" data-a="openWarehouse" style="margin-left:auto">📦 Открыть склад</button></div><div class="grid-res">`;
   Object.keys(S.seen)
     .filter((k) => RES[k])
     .sort(
@@ -2137,6 +2140,114 @@ function openBonusesModal() {
     <div style="text-align:center;margin-top:16px">
       <button class="btn btn-p" data-a="modalClose">Закрыть</button>
     </div>`);
+}
+
+let whFilter = "all";
+let whSearch = "";
+
+function openWarehouseModal(filter, search) {
+  if (!S) return;
+  if (filter) whFilter = filter;
+  if (search != null) whSearch = search;
+  if (!Array.isArray(S.pinnedRes)) S.pinnedRes = [];
+
+  const cats = {
+    all: "Все",
+    food: "🍖 Пища",
+    mat: "🌲 Материалы",
+    tool: "🔨 Орудия",
+    weapon: "⚔️ Оружие",
+    mach: "⚙️ Машины/Космос",
+  };
+
+  const q = whSearch.trim().toLowerCase();
+  const knownKeys = Object.keys(S.seen)
+    .filter((k) => RES[k])
+    .sort(
+      (a, b) =>
+        (S.pinnedRes.includes(b) ? 1 : 0) - (S.pinnedRes.includes(a) ? 1 : 0) ||
+        stock(b) - stock(a),
+    );
+
+  const filtered = knownKeys.filter((k) => {
+    const r = RES[k];
+    if (whFilter !== "all" && r[2] !== whFilter) return false;
+    if (q) {
+      const matchName = r[0].toLowerCase().includes(q);
+      const matchDesc = r[5].toLowerCase().includes(q);
+      if (!matchName && !matchDesc) return false;
+    }
+    return true;
+  });
+
+  const catBtns = Object.entries(cats)
+    .map(
+      ([catId, label]) =>
+        `<button class="fchip ${whFilter === catId ? "sel" : ""}" data-a="whFilter" data-id="${catId}">${label}</button>`,
+    )
+    .join("");
+
+  const listHtml = filtered.length
+    ? filtered
+        .map((k) => {
+          const r = RES[k];
+          const isPinned = S.pinnedRes.includes(k);
+          const pinFull = S.pinnedRes.length >= 8;
+          const rec = RECIPES.find((x) => x.o === k && recUnlocked(x));
+          const canCraft = rec && canPay(rec.in);
+          const isFood = r[2] === "food";
+          const spoilNote =
+            isFood && r[3] > 0
+              ? `· <span class="bad">портится ${r[3]}/год</span>`
+              : "";
+          const nutNote =
+            isFood && r[4] > 0
+              ? `· <span class="inf">сытность ${r[4]}</span>`
+              : "";
+
+          return `<div class="card wh-card ${isPinned ? "pinned" : ""}">
+            <div class="wh-top">
+              <span class="ri" style="font-size:24px">${r[1]}</span>
+              <div style="flex:1;min-width:120px">
+                <b>${r[0]}</b> <span class="tag">${cats[r[2]] || r[2]}</span>
+                <div class="hint">${r[5]}</div>
+                <div class="hint" style="margin-top:2px">${nutNote} ${spoilNote}</div>
+              </div>
+              <div class="wh-stock">
+                <span class="mono" style="font-size:18px;font-weight:700">${fmt(stock(k))}</span>
+              </div>
+            </div>
+            <div class="wh-actions">
+              <button class="btn btn-s ${isPinned ? "btn-p" : ""}" data-a="togglePin" data-id="${k}" ${!isPinned && pinFull ? "disabled" : ""} data-tip="${isPinned ? "Снять с верхней планели" : pinFull ? "Лимит 8/8 достигнут" : "Закрепить на верхней панели"}">${isPinned ? "📌 В шапке" : "📌 Закрепить"}</button>
+              ${rec ? `<button class="btn btn-s ${canCraft ? "btn-g" : ""}" data-a="craft" data-id="${k}" data-n="1" ${canCraft ? "" : "disabled"} data-tip="Создать 1 шт.">⚒️ Скрафтить</button>` : ""}
+            </div>
+          </div>`;
+        })
+        .join("")
+    : `<p class="hint" style="grid-column:1/-1;text-align:center;padding:20px 0">Ресурсов по выбранному фильтру не найдено.</p>`;
+
+  openModal(`<h2>📦 Склад и казна</h2>
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px">
+      <div class="hint">📌 Закреплено в шапке: <b class="${S.pinnedRes.length >= 8 ? "warn" : "ok"}">${S.pinnedRes.length} / 8</b></div>
+      <div style="display:flex;gap:6px">
+        ${S.pinnedRes.length ? `<button class="btn btn-s" data-a="clearPins">Очистить закрепленное</button>` : ""}
+        <input id="whSearchIn" placeholder="🔍 Поиск ресурса…" value="${esc(whSearch)}" style="width:160px;padding:4px 8px;font-size:12px">
+      </div>
+    </div>
+    <div class="ch-filters" style="margin-bottom:12px">${catBtns}</div>
+    <div class="wh-grid">${listHtml}</div>
+    <div style="display:flex;gap:10px;justify-content:center;margin-top:16px">
+      <button class="btn" data-a="bonusesMenu">⚡ Эффекты утвари</button>
+      <button class="btn btn-p" data-a="modalClose">Закрыть</button>
+    </div>`);
+
+  const si = $("whSearchIn");
+  if (si) {
+    si.addEventListener("input", (e) => {
+      whSearch = e.target.value;
+      openWarehouseModal(whFilter, whSearch);
+    });
+  }
 }
 
 function showHelp() {

@@ -238,6 +238,7 @@ globalThis.__makeS = function (overrides) {
     bld: {},
     queue: [],
     resQueue: [],
+    pinnedRes: [],
     auto: {},
     autoLim: {},
     autoCfg: Object.assign({}, globalThis.AUTO_DEFAULTS || {}, {

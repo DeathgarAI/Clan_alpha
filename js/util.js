@@ -690,6 +690,7 @@ function migrateSave(d) {
   if (!Number.isFinite(d.stats.peakPop)) d.stats.peakPop = 0;
   if (d.rngState != null) d.rngState = d.rngState >>> 0;
   if (!Array.isArray(d.resQueue)) d.resQueue = [];
+  if (!Array.isArray(d.pinnedRes)) d.pinnedRes = [];
   if (!Array.isArray(d.holdings)) d.holdings = [];
   if (!Array.isArray(d.lands)) d.lands = [];
   if (!d.warScore || typeof d.warScore !== "object") d.warScore = {};

@@ -42,6 +42,7 @@ function newGame() {
     research: null,
     resQueue: [],
     resProg: {},
+    pinnedRes: ["wood", "flint"],
     tech: { fire: 1, knapping: 1, weaving: 1 },
     jobs: {},
     demo: { a: 0, c: 0, e: 0 },
@@ -1161,12 +1162,16 @@ document.addEventListener("click", (e) => {
         const bBon = document.createElement("button");
         bBon.dataset.a = "bonusesMenu";
         bBon.textContent = "⚡ Бонусы державы";
+        const bWh = document.createElement("button");
+        bWh.dataset.a = "openWarehouse";
+        bWh.textContent = "📦 Склад и казна";
         const ref = md.querySelector('[data-a="settingsMenu"]');
         if (ref) {
           md.insertBefore(bAuto, ref);
+          md.insertBefore(bWh, ref);
           md.insertBefore(bBon, ref);
         } else {
-          md.append(bAuto, bBon);
+          md.append(bAuto, bWh, bBon);
         }
       }
       if (md) md.classList.toggle("on");
@@ -1175,6 +1180,38 @@ document.addEventListener("click", (e) => {
     case "bonusesMenu":
       if (typeof openBonusesModal === "function") openBonusesModal();
       break;
+    case "openWarehouse":
+      if (typeof openWarehouseModal === "function") openWarehouseModal();
+      break;
+    case "whFilter":
+      if (typeof openWarehouseModal === "function")
+        openWarehouseModal(el.dataset.id);
+      break;
+    case "togglePin": {
+      if (!S) break;
+      if (!Array.isArray(S.pinnedRes)) S.pinnedRes = [];
+      const id = el.dataset.id;
+      const idx = S.pinnedRes.indexOf(id);
+      if (idx >= 0) S.pinnedRes.splice(idx, 1);
+      else if (S.pinnedRes.length < 8) S.pinnedRes.push(id);
+      else toast("Максимум 8 отслеживаемых ресурсов", "warn", "📌");
+      save(true);
+      SFX.click();
+      markAll();
+      renderStatus();
+      if (typeof openWarehouseModal === "function") openWarehouseModal();
+      break;
+    }
+    case "clearPins": {
+      if (!S) break;
+      S.pinnedRes = [];
+      save(true);
+      SFX.click();
+      markAll();
+      renderStatus();
+      if (typeof openWarehouseModal === "function") openWarehouseModal();
+      break;
+    }
     case "autoMenu":
       if (typeof openAutoModal === "function") openAutoModal();
       break;
