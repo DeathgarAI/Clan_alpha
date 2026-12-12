@@ -4,7 +4,6 @@ require("../js/data.js");
 require("../js/util.js");
 require("../js/map.js");
 require("../js/economy.js");
-require("../js/neighbors.js");
 require("../js/world.js");
 require("../js/tutorial.js");
 

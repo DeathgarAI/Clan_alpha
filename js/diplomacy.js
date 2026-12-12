@@ -338,7 +338,6 @@ function entAction(id, act) {
   renderAll();
 }
 
-
 /* ============================ ДИПЛОМАТИЯ: требования для вассализации (перенесено из util.js) ============================ */
 function vassalReq(e) {
   const amb =
@@ -355,6 +354,19 @@ function vassalReq(e) {
   return { need, cost, minMil, minPresForForce };
 }
 
+/* === ПЕРЕНЕСЕНО из neighbors.js === */
+function toggleAmbassador(id) {
+  if (!S) return false;
+  if (typeof ensureAutoCfg === "function") ensureAutoCfg(S);
+  const arr = S.autoCfg.ambassadors;
+  const idx = arr.indexOf(id);
+  if (idx >= 0) {
+    arr.splice(idx, 1);
+    return false;
+  }
+  arr.push(id);
+  return true;
+}
 
 /* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
 /* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
@@ -362,9 +374,11 @@ if (typeof module !== "undefined" && module.exports) {
   Object.assign(globalThis, {
     entAction,
     vassalReq,
+    toggleAmbassador,
   });
   module.exports = {
     entAction,
     vassalReq,
+    toggleAmbassador,
   };
 }
