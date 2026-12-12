@@ -115,6 +115,7 @@ Date.now = () => 1700000000000;
 // subsequent requires видят их как глобальные — точно как в браузере.
 require("../js/data.js");
 require("../js/util.js");
+require("../js/storage.js");
 require("../js/audio.js");
 require("../js/map.js");
 require("../js/people.js");
@@ -125,6 +126,7 @@ require("../js/research.js");
 require("../js/world.js");
 require("../js/diplomacy.js");
 require("../js/neighbors.js");
+require("../js/automation.js");
 require("../js/events.js");
 
 // ---- 5. Заглушки для DOM-зависимых функций (определены в ui.js/main.js) ----
