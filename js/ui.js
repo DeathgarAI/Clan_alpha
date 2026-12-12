@@ -10,6 +10,7 @@ function markAll() {
     "tech",
     "rod",
     "settle",
+    "build",
     "tabs",
     "map",
   ].forEach((k) => (D[k] = 1));
@@ -106,7 +107,7 @@ function renderStatus() {
  <span class="stat" data-tip="${T && T.water ? "Рыба в водоёмах владений" : "Во владениях нет водоёма — рыбалка недоступна"}" data-wiki="mechanics:water">🐟 <b>${T && T.water ? fmt(T.fishTotal) : "—"}</b></span>
  <span class="stat ${techIdle ? "stat-inf" : ""}" data-a="tab" data-id="tech" style="cursor:pointer" data-tip="${techIdle ? "<b>Исследование не выбрано!</b> Нажмите, чтобы перейти в «Знания»" : "Знания: население даёт ×" + knMult().toFixed(2)}" data-wiki="mechanics:knowledge">📚 <b>${fmt(S.knowledge)}</b><span class="trend-up">${fmt1(S.trend.kn || 0)}</span></span>
  <span class="stat" data-tip="Согласие народа. При падении ниже 30 возможен бунт" data-wiki="mechanics:stability">⚖️ <span class="meter ${stabCls}"><i style="width:${S.stability}%"></i></span><b>${Math.round(S.stability)}</b></span>
- <span class="stat ${house > cap ? "bad" : ""}" data-a="tab" data-id="settle" style="cursor:pointer" data-tip="Жильё: ${fmt(house)}/${fmt(cap)} мест (хижин: ${bcount("hut")}). Нажмите, чтобы открыть «Поселение»" data-wiki="buildings:hut">🏠 <b>${fmt(cap)}</b></span>
+ <span class="stat ${house > cap ? "bad" : ""}" data-a="tab" data-id="build" style="cursor:pointer" data-tip="Жильё: ${fmt(house)}/${fmt(cap)} мест (хижин: ${bcount("hut")}). Нажмите, чтобы открыть «Стройку»" data-wiki="buildings:hut">🏠 <b>${fmt(cap)}</b></span>
  <span class="stat" data-tip="Военная мощь / оборона" data-wiki="mechanics:war">⚔️ <b>${militaryPower().toFixed(1)}/${defensePower().toFixed(1)}</b>${warHeat() > 1 ? " 🔥" : ""}</span>
  <span class="stat ${S.tick >= 2 && idleSum > 0 ? "stat-alert" : ""}" data-a="tab" data-id="people" style="cursor:pointer" data-tip="Праздные руки — свободные работники без дела. Нажмите, чтобы назначить">💤 <b>${idleSum}</b></span>${pinnedHtml}`;
 }
@@ -173,6 +174,7 @@ function renderObjs() {
 }
 const TABS = [
   ["settle", "🏕️ Поселение"],
+  ["build", "🏗️ Стройка"],
   ["map", "🗺️ Карта мира"],
   ["people", "👥 Народ"],
   ["craft", "⚒️ Мастерская"],
@@ -188,6 +190,10 @@ function renderTabs() {
     TECHS.some((t) => t[3] > 0 && !has(t[0]) && (!t[4] || has(t[4])));
   const pplAlert = S.tick >= 2 && idleSum > 0;
   const worldAlert = !!S.proclaimReady;
+  const buildHalt =
+    S.queue.length > 0 &&
+    has("construction") &&
+    workersOf("builder").count === 0;
   let html = TABS.map(([id, n]) => {
     let dot = "";
     if (id === "tech" && techAlert)
@@ -196,6 +202,8 @@ function renderTabs() {
       dot = `<span class="t-dot" title="Есть свободные работники: ${idleSum}"></span>`;
     if (id === "map" && worldAlert)
       dot = `<span class="t-dot t-dot-gold" title="Готово провозглашение!"></span>`;
+    if (id === "build" && buildHalt)
+      dot = `<span class="t-dot" style="background:var(--warn)" title="Стройка остановлена: нужен строитель!"></span>`;
     return `<button class="tab ${S.ui.tab === id ? "sel" : ""}" data-a="tab" data-id="${id}">${n}${dot}</button>`;
   }).join("");
   if (window.innerWidth <= 1280) {
@@ -231,7 +239,7 @@ function renderDecision() {
     .map((c, i) => ({ c, i }))
     .filter(({ c }) => !c.cond || c.cond(vars));
   const firstOk = visCh.find(({ c }) => !(c.disabled && c.disabled(vars)));
-  el.innerHTML = `<div class="decision"><div class="timefreeze">⏸ ВРЕМЯ ОСТАНОВЛЕНО — ТРЕБУЕТСЯ РЕШЕНИЕ</div><h3>${ev.icon} ${ev.title}${ev.wiki ? ` <button class="wiki-q" data-wl="${ev.wiki}" title="Открыть статью в Кодексе">?</button>` : ""}</h3><p>${ev.text(vars)}</p><div class="dec-choices">${visCh
+  el.innerHTML = `<div class="decision"><div class="timefreeze">⏸ ВРЕМЯ ОСТАНОВЛЕНО — ТРЕБУЕТСЯ РЕШЕНИЕ</div><h3>${ev.icon} ${ev.title}${ev.wiki ? ` <button class="wiki-q" data-wl="${ev.wiki}" title="Открыть статью в Кодексе">?</button>` : ""}</h3><p>${ev.text(vars)}</p>${ev.extraHtml ? ev.extraHtml(vars) : ""}<div class="dec-choices">${visCh
     .map(({ c, i }) => {
       const dis = c.disabled ? c.disabled(vars) : false;
       const t = typeof c.t === "function" ? c.t(vars) : c.t;
@@ -266,6 +274,7 @@ function renderPanel(force) {
   rescueNodes();
   const p = $("panel");
   if (t === "settle") p.innerHTML = viewSettle();
+  else if (t === "build") p.innerHTML = viewBuild();
   else if (t === "map" || t === "world") p.innerHTML = viewMap();
   else if (t === "people") p.innerHTML = viewPeople();
   else if (t === "craft") p.innerHTML = viewCraft();
@@ -375,6 +384,59 @@ function territoryCard() {
  ${!a.water ? '<div class="hint warn" style="margin-top:7px">🚫 Водоёма во владениях нет. Займите чужой берег — и откроется рыбалка.</div>' : '<div class="hint ok" style="margin-top:7px">💧 Водоём есть: при зарыблении рыбалка станет надёжным источником пищи.</div>'}
  </div>`;
 }
+
+function viewBuild() {
+  const coeff = constructCoeff();
+  const bWorkers = workersOf("builder");
+  const speed = S.trend.buildSpeed || 0;
+  const isStalled =
+    S.queue.length > 0 && has("construction") && bWorkers.count === 0;
+
+  let html = `<div class="sect" style="margin-top:0"><span>🏗️ Строительство</span> <button class="wiki-q" data-wl="buildings:hut" title="О постройках и зодчестве">?</button></div>
+  <p class="hint">Скорость работ: <b>${speed.toFixed(2)} сез./сез.</b> · Множитель зодчества: <b>×${coeff.toFixed(2)}</b> (мастерство строителей + технологии) · Строителей: <b>${bWorkers.count}</b> чел.</p>`;
+
+  if (isStalled) {
+    html += `<div class="heir-warn" style="margin:10px 0;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+      <span>⚠️ <b>Стройка остановлена!</b> Открыто знание «Строительство», но в поселении не назначено ни одного строителя.</span>
+      <button class="btn btn-s btn-p" data-a="tab" data-id="people">👥 Назначить в «Народе»</button>
+    </div>`;
+  }
+
+  html += `<div class="sect">📋 Очередь строительства (${S.queue.length}/3)</div>`;
+  if (S.queue.length) {
+    html += S.queue
+      .map((q, i) => {
+        const b = BUILDINGS[q.id];
+        const pct = clamp((1 - q.left / b.time) * 100, 0, 100);
+        const stalled = i === 0 && has("construction") && bWorkers.count === 0;
+        const fullRef = i > 0 || q.left >= b.time;
+        const eta = speed > 0.05 ? Math.ceil(q.left / speed) : null;
+        return `<div class="queue-item">${b.i} <b>${b.n}</b><span class="meter"><i style="width:${pct}%"></i></span><span class="mono hint">${stalled ? '<span class="warn">⏸ нужен строитель</span>' : `${Math.max(0, q.left).toFixed(1)} сез.${eta ? ` (≈${eta} сез.)` : ""}`}</span><button class="btn btn-s" data-a="cancelBuild" data-i="${i}" title="${fullRef ? "Убрать из очереди (возврат 100%)" : "Отменить стройку (возврат 50%)"}">✕</button></div>`;
+      })
+      .join("");
+  } else {
+    html += `<p class="hint" style="margin-bottom:12px">Сейчас ничего не строится. Выберите здание ниже, чтобы заложить строительство (до 3 объектов в очереди).</p>`;
+  }
+
+  html += `<div class="sect">🏛️ Здания и сооружения <span class="hint">(цена ≈ 16 сез. труда)</span></div><div class="grid-cards">`;
+  for (const id in BUILDINGS) {
+    const b = BUILDINGS[id],
+      un = !b.t || has(b.t);
+    if (!un && TECHS.find((t) => t[0] === b.t)[2] > S.era + 1) continue;
+    const cnt = bcount(id),
+      maxed = cnt >= b.max,
+      afford = canPay(b.cost);
+    const craftPlan =
+      un && !afford && !maxed && typeof planCostCraft === "function"
+        ? planCostCraft(b.cost)
+        : null;
+    html += `<div class="bld-card ${un ? "" : "locked"}" data-tip="<b>${b.n}</b><br>${b.d}" data-wiki="buildings:${id}"><div class="rec-head"><span class="ri">${b.i}</span>${b.n} ${cnt ? `<span class="tag">×${cnt}</span>` : ""}</div><div class="hint" style="margin-bottom:7px">${b.d} · ${b.time} сез. работы</div>
+  ${un ? `<div class="chain">${resChips(b.cost)}</div><div class="rec-actions"><button class="btn btn-s ${afford && !maxed && S.queue.length < 3 ? "btn-p" : ""}" data-a="build" data-id="${id}" ${!afford || maxed || S.queue.length >= 3 ? "disabled" : ""}>${maxed ? "Предел" : S.queue.length >= 3 ? "Очередь полна" : "Построить"}</button>${craftPlan ? `<button class="btn btn-s btn-g" data-a="quickCraftCost" data-kind="bld" data-id="${id}" data-tip="Создать недостающие детали из запасов: ${esc(craftSpendStr(craftPlan.netSpent))}">⚒️ Докрафтить</button>` : ""}</div>` : `<div class="lockline">🔒 ${TECHS.find((t) => t[0] === b.t)[1]}</div>`}</div>`;
+  }
+  html += `</div>`;
+  return html;
+}
+
 function viewSettle() {
   const house = popTotal(),
     cap = housingCap();
@@ -418,33 +480,6 @@ function viewSettle() {
     .forEach((k) => {
       html += `<div class="res-chip" data-tip="<b>${RES[k][0]}</b><br>${RES[k][5]}" data-wiki="resources:${k}"><span class="ri">${RES[k][1]}</span><span>${RES[k][0]}</span><b>${fmt(stock(k))}</b></div>`;
     });
-  html += `</div><div class="sect">🏗️ Строения <span class="hint">цена ≈ 16 сезонов труда одного рабочего</span></div>`;
-  if (S.queue.length)
-    html += S.queue
-      .map((q, i) => {
-        const b = BUILDINGS[q.id];
-        const pct = clamp((1 - q.left / b.time) * 100, 0, 100);
-        const stalled =
-          i === 0 && has("construction") && workersOf("builder").count === 0;
-        const fullRef = i > 0 || q.left >= b.time;
-        return `<div class="queue-item">${b.i} <b>${b.n}</b><span class="meter"><i style="width:${pct}%"></i></span><span class="mono hint">${stalled ? '<span class="warn">⏸ нужен строитель</span>' : Math.max(0, q.left).toFixed(1) + " сез."}</span><button class="btn btn-s" data-a="cancelBuild" data-i="${i}" title="${fullRef ? "Убрать из очереди (возврат 100%)" : "Отменить стройку (возврат 50%)"}">✕</button></div>`;
-      })
-      .join("");
-  html += `<div class="grid-cards">`;
-  for (const id in BUILDINGS) {
-    const b = BUILDINGS[id],
-      un = !b.t || has(b.t);
-    if (!un && TECHS.find((t) => t[0] === b.t)[2] > S.era + 1) continue;
-    const cnt = bcount(id),
-      maxed = cnt >= b.max,
-      afford = canPay(b.cost);
-    const craftPlan =
-      un && !afford && !maxed && typeof planCostCraft === "function"
-        ? planCostCraft(b.cost)
-        : null;
-    html += `<div class="bld-card ${un ? "" : "locked"}" data-tip="<b>${b.n}</b><br>${b.d}" data-wiki="buildings:${id}"><div class="rec-head"><span class="ri">${b.i}</span>${b.n} ${cnt ? `<span class="tag">×${cnt}</span>` : ""}</div><div class="hint" style="margin-bottom:7px">${b.d} · ${b.time} сез. работы</div>
-  ${un ? `<div class="chain">${resChips(b.cost)}</div><div class="rec-actions"><button class="btn btn-s ${afford && !maxed && S.queue.length < 3 ? "btn-p" : ""}" data-a="build" data-id="${id}" ${!afford || maxed || S.queue.length >= 3 ? "disabled" : ""}>${maxed ? "Предел" : S.queue.length >= 3 ? "Очередь полна" : "Построить"}</button>${craftPlan ? `<button class="btn btn-s btn-g" data-a="quickCraftCost" data-kind="bld" data-id="${id}" data-tip="Создать недостающие детали из запасов: ${esc(craftSpendStr(craftPlan.netSpent))}">⚒️ Докрафтить</button>` : ""}</div>` : `<div class="lockline">🔒 ${TECHS.find((t) => t[0] === b.t)[1]}</div>`}</div>`;
-  }
   return html + `</div>`;
 }
 
@@ -675,20 +710,42 @@ function diplomacyCardHtml() {
         const subSt = ["conquered", "assimilated", "vassal"].includes(x.status);
         const col = entStatusColor(x.status);
         const sc = S.warScore[x.id] || 0;
+        const assimCost = 30 + S.stage * 10;
+        const canAssimPay = S.knowledge >= 15 || foodUnits() >= assimCost;
+        const amb =
+          x.personality && x.personality.ambition != null
+            ? x.personality.ambition
+            : 0.5;
+        const needVassal =
+          x.stage * 25 +
+          Math.round(Math.log10(Math.max(10, x.pop)) * 12) +
+          Math.round(Math.log10(1 + Math.max(0, x.mil)) * 20 + amb * 10);
         const quickGift =
-          !subSt && x.status !== "war"
-            ? `<button class="btn btn-s" data-a="ent" data-id="${x.id}" data-do="gift" ${foodUnits() < giftCost ? "disabled" : ""} data-tip="Дар (−${giftCost} пищи)">🎁</button>`
+          (!subSt && x.status !== "war") || (subSt && x.rel < 80)
+            ? `<button class="btn btn-s" data-a="ent" data-id="${x.id}" data-do="gift" ${foodUnits() < giftCost ? "disabled" : ""} data-tip="${subSt ? "Умиротворить" : "Дар"} (−${giftCost} пищи · +8 отн.)">🎁</button>`
             : "";
         const quickTrade =
           x.status === "scouted" && x.rel >= 0
             ? `<button class="btn btn-s" data-a="ent" data-id="${x.id}" data-do="trade" data-tip="Открыть торговлю">⚖️</button>`
             : "";
+        const quickAlly =
+          !subSt && x.status !== "war" && x.status !== "ally"
+            ? `<button class="btn btn-s" data-a="ent" data-id="${x.id}" data-do="ally" ${x.rel < 50 ? "disabled" : ""} data-tip="Союз (нужны отн. ≥ 50)">🕊️</button>`
+            : "";
+        const quickVassal =
+          !subSt && x.status !== "war"
+            ? `<button class="btn btn-s btn-g" data-a="ent" data-id="${x.id}" data-do="vassal" ${x.rel < 20 ? "disabled" : ""} data-tip="Старшинство — вассал (отн. ≥ 20, престиж ≥ ${needVassal} или мощь ≥ ${(x.mil * 1.25).toFixed(1)})">👑</button>`
+            : "";
+        const quickAssim =
+          !subSt && x.status !== "war"
+            ? `<button class="btn btn-s btn-g" data-a="ent" data-id="${x.id}" data-do="assimilate" ${x.rel < 60 || !canAssimPay ? "disabled" : ""} data-tip="Ассимилировать мирно (отн. ≥ 60, 15 📚 или ${assimCost} 🍖)">🤝</button>`
+            : "";
         return `<div class="dip-row" style="border-left:3px solid ${col}">
           <div class="dip-meta">
             <div><b>${STAGES[Math.min(x.stage, 10)][2]} ${esc(x.name)}</b> <span class="tag" style="color:${col};border-color:${col}55">${stNames[x.status]}</span></div>
-            <div class="hint">👥 ${fmt(x.pop)} · ⚔️ ${x.mil.toFixed(1)} · отн. <b class="${x.rel >= 20 ? "ok" : x.rel < 0 ? "bad" : ""}">${Math.round(x.rel)}</b>${x.status === "war" ? ` · <b class="${sc >= 0 ? "ok" : "bad"}">счёт ${Math.round(sc)}/100</b>` : ""} · ${x.mx}:${x.my}</div>
+            <div class="hint">👥 ${fmt(x.pop)} · ⚔️ ${x.mil.toFixed(1)} · отн. <b class="${x.rel >= 20 ? "ok" : x.rel < 0 ? "bad" : ""}">${Math.round(x.rel)}</b>${subSt && x.status !== "assimilated" && x.rel < 25 ? ' <span class="warn" title="Опасность мятежа!">⚠️</span>' : ""}${x.status === "war" ? ` · <b class="${sc >= 0 ? "ok" : "bad"}">счёт ${Math.round(sc)}/100</b>` : ""} · ${x.mx}:${x.my}</div>
           </div>
-          <div class="dip-btns">${quickGift}${quickTrade}<button class="btn btn-s btn-p" data-a="selEnt" data-id="${x.id}">Открыть</button></div>
+          <div class="dip-btns">${quickGift}${quickTrade}${quickAlly}${quickVassal}${quickAssim}<button class="btn btn-s btn-p" data-a="selEnt" data-id="${x.id}">Открыть</button></div>
         </div>`;
       })
       .join("")}</div>`;
@@ -2004,6 +2061,7 @@ function openAutoModal() {
       ${chkRow("winterFood", "❄️", "Зимняя страховка по еде", "Зимой при нехватке пищи временно усиливать её добычу")}
       ${chkRow("ecoGuard", "🌲", "Бережный промысел", "Не выбивать лес (<15), зверя и рыбу (<2 в клетке) в ноль")}
       ${chkRow("autoPourKn", "📚", "Авто-вливание знаний", "Направлять свободные знания в текущее исследование")}
+      ${chkRow("autoChildJob", "🎓", "Автовыбор дела подросшим детям", "Не показывать событие в 12 лет — автоматически назначать наиболее подходящую профессию")}
 
       <div class="sect" style="margin:10px 0 4px">⚒️ Мастерская и лимиты</div>
       ${chkRow("craftLimits", "⚖️", "Лимиты запасов и защита сырья", "Не производить сверх цели и беречь минимальный запас сырья", true)}

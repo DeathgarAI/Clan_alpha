@@ -174,7 +174,7 @@ describe("entAction — дипломатия, вассалитет, брак, н
     expect(S.demo.a).toBeGreaterThanOrEqual(popBefore + 1);
   });
 
-  it("vassal работает на 6+ стадии по логарифмическому порогу престижа", () => {
+  it("vassal: без армии не даёт завассалить сильного соседа, а с армией/престижем на 6+ стадии работает", () => {
     S.stage = 6;
     S.lands = [{}, {}, {}, {}, {}, {}];
     S.bld.palace = 1;
@@ -187,6 +187,13 @@ describe("entAction — дипломатия, вассалитет, брак, н
     e.rel = 30;
     e.mil = 5000;
 
+    // С нулевой армией против 5000 мощи — отказ
+    entAction(e.id, "vassal");
+    expect(e.status).toBe("scouted");
+
+    // С сопоставимым войском (или когда престиж + армия достаточны) — успех
+    S.era = 6;
+    S.jobs.warrior = 1000; // прикрывает армией >= e.mil * 1.25 и prestige >= 6*22
     entAction(e.id, "vassal");
     expect(e.status).toBe("vassal");
   });

@@ -205,15 +205,64 @@ function heirPresumptive() {
   const k = kidsOf(r.id).sort((a, b) => age(b) - age(a))[0];
   return k ? k.id : null;
 }
-function autoJobFor(p) {
+function jobExp(p, j) {
+  let sk = JOBS[j].sk,
+    exp = p.sk ? p.sk[sk] || 0 : 0;
+  while (SKILLS[sk] && SKILLS[sk][2]) {
+    sk = SKILLS[sk][2];
+    exp = Math.max(exp, p.sk ? p.sk[sk] || 0 : 0);
+  }
+  return exp;
+}
+function rankJobsFor(p) {
   const unlocked = Object.keys(JOBS).filter((j) => jobReady(j).ok);
-  if (!unlocked.length) return "gather";
-  const foods = unlocked.filter((j) => FOOD_JOBS.includes(j));
+  if (!unlocked.length) return ["gather"];
   const d = p.dyn != null ? S.dyn.find((x) => x.id === p.dyn) : null;
-  if (d && d.spec && unlocked.includes(d.spec) && chance(d.specWeight))
-    return d.spec;
-  if (chance(0.2) && foods.length) return pick(foods);
-  return pick(unlocked);
+  const tr = p.traits || [];
+  const needFood =
+    (S.trend && (S.trend.food || 0) < 0) ||
+    foodUnits() < ((S.trend && S.trend.need) || popTotal()) * 3;
+  const needWood = typeof T !== "undefined" && T && T.trees < 40;
+  const needFish = typeof T !== "undefined" && T && T.water && T.fishTotal < 50;
+  const mental = new Set(["scientist", "keeper", "engineer", "healer"]);
+  const toughJobs = new Set(["warrior", "hunt", "wood", "miner"]);
+  const careJobs = new Set(["healer", "farmer", "herder", "gather"]);
+  return unlocked
+    .map((j) => {
+      let sc = jobExp(p, j) * 1.5;
+      if (d && d.spec === j) sc += 24 * (d.specWeight || 0.5) * 2;
+      if (tr.includes("wise") || tr.includes("farsight")) {
+        if (mental.has(j)) sc += 14;
+      }
+      if (tr.includes("tough") || tr.includes("wrath")) {
+        if (toughJobs.has(j)) sc += 12;
+      }
+      if (tr.includes("kind")) {
+        if (careJobs.has(j)) sc += 12;
+      }
+      if (tr.includes("frail")) {
+        if (toughJobs.has(j)) sc -= 18;
+        if (mental.has(j)) sc += 8;
+      }
+      if (needFood && FOOD_JOBS.includes(j)) sc += 18;
+      if (needWood && j === "forester") sc += 20;
+      if (needFish && j === "fishfarmer") sc += 20;
+      if (j === "builder" && S.queue && S.queue.length > 0) sc += 10;
+      if (j === "gather") sc += 1;
+      return { j, sc };
+    })
+    .sort((a, b) => b.sc - a.sc)
+    .map((x) => x.j);
+}
+function bestJobFor(p) {
+  return rankJobsFor(p)[0] || "gather";
+}
+function autoJobFor(p) {
+  const ranked = rankJobsFor(p);
+  if (!ranked.length) return "gather";
+  if (jobExp(p, ranked[0]) >= 6 || chance(0.8)) return ranked[0];
+  const foods = ranked.filter((j) => FOOD_JOBS.includes(j));
+  return chance(0.35) && foods.length ? pick(foods) : pick(ranked);
 }
 function assignApprentices() {
   alive().forEach((p) => {
@@ -462,10 +511,25 @@ function familyYear() {
     });
   cadetBirths();
   alive().forEach((p) => {
-    if (p.id !== S.rulerId && age(p) >= 12 && age(p) < 70) {
-      if (!p.job) p.job = autoJobFor(p);
-      else if (!jobReady(p.job).ok && p.job !== "warrior")
-        p.job = autoJobFor(p);
+    if (p.id === S.rulerId || age(p) < 12 || age(p) >= 70) return;
+    if (!p.job) {
+      if (age(p) < 16 && !p.jobAsked) {
+        p.jobAsked = true;
+        if (typeof isAutoOn === "function" && isAutoOn("autoChildJob")) {
+          const best = bestJobFor(p);
+          p.job = best;
+          p.mentorName = null;
+          log(
+            "people",
+            JOBS[best].i,
+            `<b>${esc(p.name)}</b> ${p.sex === "f" ? "повзрослела" : "повзрослел"} и по склонностям ${p.sex === "f" ? "выбрала" : "выбрал"} дело: <b>${JOBS[best].n}</b>.`,
+          );
+        } else {
+          p.pendingJobPick = true;
+        }
+      }
+    } else if (!jobReady(p.job).ok && p.job !== "warrior") {
+      p.job = bestJobFor(p);
     }
   });
   assignApprentices();
@@ -747,6 +811,9 @@ if (typeof module !== "undefined" && module.exports) {
     yearlyPeople,
     heirCandidates,
     crown,
+    jobExp,
+    rankJobsFor,
+    bestJobFor,
   });
   module.exports = {
     newPerson,
@@ -756,5 +823,8 @@ if (typeof module !== "undefined" && module.exports) {
     heirPresumptive,
     autoJobFor,
     heirCandidates,
+    jobExp,
+    rankJobsFor,
+    bestJobFor,
   };
 }

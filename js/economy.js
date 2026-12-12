@@ -809,7 +809,14 @@ function autoWorkersTick(s) {
 
     // Именованные свободные взрослые (кроме правителя)
     alive().forEach((p) => {
-      if (p.id === S.rulerId || age(p) < 12 || age(p) >= 70 || p.job) return;
+      if (
+        p.id === S.rulerId ||
+        age(p) < 12 ||
+        age(p) >= 70 ||
+        p.job ||
+        p.pendingJobPick
+      )
+        return;
       if (mode === "food") p.job = pickBestFoodJob(eco, s);
       else if (mode === "balanced")
         p.job =
@@ -845,6 +852,7 @@ function buildTick() {
     toast(`Построено: ${def.n}`, "ok", def.i);
     SFX.craft();
     D.settle = 1;
+    D.build = 1;
     if (typeof maybeAutoPause === "function") {
       maybeAutoPause("buildEach", `Автопауза: построено «${def.n}»`);
       if (S.queue.length === 0)
@@ -871,6 +879,7 @@ function autoHousingTick() {
       `Авто-жильё: заложена новая хижина (мест: ${housingCap()}, жителей: ${popTotal()}).`,
     );
     D.settle = 1;
+    D.build = 1;
   }
 }
 

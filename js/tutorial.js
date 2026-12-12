@@ -320,6 +320,31 @@ document.addEventListener(
 
 const ADVISOR_TIPS = [
   {
+    id: "autumnPrep",
+    icon: "🍂",
+    title: "Осень — пора готовиться к зиме",
+    text: "Следующим сезоном наступит зима: ягоды принесут менее половины урожая, а расход пищи вырастет на 30%. Запасите еду впрок, поставьте рыбаков у воды и по возможности сшейте одежду.",
+    wiki: "mechanics:seasons",
+    tab: "settle",
+    tabLabel: "🏕️ Проверить запасы",
+    cond: () => S.tick >= 2 && S.tick % 4 === 2 && foodUnits() < popTotal() * 4,
+  },
+  {
+    id: "firstToolTip",
+    icon: "🔨",
+    title: "Пора изготовить каменный топор",
+    text: "На складе достаточно кремня, палок и волокна. Сделайте в «Мастерской» остриё, верёвку и соберите первый топор: он ускорит работу лесорубов и камнетёсов сразу на +20%.",
+    wiki: "resources:axe",
+    tab: "craft",
+    tabLabel: "⚒️ В «Мастерскую»",
+    cond: () =>
+      S.tick >= 1 &&
+      stock("axe") === 0 &&
+      (stock("sharp") > 0 || stock("flint") >= 2) &&
+      (stock("cord") > 0 || stock("fiber") >= 2) &&
+      stock("sticks") >= 1,
+  },
+  {
     id: "idleWorkers",
     icon: "💤",
     title: "Появились свободные руки",

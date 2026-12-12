@@ -1988,6 +1988,134 @@ const EVENTS = [
     ],
   },
   {
+    id: "childGrown",
+    w: 0,
+    cond: () => false,
+    title: "Время выбрать дело",
+    icon: "🎓",
+    wiki: "mechanics:legacy",
+    text: (v) => {
+      const p = byId(v.pid);
+      if (!p || !p.alive)
+        return "Подросток скончался, не дождавшись выбора дела.";
+      const ranked = rankJobsFor(p);
+      const best = ranked[0] || "gather";
+      const topSk = Object.keys(p.sk || {})
+        .filter((k) => p.sk[k] >= 6)
+        .sort((a, b) => p.sk[b] - p.sk[a])
+        .slice(0, 3)
+        .map((k) => `${SKILLS[k][1]} ${SKILLS[k][0]} (ур. ${lvl(p, k)})`)
+        .join(", ");
+      const tr = (p.traits || [])
+        .map((t) => (TRAITS[t] ? TRAITS[t][0] : t))
+        .join(", ");
+      const d = p.dyn != null ? S.dyn.find((x) => x.id === p.dyn) : null;
+      return `<b>${esc(p.name)}</b> ${p.sex === "f" ? "достигла" : "достиг"} ${age(p)} лет — пора встать приступить делу.${topSk ? `<br><span class="hint">Навыки: ${topSk}</span>` : ""}${tr ? `<br><span class="hint">Черты: ${tr}${d ? ` · род: <span style="color:${d.color}">${d.name}</span>` : ""}</span>` : ""}<br><span class="ok">Рекомендовано: ${JOBS[best].i} ${JOBS[best].n}</span>`;
+    },
+    extraHtml: (v) => {
+      const p = byId(v.pid);
+      if (!p || !p.alive) return "";
+      const ranked = rankJobsFor(p);
+      const opts = ranked
+        .map((j, idx) => {
+          const lv = jlvl(p, j);
+          const rec = idx === 0 ? " ★ (рекомендуется)" : "";
+          return `<option value="${j}" ${idx === 0 ? "selected" : ""}>${JOBS[j].i} ${JOBS[j].n}${lv > 0 ? ` — ур. ${lv}` : ""}${rec}</option>`;
+        })
+        .join("");
+      return `<div style="margin:8px 0 10px"><select id="decJobSel" style="max-width:100%;width:100%">${opts}</select></div>`;
+    },
+    ch: [
+      {
+        t: "✓ Назначить выбранную",
+        cond: (v) => {
+          const p = byId(v.pid);
+          return !!(p && p.alive);
+        },
+        h: "Направить подростка на выбранное в списке занятие",
+        fx: (v) => {
+          const p = byId(v.pid);
+          if (!p || !p.alive) return;
+          const best = bestJobFor(p);
+          const picked =
+            v.pickedJob && JOBS[v.pickedJob] && jobReady(v.pickedJob).ok
+              ? v.pickedJob
+              : best;
+          p.job = picked;
+          p.pendingJobPick = false;
+          p.mentorName = null;
+          log(
+            "people",
+            JOBS[picked].i,
+            `<b>${esc(p.name)}</b> ${p.sex === "f" ? "приступила" : "приступил"} к делу: <b>${JOBS[picked].n}</b>.`,
+          );
+          D.people = 1;
+        },
+      },
+      {
+        t: "⏳ Оставить без дела",
+        cond: (v) => {
+          const p = byId(v.pid);
+          return !!(p && p.alive);
+        },
+        h: "Назначить позже во вкладке «Народ»",
+        fx: (v) => {
+          const p = byId(v.pid);
+          if (!p || !p.alive) return;
+          p.pendingJobPick = false;
+          log(
+            "people",
+            "💤",
+            `<b>${esc(p.name)}</b> пока ${p.sex === "f" ? "оставлена" : "оставлен"} без постоянного дела.`,
+          );
+          D.people = 1;
+        },
+      },
+      {
+        t: "🤖 Назначать автоматически",
+        cond: (v) => {
+          const p = byId(v.pid);
+          return !!(p && p.alive);
+        },
+        h: "Отдать лучшее дело сейчас и включить автовыбор для будущих детей",
+        fx: (v) => {
+          const p = byId(v.pid);
+          if (!p || !p.alive) return;
+          if (typeof ensureAutoCfg === "function") ensureAutoCfg(S);
+          S.autoCfg.master = true;
+          S.autoCfg.autoChildJob = true;
+          if (typeof saveGamePrefs === "function") saveGamePrefs();
+          const best = bestJobFor(p);
+          p.job = best;
+          p.pendingJobPick = false;
+          p.mentorName = null;
+          alive().forEach((q) => {
+            if (q.pendingJobPick && !q.job) {
+              q.pendingJobPick = false;
+              q.job = bestJobFor(q);
+            }
+          });
+          log(
+            "people",
+            JOBS[best].i,
+            `<b>${esc(p.name)}</b> ${p.sex === "f" ? "направлена" : "направлен"} к делу: <b>${JOBS[best].n}</b> (включён автовыбор).`,
+          );
+          toast("Автовыбор профессий детям включён", "info", "🤖");
+          D.people = 1;
+        },
+      },
+      {
+        t: "Помянуть у костра",
+        cond: (v) => {
+          const p = byId(v.pid);
+          return !p || !p.alive;
+        },
+        h: "Ребёнок не дожил до выбора дела",
+        fx: () => {},
+      },
+    ],
+  },
+  {
     id: "defeat",
     w: 0,
     cond: () => false,
@@ -2195,6 +2323,12 @@ function triggerEventById(eid, vars) {
 }
 function maybeEvent() {
   if (S.pendingDecision || S.gameOver || S.succession) return;
+  const jobCand = alive().find((p) => p.pendingJobPick && !p.job);
+  if (jobCand) {
+    jobCand.pendingJobPick = false;
+    triggerEventById("childGrown", { pid: jobCand.id });
+    return;
+  }
   S.eventCd--;
   if (S.eventCd > 0) return;
   S.eventCd = (S.diff === "soft" ? 10 : 7) + irnd(8);
@@ -2225,6 +2359,8 @@ function resolveChoice(i) {
   const vars = pd.vars || {};
   if (ev.ch[i].cond && !ev.ch[i].cond(vars)) return;
   if (ev.ch[i].disabled && ev.ch[i].disabled(vars)) return;
+  const sel = typeof $ === "function" ? $("decJobSel") : null;
+  if (sel) vars.pickedJob = sel.value;
   S.pendingDecision = null;
   $("decision").innerHTML = "";
   ev.ch[i].fx(vars);

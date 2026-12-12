@@ -82,7 +82,7 @@ function genEntity(stage, ring, i, total, laggard) {
     stability: 60,
     warriors,
     mil: warriors * (1 + era * 0.16) * aiWeapon(era),
-    rel: -10 + irnd(35),
+    rel: -20 + irnd(30),
     status: "wild",
     personality,
     strategy: "grow",
@@ -323,15 +323,29 @@ function worldTick(newYear) {
       const popCap = stageBasePop(e.stage + 1) * 1.5;
       if (e.pop < popCap) e.pop = Math.min(popCap, e.pop * 1.003);
       if (newYear) {
+        const amb =
+          e.personality && e.personality.ambition != null
+            ? e.personality.ambition
+            : 0.5;
+        const dipSave = Math.min(1.5, dipLvl * 0.25);
         if (e.status === "conquered") {
+          let drift = 1.5 + rnd() * 2.5 + amb * 1.0 - dipSave;
           if (S.stability < 45 || S.flags.regent || def < e.mil * 1.2)
-            e.rel = clamp(e.rel - (S.flags.regent ? 3 : 1.5), -100, 100);
-          else if (S.stability >= 65 || dipLvl >= 3)
-            e.rel = clamp(e.rel + 1 + dipLvl * 0.15, -100, 100);
+            drift += S.flags.regent ? 3 : 1.5;
+          else if (def >= e.mil * 2.5 && S.stability >= 75) drift *= 0.4;
+          e.rel = clamp(e.rel - Math.max(0.5, drift), -100, 100);
         } else if (e.status === "vassal") {
+          let drift =
+            0.5 +
+            rnd() * 1.5 +
+            amb * 0.8 -
+            dipSave -
+            (has("feudalism") ? 0.4 : 0);
           if (S.stability < 45 || S.flags.regent || prestige() < e.stage * 20)
-            e.rel = clamp(e.rel - 2, -100, 100);
-          else if (dipLvl >= 3) e.rel = clamp(e.rel + dipLvl * 0.15, -100, 100);
+            drift += 2;
+          if (drift > 0) e.rel = clamp(e.rel - drift, -100, 100);
+          else if (dipLvl >= 5 && S.stability >= 70)
+            e.rel = clamp(e.rel + 0.5, -100, 100);
         }
         const canRebel =
           (e.status !== "assimilated" || e.rel < 0) &&
@@ -871,13 +885,23 @@ function entAction(id, act) {
       if (e.status === "wild")
         return fail("Сначала необходимо разведать этот народ");
       if (e.rel < 20) return fail("Нужны отношения ≥ 20");
+      const amb =
+        e.personality && e.personality.ambition != null
+          ? e.personality.ambition
+          : 0.5;
       const need =
-        e.stage * 25 + Math.round(Math.log10(Math.max(10, e.pop)) * 12);
+        e.stage * 25 +
+        Math.round(Math.log10(Math.max(10, e.pop)) * 12) +
+        Math.round(Math.log10(1 + Math.max(0, e.mil)) * 20 + amb * 10);
       const forceOk =
-        prestige() >= e.stage * 22 && militaryPower() >= e.mil * 1.15;
+        prestige() >= e.stage * 22 && militaryPower() >= e.mil * 1.25;
       if (prestige() < need && !forceOk)
         return fail(
-          `Недостаточно престижа (${Math.round(prestige())} из ${need}) или военной мощи (${militaryPower().toFixed(1)} из ${(e.mil * 1.15).toFixed(1)})`,
+          `Недостаточно престижа (${Math.round(prestige())} из ${need}) или военной мощи (${militaryPower().toFixed(1)} из ${(e.mil * 1.25).toFixed(1)})`,
+        );
+      if (militaryPower() < e.mil * 0.5 && prestige() < need * 1.35)
+        return fail(
+          "Сосед не признает власть беззащитного — укрепите войско или престиж",
         );
       e.status = "vassal";
       claimTerritory(e);

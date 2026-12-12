@@ -422,6 +422,7 @@ const AUTO_DEFAULTS = {
   autoFoodCraft: false, // Авто-переработка пищи (мука, хлеб, сыр)
   autoToolsCraft: false, // Авто-поддержание базовых инструментов (топоры/копья/сети/горшки)
   autoPourKn: false, // Автоматически вливать свободные знания (📚) в исследование
+  autoChildJob: false, // Автоматически назначать самую подходящую профессию в 12 лет без ивента
   // Этап 3: делегирование по мере роста державы
   autoHousing: false, // Авто-постройка хижин при нехватке мест
   autoEvolve: false, // Авто-эволюция навыков на предельном уровне
@@ -478,6 +479,12 @@ const AUTO_RULES = {
   autoPourKn: {
     label: "Авто-вливание знаний в науку",
     cat: "tech",
+    unlock: () => true,
+    why: "",
+  },
+  autoChildJob: {
+    label: "Автовыбор дела подросшим детям",
+    cat: "people",
     unlock: () => true,
     why: "",
   },
@@ -569,6 +576,7 @@ function applyAutoPreset(mode) {
       craftLimits: true,
       autoFoodCraft: true,
       autoPourKn: true,
+      autoChildJob: true,
       autoHousing: true,
     });
   } else if (mode === "full") {
@@ -582,6 +590,7 @@ function applyAutoPreset(mode) {
       autoFoodCraft: true,
       autoToolsCraft: true,
       autoPourKn: true,
+      autoChildJob: true,
       autoHousing: true,
       autoEvolve: true,
       autoWarReinforce: true,

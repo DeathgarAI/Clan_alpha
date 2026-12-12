@@ -624,6 +624,7 @@ function tick() {
   D.map = 1;
   if (S.ui.tab === "craft") D.craft = 1;
   if (S.ui.tab === "settle") D.settle = 1;
+  if (S.ui.tab === "build") D.build = 1;
   if (S.ui.tab === "tech") D.tech = 1;
   if (S.ui.tab === "people" && newYear) D.people = 1;
   renderAll();
@@ -670,8 +671,8 @@ function objDesc(i) {
       rw: { res: { meat: 15 } },
       icon: "👥",
       tip: "Для роста населения нужен стабильный запас еды и свободные места — постройте новую хижину.",
-      tab: "settle",
-      tabLabel: "🏕️ В «Поселение»",
+      tab: "build",
+      tabLabel: "🏗️ В «Стройку»",
       wiki: "buildings:hut",
     },
     {
@@ -1130,9 +1131,15 @@ document.addEventListener("click", (e) => {
     }
     case "speed": {
       if (!S) break;
+      if (S.pendingDecision) {
+        toast("Сначала примите решение по событию!", "warn", "⏸");
+        SFX.error();
+        break;
+      }
       const v = +el.dataset.id;
       if (v > 0) S.prevSpeed = v;
       S.speed = v;
+      lastVisSpeed = v;
       document
         .querySelectorAll(".spd")
         .forEach((b) => b.classList.toggle("sel", +b.dataset.id === v));
@@ -1920,7 +1927,8 @@ window.addEventListener("resize", () => {
 });
 let last = performance.now(),
   acc = 0,
-  mapAcc = 0;
+  mapAcc = 0,
+  lastVisSpeed = -1;
 function frame(now) {
   const dt = Math.min(250, now - last);
   last = now;
@@ -1931,6 +1939,17 @@ function frame(now) {
       S.pendingProclaim ||
       $("modalRoot").classList.contains("on") ||
       document.hidden;
+    const visSpeed = blocked ? 0 : S.speed;
+    if (visSpeed !== lastVisSpeed) {
+      lastVisSpeed = visSpeed;
+      document
+        .querySelectorAll(".spd")
+        .forEach((b) => b.classList.toggle("sel", +b.dataset.id === visSpeed));
+      if (blocked) {
+        const bar = $("seasonBar").firstElementChild;
+        if (bar) bar.style.width = "0%";
+      }
+    }
     if (!blocked && S.speed > 0) {
       acc += dt * S.speed;
       let guard = 0;
