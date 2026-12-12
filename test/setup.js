@@ -118,8 +118,12 @@ require("../js/util.js");
 require("../js/audio.js");
 require("../js/map.js");
 require("../js/people.js");
+require("../js/professions.js");
 require("../js/economy.js");
+require("../js/evolution.js");
+require("../js/research.js");
 require("../js/world.js");
+require("../js/diplomacy.js");
 require("../js/neighbors.js");
 require("../js/events.js");
 

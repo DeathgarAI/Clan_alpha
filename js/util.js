@@ -284,20 +284,6 @@ function toolDemand(id) {
       return 0;
   }
 }
-function vassalReq(e) {
-  const amb =
-    e && e.personality && e.personality.ambition != null
-      ? e.personality.ambition
-      : 0.5;
-  const need =
-    e.stage * 25 +
-    Math.round(Math.log10(Math.max(10, e.pop)) * 8) +
-    Math.round(Math.log10(1 + Math.max(0, e.mil)) * 12 + amb * 6);
-  const cost = Math.max(4, Math.round(need * 0.25));
-  const minMil = e.mil * 1.25;
-  const minPresForForce = e.stage * 22;
-  return { need, cost, minMil, minPresForForce };
-}
 function militaryPower() {
   const w = workersOf("warrior");
   if (w.count === 0) return 0;
@@ -904,7 +890,6 @@ if (typeof module !== "undefined" && module.exports) {
     applyAutoPreset,
     validateSaveData,
     scoutCost,
-    vassalReq,
     toolDemand,
     housingCap,
   });
@@ -980,7 +965,6 @@ if (typeof module !== "undefined" && module.exports) {
     applyAutoPreset,
     validateSaveData,
     scoutCost,
-    vassalReq,
     toolDemand,
     housingCap,
     get S() {
