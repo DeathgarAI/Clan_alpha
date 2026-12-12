@@ -293,7 +293,7 @@ function renderPanel(force) {
       sub = $("mapSubPanel");
     if (mh) mh.innerHTML = mapHeaderHtml();
     if (ms)
-      ms.textContent = `${mapScaleLabel(S.map.stage)} · под контролем ${T ? T.owned : 0}/${S.map.size * S.map.size}`;
+      ms.textContent = `${mapScaleLabel(S.map.stage)} · под контролем ${mapOwnedCount()}/${S.map.size * S.map.size}`;
     if (sub) sub.innerHTML = mapSubPanelHtml();
     drawMap();
     return;
@@ -1047,6 +1047,10 @@ function renderTileInfo() {
   renderMapSubPanel();
 }
 
+const mapOwnedCount = () =>
+  S && S.map && Array.isArray(S.map.tiles)
+    ? S.map.tiles.filter((t) => t.owned).length
+    : 0;
 function viewMap() {
   const m = S.map;
   return `<div id="mapHeader">${mapHeaderHtml()}</div>
@@ -1054,7 +1058,7 @@ function viewMap() {
  <button class="ov-chip ${S.ui.mv.center !== false ? "sel" : ""}" id="mapCenterBtn" data-a="mapCenter" style="margin-left:auto" data-tip="При включении приближение, отдаление и обзор удерживают центр на вашем поселении">Центр: ${S.ui.mv.center !== false ? "вкл" : "выкл"}</button></div>
  <div class="map-shell"><canvas id="mapCanvas"></canvas>
   <div class="map-zoom"><button data-a="zoom" data-id="in" aria-label="Приблизить">+</button><button data-a="zoom" data-id="out" aria-label="Отдалить">−</button><button data-a="zoom" data-id="fit" aria-label="Вписать">⤢</button></div>
-  <div class="map-scale" id="mapScale">${mapScaleLabel(m.stage)} · под контролем ${T ? T.owned : 0}/${m.size * m.size}</div>
+  <div class="map-scale" id="mapScale">${mapScaleLabel(m.stage)} · под контролем ${mapOwnedCount()}/${m.size * m.size}</div>
  </div>
  <div class="map-legend">${
    S.ui.overlay === "diplomacy"
@@ -1525,7 +1529,7 @@ function drawMap() {
   ctx.textBaseline = "alphabetic";
   const ms = $("mapScale");
   if (ms)
-    ms.textContent = `${mapScaleLabel(m.stage)} · ${Math.round((S.ui.mv.z || 1) * 100)}% · под контролем ${T ? T.owned : 0}/${m.size * m.size}`;
+    ms.textContent = `${mapScaleLabel(m.stage)} · ${Math.round((S.ui.mv.z || 1) * 100)}% · под контролем ${mapOwnedCount()}/${m.size * m.size}`;
 }
 
 function showTipAt(cx, cy, html) {

@@ -388,7 +388,22 @@ function claimRadius(cx, cy, r) {
 }
 function claimTerritory(e) {
   const before = T ? T.water : false;
-  const gained = claimRadius(e.mx, e.my, entClaimRadius(e));
+  let gained = claimRadius(e.mx, e.my, entClaimRadius(e));
+  if (
+    S &&
+    S.world &&
+    Array.isArray(S.world.ents) &&
+    S.world.ents.length > 0 &&
+    typeof submitted === "function" &&
+    submitted().length === S.world.ents.length
+  ) {
+    S.map.tiles.forEach((t) => {
+      if (!t.owned) {
+        t.owned = true;
+        if (t.water) gained = true;
+      }
+    });
+  }
   rebuildTerritory();
   if (!before && T.water) {
     log(

@@ -618,7 +618,8 @@ select {
   align-items: center;
   gap: 6px;
 }
-.t-field label {
+.t-field label,
+.t-field .t-lbl {
   font-size: 11px;
   color: var(--muted);
   letter-spacing: 1px;

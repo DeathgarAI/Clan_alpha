@@ -446,6 +446,15 @@ function resumeGame() {
   $("muteBtn").textContent = S.muted ? "🔇" : "🔊";
   if (!S.pendingDecision && $("decision")) $("decision").innerHTML = "";
   if (!S.gameOver && !S.succession && !S.pendingProclaim) closeModal();
+  if (
+    S.world &&
+    Array.isArray(S.world.ents) &&
+    S.world.ents.length > 0 &&
+    submitted().length === S.world.ents.length
+  ) {
+    S.map.tiles.forEach((t) => (t.owned = true));
+    rebuildTerritory();
+  }
   document
     .querySelectorAll(".spd")
     .forEach((b) => b.classList.toggle("sel", +b.dataset.id === S.speed));
