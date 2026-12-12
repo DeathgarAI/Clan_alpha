@@ -1,0 +1,512 @@
+"use strict";
+
+/* ============================ СИМУЛЯЦИЯ: чистый игровой цикл (tick без рендера/аудио/сохранения), цели, провозглашение, распределение рабочих (перенесено из main.js) ============================ */
+function tickSimulation() {
+  if (!S || S.gameOver) return false;
+  S.tick++;
+  const s = S.tick % 4,
+    newYear = s === 0;
+  rebuildTerritory();
+  const prevPrestige = prestige();
+
+  if (newYear) {
+    const r = ruler();
+    if (r && r.alive) {
+      if (S.flags.regent && age(r) >= 16) {
+        S.flags.regent = false;
+        const oldRegent = S.regentId != null ? byId(S.regentId) : null;
+        S.regentId = null;
+        log(
+          "rod",
+          "👑",
+          `${esc(r.name)} ${r.sex === "f" ? "достигла" : "достиг"} совершеннолетия — регентство ${oldRegent ? `(<b>${esc(oldRegent.name)}</b>)` : "совета"} окончено.`,
+        );
+      }
+      const a = age(r);
+      let m = 0.0012 * DIFF[S.diff].mort;
+      if (a > 48)
+        m +=
+          (a - 48) *
+          0.0042 *
+          DIFF[S.diff].mort *
+          Math.max(0.3, 1 - S.era * 0.06);
+      if (r.traits.includes("tough")) m *= 0.7;
+      if (r.traits.includes("frail")) m *= 1.4;
+      if (has("medicine")) m *= 0.85;
+      if (has("genetics")) m *= 0.8;
+      if (chance(m))
+        killPerson(
+          r,
+          r.sex === "f"
+            ? a > 58
+              ? "ушла к предкам от старости"
+              : "скончалась от болезни"
+            : a > 58
+              ? "ушёл к предкам от старости"
+              : "скончался от болезни",
+        );
+    }
+    if (S.succession || S.gameOver) return false;
+    yearlyPeople();
+    mapYear();
+    mentorPass();
+    if (S.prestigeSpent > 0) {
+      const rPre = ruler();
+      const dipL = rPre && rPre.alive ? lvl(rPre, "dip") : 0;
+      const recov = 2 + S.stage + Math.floor(dipL * 0.5);
+      S.prestigeSpent = Math.max(0, S.prestigeSpent - recov);
+    }
+  }
+
+  if (typeof autoWorkersTick === "function") autoWorkersTick(s);
+  produce(s);
+  consume(s);
+  if (S.gameOver) return false;
+  autoCraftTick();
+  buildTick();
+  if (typeof autoHousingTick === "function") autoHousingTick();
+  researchTick();
+  if (typeof autoEvolveTick === "function") autoEvolveTick();
+  alive().forEach((p) => {
+    for (const sk in p.sk) {
+      if (lvl(p, sk) >= 10 && !p.mastered[sk]) {
+        p.mastered[sk] = 1;
+        if (p.dyn == null) foundDynasty(p, sk);
+        else {
+          const d = S.dyn.find((x) => x.id === p.dyn);
+          if (d) {
+            d.rep = clamp(d.rep + 5, 0, 200);
+            log(
+              "rod",
+              "🏛️",
+              `${esc(p.name)} прославляет ${d.name} мастерством «${SKILLS[sk][0]}».`,
+            );
+          }
+        }
+      }
+    }
+  });
+  const rNow = ruler();
+  const regent = S.flags.regent && S.regentId != null ? byId(S.regentId) : null;
+  const effectiveLeader = regent && regent.alive ? regent : rNow;
+  const effectiveRuleLvl =
+    effectiveLeader && effectiveLeader.alive
+      ? lvl(effectiveLeader, "rule") + lvl(effectiveLeader, "dip")
+      : 0;
+  const regentPenalty = S.flags.regent
+    ? regent && regent.alive
+      ? Math.max(2, 6 - effectiveRuleLvl)
+      : 8
+    : 0;
+  const overPop = Math.max(0, popTotal() - housingCap());
+  const housePenalty =
+    overPop > 0
+      ? Math.min(
+          32,
+          10 + Math.round((overPop / Math.max(1, housingCap())) * 20),
+        )
+      : 0;
+  const target =
+    58 +
+    (S.hunger === 0 && foodUnits() > popTotal() * 3 ? 8 : 0) -
+    (S.hunger > 0 ? 18 : 0) -
+    housePenalty +
+    bcount("temple") * 5 +
+    bcount("palace") * 3 +
+    effectiveRuleLvl * 0.4 +
+    (effectiveLeader && effectiveLeader.traits.includes("kind") ? 3 : 0) -
+    (effectiveLeader && effectiveLeader.traits.includes("wrath") ? 4 : 0) -
+    regentPenalty -
+    (S.flags.usurpUntil && S.tick < S.flags.usurpUntil ? 6 : 0);
+  S.stability = clamp(S.stability + (target - S.stability) * 0.06, 0, 100);
+  if (S.stability < 30) {
+    if (!S.flags.lowStabWarned) {
+      S.flags.lowStabWarned = true;
+      if (typeof maybeAutoPause === "function")
+        maybeAutoPause("crisis", "Автопауза: согласие ниже 30 — риск бунта!");
+    }
+  } else if (S.stability >= 35) S.flags.lowStabWarned = false;
+  if (S.stability >= 55) {
+    S.unrest = 0;
+  } else if (newYear && S.stability > 40) {
+    S.unrest = Math.max(0, (S.unrest || 0) - 1);
+  }
+  if (S.succession || S.gameOver) return false;
+  worldTick(newYear);
+  if (typeof autoWorldTick === "function") autoWorldTick(newYear);
+  warsTick();
+  if (S.voyage > 0) {
+    S.voyage--;
+    const msgs = [
+      "Ковчег набирает скорость.",
+      "Поколение родилось на борту.",
+      "Торможение у Проксимы.",
+      "Ковчег вышел на орбиту чужой звезды.",
+    ];
+    log("sys", "🛸", msgs[3 - S.voyage] || "Ковчег летит.");
+    if (S.voyage === 0) {
+      S.launched = true;
+      if (!S.victoryShown) {
+        S.victoryShown = true;
+        showVictory();
+      }
+    }
+  }
+  checkObjectives();
+  maybeEvent();
+  rebuildTerritory();
+  S.trend.prestige = prestige() - prevPrestige;
+  return true;
+}
+
+function objDesc(i) {
+  if (S && S.launched && S.stage >= STAGES.length - 1) {
+    return {
+      t: "Звёздная вечность",
+      d: "Ковчег достиг чужих звёзд — победа достигнута! Держава перешла в режим свободной песочницы.",
+      p: () => [1, 1],
+      rw: {},
+      icon: "🛸",
+      tip: "Основная цель летописи выполнена. Вы можете открывать варп-технологии и развивать миры дальше.",
+      wiki: "world:victory",
+    };
+  }
+  const base = [
+    {
+      t: "Костёр должен гореть",
+      d: "Запасите 15 единиц пищи",
+      p: () => [Math.min(15, foodUnits()), 15],
+      rw: { kn: 5 },
+      icon: "🍖",
+      tip: "Ягоды во вкладке «Народ» собираются круглый год. Если во владениях есть водоём — поставьте рыбаков.",
+      tab: "people",
+      tabLabel: "👥 В «Народ»",
+      wiki: "mechanics:food",
+    },
+    {
+      t: "Первый инструмент",
+      d: "Создайте каменный топор: остриё + палка + верёвка",
+      p: () => [Math.min(1, S.stats.crafts.axe || 0), 1],
+      rw: { kn: 5, res: { flint: 3 } },
+      icon: "🔨",
+      tip: "Цепочка: Кремень → Остриё, Волокно → Верёвка, затем Палки + Остриё + Верёвка → Топор.",
+      tab: "craft",
+      tabLabel: "⚒️ В «Мастерскую»",
+      wiki: "resources:axe",
+    },
+    {
+      t: "Шесть душ",
+      d: "Народ должен вырасти до 6 человек",
+      p: () => [Math.min(6, popTotal()), 6],
+      rw: { res: { meat: 15 } },
+      icon: "👥",
+      tip: "Для роста населения нужен стабильный запас еды и свободные места — постройте новую хижину.",
+      tab: "build",
+      tabLabel: "🏗️ В «Стройку»",
+      wiki: "buildings:hut",
+    },
+    {
+      t: "Имя в веках",
+      d: "Пусть кто-то достигнет мастерства (ур. 10) и оснуёт род",
+      p: () => [Math.min(1, S.dyn.length), 1],
+      rw: { kn: 10 },
+      icon: "🏛️",
+      tip: "Не меняйте жителям работу без нужды: пусть развивают один навык до 10-го уровня.",
+      tab: "people",
+      tabLabel: "👥 В «Народ»",
+      wiki: "mechanics:dynasty",
+    },
+    {
+      t: "Соседи и вода",
+      d: "Разведайте все племена Колыбели",
+      p: () => [
+        S.world.ents.filter((e) => e.status !== "wild").length,
+        S.world.ents.length,
+      ],
+      rw: { kn: 10 },
+      icon: "🧭",
+      tip: "Откройте «Карту мира» → «Дипломатия», выбирайте неизвестные участки (❔) и отправляйте разведку.",
+      tab: "map",
+      tabOverlay: "diplomacy",
+      tabLabel: "🕊️ В «Дипломатию»",
+      wiki: "mechanics:exploration",
+    },
+    {
+      t: "Колыбель объединена",
+      d: "Покорите, ассимилируйте или подчините все племена региона",
+      p: () => [submitted().length, S.world.ents.length],
+      rw: {},
+      icon: "⛺",
+      proclaim: true,
+      tip: "Соседей можно покорить войной, сделать вассалами или мирно ассимилировать при хороших отношениях.",
+      tab: "map",
+      tabOverlay: "diplomacy",
+      tabLabel: "🕊️ В «Дипломатию»",
+      wiki: "world:proclaim",
+    },
+  ];
+  if (i < 6) return base[i];
+  const s = 1 + Math.floor((i - 6) / 3),
+    j = (i - 6) % 3;
+  const stName =
+    STAGES[Math.min(s + 1, 10)][0] || "Держава Предела-" + (s + 1 - 10);
+  if (j === 0) {
+    const target = Math.round(25 * Math.pow(3.1, s - 1));
+    return {
+      t: "Народ державы",
+      d: `Под вашей властью — не менее ${fmt(target)} душ`,
+      p: () => [Math.min(target, realmPop()), target],
+      rw: { kn: 15 * s },
+      icon: "👥",
+      tip: "Стройте жильё и присоединяйте соседние земли через войну, вассалитет или ассимиляцию.",
+      wiki: "world:proclaim",
+    };
+  }
+  if (j === 1) {
+    const e = Math.min(s + 1, 11);
+    return {
+      t: "Век не ждёт",
+      d: `Достигните эпохи: ${ERAS[e][0]}`,
+      p: () => [Math.min(e, S.era), e],
+      rw: { kn: 10 * s },
+      icon: ERAS[e][1],
+      tip: "Откройте ключевую технологию этой эпохи во вкладке «Знания».",
+      tab: "tech",
+      tabLabel: "📚 В «Знания»",
+      wiki: "eras:" + e,
+    };
+  }
+  const extra = s + 1 === 8;
+  const reqEra = Math.min(s + 1, 11);
+  return {
+    t: "Провозгласить: " + stName,
+    d: `Объедините регион, достигните эпохи «${ERAS[reqEra][0]}»${extra ? " и запустите Ковчег" : ""}`,
+    p: () => {
+      const sub = submitted().length,
+        tot = S.world.ents.length,
+        eraOk = S.era >= reqEra ? 1 : 0,
+        ok = extra ? (S.launched ? 1 : 0) : 1;
+      return [sub + eraOk + (extra ? ok : 0), tot + 1 + (extra ? 1 : 0)];
+    },
+    rw: {},
+    icon: STAGES[Math.min(s + 1, 10)][2],
+    proclaim: true,
+    tip: extra
+      ? "Объедините всех соседей, постройте Космодром и запустите Ковчег."
+      : "Объедините все земли региона (покорение, вассалитет или ассимиляция).",
+    tab: "map",
+    tabOverlay: "diplomacy",
+    tabLabel: "🕊️ В «Дипломатию»",
+    wiki: extra ? "world:victory" : "world:proclaim",
+  };
+}
+
+const reqEraForStage = (s) => (s <= 0 ? 0 : Math.min(s + 1, 11));
+
+function checkObjectives() {
+  if (!S) return;
+  const atFinalStage = S.stage >= STAGES.length - 1 && S.launched;
+  let guard = 0;
+  while (!atFinalStage && !S.gameOver && !S.pendingProclaim && guard++ < 3) {
+    const o = objDesc(S.objIndex);
+    const [cur, max] = o.p();
+    if (cur >= max && max > 0) {
+      if (o.rw.kn) S.knowledge += o.rw.kn;
+      if (o.rw.res) for (const k in o.rw.res) addRes(k, o.rw.res[k]);
+      log("sys", "🎯", `<b class="ok">Путь пройден: ${o.t}.</b>`);
+      toast(`Цель выполнена: ${o.t}`, "ok", "🎯");
+      SFX.win();
+      S.objIndex++;
+      D.obj = 1;
+      if (o.proclaim) {
+        S.pendingProclaim = true;
+        S.proclaimReady = true;
+        if (!$("modalRoot").classList.contains("on")) openProclaim();
+        break;
+      }
+    } else break;
+  }
+  const canProclaim =
+    S.world &&
+    Array.isArray(S.world.ents) &&
+    S.world.ents.length > 0 &&
+    submitted().length === S.world.ents.length &&
+    S.era >= reqEraForStage(S.stage) &&
+    (S.stage !== 7 || S.launched);
+  if (canProclaim && !S.proclaimReady) {
+    S.proclaimReady = true;
+    S.pendingProclaim = true;
+    D.settle = 1;
+    D.map = 1;
+    D.tabs = 1;
+    if (!$("modalRoot").classList.contains("on")) openProclaim();
+  }
+}
+
+const nextStageName = () =>
+  S.stage + 1 < STAGES.length
+    ? STAGES[S.stage + 1][0]
+    : "Держава Предела-" + (S.stage + 1 - 10);
+
+function proclaim() {
+  S.stage++;
+  S.objIndex = Math.max(S.objIndex, 6 + (S.stage - 1) * 3);
+  S.pendingProclaim = false;
+  S.proclaimReady = false;
+  S.prestigeSpent = 0;
+  submitted().forEach((e) =>
+    S.holdings.push({ name: e.name, pop: e.pop, stage: e.stage, spec: e.spec }),
+  );
+  S.holdings = S.holdings.slice(-40);
+  absorbMap();
+  genMap(S.stage);
+  genRegion(S.stage);
+  rebuildTerritory();
+  const stageAdd = 15 * S.stage;
+  const stageKids = Math.floor(stageAdd * 0.25);
+  S.demo.a += stageAdd - stageKids;
+  S.demo.c += stageKids;
+  const minCore = Math.round(stageBasePop(S.stage) * 0.25);
+  if (popTotal() < minCore) {
+    const extra = minCore - popTotal();
+    const extraKids = Math.floor(extra * 0.25);
+    S.demo.a += extra - extraKids;
+    S.demo.c += extraKids;
+  }
+  const minRealm = stageBasePop(S.stage);
+  if (realmPop() < minRealm) {
+    if (S.holdings.length)
+      S.holdings[S.holdings.length - 1].pop += minRealm - realmPop();
+    else S.demo.a += minRealm - realmPop();
+  }
+  S.stability = clamp(S.stability + 15, 0, 100);
+  S.knowledge += 20 * S.stage;
+  const rd = rulingDyn();
+  if (rd) rd.rep = clamp(rd.rep + 20, 0, 200);
+  S.ui.selTile = null;
+  S.ui.mv = { z: 1, ox: 0, oy: 0 };
+  const nm =
+    S.stage < STAGES.length
+      ? STAGES[S.stage][0]
+      : "Держава Предела-" + (S.stage - 10);
+  log(
+    "sys",
+    "👑",
+    `<b class="gold">${esc(S.setName)} отныне — ${nm}.</b> Карта отдалилась до ${S.map.size}×${S.map.size}. Под вашей властью — ${fmt(realmPop())} душ.`,
+  );
+  toast(`${S.setName} — ${nm}!`, "ok", "👑");
+  SFX.stage();
+  closeModal();
+  markAll();
+  renderAll();
+  save(true);
+}
+
+function distribute() {
+  S.jobs = {};
+  alive().forEach((p) => {
+    if (p.id !== S.rulerId && age(p) >= 12 && age(p) < 70 && !p.job)
+      p.job = autoJobFor(p);
+  });
+  const need = (S.trend.need || popTotal()) * 1.3;
+  let food = 0;
+  FOOD_JOBS.forEach((j) => {
+    if (jobReady(j).ok) food += workersOf(j).count * 3.5;
+  });
+  const maxHunt = T ? Math.floor(T.animalTotal / 15) : 0;
+  const maxFish = T && T.water ? Math.floor(T.fishTotal / 30) : 0;
+  const maxWood = T ? Math.floor(T.trees / 25) : 0;
+  const jobAtCap = (j) => {
+    const cur = workersOf(j).count;
+    if (j === "hunt") return cur >= maxHunt;
+    if (j === "fish") return cur >= maxFish;
+    if (j === "wood") return cur >= maxWood;
+    return false;
+  };
+  let ab = S.demo.a;
+  for (const j of ["fish", "herder", "farmer", "gather", "hunt"].filter(
+    (x) => jobReady(x).ok,
+  )) {
+    while (food < need && ab > 0 && !jobAtCap(j)) {
+      S.jobs[j] = (S.jobs[j] || 0) + 1;
+      ab--;
+      food += 3.5;
+    }
+  }
+  const prio = [
+    ["keeper", 1],
+    ["healer", 1],
+    ["builder", S.queue.length ? 2 : 0],
+    ["warrior", Math.ceil(popTotal() * 0.12)],
+    ["wood", 1],
+    ["knap", 1],
+    ["craft", 1],
+    ["forester", has("forestry_t") ? 1 : 0],
+    ["fishfarmer", has("fishfarm_t") && T.water ? 1 : 0],
+    ["miner", has("mining") ? 1 : 0],
+    ["smelter", has("copper_t") ? 1 : 0],
+    ["scientist", has("writing") ? 2 : 0],
+    ["engineer", has("steam_t") ? 1 : 0],
+  ];
+  prio.forEach(([j, n]) => {
+    if (!jobReady(j).ok) return;
+    while (n-- > 0 && ab > 0) {
+      S.jobs[j] = (S.jobs[j] || 0) + 1;
+      ab--;
+    }
+  });
+  const pool = [];
+  S.dyn.forEach((d) => {
+    const n = alive().filter(
+      (p) => p.dyn === d.id && age(p) >= 12 && age(p) < 70,
+    ).length;
+    if (n && d.spec && jobReady(d.spec).ok)
+      for (let i = 0; i < Math.ceil(n * d.specWeight * 3); i++)
+        pool.push(d.spec);
+  });
+  FOOD_JOBS.filter((j) => jobReady(j).ok).forEach((j) => {
+    for (let i = 0; i < Math.max(2, Math.ceil(popTotal() * 0.2)); i++)
+      pool.push(j);
+  });
+  const spread = ["gather", "wood", "knap", "craft", "keeper"].filter(
+    (j) => jobReady(j).ok,
+  );
+  let i = 0;
+  while (ab > 0 && spread.length) {
+    const availPool = pool.filter((x) => !jobAtCap(x));
+    const availSpread = spread.filter((x) => !jobAtCap(x));
+    const j =
+      availPool.length && chance(0.8)
+        ? pick(availPool)
+        : availSpread.length
+          ? availSpread[i % availSpread.length]
+          : "gather";
+    S.jobs[j] = (S.jobs[j] || 0) + 1;
+    ab--;
+    i++;
+  }
+}
+
+
+/* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
+/* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
+if (typeof module !== "undefined" && module.exports) {
+  Object.assign(globalThis, {
+    tickSimulation,
+    objDesc,
+    reqEraForStage,
+    checkObjectives,
+    nextStageName,
+    proclaim,
+    distribute,
+  });
+  module.exports = {
+    tickSimulation,
+    objDesc,
+    reqEraForStage,
+    checkObjectives,
+    nextStageName,
+    proclaim,
+    distribute,
+  };
+}
