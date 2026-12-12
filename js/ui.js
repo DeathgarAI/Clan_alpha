@@ -57,6 +57,7 @@ function renderAll() {
   renderTabs();
   D.tabs = 0;
   renderDecision();
+  renderWarBanner();
   renderPanel(false);
   if (S.ui.tab === "map") drawMap();
   if (typeof renderAdvisor === "function") renderAdvisor();
@@ -121,7 +122,19 @@ function renderStatus() {
  <span class="stat ${techIdle ? "stat-inf" : ""}" data-a="tab" data-id="tech" style="cursor:pointer" data-tip="${techIdle ? "<b>Исследование не выбрано!</b> Нажмите, чтобы перейти в «Знания»" : "Знания: население даёт ×" + knMult().toFixed(2)}" data-wiki="mechanics:knowledge">📚 <b>${fmt(S.knowledge)}</b><span class="trend-up">${fmt1(S.trend.kn || 0)}</span></span>
  <span class="stat" data-tip="Согласие народа. При падении ниже 30 возможен бунт" data-wiki="mechanics:stability">⚖️ <span class="meter ${stabCls}"><i style="width:${S.stability}%"></i></span><b>${Math.round(S.stability)}</b></span>
  <span class="stat ${house > cap ? "bad" : ""}" data-a="tab" data-id="build" style="cursor:pointer" data-tip="Жильё: ${fmt(house)}/${fmt(cap)} мест (хижин: ${bcount("hut")}). Нажмите, чтобы открыть «Стройку»" data-wiki="buildings:hut">🏠 <b>${fmt(cap)}</b></span>
- <span class="stat" data-tip="Военная мощь / оборона" data-wiki="mechanics:war">⚔️ <b>${militaryPower().toFixed(1)}/${defensePower().toFixed(1)}</b>${warHeat() > 1 ? " 🔥" : ""}</span>
+ ${(() => {
+   const aw =
+     S.world && Array.isArray(S.world.ents)
+       ? S.world.ents.find((e) => e.status === "war")
+       : null;
+   const wTip = aw
+     ? `<b>⚔️ Идёт война: ${esc(aw.name)}</b> (счёт ${Math.round((S.warScore && S.warScore[aw.id]) || 0)}/100)<br>Ваша мощь ${militaryPower().toFixed(1)} vs враг ${aw.mil.toFixed(1)}.<br><span class='dim'>клик — перейти к управлению войной</span>`
+     : "<b>Военная мощь / оборона</b><br>Определяет исход войн и защиту от набегов.<br><span class='dim'>клик — нанять воинов во вкладке «Народ»</span>";
+   const wAttr = aw
+     ? `data-a="openEntDip" data-id="${aw.id}"`
+     : `data-a="tab" data-id="people"`;
+   return `<span class="stat ${aw ? "stat-alert" : ""}" ${wAttr} style="cursor:pointer" data-tip="${wTip}" data-wiki="mechanics:war">⚔️ <b>${militaryPower().toFixed(1)}/${defensePower().toFixed(1)}</b>${warHeat() > 1 ? " 🔥" : ""}</span>`;
+ })()}
  <span class="stat" data-a="bonusesMenu" style="cursor:pointer" data-tip="<b>Престиж державы</b>: ${Math.round(prestige())} (${fmt1(pShow)} за сезон)${pSpentTip}<br>Нужен для вассализации («Старшинство») и удержания вассалов от бунта.<br><span class='dim'>Строй, прежние земли, дворцы, храмы, техи, репутация рода</span>" data-wiki="mechanics:prestige">⚜️ <b>${Math.round(prestige())}</b><span class="${pShow >= 0 ? "trend-up" : "trend-down"}" style="${pShow === 0 ? "color:var(--dim)" : ""}">${fmt1(pShow)}</span></span>
  <span class="stat ${S.tick >= 2 && idleSum > 0 ? "stat-alert" : ""}" data-a="tab" data-id="people" style="cursor:pointer" data-tip="Праздные руки — свободные работники без дела. Нажмите, чтобы назначить">💤 <b>${idleSum}</b></span>${pinnedHtml}`;
 }
@@ -153,7 +166,7 @@ function renderRuler() {
  <div class="kv"><span>💞 Супруг(а)</span><span>${sp && sp.alive ? esc(sp.name) + ", " + age(sp) + " л." : "<span class='warn'>нет</span>"}</span></div>
  <div class="kv"><span>👶 Дети</span><span>${kids.length ? kids.map((k) => esc(k.name) + " (" + age(k) + ")").join(", ") : "<span class='warn'>нет</span>"}</span></div>
  <div class="traits">${r.traits.map((t) => `<span class="chip" data-tip="${TRAITS[t][1]}">${TRAITS[t][0]}</span>`).join("")}</div>
- ${heir ? `<div class="hint" style="margin-top:9px">👑 Наследник рода: <b>${esc(heir.name)}</b></div>` : a > 38 ? `<div class="heir-warn">⚠ В роду нет наследника!</div>` : `<div class="hint warn" style="margin-top:9px">Роду нужен наследник.</div>`}`;
+ ${S.flags && S.flags.usurpUntil && S.tick < S.flags.usurpUntil ? `<div class="hint bad" style="margin-top:6px">⚔️ Смута престола: −15% добычи, −6 ⚖️ (ещё ${Math.ceil((S.flags.usurpUntil - S.tick) / 4)} г.)</div>` : ""}${heir ? `<div class="hint" style="margin-top:9px">👑 Наследник рода: <b>${esc(heir.name)}</b>${S.flags && S.flags.designatedHeir === heir.id ? " <span class='gold'>(названый)</span>" : ""}</div>` : a > 38 ? `<div class="heir-warn">⚠ В роду нет наследника!</div>` : `<div class="hint warn" style="margin-top:9px">Роду нужен наследник.</div>`}`;
 }
 function renderMini() {
   const r = ruler();
@@ -416,7 +429,8 @@ function viewBuild() {
     </div>`;
   }
 
-  html += `<div class="sect">📋 Очередь строительства (${S.queue.length}/3)</div>`;
+  const qMax = typeof buildQueueMax === "function" ? buildQueueMax() : 3;
+  html += `<div class="sect">📋 Очередь строительства (${S.queue.length}/${qMax})</div>`;
   if (S.queue.length) {
     html += S.queue
       .map((q, i) => {
@@ -429,7 +443,7 @@ function viewBuild() {
       })
       .join("");
   } else {
-    html += `<p class="hint" style="margin-bottom:12px">Сейчас ничего не строится. Выберите здание ниже, чтобы заложить строительство (до 3 объектов в очереди).</p>`;
+    html += `<p class="hint" style="margin-bottom:12px">Сейчас ничего не строится. Выберите здание ниже, чтобы заложить строительство (до ${qMax} объектов в очереди).</p>`;
   }
 
   html += `<div class="sect">🏛️ Здания и сооружения <span class="hint">(цена ≈ 16 сез. труда)</span></div><div class="grid-cards">`;
@@ -438,17 +452,112 @@ function viewBuild() {
       un = !b.t || has(b.t);
     if (!un && TECHS.find((t) => t[0] === b.t)[2] > S.era + 1) continue;
     const cnt = bcount(id),
-      maxed = cnt >= b.max,
+      queued = S.queue.filter((q) => q.id === id).length,
+      maxed = cnt + queued >= b.max,
       afford = canPay(b.cost);
     const craftPlan =
       un && !afford && !maxed && typeof planCostCraft === "function"
         ? planCostCraft(b.cost)
         : null;
     html += `<div class="bld-card ${un ? "" : "locked"}" data-tip="<b>${b.n}</b><br>${b.d}" data-wiki="buildings:${id}"><div class="rec-head"><span class="ri">${b.i}</span>${b.n} ${cnt ? `<span class="tag">×${cnt}</span>` : ""}</div><div class="hint" style="margin-bottom:7px">${b.d} · ${b.time} сез. работы</div>
-  ${un ? `<div class="chain">${resChips(b.cost)}</div><div class="rec-actions"><button class="btn btn-s ${afford && !maxed && S.queue.length < 3 ? "btn-p" : ""}" data-a="build" data-id="${id}" ${!afford || maxed || S.queue.length >= 3 ? "disabled" : ""}>${maxed ? "Предел" : S.queue.length >= 3 ? "Очередь полна" : "Построить"}</button>${craftPlan ? `<button class="btn btn-s btn-g" data-a="quickCraftCost" data-kind="bld" data-id="${id}" data-tip="Создать недостающие детали из запасов: ${esc(craftSpendStr(craftPlan.netSpent))}">⚒️ Докрафтить</button>` : ""}</div>` : `<div class="lockline">🔒 ${TECHS.find((t) => t[0] === b.t)[1]}</div>`}</div>`;
+  ${un ? `<div class="chain">${resChips(b.cost)}</div><div class="rec-actions"><button class="btn btn-s ${afford && !maxed && S.queue.length < qMax ? "btn-p" : ""}" data-a="build" data-id="${id}" ${!afford || maxed || S.queue.length >= qMax ? "disabled" : ""}>${maxed ? (cnt >= b.max ? "Предел" : "В очереди") : S.queue.length >= qMax ? "Очередь полна" : "Построить"}</button>${craftPlan ? `<button class="btn btn-s btn-g" data-a="quickCraftCost" data-kind="bld" data-id="${id}" data-tip="Создать недостающие детали из запасов: ${esc(craftSpendStr(craftPlan.netSpent))}">⚒️ Докрафтить</button>` : ""}</div>` : `<div class="lockline">🔒 ${TECHS.find((t) => t[0] === b.t)[1]}</div>`}</div>`;
   }
   html += `</div>`;
   return html;
+}
+
+let lastWarBannerHtml = "";
+function renderWarBanner() {
+  let el = $("warBanner");
+  if (!el) {
+    const center = $("center"),
+      panel = $("panel");
+    if (!center || !panel) return;
+    el = document.createElement("div");
+    el.id = "warBanner";
+    center.insertBefore(el, $("advisor") || panel);
+  }
+  const html = warBannerHtml();
+  if (html !== lastWarBannerHtml) {
+    el.innerHTML = html;
+    lastWarBannerHtml = html;
+  }
+}
+
+function warBannerHtml() {
+  if (!S || !S.world || !Array.isArray(S.world.ents)) return "";
+  const wars = S.world.ents.filter((e) => e.status === "war");
+  if (!wars.length) {
+    if (S.ui) S.ui.warOpen = undefined;
+    return "";
+  }
+  const multi = wars.length > 1;
+  const warOpen = S.ui ? S.ui.warOpen : undefined;
+  const isOpen = multi ? warOpen === true : warOpen !== false;
+  const our = militaryPower();
+  const wc = workersOf("warrior").count;
+  const r = ruler(),
+    reg =
+      S.flags && S.flags.regent && S.regentId != null ? byId(S.regentId) : null;
+  const ldr = S.flags && S.flags.regent ? reg : r;
+  const braveB =
+    ldr && ldr.alive && ldr.traits && ldr.traits.includes("brave") ? 1.5 : 0;
+
+  if (!isOpen) {
+    return `<div class="card" style="padding:9px 12px;border-color:var(--bad);background:linear-gradient(135deg,rgba(255,92,92,.12),var(--bg1))">
+      <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">
+        <span>⚔️</span>
+        <b>${multi ? `Войны (${wars.length})` : `Война: ${esc(wars[0].name)}`}</b>
+        ${wars
+          .map((e) => {
+            const sc = (S.warScore && S.warScore[e.id]) || 0;
+            return `<button class="chip" style="cursor:pointer;border-color:var(--bad)" data-a="openEntDip" data-id="${e.id}" title="Открыть в дипломатии">${multi ? `${esc(e.name)}: ` : ""}<b class="${sc >= 0 ? "ok" : "bad"}">${Math.round(sc)}/100</b></button>`;
+          })
+          .join("")}
+        <span class="hint mono">⚔️ ${our.toFixed(1)}</span>
+        <button class="btn btn-s" style="margin-left:auto" data-a="toggleWarBanner">▼ Развернуть</button>
+      </div>
+    </div>`;
+  }
+
+  const cards = wars
+    .map((e, idx) => {
+      const sc = (S.warScore && S.warScore[e.id]) || 0;
+      const their = e.mil || 0;
+      const avgD =
+        ((our - their) / (our + their + 1)) * 10 + (e.leads ? 3 + braveB : 0);
+      const canLead = r && r.alive && (age(r) >= 16 || (reg && reg.alive));
+      return `<div class="card" style="${multi && idx < wars.length - 1 ? "margin-bottom:8px;" : ""}border-color:var(--bad);background:linear-gradient(135deg,rgba(255,92,92,.12),var(--bg1))">
+        <div class="rec-head" style="margin-bottom:4px">
+          <span class="ri">⚔️</span><b>Война: ${esc(e.name)}</b>
+          <span class="tag ${sc >= 0 ? "ok" : "bad"}" style="margin-left:auto">счёт ${Math.round(sc)}/100</span>
+          ${!multi ? `<button class="btn btn-s" data-a="toggleWarBanner" title="Свернуть карточку войны">▲</button>` : ""}
+        </div>
+        <div class="hint" style="margin-bottom:6px">
+          Ваша мощь: <b>${our.toFixed(1)}</b> (воинов: ${wc}) vs Враг: <b>${their.toFixed(1)}</b> · прогноз: <b class="${avgD >= 0 ? "ok" : "bad"}">${fmt1(avgD)}/сез.</b> · автобой каждый сезон (победа +100, разгром −100)
+        </div>
+        <div class="meter ${sc >= 0 ? "m-ok" : "m-bad"}" style="margin-bottom:8px"><i style="width:${clamp(((sc + 100) / 200) * 100, 0, 100)}%"></i></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="btn btn-s" data-a="tab" data-id="people">👥 Нанять воинов</button>
+          <button class="btn btn-s" data-a="tab" data-id="craft">⚒️ Скрафтить оружие</button>
+          ${e.leads ? `<button class="btn btn-s" data-a="ent" data-id="${e.id}" data-do="unlead">🏕️ Вернуться</button>` : `<button class="btn btn-s btn-d" data-a="ent" data-id="${e.id}" data-do="lead" ${canLead ? "" : "disabled"}>👑 Возглавить (+3/сез.)</button>`}
+          <button class="btn btn-s" data-a="ent" data-id="${e.id}" data-do="peace" ${sc < -20 ? "disabled" : ""} data-tip="${sc < -20 ? "Враг побеждает (нужен счёт ≥ −20)" : "Белый мир и перемирие на 20 сезонов"}">🏳️ Мир</button>
+          <button class="btn btn-s btn-p" data-a="openEntDip" data-id="${e.id}">🕊️ Карточка</button>
+        </div>
+      </div>`;
+    })
+    .join("");
+
+  if (multi) {
+    return `<div class="card" style="padding:10px;border-color:var(--bad);background:rgba(255,92,92,.06)">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+        <span>⚔️</span><b>Активные войны (${wars.length})</b>
+        <button class="btn btn-s" style="margin-left:auto" data-a="toggleWarBanner">▲ Свернуть все</button>
+      </div>
+      ${cards}
+    </div>`;
+  }
+  return cards;
 }
 
 function viewSettle() {
@@ -551,14 +660,34 @@ function diplomacyCardHtml() {
     };
     let html = `<div class="card"><div class="rec-head"><span class="ri">${known ? STAGES[Math.min(e.stage, 10)][2] : "❔"}</span><b class="serif" style="font-size:18px">${known ? esc(e.name) : "Неизвестный участок / племя"}</b><span class="tag" style="margin-left:auto">${stNames[e.status]}</span><button class="btn btn-s" data-a="clearEnt" title="К списку всех связей">← Все связи</button></div>`;
     if (known) {
+      const r = ruler();
       const st = AI_STRAT[e.strategy] || AI_STRAT.grow;
       html += `<div class="hint">${e.race !== "люди" ? "👽 " + e.race + " · " : ""}${STAGES[Math.min(e.stage, 10)][0]} · ${fmt(e.pop)} душ · ${ERAS[e.era][0]}${e.laggard ? " · <span class='warn'>отстают в развитии</span>" : ""}</div>
    <div class="hint">👑 ${esc(e.rulerName)}, ${e.rulerAge} · ⚖️ ${Math.round(e.stability)} · 🍖 ${fmt(e.food)} · ⚔️ ${e.mil.toFixed(1)} · координаты ${e.mx}:${e.my}</div>
    <div class="ai-mind"><span class="chip">${st[0]} ${st[1]}</span><span class="chip">🌲 ${fmt(e.biome.trees)}</span><span class="chip">🦌 ${fmt(e.biome.animals)}</span><span class="chip ${e.biome.water ? "" : "lack"}">🐟 ${e.biome.water ? fmt(e.biome.fish) : "нет воды"}</span></div>
    <div class="hint" style="margin-top:6px">Отношения: <b>${Math.round(e.rel)}</b></div><div class="relbar"><i style="left:${(e.rel + 100) / 2}%"></i></div>`;
       if (e.status === "war") {
-        const sc = S.warScore[e.id] || 0;
-        html += `<div class="hint">Ход войны: <b class="${sc >= 0 ? "ok" : "bad"}">${Math.round(sc)}</b>/100</div><div class="meter ${sc >= 0 ? "m-ok" : "m-bad"}"><i style="width:${clamp(((sc + 60) / 160) * 100, 0, 100)}%"></i></div>`;
+        const sc = (S.warScore && S.warScore[e.id]) || 0;
+        const our = militaryPower(),
+          their = e.mil;
+        const rW = ruler(),
+          regW =
+            S.flags && S.flags.regent && S.regentId != null
+              ? byId(S.regentId)
+              : null;
+        const ldrW = S.flags && S.flags.regent ? regW : rW;
+        const braveB =
+          ldrW && ldrW.alive && ldrW.traits && ldrW.traits.includes("brave")
+            ? 1.5
+            : 0;
+        const avgD =
+          ((our - their) / (our + their + 1)) * 10 + (e.leads ? 3 + braveB : 0);
+        html += `<div class="hint" style="margin-top:6px">Ход войны: <b class="${sc >= 0 ? "ok" : "bad"}">${Math.round(sc)}</b>/100 · ваша мощь <b>${our.toFixed(1)}</b> vs <b>${their.toFixed(1)}</b> · прогноз: <b class="${avgD >= 0 ? "ok" : "bad"}">${fmt1(avgD)}/сез.</b></div>
+        <div class="meter ${sc >= 0 ? "m-ok" : "m-bad"}" style="margin:6px 0 8px"><i style="width:${clamp(((sc + 100) / 200) * 100, 0, 100)}%"></i></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+          <button class="btn btn-s" data-a="tab" data-id="people">👥 Нанять воинов</button>
+          <button class="btn btn-s" data-a="tab" data-id="craft">⚒️ Скрафтить оружие</button>
+        </div>`;
       }
       const acts = [];
       const A = (d, l, t, dis, c) =>
@@ -600,7 +729,6 @@ function diplomacyCardHtml() {
             e.rel < 60,
             "btn-g",
           );
-          const r = ruler();
           const marryCost = 12 + S.stage * 5;
           A(
             "marry",
@@ -639,12 +767,20 @@ function diplomacyCardHtml() {
             "btn-d",
           );
         } else {
-          A("peace", "🏳️ Мир", "Закончить без победы", false);
+          const scWar = (S.warScore && S.warScore[e.id]) || 0;
+          A(
+            "peace",
+            "🏳️ Мир",
+            scWar < -20
+              ? "Враг побеждает (нужен счёт ≥ −20)"
+              : "Белый мир и перемирие на 20 сезонов",
+            scWar < -20,
+          );
           if (e.leads) A("unlead", "🏕️ Вернуться", "Уйти с передовой", false);
           else {
-            const isChild = r && age(r) < 16;
+            const isChild = r && r.alive && age(r) < 16;
             const reg = S.regentId != null ? byId(S.regentId) : null;
-            const canLead = !isChild || (reg && reg.alive);
+            const canLead = r && r.alive && (!isChild || (reg && reg.alive));
             const leadTip = isChild
               ? reg && reg.alive
                 ? `+3 к счёту/сез., риск ранения регента (${esc(reg.name)})`
@@ -1507,7 +1643,8 @@ function viewPeople() {
   const canBuildHut =
     BUILDINGS.hut &&
     canPay(BUILDINGS.hut.cost) &&
-    S.queue.length < 3 &&
+    S.queue.length <
+      (typeof buildQueueMax === "function" ? buildQueueMax() : 3) &&
     bcount("hut") < BUILDINGS.hut.max;
   const quickHutBtn =
     house >= cap
@@ -1648,14 +1785,21 @@ function viewCraft() {
         cap = typeof ITEM_CAPS !== "undefined" ? ITEM_CAPS[r.o] : null,
         cur = stock(r.o),
         isMaxed = cap != null && cur >= cap;
-      const stockBadge =
-        cap != null
-          ? isMaxed
-            ? `<span class="tag ok" style="margin-left:auto" title="Достигнут предел максимального бонуса (${cap} шт.)">Предел (${fmt(cur)}/${cap})</span>`
-            : `<span class="hint mono" style="margin-left:auto">${fmt(cur)}/${cap}</span>`
-          : cur >= 1
-            ? `<span class="hint mono" style="margin-left:auto">есть ${fmt(cur)}</span>`
-            : "";
+      const dem = typeof toolDemand === "function" ? toolDemand(r.o) : cap || 0;
+      let stockBadge = "";
+      if (dem > 0) {
+        if (cur >= dem) {
+          stockBadge = `<span class="tag ok" style="margin-left:auto" title="Запас покрывает текущую потребность работников (${cur}/${dem} шт.)">✓ ${fmt(cur)}/${dem}</span>`;
+        } else {
+          stockBadge = `<span class="tag warn" style="margin-left:auto" title="Не хватает для полного оснащения: есть ${cur}, нужно ${dem} шт.">⚠️ ${fmt(cur)}/${dem} нужно</span>`;
+        }
+      } else if (cap != null) {
+        stockBadge = isMaxed
+          ? `<span class="tag ok" style="margin-left:auto" title="Достигнут предел (${cap} шт.)">Предел (${fmt(cur)}/${cap})</span>`
+          : `<span class="hint mono" style="margin-left:auto">${fmt(cur)}/${cap}</span>`;
+      } else if (cur >= 1) {
+        stockBadge = `<span class="hint mono" style="margin-left:auto">есть ${fmt(cur)}</span>`;
+      }
       const capTip =
         cap != null
           ? `<br><span class='dim'>Максимальный полезный запас: ${cap} шт.</span>`
@@ -1861,10 +2005,16 @@ function openSuccession(cause) {
   let html = `<h2 class="bad">⚱️ Трон осиротел</h2><p class="lede">${esc(deadR ? deadR.name : "Правитель")} ${esc(cause)}.</p>`;
   if (heirs.length) {
     html += `<div class="sect">${r && r.dyn != null ? "Наследники из всего рода" : "Наследники крови"}</div><div class="heir-grid">`;
+    const rightfulId = heirs[0].id;
+    const hasDes = !!(S.flags && S.flags.designatedHeir === rightfulId);
     heirs.slice(0, 8).forEach((h) => {
       const a = age(h),
         top = Object.keys(h.sk).sort((x, y) => h.sk[y] - h.sk[x])[0];
-      html += `<button class="heir-card" data-a="heir" data-id="${h.id}"><b class="serif" style="font-size:17px">${h.sex === "m" ? "👦" : "👧"} ${esc(h.name)}</b><div class="hint">${a} лет · ${h.traits.map((t) => TRAITS[t][0]).join(", ") || "без черт"}</div>${top ? `<div class="hint">${SKILLS[top][1]} ${SKILLS[top][0]} — ур. ${lvl(h, top)}</div>` : ""}${a < 16 ? `<div class="hint warn">⚠ Регентство</div>` : `<div class="hint ok">Готов править</div>`}</button>`;
+      const isRightful = h.id === rightfulId;
+      const badge = isRightful
+        ? `<div class="hint ok">👑 ${hasDes ? "Названый преемник" : "Законный преемник"} (${a < 16 ? "⚠ регентство" : "+5 ⚖️"})</div>`
+        : `<div class="hint bad">⚠ В обход преемника: −${hasDes ? 25 : 20} ⚖️ · смута 4 г. (−15% добычи)</div>`;
+      html += `<button class="heir-card" style="${isRightful ? "border-color:var(--gold)" : ""}" data-a="heir" data-id="${h.id}"><b class="serif" style="font-size:17px">${h.sex === "m" ? "👦" : "👧"} ${esc(h.name)}</b><div class="hint">${a} лет · ${h.traits.map((t) => TRAITS[t][0]).join(", ") || "без черт"}</div>${top ? `<div class="hint">${SKILLS[top][1]} ${SKILLS[top][0]} — ур. ${lvl(h, top)}</div>` : ""}${badge}</button>`;
     });
     html += `</div>`;
   } else {

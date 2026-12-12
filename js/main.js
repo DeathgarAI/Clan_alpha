@@ -604,7 +604,8 @@ function tick() {
     effectiveRuleLvl * 0.4 +
     (effectiveLeader && effectiveLeader.traits.includes("kind") ? 3 : 0) -
     (effectiveLeader && effectiveLeader.traits.includes("wrath") ? 4 : 0) -
-    regentPenalty;
+    regentPenalty -
+    (S.flags.usurpUntil && S.tick < S.flags.usurpUntil ? 6 : 0);
   S.stability = clamp(S.stability + (target - S.stability) * 0.06, 0, 100);
   if (S.stability < 30) {
     if (!S.flags.lowStabWarned) {
@@ -860,9 +861,17 @@ function proclaim() {
   genMap(S.stage);
   genRegion(S.stage);
   rebuildTerritory();
-  S.demo.a += 15 * S.stage;
+  const stageAdd = 15 * S.stage;
+  const stageKids = Math.floor(stageAdd * 0.25);
+  S.demo.a += stageAdd - stageKids;
+  S.demo.c += stageKids;
   const minCore = Math.round(stageBasePop(S.stage) * 0.25);
-  if (popTotal() < minCore) S.demo.a += minCore - popTotal();
+  if (popTotal() < minCore) {
+    const extra = minCore - popTotal();
+    const extraKids = Math.floor(extra * 0.25);
+    S.demo.a += extra - extraKids;
+    S.demo.c += extraKids;
+  }
   const minRealm = stageBasePop(S.stage);
   if (realmPop() < minRealm) {
     if (S.holdings.length)
@@ -1123,14 +1132,27 @@ document.addEventListener("click", (e) => {
       renderPanel(true);
       SFX.click();
       break;
-    case "openEntDip":
+    case "toggleWarBanner": {
+      if (!S || !S.world) break;
+      const multi = S.world.ents.filter((e) => e.status === "war").length > 1;
+      const cur = multi ? S.ui.warOpen === true : S.ui.warOpen !== false;
+      S.ui.warOpen = !cur;
+      if (typeof renderWarBanner === "function") renderWarBanner();
+      SFX.click();
+      break;
+    }
+    case "openEntDip": {
+      const ent = S.world && S.world.ents.find((x) => x.id === +el.dataset.id);
       S.ui.tab = "map";
       S.ui.overlay = "diplomacy";
       S.ui.selEnt = +el.dataset.id;
+      if (ent) S.ui.selTile = { x: ent.mx, y: ent.my };
       markAll();
+      renderTabs();
       renderPanel(true);
       SFX.click();
       break;
+    }
     case "zoom": {
       const g = mapGeom();
       if (el.dataset.id === "fit") {
@@ -1627,7 +1649,14 @@ document.addEventListener("click", (e) => {
         break;
       }
       const b = BUILDINGS[el.dataset.id];
-      if (!b || S.queue.length >= 3 || bcount(el.dataset.id) >= b.max) break;
+      const qMax = typeof buildQueueMax === "function" ? buildQueueMax() : 3;
+      const queued = S.queue.filter((q) => q.id === el.dataset.id).length;
+      if (
+        !b ||
+        S.queue.length >= qMax ||
+        bcount(el.dataset.id) + queued >= b.max
+      )
+        break;
       if (pay(b.cost)) {
         S.queue.push({ id: el.dataset.id, left: b.time });
         log(
@@ -1991,54 +2020,67 @@ let last = performance.now(),
 function frame(now) {
   const dt = Math.min(250, now - last);
   last = now;
-  if (S && !S.gameOver) {
-    const blocked =
-      S.pendingDecision ||
-      S.succession ||
-      S.pendingProclaim ||
-      $("modalRoot").classList.contains("on") ||
-      document.hidden;
-    const visSpeed = blocked ? 0 : S.speed;
-    if (visSpeed !== lastVisSpeed) {
-      lastVisSpeed = visSpeed;
+  try {
+    if (S && !S.gameOver) {
+      const blocked =
+        S.pendingDecision ||
+        S.succession ||
+        S.pendingProclaim ||
+        $("modalRoot").classList.contains("on") ||
+        document.hidden;
+      const visSpeed = blocked ? 0 : S.speed;
+      if (visSpeed !== lastVisSpeed) {
+        lastVisSpeed = visSpeed;
+        document
+          .querySelectorAll(".spd")
+          .forEach((b) =>
+            b.classList.toggle("sel", +b.dataset.id === visSpeed),
+          );
+        if (blocked) {
+          const bar = $("seasonBar").firstElementChild;
+          if (bar) bar.style.width = "0%";
+        }
+      }
+      if (!blocked && S.speed > 0) {
+        acc += dt * S.speed;
+        let guard = 0;
+        while (acc >= TICK_MS && guard++ < 6) {
+          acc -= TICK_MS;
+          tick();
+          if (
+            !S ||
+            S.speed === 0 ||
+            S.pendingDecision ||
+            S.succession ||
+            S.gameOver ||
+            S.pendingProclaim
+          ) {
+            acc = 0;
+            break;
+          }
+        }
+        const bar = $("seasonBar").firstElementChild;
+        if (bar) bar.style.width = clamp(acc / TICK_MS, 0, 1) * 100 + "%";
+        if (S && S.ui.tab === "map") {
+          mapAcc += dt;
+          if (mapAcc > 110) {
+            mapAcc = 0;
+            drawMap();
+          }
+        }
+      }
+    }
+    drawEmbers(dt);
+  } catch (err) {
+    console.error("Ошибка в игровом цикле:", err);
+    if (S && S.speed > 0) {
+      S.speed = 0;
       document
         .querySelectorAll(".spd")
-        .forEach((b) => b.classList.toggle("sel", +b.dataset.id === visSpeed));
-      if (blocked) {
-        const bar = $("seasonBar").firstElementChild;
-        if (bar) bar.style.width = "0%";
-      }
-    }
-    if (!blocked && S.speed > 0) {
-      acc += dt * S.speed;
-      let guard = 0;
-      while (acc >= TICK_MS && guard++ < 6) {
-        acc -= TICK_MS;
-        tick();
-        if (
-          !S ||
-          S.speed === 0 ||
-          S.pendingDecision ||
-          S.succession ||
-          S.gameOver ||
-          S.pendingProclaim
-        ) {
-          acc = 0;
-          break;
-        }
-      }
-      const bar = $("seasonBar").firstElementChild;
-      if (bar) bar.style.width = clamp(acc / TICK_MS, 0, 1) * 100 + "%";
-      if (S && S.ui.tab === "map") {
-        mapAcc += dt;
-        if (mapAcc > 110) {
-          mapAcc = 0;
-          drawMap();
-        }
-      }
+        .forEach((b) => b.classList.toggle("sel", +b.dataset.id === 0));
+      toast("Сбой в ходе сезона — игра поставлена на паузу", "bad", "⚠️");
     }
   }
-  drawEmbers(dt);
   requestAnimationFrame(frame);
 }
 

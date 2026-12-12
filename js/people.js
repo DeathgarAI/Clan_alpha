@@ -691,26 +691,26 @@ function yearlyPeople() {
           : "не пережил детской хвори",
       );
   });
+  const prevC = S.demo.c,
+    prevA = S.demo.a,
+    prevE = S.demo.e;
   birthRoll();
   familyYear();
   const secure = foodUnits() > popTotal() * 2;
   const growth = (secure ? 0.036 : 0.006) + (has("colonies") ? 0.012 : 0);
-  const g = S.demo.a * growth;
   const probRound = (x) => Math.floor(x) + (chance(x % 1) ? 1 : 0);
-  const freeRooms = Math.max(0, housingCap() - popTotal());
-  const bornDemo = Math.min(freeRooms, probRound(g));
+  const up = Math.min(prevC, probRound(prevC / 14));
+  const old = Math.min(prevA, probRound(prevA / 48));
+  const elderDead = Math.min(prevE, probRound(prevE / 13));
+  const freeRooms = Math.max(0, housingCap() - (popTotal() - elderDead));
+  const bornDemo = Math.min(freeRooms, probRound(prevA * growth));
   if (bornDemo > 0) {
     S.demo.c += bornDemo;
     S.stats.births += bornDemo;
   }
-  const up = Math.min(S.demo.c, probRound(S.demo.c / 14));
-  S.demo.c -= up;
-  S.demo.a += up;
-  const old = Math.min(S.demo.a, probRound(S.demo.a / 48));
-  S.demo.a -= old;
-  S.demo.e += old;
-  const elderDead = Math.min(S.demo.e, probRound(S.demo.e / 13));
-  S.demo.e = Math.max(0, S.demo.e - elderDead);
+  S.demo.c = Math.max(0, S.demo.c - up);
+  S.demo.a = Math.max(0, S.demo.a + up - old);
+  S.demo.e = Math.max(0, S.demo.e + old - elderDead);
   let starve = 0;
   if (S.hunger > 1) {
     starve = Math.min(S.demo.a, 1 + irnd(2));
@@ -774,15 +774,22 @@ function crown(p, fromDyn) {
     if (S && S.succession) openSuccession(S.succession.cause || "трон пуст");
     return;
   }
+  const rightful = !fromDyn ? heirCandidates()[0] : null;
+  const desId = S.flags && S.flags.designatedHeir;
+  const bypassed = !!(rightful && p.id !== rightful.id);
+  const desBypass = !!(bypassed && desId != null && rightful.id === desId);
+
   S.rulerId = p.id;
   p.job = null;
   p.mentorName = null;
   S.reignStart = Math.floor(S.tick / 4);
   S.succession = null;
-  if (S.flags) S.flags.designatedHeir = null;
+  if (!S.flags) S.flags = {};
+  S.flags.designatedHeir = null;
   if (fromDyn) S.stats.generations++;
   const a = age(p);
   S.flags.regent = a < 16;
+
   if (a < 16) {
     const regent = findBestRegent(p);
     S.regentId = regent ? regent.id : null;
@@ -794,14 +801,44 @@ function crown(p, fromDyn) {
     );
   } else {
     S.regentId = null;
-    S.stability = clamp(S.stability + 5, 0, 100);
+    if (!bypassed) S.stability = clamp(S.stability + 5, 0, 100);
     log(
       "rod",
       "👑",
-      `<b>${esc(p.name)}</b> принимает костёр власти. ${fromDyn ? "На трон восходит представитель другого рода." : "Род избирает преемника из своих рядов."}`,
+      `<b>${esc(p.name)}</b> принимает костёр власти. ${fromDyn ? "На трон восходит представитель другого рода." : bypassed ? "Трон занят в обход законного преемника." : "Род избирает законного преемника."}`,
     );
   }
-  toast(`Правит ${p.name}${a < 16 ? " (регентство)" : ""}`, "ok", "👑");
+
+  if (bypassed) {
+    const stabLoss = desBypass ? 25 : 20;
+    const repLoss = desBypass ? 20 : 15;
+    S.stability = clamp(S.stability - stabLoss, 0, 100);
+    S.unrest = Math.min(3, (S.unrest || 0) + 1);
+    S.flags.usurpUntil = S.tick + 16;
+    const rd = rulingDyn();
+    if (rd) rd.rep = Math.max(0, rd.rep - repLoss);
+    if (rightful.traits && !rightful.traits.includes("wrath"))
+      rightful.traits.push("wrath");
+    if (S.world && Array.isArray(S.world.ents)) {
+      S.world.ents.forEach((e) => {
+        if (["vassal", "conquered"].includes(e.status))
+          e.rel = clamp(e.rel - 8, -100, 100);
+      });
+    }
+    log(
+      "rod",
+      "⚔️",
+      `<b class="bad">Смута престола!</b> Выбор в обход <b>${esc(rightful.name)}</b>: −${stabLoss} ⚖️, −${repLoss} репутации, −15% добычи на 4 года.`,
+    );
+  } else {
+    S.flags.usurpUntil = 0;
+  }
+
+  toast(
+    `Правит ${p.name}${bypassed ? " (смута!)" : a < 16 ? " (регентство)" : ""}`,
+    bypassed ? "warn" : "ok",
+    "👑",
+  );
   SFX.win();
   closeModal();
   markAll();

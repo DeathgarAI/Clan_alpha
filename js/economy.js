@@ -26,6 +26,7 @@ function toolMult(job) {
   if (has("robotics")) m *= 1.2;
   if (FOOD_JOBS.includes(job)) m *= DIFF[S.diff].food;
   if (S.flags.regent) m *= 0.85;
+  if (S.flags.usurpUntil && S.tick < S.flags.usurpUntil) m *= 0.85;
   return m;
 }
 /* Каменное дело ускоряет стройку: +2%/ур. обработки камня, +5%/ур. каменного дела, +8%/ур. зодчества. */
@@ -886,9 +887,15 @@ function autoHousingTick() {
   if (typeof isAutoOn !== "function" || !isAutoOn("autoHousing")) return;
   const hut = BUILDINGS.hut;
   if (!hut) return;
-  if (popTotal() < housingCap()) return;
-  if (S.queue.length >= 3 || bcount("hut") >= hut.max) return;
-  if (S.queue.some((q) => q.id === "hut")) return;
+  const qMax = typeof buildQueueMax === "function" ? buildQueueMax() : 3;
+  const queuedHuts = S.queue.filter((q) => q.id === "hut").length;
+  const projectedCap = housingCap() + queuedHuts * 4;
+  if (popTotal() < projectedCap) return;
+  if (S.queue.length >= qMax || bcount("hut") + queuedHuts >= hut.max) return;
+  if (!canPay(hut.cost) && typeof planCostCraft === "function") {
+    const plan = planCostCraft(hut.cost);
+    if (plan && typeof execCraftPlan === "function") execCraftPlan(plan);
+  }
   if (pay(hut.cost)) {
     S.queue.push({ id: "hut", left: hut.time });
     log(

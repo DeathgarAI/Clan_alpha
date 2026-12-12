@@ -193,6 +193,7 @@ function assigned() {
   return { abstractFree, namedIdle };
 }
 const housingCap = () => 2 + bcount("hut") * 4 + S.stage * 10;
+const buildQueueMax = () => 3 + (S ? S.stage || 0 : 0);
 const scoutCost = () =>
   Math.round((5 + S.stage * 4) * (has("ocean") ? 0.6 : 1));
 function rulingDyn() {
@@ -234,6 +235,54 @@ function prestige() {
   if (has("fusion")) p += 20;
   if (stock("warp") >= 1) p += 50;
   return Math.max(0, p - (S.prestigeSpent || 0));
+}
+
+function toolDemand(id) {
+  if (!S) return 0;
+  const wc = workersOf("warrior").count;
+  const woodKnap = workersOf("wood").count + workersOf("knap").count;
+  const hunters = workersOf("hunt").count;
+  const fishers = workersOf("fish").count;
+  const farmers = workersOf("farmer").count;
+  const sailors = workersOf("sailor").count;
+  const pop = popTotal();
+  switch (id) {
+    case "axe":
+      return Math.max(0, woodKnap * 2 - stock("bronzetool") * 2);
+    case "bronzetool":
+      return woodKnap;
+    case "spear": {
+      const betterWeapons =
+        stock("bronzesword") + stock("steelsword") + stock("musket");
+      const warNeed = Math.max(0, wc - betterWeapons);
+      return hunters + warNeed;
+    }
+    case "net":
+      return fishers * 4;
+    case "plow":
+      return Math.min(3, Math.max(farmers > 0 ? 1 : 0, farmers));
+    case "sail":
+      return Math.min(3, Math.max(sailors > 0 ? 1 : 0, sailors));
+    case "clothes":
+      return Math.ceil(pop * 0.3);
+    case "bronzesword":
+    case "steelsword":
+    case "musket":
+      return wc;
+    case "armor":
+      return Math.min(10, Math.max(wc > 0 ? 1 : 0, wc));
+    case "trap":
+      return 6;
+    case "basket":
+    case "pot":
+      return 4;
+    case "book":
+      return 10;
+    default:
+      if (typeof ITEM_CAPS !== "undefined" && ITEM_CAPS[id] != null)
+        return ITEM_CAPS[id];
+      return 0;
+  }
 }
 function vassalReq(e) {
   const amb =
@@ -856,6 +905,8 @@ if (typeof module !== "undefined" && module.exports) {
     validateSaveData,
     scoutCost,
     vassalReq,
+    toolDemand,
+    housingCap,
   });
   module.exports = {
     $,
@@ -930,6 +981,8 @@ if (typeof module !== "undefined" && module.exports) {
     validateSaveData,
     scoutCost,
     vassalReq,
+    toolDemand,
+    housingCap,
     get S() {
       return S;
     },

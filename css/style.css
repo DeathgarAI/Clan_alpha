@@ -959,6 +959,11 @@ header::after {
 #decision {
   flex-shrink: 0;
 }
+#warBanner {
+  flex-shrink: 0;
+  max-height: 240px;
+  overflow-y: auto;
+}
 #panel {
   flex: 1;
   min-height: 0;

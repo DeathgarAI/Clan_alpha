@@ -729,7 +729,9 @@ function warsTick() {
         const mig = e.joinedOnce ? 0 : Math.round(e.pop * 0.1);
         if (mig > 0) {
           e.pop = Math.max(1, e.pop - mig);
-          S.demo.a += mig;
+          const migKids = mig >= 4 ? Math.floor(mig * 0.25) : 0;
+          S.demo.a += mig - migKids;
+          S.demo.c += migKids;
         }
         log(
           "war",
@@ -741,7 +743,9 @@ function warsTick() {
         const mig = e.joinedOnce ? 0 : Math.round(e.pop * 0.15);
         if (mig > 0) {
           e.pop = Math.max(1, e.pop - mig);
-          S.demo.a += mig;
+          const migKids = mig >= 4 ? Math.floor(mig * 0.25) : 0;
+          S.demo.a += mig - migKids;
+          S.demo.c += migKids;
         }
         log(
           "war",
@@ -1090,7 +1094,9 @@ function entAction(id, act) {
       const migrants = e.joinedOnce ? 0 : Math.max(1, Math.round(e.pop * 0.3));
       if (migrants > 0) {
         e.pop = Math.max(1, e.pop - migrants);
-        S.demo.a += migrants;
+        const migKids = migrants >= 4 ? Math.floor(migrants * 0.25) : 0;
+        S.demo.a += migrants - migKids;
+        S.demo.c += migKids;
       }
       e.joinedOnce = true;
       claimTerritory(e);
@@ -1137,7 +1143,8 @@ function entAction(id, act) {
       break;
     }
     case "lead": {
-      if (r && age(r) < 16) {
+      if (!r || !r.alive) return fail("Нет правителя, чтобы возглавить поход");
+      if (age(r) < 16) {
         const regent = S.regentId != null ? byId(S.regentId) : null;
         if (!regent || !regent.alive)
           return fail("Малолетний правитель не может вести войско без регента");

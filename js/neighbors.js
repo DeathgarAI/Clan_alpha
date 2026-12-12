@@ -124,11 +124,6 @@ function autoWorldTick(newYear) {
       removeFood(giftCost);
       e.rel = clamp(e.rel + 8 + dipB + charmB, -100, 100);
       sentPacify++;
-      log(
-        "world",
-        "🎁",
-        `Авто-умиротворение: отправлены дары в <b>${esc(e.name)}</b> (отн. ${Math.round(e.rel)}).`,
-      );
       D.world = 1;
     }
   }
