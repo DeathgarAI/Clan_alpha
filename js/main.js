@@ -124,7 +124,20 @@ function newGame() {
     age: 20,
     sk: { gather: 60, rule: 24, wood: 12 },
     job: null,
-    traits: [pick(["tough", "wise", "farsight", "kind", "lucky"])],
+    traits: [
+      pick([
+        "tough",
+        "wise",
+        "farsight",
+        "kind",
+        "lucky",
+        "diligent",
+        "thrifty",
+        "charming",
+        "brave",
+        "curious",
+      ]),
+    ],
   });
   const sp = newPerson({
     name: pick(titleSex === "m" ? NAMES_F : NAMES_M),
@@ -747,14 +760,16 @@ function objDesc(i) {
     };
   }
   const extra = s + 1 === 8;
+  const reqEra = Math.min(s + 1, 11);
   return {
     t: "Провозгласить: " + stName,
-    d: `Объедините регион${extra ? " и запустите Ковчег" : ""}`,
+    d: `Объедините регион, достигните эпохи «${ERAS[reqEra][0]}»${extra ? " и запустите Ковчег" : ""}`,
     p: () => {
       const sub = submitted().length,
         tot = S.world.ents.length,
+        eraOk = S.era >= reqEra ? 1 : 0,
         ok = extra ? (S.launched ? 1 : 0) : 1;
-      return [sub + ok, tot + (extra ? 1 : 0)];
+      return [sub + eraOk + (extra ? ok : 0), tot + 1 + (extra ? 1 : 0)];
     },
     rw: {},
     icon: STAGES[Math.min(s + 1, 10)][2],
@@ -768,6 +783,8 @@ function objDesc(i) {
     wiki: extra ? "world:victory" : "world:proclaim",
   };
 }
+
+const reqEraForStage = (s) => (s <= 0 ? 0 : Math.min(s + 1, 11));
 function checkObjectives() {
   if (!S) return;
   const atFinalStage = S.stage >= STAGES.length - 1 && S.launched;
@@ -796,6 +813,7 @@ function checkObjectives() {
     Array.isArray(S.world.ents) &&
     S.world.ents.length > 0 &&
     submitted().length === S.world.ents.length &&
+    S.era >= reqEraForStage(S.stage) &&
     (S.stage !== 7 || S.launched);
   if (canProclaim && !S.proclaimReady) {
     S.proclaimReady = true;

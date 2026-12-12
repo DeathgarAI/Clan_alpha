@@ -214,7 +214,7 @@ describe("EVENTS — фиксация ставок (анти-эксплойт) �
 
   it("newwater: захват берега открывает воду и портит отношения с ближайшим соседом", () => {
     S.map.tiles.forEach((t) => {
-      if (t.owned) t.water = false;
+      t.water = false;
     });
     const farWater = tileAt(0, 0);
     farWater.water = true;
@@ -225,6 +225,7 @@ describe("EVENTS — фиксация ставок (анти-эксплойт) �
     const nb = S.world.ents[0];
     nb.mx = 1;
     nb.my = 0;
+    S.world.ents = [nb];
     const relBefore = nb.rel;
 
     triggerEventById("newwater", {});

@@ -193,6 +193,8 @@ function assigned() {
   return { abstractFree, namedIdle };
 }
 const housingCap = () => 2 + bcount("hut") * 4 + S.stage * 10;
+const scoutCost = () =>
+  Math.round((5 + S.stage * 4) * (has("ocean") ? 0.6 : 1));
 function rulingDyn() {
   const r = ruler();
   return r && r.dyn != null ? S.dyn.find((d) => d.id === r.dyn) : null;
@@ -822,6 +824,7 @@ if (typeof module !== "undefined" && module.exports) {
     setAutoLimit,
     applyAutoPreset,
     validateSaveData,
+    scoutCost,
   });
   module.exports = {
     $,
@@ -894,6 +897,7 @@ if (typeof module !== "undefined" && module.exports) {
     setAutoLimit,
     applyAutoPreset,
     validateSaveData,
+    scoutCost,
     get S() {
       return S;
     },

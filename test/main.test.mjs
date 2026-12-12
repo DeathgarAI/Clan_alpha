@@ -162,6 +162,7 @@ describe("js/main.js — игровой цикл, цели, провозглаш
   it("checkObjectives и objDesc продолжают работать после запуска Ковчега (S.launched = true) до 10-й стадии", () => {
     w.eval(`
       S.stage = 7;
+      S.era = 8;
       S.objIndex = 26; // Провозгласить: Звёздная держава
       S.launched = true;
       S.victoryShown = true;
@@ -204,6 +205,7 @@ describe("js/main.js — игровой цикл, цели, провозглаш
       const cost = BUILDINGS.hut.cost;
       pay(cost); S.queue.push({ id: "hut", left: BUILDINGS.hut.time });
       pay(cost); S.queue.push({ id: "hut", left: BUILDINGS.hut.time });
+      S.ui.tab = "build";
       markAll(); renderAll();
     `);
     const woodBefore = w.eval('stock("wood")');

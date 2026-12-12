@@ -231,12 +231,26 @@ function rankJobsFor(p) {
     .map((j) => {
       let sc = jobExp(p, j) * 1.5;
       if (d && d.spec === j) sc += 24 * (d.specWeight || 0.5) * 2;
-      if (tr.includes("wise") || tr.includes("farsight")) {
+      if (
+        tr.includes("wise") ||
+        tr.includes("farsight") ||
+        tr.includes("curious")
+      ) {
         if (mental.has(j)) sc += 14;
       }
-      if (tr.includes("tough") || tr.includes("wrath")) {
+
+      if (
+        tr.includes("tough") ||
+        tr.includes("wrath") ||
+        tr.includes("brave")
+      ) {
         if (toughJobs.has(j)) sc += 12;
       }
+      if (
+        tr.includes("diligent") &&
+        ["craft", "smelt", "builder", "knap"].includes(j)
+      )
+        sc += 8;
       if (tr.includes("kind")) {
         if (careJobs.has(j)) sc += 12;
       }
@@ -680,11 +694,15 @@ function yearlyPeople() {
   birthRoll();
   familyYear();
   const secure = foodUnits() > popTotal() * 2;
-  const growth = (secure ? 0.022 : 0.004) + (has("colonies") ? 0.01 : 0);
+  const growth = (secure ? 0.036 : 0.006) + (has("colonies") ? 0.012 : 0);
   const g = S.demo.a * growth;
   const probRound = (x) => Math.floor(x) + (chance(x % 1) ? 1 : 0);
   const freeRooms = Math.max(0, housingCap() - popTotal());
-  S.demo.a += Math.min(freeRooms, probRound(g));
+  const bornDemo = Math.min(freeRooms, probRound(g));
+  if (bornDemo > 0) {
+    S.demo.c += bornDemo;
+    S.stats.births += bornDemo;
+  }
   const up = Math.min(S.demo.c, probRound(S.demo.c / 14));
   S.demo.c -= up;
   S.demo.a += up;

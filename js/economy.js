@@ -202,6 +202,10 @@ function produce(s) {
     }
     if (def.kn) {
       let k = def.kn * power;
+      const curN = w.named.filter(
+        (p) => p.traits && p.traits.includes("curious"),
+      ).length;
+      if (curN > 0 && w.count > 0) k *= 1 + (0.2 * curN) / w.count;
       if (j === "scientist") k *= 1 + 0.3 * Math.min(3, bcount("uni"));
       knIn += k;
     }
@@ -212,6 +216,9 @@ function produce(s) {
       let g = 3 + rnd() * 3;
       if (j === "warrior") g *= heat;
       if (j === "healer") g = 2 + rnd() * 1.5;
+      if (p.traits && p.traits.includes("diligent")) g *= 1.2;
+      if (p.traits && p.traits.includes("lazy")) g *= 0.85;
+      if (j === "warrior" && p.traits && p.traits.includes("brave")) g *= 1.25;
       const ch = p.childApprentice != null ? byId(p.childApprentice) : null;
       if (ch && ch.alive && age(ch) < 16) {
         let csk = JOBS[j].sk;
@@ -236,7 +243,10 @@ function produce(s) {
     S.flags && S.flags.regent && S.regentId != null ? byId(S.regentId) : null;
   const effLeader = regent && regent.alive ? regent : r;
   if (effLeader && effLeader.alive) {
-    knIn += 0.2 + (effLeader.traits.includes("wise") ? 0.4 : 0);
+    knIn +=
+      0.2 +
+      (effLeader.traits.includes("wise") ? 0.4 : 0) +
+      (effLeader.traits.includes("curious") ? 0.2 : 0);
     let rsk = "rule";
     while (
       SKILLS[rsk] &&
@@ -381,7 +391,7 @@ function toolWearTick(s, heat) {
   }
 }
 function applySpoilage() {
-  const spoilMult =
+  let spoilMult =
     1 -
     Math.min(
       0.85,
@@ -391,6 +401,9 @@ function applySpoilage() {
         Math.min(4, stock("pot")) * 0.03 +
         (has("drying") ? 0.1 : 0),
     );
+  const rr = ruler();
+  if (rr && rr.alive && rr.traits && rr.traits.includes("thrifty"))
+    spoilMult *= 0.85;
   let spoil = 0;
   for (const f of FOOD_ORDER) {
     const loss = ((stock(f) * RES[f][3]) / 400) * spoilMult;
@@ -401,7 +414,12 @@ function applySpoilage() {
 }
 function consume(s) {
   let need = 0;
-  alive().forEach((p) => (need += age(p) < 12 ? 0.5 : 1));
+  alive().forEach(
+    (p) =>
+      (need +=
+        (age(p) < 12 ? 0.5 : 1) *
+        (p.traits && p.traits.includes("ascetic") ? 0.7 : 1)),
+  );
   if (!S.demo || typeof S.demo !== "object") S.demo = { a: 0, c: 0, e: 0 };
   S.demo.a = Math.max(0, Number(S.demo.a) || 0);
   S.demo.c = Math.max(0, Number(S.demo.c) || 0);

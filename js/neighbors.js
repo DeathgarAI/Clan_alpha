@@ -19,7 +19,7 @@ function autoWorldTick(newYear) {
   if (newYear && typeof isAutoOn === "function" && isAutoOn("autoScout")) {
     const target = S.world.ents.find((e) => e.status === "wild");
     if (target) {
-      const cost = has("ocean") ? 3 : 5;
+      const cost = scoutCost();
       const safeFood = Math.max(cost + 10, (S.trend.need || popTotal()) * 2.5);
       if (foodUnits() >= safeFood) {
         removeFood(cost);

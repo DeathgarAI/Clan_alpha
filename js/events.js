@@ -1494,29 +1494,59 @@ const EVENTS = [
       const ks = kidsOf(ruler().id)
         .filter((k) => age(k) >= 16)
         .sort((a, b) => age(b) - age(a));
-      return `${esc(ks[0].name)} и ${esc(ks[1].name)} спорят о праве на власть.`;
+      if (ks.length < 2) return "Спор о праве на власть утих.";
+      return `${esc(ks[0].name)} и ${esc(ks[1].name)} спорят о праве на власть. Вы можете поддержать старшего или выбрать другого наследника.`;
+    },
+    extraHtml: () => {
+      const r = ruler();
+      if (!r) return "";
+      const ks = kidsOf(r.id)
+        .filter((k) => age(k) >= 16)
+        .sort((a, b) => age(b) - age(a));
+      if (ks.length < 2) return "";
+      return `<div style="margin:8px 0 10px"><select id="decHeirSel" style="max-width:100%;width:100%">${ks
+        .map((k, idx) => {
+          const top = Object.keys(k.sk).sort((a, b) => k.sk[b] - k.sk[a])[0];
+          const topTxt = top ? ` · ${SKILLS[top][1]} ур. ${lvl(k, top)}` : "";
+          return `<option value="${k.id}" ${idx === 0 ? "selected" : ""}>${k.sex === "m" ? "♂" : "♀"} ${esc(k.name)} (${age(k)} л., правление ур. ${lvl(k, "rule")}${topTxt})${idx === 0 ? " — старший" : ""}</option>`;
+        })
+        .join("")}</select></div>`;
     },
     ch: [
       {
-        t: "Назвать старшего преемником",
-        h: "+3 ⚖️, старший — законный наследник (+12 к правлению), младший озлоблен",
-        fx: () => {
-          S.stability = clamp(S.stability + 3, 0, 100);
-          const ks = kidsOf(ruler().id)
+        t: "👑 Назвать выбранного преемником",
+        h: "Выбранный — наследник (+12 к правлению). Старший при обходе озлобится (−2 ⚖️), иначе +3 ⚖️",
+        fx: (v) => {
+          const r = ruler();
+          if (!r) return;
+          const ks = kidsOf(r.id)
             .filter((k) => age(k) >= 16)
             .sort((a, b) => age(b) - age(a));
-          if (ks[0]) {
-            if (!S.flags) S.flags = {};
-            S.flags.designatedHeir = ks[0].id;
-            ks[0].sk.rule = (ks[0].sk.rule || 0) + 12;
+          if (!ks.length) return;
+          const chosen =
+            (v.pickedHeir && ks.find((k) => k.id === v.pickedHeir)) || ks[0];
+          const isEldest = chosen.id === ks[0].id;
+          if (!S.flags) S.flags = {};
+          S.flags.designatedHeir = chosen.id;
+          chosen.sk.rule = (chosen.sk.rule || 0) + 12;
+          if (isEldest) {
+            S.stability = clamp(S.stability + 3, 0, 100);
+            if (ks[1] && !ks[1].traits.includes("wrath"))
+              ks[1].traits.push("wrath");
+            log(
+              "rod",
+              "👑",
+              `Старший наследник <b>${esc(chosen.name)}</b> назван преемником; младший затаил обиду.`,
+            );
+          } else {
+            S.stability = clamp(S.stability - 2, 0, 100);
+            if (!ks[0].traits.includes("wrath")) ks[0].traits.push("wrath");
+            log(
+              "rod",
+              "👑",
+              `Преемником в обход старшинства назван(а) <b>${esc(chosen.name)}</b>; старший <b>${esc(ks[0].name)}</b> озлоблен (−2 ⚖️).`,
+            );
           }
-          if (ks[1] && !ks[1].traits.includes("wrath"))
-            ks[1].traits.push("wrath");
-          log(
-            "rod",
-            "👑",
-            `${ks[0] ? esc(ks[0].name) : "Старший"} назван преемником; младший затаил обиду.`,
-          );
         },
       },
       {
@@ -2360,6 +2390,8 @@ function resolveChoice(i) {
   if (ev.ch[i].cond && !ev.ch[i].cond(vars)) return;
   if (ev.ch[i].disabled && ev.ch[i].disabled(vars)) return;
   const sel = typeof $ === "function" ? $("decJobSel") : null;
+  const hSel = typeof $ === "function" ? $("decHeirSel") : null;
+  if (hSel) vars.pickedHeir = +hSel.value;
   if (sel) vars.pickedJob = sel.value;
   S.pendingDecision = null;
   $("decision").innerHTML = "";

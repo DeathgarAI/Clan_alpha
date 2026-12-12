@@ -510,6 +510,13 @@ function mapHeaderHtml() {
  <p class="hint">Масштаб: ${m.size}×${m.size} уч. (клетка — ${mapScaleLabel(m.stage)}) · объединено соседей: <b>${sub}/${tot}</b> · престиж: <b>${Math.round(prestige())}</b></p>`;
   if (S.proclaimReady)
     html += `<div class="proclaim-banner"><button class="btn btn-p" data-a="proclaimOpen">👑 Провозгласить: ${nextStageName()}!</button></div>`;
+  else if (tot > 0 && sub === tot && typeof reqEraForStage === "function") {
+    const re = reqEraForStage(S.stage);
+    if (S.era < re)
+      html += `<div class="hint warn" style="margin-bottom:8px">⏳ Все соседи объединены! Для провозглашения строя «${nextStageName()}» достигните эпохи: <b>${ERAS[re][1]} ${ERAS[re][0]}</b>.</div>`;
+    else if (S.stage === 7 && !S.launched)
+      html += `<div class="hint warn" style="margin-bottom:8px">🚀 Все соседи объединены! Для перехода дальше постройте и запустите Ковчег.</div>`;
+  }
   return html;
 }
 
@@ -640,7 +647,7 @@ function diplomacyCardHtml() {
       html += `<div class="ent-actions">${acts.join("")}</div>`;
     } else {
       html += `<p class="hint">Земли (${e.mx}:${e.my}) скрыты туманом неизвестности. Отправьте разведчиков, чтобы открыть дипломатию и торговлю.</p>
-      <div class="ent-actions"><button class="btn btn-s btn-p" data-a="ent" data-id="${e.id}" data-do="scout">🧭 Разведать (${has("ocean") ? 3 : 5} пищи)</button></div>`;
+      <div class="ent-actions"><button class="btn btn-s btn-p" data-a="ent" data-id="${e.id}" data-do="scout">🧭 Разведать (${scoutCost()} пищи)</button></div>`;
     }
     return html + `</div>`;
   }
@@ -656,7 +663,7 @@ function diplomacyCardHtml() {
       let extra = "";
       if (nearWild) {
         extra = `<div class="ent-actions">
-          <button class="btn btn-s btn-p" data-a="ent" data-id="${nearWild.id}" data-do="scout">🧭 Разведать ближайшее племя (${has("ocean") ? 3 : 5} пищи)</button>
+          <button class="btn btn-s btn-p" data-a="ent" data-id="${nearWild.id}" data-do="scout">🧭 Разведать ближайшее племя (${scoutCost()} пищи)</button>
           <button class="btn btn-s" data-a="selEnt" data-id="${nearWild.id}">❔ Перейти к метке (${nearWild.mx}:${nearWild.my})</button>
         </div>`;
       } else if (nearAny) {
@@ -699,7 +706,7 @@ function diplomacyCardHtml() {
         Math.hypot(b.mx - S.map.cx, b.my - S.map.cy),
     );
   const giftCost = 10 + S.stage * 5;
-  const scoutCost = has("ocean") ? 3 : 5;
+  const sCost = scoutCost();
 
   out += `<div class="card"><div class="rec-head"><span class="ri">🕊️</span>Дипломатические связи<span class="tag" style="margin-left:auto">${knownEnts.length}/${S.world.ents.length} изв.</span></div>`;
   if (!knownEnts.length) {
@@ -766,7 +773,7 @@ function diplomacyCardHtml() {
             </div>
             <div class="dip-btns">
               <button class="btn btn-s" data-a="selEnt" data-id="${w.id}" title="Показать на карте">👁️</button>
-              <button class="btn btn-s btn-p" data-a="ent" data-id="${w.id}" data-do="scout" ${foodUnits() < scoutCost ? "disabled" : ""}>🧭 Разведать (${scoutCost} 🍖)</button>
+              <button class="btn btn-s btn-p" data-a="ent" data-id="${w.id}" data-do="scout" ${foodUnits() < sCost ? "disabled" : ""}>🧭 Разведать (${sCost} 🍖)</button>
             </div>
           </div>`;
         })

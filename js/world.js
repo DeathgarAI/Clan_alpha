@@ -680,7 +680,7 @@ function warsTick() {
       S.flags && S.flags.regent && S.regentId != null ? byId(S.regentId) : null;
     const leader = S.flags && S.flags.regent ? regent : r;
     if (e.leads && leader && leader.alive) {
-      d += 3;
+      d += 3 + (leader.traits && leader.traits.includes("brave") ? 1.5 : 0);
       leader.health -= 2 + rnd() * 3;
       if (leader.health <= 0) {
         e.leads = false;
@@ -837,7 +837,7 @@ function entAction(id, act) {
     };
   switch (act) {
     case "scout": {
-      const c = has("ocean") ? 3 : 5;
+      const c = scoutCost();
       if (foodUnits() < c) return fail(`Разведчикам требуется ${c} ед. пищи`);
       removeFood(c);
       e.status = "scouted";
@@ -855,7 +855,8 @@ function entAction(id, act) {
       if (foodUnits() < c) return fail(`Для дара требуется ${c} ед. пищи`);
       removeFood(c);
       const dipB = r && r.alive ? Math.round(lvl(r, "dip") * 0.35) : 0;
-      e.rel = clamp(e.rel + 8 + dipB, -100, 100);
+      const charmB = r && r.alive && r.traits.includes("charming") ? 3 : 0;
+      e.rel = clamp(e.rel + 8 + dipB + charmB, -100, 100);
       log("world", "🎁", `Дары отправлены соседям (${esc(e.name)}).`);
       break;
     }
@@ -904,8 +905,18 @@ function entAction(id, act) {
           "Сосед не признает власть беззащитного — укрепите войско или престиж",
         );
       e.status = "vassal";
+      e.rel = clamp(e.rel - 30, -100, 100);
+      S.world.ents.forEach((o) => {
+        if (o !== e && ["conquered", "vassal"].includes(o.status)) {
+          o.rel = clamp(o.rel - 10, -100, 100);
+        }
+      });
       claimTerritory(e);
-      log("world", "👑", `<b>${esc(e.name)}</b> признаёт ваше старшинство.`);
+      log(
+        "world",
+        "👑",
+        `<b>${esc(e.name)}</b> признаёт ваше старшинство (−30 к отн.; прочие подчинённые недовольны: −5).`,
+      );
       toast(`${e.name} — вассал`, "ok", "👑");
       break;
     }

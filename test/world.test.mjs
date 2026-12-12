@@ -193,7 +193,7 @@ describe("entAction — дипломатия, вассалитет, брак, н
 
     // С сопоставимым войском (или когда престиж + армия достаточны) — успех
     S.era = 6;
-    S.jobs.warrior = 1000; // прикрывает армией >= e.mil * 1.25 и prestige >= 6*22
+    S.jobs.warrior = 4000; // прикрывает армией >= e.mil * 1.25 и prestige >= 6*22
     entAction(e.id, "vassal");
     expect(e.status).toBe("vassal");
   });
