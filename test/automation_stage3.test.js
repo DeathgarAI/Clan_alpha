@@ -4,7 +4,8 @@ require("../js/data.js");
 require("../js/util.js");
 require("../js/map.js");
 require("../js/economy.js");
-require("../js/neighbors.js");
+require("../js/diplomacy.js");
+require("../js/world.js");
 
 function makeStage3State(overrides = {}) {
   globalThis.S = {
