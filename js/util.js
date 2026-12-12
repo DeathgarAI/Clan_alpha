@@ -213,11 +213,16 @@ function warHeat() {
   return w || r ? 2.5 : 1;
 }
 function prestige() {
+  const nonVassalSub = S.world.ents.filter(
+    (e) => e.status === "conquered" || e.status === "assimilated",
+  ).length;
   let p =
     S.stage * 25 +
     (rulingDyn() ? rulingDyn().rep : 0) * 0.4 +
     bcount("palace") * 15 +
     bcount("temple") * 5 +
+    bcount("library") * 2 +
+    bcount("walls") * 2 +
     bcount("uni") * 4 +
     bcount("factory") * 3 +
     bcount("power") * 5 +
@@ -225,10 +230,24 @@ function prestige() {
     (Array.isArray(S.lands) ? S.lands.length : 0) * 8 +
     Math.log10(Math.max(1, realmPop())) * 6 +
     Object.keys(S.tech).length * 0.6 +
-    submitted().length * 5;
+    nonVassalSub * 5;
   if (has("fusion")) p += 20;
   if (stock("warp") >= 1) p += 50;
-  return p;
+  return Math.max(0, p - (S.prestigeSpent || 0));
+}
+function vassalReq(e) {
+  const amb =
+    e && e.personality && e.personality.ambition != null
+      ? e.personality.ambition
+      : 0.5;
+  const need =
+    e.stage * 25 +
+    Math.round(Math.log10(Math.max(10, e.pop)) * 8) +
+    Math.round(Math.log10(1 + Math.max(0, e.mil)) * 12 + amb * 6);
+  const cost = Math.max(4, Math.round(need * 0.25));
+  const minMil = e.mil * 1.25;
+  const minPresForForce = e.stage * 22;
+  return { need, cost, minMil, minPresForForce };
 }
 function militaryPower() {
   const w = workersOf("warrior");
@@ -431,6 +450,8 @@ const AUTO_DEFAULTS = {
   autoWarReinforce: false, // Во время войны автоматически добирать воинов из свободных рук
   autoScout: false, // Служба разведки (по 1 неизвестному ❔ за сезон при запасе еды)
   autoDiplomacy: false, // Послы: постепенное сближение с отмеченными соседями
+  autoPacify: false, // Авто-умиротворение вассалов и покорённых дарами
+  autoPacifyMinFood: 50, // Сколько пищи минимум оставлять на складе
   ambassadors: [], // ID соседей, с которыми работают послы
 };
 
@@ -521,6 +542,12 @@ const AUTO_RULES = {
     unlock: () => !S || S.stage >= 2,
     why: "Откроется со строя «Город»",
   },
+  autoPacify: {
+    label: "Авто-умиротворение вассалов",
+    cat: "world",
+    unlock: () => true,
+    why: "",
+  },
 };
 
 function ensureAutoCfg(s) {
@@ -598,6 +625,7 @@ function applyAutoPreset(mode) {
       autoWarReinforce: true,
       autoScout: true,
       autoDiplomacy: true,
+      autoPacify: true,
     });
   }
 }
@@ -668,6 +696,8 @@ function migrateSave(d) {
     else if (!Number.isFinite(d.res[k]) || d.res[k] < 0) d.res[k] = 0;
   }
   if (!Number.isFinite(d.knowledge) || d.knowledge < 0) d.knowledge = 0;
+  if (!Number.isFinite(d.prestigeSpent) || d.prestigeSpent < 0)
+    d.prestigeSpent = 0;
   if (!d.resProg || typeof d.resProg !== "object") d.resProg = {};
   if (!d.tech || typeof d.tech !== "object")
     d.tech = { fire: 1, knapping: 1, weaving: 1 };
@@ -825,6 +855,7 @@ if (typeof module !== "undefined" && module.exports) {
     applyAutoPreset,
     validateSaveData,
     scoutCost,
+    vassalReq,
   });
   module.exports = {
     $,
@@ -898,6 +929,7 @@ if (typeof module !== "undefined" && module.exports) {
     applyAutoPreset,
     validateSaveData,
     scoutCost,
+    vassalReq,
     get S() {
       return S;
     },

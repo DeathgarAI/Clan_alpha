@@ -225,6 +225,7 @@ globalThis.__makeS = function (overrides) {
     res: {},
     seen: {},
     knowledge: 0,
+    prestigeSpent: 0,
     research: null,
     resProg: {},
     tech: {},
@@ -261,6 +262,7 @@ globalThis.__makeS = function (overrides) {
     launched: false,
     voyage: 0,
     eventCd: 9,
+    prestigeSpent: 0,
     regenUsed: {},
     trend: { food: 0, kn: 0, need: 0, foodIn: 0, spoil: 0 },
     stats: {
@@ -425,6 +427,12 @@ globalThis.tickLogicOnly = function () {
     globalThis.yearlyPeople();
     globalThis.mapYear();
     globalThis.mentorPass();
+    if (S.prestigeSpent > 0) {
+      const rPre = globalThis.ruler();
+      const dipL = rPre && rPre.alive ? globalThis.lvl(rPre, "dip") : 0;
+      const recov = 2 + S.stage + Math.floor(dipL * 0.5);
+      S.prestigeSpent = Math.max(0, S.prestigeSpent - recov);
+    }
   }
 
   if (typeof globalThis.autoWorkersTick === "function")
@@ -477,7 +485,17 @@ globalThis.tickLogicOnly = function () {
       ? 8
       : 0) -
     (S.hunger > 0 ? 18 : 0) -
-    (globalThis.popTotal() > globalThis.housingCap() ? 6 : 0) +
+    (globalThis.popTotal() > globalThis.housingCap()
+      ? Math.min(
+          32,
+          10 +
+            Math.round(
+              ((globalThis.popTotal() - globalThis.housingCap()) /
+                Math.max(1, globalThis.housingCap())) *
+                20,
+            ),
+        )
+      : 0) +
     globalThis.bcount("temple") * 5 +
     globalThis.bcount("palace") * 3 +
     effectiveRuleLvl * 0.4 +

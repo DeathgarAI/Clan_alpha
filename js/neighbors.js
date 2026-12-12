@@ -106,6 +106,32 @@ function autoWorldTick(newYear) {
       }
     }
   }
+  // 3. Авто-умиротворение вассалов и покорённых при просадке отношений (< 30)
+  if (typeof isAutoOn === "function" && isAutoOn("autoPacify")) {
+    const giftCost = 10 + S.stage * 5;
+    const minKeep = Math.max(0, Number(S.autoCfg.autoPacifyMinFood) || 0);
+    const r = ruler();
+    const dipB = r && r.alive ? Math.round(lvl(r, "dip") * 0.35) : 0;
+    const charmB =
+      r && r.alive && r.traits && r.traits.includes("charming") ? 3 : 0;
+    const targets = S.world.ents
+      .filter((e) => ["vassal", "conquered"].includes(e.status) && e.rel < 30)
+      .sort((a, b) => a.rel - b.rel);
+    let sentPacify = 0;
+    for (const e of targets) {
+      if (sentPacify >= 2) break;
+      if (foodUnits() - giftCost < minKeep) break;
+      removeFood(giftCost);
+      e.rel = clamp(e.rel + 8 + dipB + charmB, -100, 100);
+      sentPacify++;
+      log(
+        "world",
+        "🎁",
+        `Авто-умиротворение: отправлены дары в <b>${esc(e.name)}</b> (отн. ${Math.round(e.rel)}).`,
+      );
+      D.world = 1;
+    }
+  }
 }
 
 /* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */

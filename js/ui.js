@@ -98,7 +98,20 @@ function renderStatus() {
     ? `<span class="stat stat-inf" data-tip="Колония у звёзд основана! Основной путь летописи завершён." data-wiki="world:victory">🏆 <b>Победа</b></span>`
     : "";
   const popCls = house > cap ? "bad" : house === cap ? "warn" : "";
-  const popTip = `<b>Народ и жильё</b>: ${fmt(house)} чел. / ${fmt(cap)} мест<br>Всего в державе: ${fmt(realmPop())} душ${house > cap ? "<br><span class='bad'>⚠️ Перенаселение! −6 к согласию, дети не рождаются</span>" : house === cap ? "<br><span class='warn'>Все места заняты — для роста нужны хижины</span>" : `<br><span class='ok'>Свободных мест: ${fmt(cap - house)}</span>`}`;
+  const overPen =
+    house > cap
+      ? Math.min(32, 10 + Math.round(((house - cap) / Math.max(1, cap)) * 20))
+      : 0;
+  const pTrend = (S.trend && S.trend.prestige) || 0;
+  const pShow = Math.abs(pTrend) < 0.05 ? 0 : pTrend;
+  const rSt = ruler();
+  const pRecov =
+    2 + S.stage + Math.floor((rSt && rSt.alive ? lvl(rSt, "dip") : 0) * 0.5);
+  const pSpentTip =
+    S.prestigeSpent > 0
+      ? `<br><span class='warn'>Расход на вассалов: −${Math.round(S.prestigeSpent)} (восст. +${pRecov}/год)</span>`
+      : "";
+  const popTip = `<b>Народ и жильё</b>: ${fmt(house)} чел. / ${fmt(cap)} мест<br>Всего в державе: ${fmt(realmPop())} душ${house > cap ? `<br><span class='bad'>⚠️ Перенаселение! −${overPen} к согласию, дети не рождаются</span>` : house === cap ? "<br><span class='warn'>Все места заняты — для роста нужны хижины</span>" : `<br><span class='ok'>Свободных мест: ${fmt(cap - house)}</span>`}`;
   $("status").innerHTML = `
  ${winBadge}<span class="stat ${popCls}" data-a="tab" data-id="people" style="cursor:pointer" data-tip="${popTip}" data-wiki="buildings:hut">👥 <b>${fmt(house)}/${fmt(cap)}</b></span>
  <span class="stat" data-tip="Расход: ${(S.trend.need || 0).toFixed(1)}/сез. · Добыча: ${(S.trend.foodIn || 0).toFixed(1)} · Порча: ${(S.trend.spoil || 0).toFixed(1)}" data-wiki="mechanics:food">🍖 <b>${fmt(f)}</b><span class="${trend >= 0 ? "trend-up" : "trend-down"}">${fmt1(trend)}</span></span>
@@ -109,6 +122,7 @@ function renderStatus() {
  <span class="stat" data-tip="Согласие народа. При падении ниже 30 возможен бунт" data-wiki="mechanics:stability">⚖️ <span class="meter ${stabCls}"><i style="width:${S.stability}%"></i></span><b>${Math.round(S.stability)}</b></span>
  <span class="stat ${house > cap ? "bad" : ""}" data-a="tab" data-id="build" style="cursor:pointer" data-tip="Жильё: ${fmt(house)}/${fmt(cap)} мест (хижин: ${bcount("hut")}). Нажмите, чтобы открыть «Стройку»" data-wiki="buildings:hut">🏠 <b>${fmt(cap)}</b></span>
  <span class="stat" data-tip="Военная мощь / оборона" data-wiki="mechanics:war">⚔️ <b>${militaryPower().toFixed(1)}/${defensePower().toFixed(1)}</b>${warHeat() > 1 ? " 🔥" : ""}</span>
+ <span class="stat" data-a="bonusesMenu" style="cursor:pointer" data-tip="<b>Престиж державы</b>: ${Math.round(prestige())} (${fmt1(pShow)} за сезон)${pSpentTip}<br>Нужен для вассализации («Старшинство») и удержания вассалов от бунта.<br><span class='dim'>Строй, прежние земли, дворцы, храмы, техи, репутация рода</span>" data-wiki="mechanics:prestige">⚜️ <b>${Math.round(prestige())}</b><span class="${pShow >= 0 ? "trend-up" : "trend-down"}" style="${pShow === 0 ? "color:var(--dim)" : ""}">${fmt1(pShow)}</span></span>
  <span class="stat ${S.tick >= 2 && idleSum > 0 ? "stat-alert" : ""}" data-a="tab" data-id="people" style="cursor:pointer" data-tip="Праздные руки — свободные работники без дела. Нажмите, чтобы назначить">💤 <b>${idleSum}</b></span>${pinnedHtml}`;
 }
 function renderRuler() {
@@ -571,7 +585,14 @@ function diplomacyCardHtml() {
           if (e.status === "ally")
             A("unally", "🚫 Разорвать союз", "−20 к отношениям", false);
           else A("ally", "🕊️ Союз", "Отношения ≥ 50", e.rel < 50);
-          A("vassal", "👑 Старшинство", "+земли и дань", e.rel < 20, "btn-g");
+          const vr = vassalReq(e);
+          A(
+            "vassal",
+            "👑 Старшинство",
+            `+земли и дань · престиж ${Math.round(prestige())}/${vr.need} (расход −${vr.cost} ⚜️) или мощь ${militaryPower().toFixed(1)}/${vr.minMil.toFixed(1)}`,
+            e.rel < 20,
+            "btn-g",
+          );
           A(
             "assimilate",
             "🤝 Ассимилировать",
@@ -708,7 +729,12 @@ function diplomacyCardHtml() {
   const giftCost = 10 + S.stage * 5;
   const sCost = scoutCost();
 
-  out += `<div class="card"><div class="rec-head"><span class="ri">🕊️</span>Дипломатические связи<span class="tag" style="margin-left:auto">${knownEnts.length}/${S.world.ents.length} изв.</span></div>`;
+  const pacOn = typeof isAutoOn === "function" && isAutoOn("autoPacify");
+  const pacMin =
+    S.autoCfg && S.autoCfg.autoPacifyMinFood != null
+      ? S.autoCfg.autoPacifyMinFood
+      : 50;
+  out += `<div class="card"><div class="rec-head" style="flex-wrap:wrap"><span class="ri">🕊️</span>Дипломатические связи<span style="margin-left:auto;display:flex;align-items:center;gap:6px"><button class="btn btn-s ${pacOn ? "btn-p" : ""}" data-a="togglePacify" data-tip="Автоматически слать дары вассалам и покорённым при отн. < 30 (оставляя на складе минимум ${pacMin} 🍖)">🎁 Авто-дары: ${pacOn ? "ВКЛ" : "ВЫКЛ"}</button><button class="btn btn-s" data-a="autoMenu" title="Настроить порог запасов пищи">⚙️</button><span class="tag">${knownEnts.length}/${S.world.ents.length} изв.</span></span></div>`;
   if (!knownEnts.length) {
     out += `<p class="hint">Пока вы не знаете ни одного соседа. Нажмите на метку ❔ на карте или отправьте разведчиков в неизвестные земли ниже.</p>`;
   } else {
@@ -719,14 +745,7 @@ function diplomacyCardHtml() {
         const sc = S.warScore[x.id] || 0;
         const assimCost = 30 + S.stage * 10;
         const canAssimPay = S.knowledge >= 15 || foodUnits() >= assimCost;
-        const amb =
-          x.personality && x.personality.ambition != null
-            ? x.personality.ambition
-            : 0.5;
-        const needVassal =
-          x.stage * 25 +
-          Math.round(Math.log10(Math.max(10, x.pop)) * 12) +
-          Math.round(Math.log10(1 + Math.max(0, x.mil)) * 20 + amb * 10);
+        const vr = vassalReq(x);
         const quickGift =
           (!subSt && x.status !== "war") || (subSt && x.rel < 80)
             ? `<button class="btn btn-s" data-a="ent" data-id="${x.id}" data-do="gift" ${foodUnits() < giftCost ? "disabled" : ""} data-tip="${subSt ? "Умиротворить" : "Дар"} (−${giftCost} пищи · +8 отн.)">🎁</button>`
@@ -741,7 +760,7 @@ function diplomacyCardHtml() {
             : "";
         const quickVassal =
           !subSt && x.status !== "war"
-            ? `<button class="btn btn-s btn-g" data-a="ent" data-id="${x.id}" data-do="vassal" ${x.rel < 20 ? "disabled" : ""} data-tip="Старшинство — вассал (отн. ≥ 20, престиж ≥ ${needVassal} или мощь ≥ ${(x.mil * 1.25).toFixed(1)})">👑</button>`
+            ? `<button class="btn btn-s btn-g" data-a="ent" data-id="${x.id}" data-do="vassal" ${x.rel < 20 ? "disabled" : ""} data-tip="Старшинство — вассал (отн. ≥ 20, престиж ≥ ${vr.need} [расход −${vr.cost} ⚜️] или мощь ≥ ${vr.minMil.toFixed(1)})">👑</button>`
             : "";
         const quickAssim =
           !subSt && x.status !== "war"
@@ -1481,7 +1500,7 @@ function viewPeople() {
     cap = housingCap();
   const houseBadge =
     house > cap
-      ? `<span class="tag bad" style="margin-left:auto;font-size:11.5px" data-tip="Людей больше, чем мест в хижинах. Это снижает согласие (−6 ⚖️) и останавливает рождение детей!">⚠️ Жильё: <b>${fmt(house)}/${fmt(cap)}</b> (тесно!)</span>`
+      ? `<span class="tag bad" style="margin-left:auto;font-size:11.5px" data-tip="Людей больше, чем мест в хижинах. Это снижает согласие (−${Math.min(32, 10 + Math.round(((house - cap) / Math.max(1, cap)) * 20))} ⚖️) и останавливает рождение детей!">⚠️ Жильё: <b>${fmt(house)}/${fmt(cap)}</b> (тесно!)</span>`
       : house === cap
         ? `<span class="tag warn" style="margin-left:auto;font-size:11.5px" data-tip="Все жилые места заняты. Чтобы рождались новые дети, постройте хижину.">🏠 Жильё: <b>${fmt(house)}/${fmt(cap)}</b> (заполнено)</span>`
         : `<span class="tag ok" style="margin-left:auto;font-size:11.5px" data-tip="Жилых мест достаточно для роста племени.">🏠 Жильё: <b>${fmt(house)}/${fmt(cap)}</b> (своб.: ${fmt(cap - house)})</span>`;
@@ -2092,6 +2111,21 @@ function openAutoModal() {
       ${chkRow("autoWarReinforce", "⚔️", "Мобилизация во время войны", "Добирать воинов из свободных рук и распускать после мира")}
       ${chkRow("autoScout", "🧭", "Служба разведки (❔)", "Открывать по 1 неизвестному соседу в год при запасе еды")}
       ${chkRow("autoDiplomacy", "🕊️", "Послы (сближение с соседями)", "Раз в год укреплять отношения дарами до 65 и открывать торговлю")}
+      ${chkRow("autoPacify", "🎁", "Авто-умиротворение подчинённых", "Шлёт дары вассалам и покорённым при отношениях ниже 30", true)}
+      <div class="set-row" style="${masterOff || !c.autoPacify ? "opacity:.62" : ""}">
+        <div>
+          <b>🍖 Мин. запас пищи для умиротворения</b>
+          <div class="hint">Дары не тратят еду ниже этого порога (сейчас дар стоит ${10 + S.stage * 5} 🍖)</div>
+        </div>
+        <span style="display:flex;align-items:center;gap:8px;flex-shrink:0">
+          ${(() => {
+            const pVal = Math.max(0, Number(c.autoPacifyMinFood) || 0);
+            const pMax = Math.max(500, (S.stage + 1) * 400, pVal);
+            const pStep = S.stage >= 3 ? 25 : 10;
+            return `<input type="range" min="0" max="${pMax}" step="${pStep}" value="${pVal}" data-ch="autoCfg" data-k="autoPacifyMinFood" ${masterOff || !c.autoPacify ? "disabled" : ""} oninput="this.nextElementSibling.textContent=this.value+' 🍖'" style="width:130px;padding:0;accent-color:var(--acc1)"><b class="mono" style="min-width:64px;text-align:right">${pVal} 🍖</b>`;
+          })()}
+        </span>
+      </div>
     </div>
 
     ${
@@ -2220,6 +2254,7 @@ function openBonusesModal() {
       ${row("Дипломатия правителя", "🤝", null, null, `+${dipLvl * 2}% к торговле / дарам`, dipLvl > 0, "Снижает риск мятежей вассалов")}
       ${row("Черты лидера", "🎭", null, null, leader && leader.traits.length ? leader.traits.map((t) => (TRAITS[t] ? TRAITS[t][0] : t)).join(", ") : "Без черт", leader && leader.traits.length > 0)}
       ${row("Сложность мира", "⚖️", null, null, DIFF[S.diff].food !== 1 ? `Еда ×${DIFF[S.diff].food}, Наука ×${DIFF[S.diff].kn}` : "1.0 (честный баланс)", true, `Смертность ×${DIFF[S.diff].mort}, агрессия ×${DIFF[S.diff].aggr}`)}
+      ${row("Престиж державы", "⚜️", null, null, `${Math.round(prestige())} ед.`, prestige() > 0, "От строя, прежних земель, дворцов/храмов/университетов, техов и репутации рода")}
     </div>
 
     <div style="text-align:center;margin-top:16px">

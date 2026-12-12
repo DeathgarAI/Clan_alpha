@@ -886,24 +886,18 @@ function entAction(id, act) {
       if (e.status === "wild")
         return fail("Сначала необходимо разведать этот народ");
       if (e.rel < 20) return fail("Нужны отношения ≥ 20");
-      const amb =
-        e.personality && e.personality.ambition != null
-          ? e.personality.ambition
-          : 0.5;
-      const need =
-        e.stage * 25 +
-        Math.round(Math.log10(Math.max(10, e.pop)) * 12) +
-        Math.round(Math.log10(1 + Math.max(0, e.mil)) * 20 + amb * 10);
+      const vr = vassalReq(e);
       const forceOk =
-        prestige() >= e.stage * 22 && militaryPower() >= e.mil * 1.25;
-      if (prestige() < need && !forceOk)
+        prestige() >= vr.minPresForForce && militaryPower() >= vr.minMil;
+      if (prestige() < vr.need && !forceOk)
         return fail(
-          `Недостаточно престижа (${Math.round(prestige())} из ${need}) или военной мощи (${militaryPower().toFixed(1)} из ${(e.mil * 1.25).toFixed(1)})`,
+          `Недостаточно престижа (${Math.round(prestige())} из ${vr.need}) или военной мощи (${militaryPower().toFixed(1)} из ${vr.minMil.toFixed(1)})`,
         );
-      if (militaryPower() < e.mil * 0.5 && prestige() < need * 1.35)
+      if (militaryPower() < e.mil * 0.5 && prestige() < vr.need * 1.2)
         return fail(
-          "Сосед не признает власть беззащитного — укрепите войско или престиж",
+          `Сосед не признает власть беззащитного: нужна мощь ≥ ${(e.mil * 0.5).toFixed(1)} (у вас ${militaryPower().toFixed(1)}) или престиж ≥ ${Math.round(vr.need * 1.2)} (у вас ${Math.round(prestige())})`,
         );
+      S.prestigeSpent = (S.prestigeSpent || 0) + vr.cost;
       e.status = "vassal";
       e.rel = clamp(e.rel - 30, -100, 100);
       S.world.ents.forEach((o) => {
@@ -915,9 +909,9 @@ function entAction(id, act) {
       log(
         "world",
         "👑",
-        `<b>${esc(e.name)}</b> признаёт ваше старшинство (−30 к отн.; прочие подчинённые недовольны: −5).`,
+        `<b>${esc(e.name)}</b> признаёт ваше старшинство (−${vr.cost} ⚜️, −30 к отн.; прочие подчинённые недовольны: −10).`,
       );
-      toast(`${e.name} — вассал`, "ok", "👑");
+      toast(`${e.name} — вассал (−${vr.cost} ⚜️)`, "ok", "👑");
       break;
     }
     case "raid": {

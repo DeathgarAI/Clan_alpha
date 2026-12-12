@@ -39,6 +39,7 @@ function newGame() {
       hides: 1,
     },
     knowledge: 0,
+    prestigeSpent: 0,
     research: null,
     resQueue: [],
     resProg: {},
@@ -91,6 +92,7 @@ function newGame() {
       caught: 0,
       killed: 0,
       buildSpeed: 0,
+      prestige: 0,
     },
     stats: {
       births: 0,
@@ -493,6 +495,7 @@ function tick() {
   const s = S.tick % 4,
     newYear = s === 0;
   rebuildTerritory();
+  const prevPrestige = prestige();
 
   if (newYear) {
     const r = ruler();
@@ -535,6 +538,12 @@ function tick() {
     yearlyPeople();
     mapYear();
     mentorPass();
+    if (S.prestigeSpent > 0) {
+      const rPre = ruler();
+      const dipL = rPre && rPre.alive ? lvl(rPre, "dip") : 0;
+      const recov = 2 + S.stage + Math.floor(dipL * 0.5);
+      S.prestigeSpent = Math.max(0, S.prestigeSpent - recov);
+    }
   }
 
   if (typeof autoWorkersTick === "function") autoWorkersTick(s);
@@ -577,11 +586,19 @@ function tick() {
       ? Math.max(2, 6 - effectiveRuleLvl)
       : 8
     : 0;
+  const overPop = Math.max(0, popTotal() - housingCap());
+  const housePenalty =
+    overPop > 0
+      ? Math.min(
+          32,
+          10 + Math.round((overPop / Math.max(1, housingCap())) * 20),
+        )
+      : 0;
   const target =
     58 +
     (S.hunger === 0 && foodUnits() > popTotal() * 3 ? 8 : 0) -
     (S.hunger > 0 ? 18 : 0) -
-    (popTotal() > housingCap() ? 6 : 0) +
+    housePenalty +
     bcount("temple") * 5 +
     bcount("palace") * 3 +
     effectiveRuleLvl * 0.4 +
@@ -625,6 +642,7 @@ function tick() {
   checkObjectives();
   maybeEvent();
   rebuildTerritory();
+  S.trend.prestige = prestige() - prevPrestige;
   if (newYear) {
     save(true);
     D.people = 1;
@@ -833,6 +851,7 @@ function proclaim() {
   S.objIndex = Math.max(S.objIndex, 6 + (S.stage - 1) * 3);
   S.pendingProclaim = false;
   S.proclaimReady = false;
+  S.prestigeSpent = 0;
   submitted().forEach((e) =>
     S.holdings.push({ name: e.name, pop: e.pop, stage: e.stage, spec: e.spec }),
   );
@@ -1270,6 +1289,28 @@ document.addEventListener("click", (e) => {
         if (el.dataset.modal && typeof openAutoModal === "function")
           openAutoModal();
       }
+      break;
+    }
+    case "togglePacify": {
+      if (!S) break;
+      if (typeof ensureAutoCfg === "function") ensureAutoCfg(S);
+      if (!S.autoCfg.master) {
+        S.autoCfg.master = true;
+        S.autoCfg.autoPacify = true;
+      } else {
+        S.autoCfg.autoPacify = !S.autoCfg.autoPacify;
+      }
+      if (typeof saveGamePrefs === "function") saveGamePrefs();
+      SFX.click();
+      toast(
+        S.autoCfg.autoPacify
+          ? "Авто-умиротворение включено"
+          : "Авто-умиротворение выключено",
+        "info",
+        "🎁",
+      );
+      markAll();
+      renderAll();
       break;
     }
     case "save":
@@ -1776,7 +1817,7 @@ document.addEventListener("change", (e) => {
       if (typeof ensureAutoCfg === "function") ensureAutoCfg(S);
       const k = el.dataset.k;
       if (el.type === "checkbox") S.autoCfg[k] = el.checked;
-      else if (el.type === "number")
+      else if (el.type === "number" || el.type === "range")
         S.autoCfg[k] = Math.max(0, Math.round(Number(el.value) || 0));
       else S.autoCfg[k] = el.value;
       if (typeof saveGamePrefs === "function") saveGamePrefs();
