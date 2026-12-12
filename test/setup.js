@@ -127,6 +127,7 @@ require("../js/world.js");
 require("../js/diplomacy.js");
 require("../js/neighbors.js");
 require("../js/automation.js");
+require("../js/events_data.js");
 require("../js/events.js");
 require("../js/simulation.js");
 
