@@ -302,8 +302,7 @@ function cadetBirths() {
       D.people = 1;
     });
 }
-function familyYear() {
-  const heirId = heirPresumptive();
+function tryRescueLonelyRuler() {
   const r = ruler();
   if (
     r &&
@@ -330,6 +329,9 @@ function familyYear() {
     D.rod = 1;
     D.people = 1;
   }
+}
+
+function tryFormAdultMarriages(heirId) {
   alive()
     .slice()
     .forEach((p) => {
@@ -369,7 +371,9 @@ function familyYear() {
       if (p.dyn != null && chance(p.traits.includes("ambitious") ? 0.55 : 0.35))
         foundCadet(p);
     });
-  cadetBirths();
+}
+
+function assignMissingJobs() {
   alive().forEach((p) => {
     if (p.id === S.rulerId || age(p) < 12 || age(p) >= 70) return;
     if (!p.job) {
@@ -392,15 +396,17 @@ function familyYear() {
       p.job = bestJobFor(p);
     }
   });
+}
+
+function familyYear() {
+  const heirId = heirPresumptive();
+  tryRescueLonelyRuler();
+  tryFormAdultMarriages(heirId);
+  cadetBirths();
+  assignMissingJobs();
   assignApprentices();
 }
-function killPerson(p, cause) {
-  if (!p.alive) return;
-  p.alive = false;
-  p.deathCause = cause;
-  p.deathTick = S.tick;
-  S.stats.deaths++;
-  const a = age(p);
+function detachMentorshipOnDeath(p) {
   if (p.childApprentice != null) {
     const c = byId(p.childApprentice);
     if (c) {
@@ -418,6 +424,16 @@ function killPerson(p, cause) {
     p.apprenticeOf = null;
     p.mentorName = null;
   }
+}
+
+function killPerson(p, cause) {
+  if (!p.alive) return;
+  p.alive = false;
+  p.deathCause = cause;
+  p.deathTick = S.tick;
+  S.stats.deaths++;
+  const a = age(p);
+  detachMentorshipOnDeath(p);
   if (p.job) {
     const heirs = alive()
       .filter((q) => q.job === p.job && age(q) >= 12)
@@ -496,7 +512,7 @@ function killPerson(p, cause) {
   D.people = 1;
   D.status = 1;
 }
-function yearlyPeople() {
+function tickNamedMortality() {
   alive().forEach((p) => {
     if (p.id === S.rulerId) return;
     const a = age(p);
@@ -537,11 +553,9 @@ function yearlyPeople() {
           : "не пережил детской хвори",
       );
   });
-  const prevC = S.demo.c,
-    prevA = S.demo.a,
-    prevE = S.demo.e;
-  birthRoll();
-  familyYear();
+}
+
+function stepAbstractDemographics(prevC, prevA, prevE) {
   const secure = foodUnits() > popTotal() * 2;
   const growth = (secure ? 0.036 : 0.006) + (has("colonies") ? 0.012 : 0);
   const probRound = (x) => Math.floor(x) + (chance(x % 1) ? 1 : 0);
@@ -574,6 +588,16 @@ function yearlyPeople() {
     S.jobs[j] = take;
     ab -= take;
   }
+}
+
+function yearlyPeople() {
+  tickNamedMortality();
+  const prevC = S.demo.c,
+    prevA = S.demo.a,
+    prevE = S.demo.e;
+  birthRoll();
+  familyYear();
+  stepAbstractDemographics(prevC, prevA, prevE);
 }
 
 function findBestRegent(child) {
@@ -708,6 +732,12 @@ if (typeof module !== "undefined" && module.exports) {
     yearlyPeople,
     heirCandidates,
     crown,
+    tickNamedMortality,
+    stepAbstractDemographics,
+    tryRescueLonelyRuler,
+    tryFormAdultMarriages,
+    assignMissingJobs,
+    detachMentorshipOnDeath,
   });
   module.exports = {
     newPerson,
@@ -715,5 +745,11 @@ if (typeof module !== "undefined" && module.exports) {
     isCloseKin,
     heirPresumptive,
     heirCandidates,
+    tickNamedMortality,
+    stepAbstractDemographics,
+    tryRescueLonelyRuler,
+    tryFormAdultMarriages,
+    assignMissingJobs,
+    detachMentorshipOnDeath,
   };
 }

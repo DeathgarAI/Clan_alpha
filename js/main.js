@@ -502,6 +502,7 @@ function pauseGame(reason) {
 function tick() {
   const done = tickSimulation();
   if (!done) return;
+  if (S.__testMode) return; // тестовый режим: только симуляция, без save/renderAll/D.* (Заход 2.3)
   const newYear = S.tick % 4 === 0;
   if (newYear) {
     save(true);
