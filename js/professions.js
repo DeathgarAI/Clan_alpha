@@ -1,6 +1,30 @@
 "use strict";
 
-/* ============================ СИСТЕМА ПРОФЕССИЙ (перенесено из people.js) ============================ */
+function baseSkillFor(sk) {
+  for (const parent in SKILLS) {
+    if (SKILLS[parent][2] === sk) return parent;
+  }
+  return sk;
+}
+
+function isEvolvedSkill(sk) {
+  return baseSkillFor(sk) !== sk;
+}
+
+function canPersonTakeJob(p, j) {
+  if (!p || !j || !JOBS[j]) return false;
+  if (p.id === S.rulerId) return false;
+  if (age(p) < 12 || age(p) >= 70) return false;
+  if (!jobReady(j).ok) return false;
+
+  const reqSk = JOBS[j].sk;
+  // Если профессия требует эволюционировавшего навыка, персонаж обязан иметь его в p.sk
+  if (isEvolvedSkill(reqSk)) {
+    if (!p.sk || p.sk[reqSk] == null) return false;
+  }
+  return true;
+}
+
 function jobForSkill(sk) {
   return (
     Object.keys(JOBS).find((j) => JOBS[j].sk === sk) ||
@@ -20,7 +44,7 @@ function jobExp(p, j) {
 }
 
 function rankJobsFor(p) {
-  const unlocked = Object.keys(JOBS).filter((j) => jobReady(j).ok);
+  const unlocked = Object.keys(JOBS).filter((j) => canPersonTakeJob(p, j));
   if (!unlocked.length) return ["gather"];
   const d = p.dyn != null ? S.dyn.find((x) => x.id === p.dyn) : null;
   const tr = p.traits || [];
@@ -162,11 +186,13 @@ function mentorPass() {
   }
 }
 
-
 /* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
 /* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
 if (typeof module !== "undefined" && module.exports) {
   Object.assign(globalThis, {
+    baseSkillFor,
+    isEvolvedSkill,
+    canPersonTakeJob,
     jobForSkill,
     jobExp,
     rankJobsFor,
@@ -176,6 +202,9 @@ if (typeof module !== "undefined" && module.exports) {
     mentorPass,
   });
   module.exports = {
+    baseSkillFor,
+    isEvolvedSkill,
+    canPersonTakeJob,
     jobForSkill,
     jobExp,
     rankJobsFor,

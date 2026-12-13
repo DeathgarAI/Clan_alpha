@@ -376,6 +376,11 @@ function tryFormAdultMarriages(heirId) {
 function assignMissingJobs() {
   alive().forEach((p) => {
     if (p.id === S.rulerId || age(p) < 12 || age(p) >= 70) return;
+    const canKeepCur =
+      p.job &&
+      (typeof canPersonTakeJob === "function"
+        ? canPersonTakeJob(p, p.job)
+        : jobReady(p.job).ok);
     if (!p.job) {
       if (age(p) < 16 && !p.jobAsked) {
         p.jobAsked = true;
@@ -389,10 +394,15 @@ function assignMissingJobs() {
             `<b>${esc(p.name)}</b> ${p.sex === "f" ? "повзрослела" : "повзрослел"} и по склонностям ${p.sex === "f" ? "выбрала" : "выбрал"} дело: <b>${JOBS[best].n}</b>.`,
           );
         } else {
-          p.pendingJobPick = true;
+          p.pendingJobPick = false;
+          if (typeof enqueueDecision === "function") {
+            enqueueDecision("childGrown", { pid: p.id });
+          } else {
+            p.pendingJobPick = true;
+          }
         }
       }
-    } else if (!jobReady(p.job).ok && p.job !== "warrior") {
+    } else if (!canKeepCur && p.job !== "warrior") {
       p.job = bestJobFor(p);
     }
   });

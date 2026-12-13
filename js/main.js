@@ -72,6 +72,9 @@ function newGame() {
     proclaimReady: false,
     pendingProclaim: false,
     pendingDecision: null,
+    decisionQueue: [],
+    decisionBatchTotal: 0,
+    decisionBatchDone: 0,
     succession: null,
     gameOver: null,
     victoryShown: false,
@@ -444,7 +447,12 @@ function resumeGame() {
   droneEra(S.era);
   if (AU.master) AU.master.gain.value = S.muted ? 0 : 0.5;
   $("muteBtn").textContent = S.muted ? "🔇" : "🔊";
-  if (!S.pendingDecision && $("decision")) $("decision").innerHTML = "";
+  if (
+    (!S.decisionQueue || !S.decisionQueue.length) &&
+    !S.pendingDecision &&
+    $("decision")
+  )
+    $("decision").innerHTML = "";
   if (!S.gameOver && !S.succession && !S.pendingProclaim) closeModal();
   if (
     S.world &&
@@ -539,8 +547,14 @@ function assignIdle() {
     if (j === "wood") return cur >= maxWood;
     return false;
   };
-  const needFood =
-    (S.trend.food || 0) < 0 || foodUnits() < (S.trend.need || popTotal()) * 4;
+
+  const seasonalNeed = Math.max(
+    1,
+    S.trend && S.trend.need ? S.trend.need : popTotal(),
+  );
+  const foodYears = foodUnits() / (seasonalNeed * 4);
+  const needFood = (S.trend.food || 0) < 0 || foodYears < 2.0;
+
   if (needFood) {
     for (const j of ["fish", "herder", "farmer", "gather", "hunt"].filter(
       (x) => jobReady(x).ok && !jobAtCap(x),
@@ -552,17 +566,36 @@ function assignIdle() {
       ab -= take;
     }
   }
-  const rot = [
-    "gather",
-    "wood",
-    "knap",
-    "craft",
-    "farmer",
-    "herder",
-    "miner",
-    "scientist",
-    "keeper",
-  ].filter((j) => jobReady(j).ok && !jobAtCap(j));
+
+  // При запасе пищи >= 2 лет свободные руки направляются в стройку и добычу
+  const rot = (
+    foodYears >= 2.0
+      ? [
+          "builder",
+          "wood",
+          "knap",
+          "miner",
+          "craft",
+          "smelter",
+          "scientist",
+          "keeper",
+        ]
+      : [
+          "gather",
+          "wood",
+          "knap",
+          "craft",
+          "farmer",
+          "herder",
+          "miner",
+          "scientist",
+          "keeper",
+        ]
+  ).filter(
+    (j) =>
+      jobReady(j).ok && !jobAtCap(j) && (j !== "builder" || S.queue.length > 0),
+  );
+
   let i = 0;
   while (ab > 0) {
     const avail = rot.filter((j) => !jobAtCap(j));
@@ -1364,14 +1397,25 @@ document.addEventListener("change", (e) => {
     case "job": {
       const p = byId(+el.dataset.id);
       if (p) {
-        if (el.value && !jobReady(el.value).ok) {
-          toast(
-            jobReady(el.value).why || "Эта работа сейчас недоступна",
-            "warn",
-          );
-          SFX.error();
-          el.value = p.job || "";
-          break;
+        if (el.value) {
+          const canTake =
+            typeof canPersonTakeJob === "function"
+              ? canPersonTakeJob(p, el.value)
+              : jobReady(el.value).ok;
+          if (!canTake) {
+            const reqSk = JOBS[el.value] && JOBS[el.value].sk;
+            const isEv =
+              typeof isEvolvedSkill === "function" && isEvolvedSkill(reqSk);
+            const baseSk =
+              typeof baseSkillFor === "function" ? baseSkillFor(reqSk) : reqSk;
+            const msg = isEv
+              ? `Для «${JOBS[el.value].n}» требуется эволюция навыка «${SKILLS[baseSk] ? SKILLS[baseSk][0] : baseSk}» (ур. ${EVOLVE_LVL})`
+              : jobReady(el.value).why || "Эта работа сейчас недоступна";
+            toast(msg, "warn");
+            SFX.error();
+            el.value = p.job || "";
+            break;
+          }
         }
         p.job = el.value || null;
         p.mentorName = null;
@@ -1562,6 +1606,7 @@ function frame(now) {
     if (S && !S.gameOver) {
       const blocked =
         S.pendingDecision ||
+        (Array.isArray(S.decisionQueue) && S.decisionQueue.length > 0) ||
         S.succession ||
         S.pendingProclaim ||
         $("modalRoot").classList.contains("on") ||
@@ -1589,6 +1634,7 @@ function frame(now) {
             !S ||
             S.speed === 0 ||
             S.pendingDecision ||
+            (Array.isArray(S.decisionQueue) && S.decisionQueue.length > 0) ||
             S.succession ||
             S.gameOver ||
             S.pendingProclaim

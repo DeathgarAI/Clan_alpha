@@ -195,6 +195,23 @@ function migrateSave(d) {
   if (!Array.isArray(d.lands)) d.lands = [];
   if (!d.warScore || typeof d.warScore !== "object") d.warScore = {};
   if (!d.ui || typeof d.ui !== "object") d.ui = {};
+  if (!Array.isArray(d.decisionQueue)) d.decisionQueue = [];
+  if (d.pendingDecision) {
+    if (
+      !d.decisionQueue.some(
+        (item) =>
+          item.eid === d.pendingDecision.eid &&
+          JSON.stringify(item.vars || {}) ===
+            JSON.stringify(d.pendingDecision.vars || {}),
+      )
+    ) {
+      d.decisionQueue.unshift(d.pendingDecision);
+    }
+    d.pendingDecision = d.decisionQueue[0] || null;
+  }
+  if (!Number.isFinite(d.decisionBatchTotal))
+    d.decisionBatchTotal = d.decisionQueue.length;
+  if (!Number.isFinite(d.decisionBatchDone)) d.decisionBatchDone = 0;
   if (d.world && Array.isArray(d.world.ents)) {
     d.world.ents.forEach((e) => {
       if (e && (!e.spec || (typeof RES !== "undefined" && !RES[e.spec])))
@@ -216,7 +233,6 @@ function migrateSave(d) {
   ensureAutoCfg(d);
   return d;
 }
-
 
 /* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
 /* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */

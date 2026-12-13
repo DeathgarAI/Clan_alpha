@@ -408,11 +408,15 @@ function distribute() {
     if (p.id !== S.rulerId && age(p) >= 12 && age(p) < 70 && !p.job)
       p.job = autoJobFor(p);
   });
-  const need = (S.trend.need || popTotal()) * 1.3;
-  let food = 0;
-  FOOD_JOBS.forEach((j) => {
-    if (jobReady(j).ok) food += workersOf(j).count * 3.5;
-  });
+
+  const seasonalNeed = Math.max(
+    1,
+    S.trend && S.trend.need ? S.trend.need : popTotal(),
+  );
+  const yearlyNeed = seasonalNeed * 4;
+  const foodYears = foodUnits() / yearlyNeed;
+  const foodSurplus = foodYears >= 2.0; // Хватает на 2+ года
+
   const maxHunt = T ? Math.floor(T.animalTotal / 15) : 0;
   const maxFish = T && T.water ? Math.floor(T.fishTotal / 30) : 0;
   const maxWood = T ? Math.floor(T.trees / 25) : 0;
@@ -423,70 +427,97 @@ function distribute() {
     if (j === "wood") return cur >= maxWood;
     return false;
   };
+
   let ab = S.demo.a;
-  for (const j of ["fish", "herder", "farmer", "gather", "hunt"].filter(
-    (x) => jobReady(x).ok,
-  )) {
-    while (food < need && ab > 0 && !jobAtCap(j)) {
-      S.jobs[j] = (S.jobs[j] || 0) + 1;
-      ab--;
-      food += 3.5;
+
+  // 1. Если запасов меньше 2 лет, первоочерёдно закрываем потребность в пище
+  if (!foodSurplus) {
+    const targetFood = seasonalNeed * 1.35;
+    let foodEst = 0;
+    FOOD_JOBS.forEach((j) => {
+      if (jobReady(j).ok) foodEst += workersOf(j).count * 3.5;
+    });
+    for (const j of ["fish", "herder", "farmer", "gather", "hunt"].filter(
+      (x) => jobReady(x).ok,
+    )) {
+      while (foodEst < targetFood && ab > 0 && !jobAtCap(j)) {
+        S.jobs[j] = (S.jobs[j] || 0) + 1;
+        ab--;
+        foodEst += 3.5;
+      }
     }
   }
+
+  // 2. Обязательные базовые службы
   const prio = [
     ["keeper", 1],
     ["healer", 1],
-    ["builder", S.queue.length ? 2 : 0],
+    // Если есть запас еды >= 2 лет и есть стройка — даём до 4 строителей
+    ["builder", S.queue.length ? (foodSurplus ? Math.min(ab, 4) : 2) : 0],
     ["warrior", Math.ceil(popTotal() * 0.12)],
-    ["wood", 1],
-    ["knap", 1],
+    ["wood", foodSurplus ? Math.min(ab, 3) : 1],
+    ["knap", foodSurplus ? Math.min(ab, 3) : 1],
+    ["miner", has("mining") ? (foodSurplus ? Math.min(ab, 3) : 1) : 0],
+    ["smelter", has("copper_t") ? 1 : 0],
     ["craft", 1],
     ["forester", has("forestry_t") ? 1 : 0],
-    ["fishfarmer", has("fishfarm_t") && T.water ? 1 : 0],
-    ["miner", has("mining") ? 1 : 0],
-    ["smelter", has("copper_t") ? 1 : 0],
+    ["fishfarmer", has("fishfarm_t") && T && T.water ? 1 : 0],
     ["scientist", has("writing") ? 2 : 0],
     ["engineer", has("steam_t") ? 1 : 0],
   ];
+
   prio.forEach(([j, n]) => {
     if (!jobReady(j).ok) return;
-    while (n-- > 0 && ab > 0) {
+    while (n-- > 0 && ab > 0 && !jobAtCap(j)) {
       S.jobs[j] = (S.jobs[j] || 0) + 1;
       ab--;
     }
   });
-  const pool = [];
-  S.dyn.forEach((d) => {
-    const n = alive().filter(
-      (p) => p.dyn === d.id && age(p) >= 12 && age(p) < 70,
-    ).length;
-    if (n && d.spec && jobReady(d.spec).ok)
-      for (let i = 0; i < Math.ceil(n * d.specWeight * 3); i++)
-        pool.push(d.spec);
-  });
-  FOOD_JOBS.filter((j) => jobReady(j).ok).forEach((j) => {
-    for (let i = 0; i < Math.max(2, Math.ceil(popTotal() * 0.2)); i++)
-      pool.push(j);
-  });
-  const spread = ["gather", "wood", "knap", "craft", "keeper"].filter(
-    (j) => jobReady(j).ok,
-  );
+
+  // 3. Распределение оставшихся свободных рук
+  if (foodSurplus) {
+    // При сытости избыточные руки идут в стройку, добычу, ремесло и науку
+    const surplusRot = [
+      "builder",
+      "wood",
+      "knap",
+      "miner",
+      "craft",
+      "smelter",
+      "scientist",
+      "engineer",
+      "keeper",
+    ].filter((j) => jobReady(j).ok && (j !== "builder" || S.queue.length > 0));
+
+    let idx = 0;
+    while (ab > 0 && surplusRot.length) {
+      const avail = surplusRot.filter((x) => !jobAtCap(x));
+      if (!avail.length) break;
+      const j = avail[idx % avail.length];
+      S.jobs[j] = (S.jobs[j] || 0) + 1;
+      ab--;
+      idx++;
+    }
+  }
+
+  // Если руки ещё остались (или еды < 2 лет) — распределяем в балансный пул
+  const spread = (
+    foodSurplus
+      ? ["wood", "knap", "miner", "craft", "scientist"]
+      : ["gather", "wood", "knap", "craft", "keeper"]
+  ).filter((j) => jobReady(j).ok);
+
   let i = 0;
   while (ab > 0 && spread.length) {
-    const availPool = pool.filter((x) => !jobAtCap(x));
     const availSpread = spread.filter((x) => !jobAtCap(x));
-    const j =
-      availPool.length && chance(0.8)
-        ? pick(availPool)
-        : availSpread.length
-          ? availSpread[i % availSpread.length]
-          : "gather";
+    const j = availSpread.length
+      ? availSpread[i % availSpread.length]
+      : "gather";
     S.jobs[j] = (S.jobs[j] || 0) + 1;
     ab--;
     i++;
   }
 }
-
 
 /* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
 /* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */

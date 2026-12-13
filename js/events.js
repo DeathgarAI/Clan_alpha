@@ -22,9 +22,7 @@ function registerEvents(arr) {
     if (e && e.id && !EVENTS.some((x) => x.id === e.id)) EVENTS.push(e);
   }
 }
-function triggerEventById(eid, vars) {
-  const ev = EVENTS.find((e) => e.id === eid);
-  if (!ev) return;
+function prepareEventVars(eid, vars) {
   vars = Object.assign({}, vars || {});
   if (eid === "defeat") {
     const minF = 20 + S.stage * 15;
@@ -80,21 +78,71 @@ function triggerEventById(eid, vars) {
       }
     }
   }
+  return vars;
+}
+
+function enqueueDecision(eid, vars) {
+  const ev = EVENTS.find((e) => e.id === eid);
+  if (!ev) return;
+  if (!Array.isArray(S.decisionQueue)) S.decisionQueue = [];
+
+  // Защита от дублей выбора профессии для одного и того же персонажа
+  if (eid === "childGrown" && vars && vars.pid != null) {
+    if (
+      S.decisionQueue.some(
+        (d) => d.eid === "childGrown" && d.vars && d.vars.pid === vars.pid,
+      )
+    ) {
+      return;
+    }
+  }
+
+  vars = prepareEventVars(eid, vars);
+
   if (!S.regenUsed) S.regenUsed = {};
   S.regenUsed[eid] = S.tick;
-  S.pendingDecision = { eid, vars };
+
+  S.decisionQueue.push({ eid, vars });
+
+  if (S.decisionQueue.length === 1) {
+    S.decisionBatchDone = 0;
+    S.decisionBatchTotal = 1;
+  } else {
+    S.decisionBatchTotal = Math.max(
+      S.decisionBatchTotal || 0,
+      S.decisionBatchDone + S.decisionQueue.length,
+    );
+  }
+
+  S.pendingDecision = S.decisionQueue[0];
   save(true);
-  renderDecision();
-  SFX.event();
+  if (typeof renderDecision === "function") renderDecision();
+  if (typeof SFX !== "undefined" && SFX.event) SFX.event();
 }
+
+function triggerEventById(eid, vars) {
+  enqueueDecision(eid, vars);
+}
+
 function maybeEvent() {
-  if (S.pendingDecision || S.gameOver || S.succession) return;
-  const jobCand = alive().find((p) => p.pendingJobPick && !p.job);
-  if (jobCand) {
-    jobCand.pendingJobPick = false;
-    triggerEventById("childGrown", { pid: jobCand.id });
+  if (
+    S.pendingDecision ||
+    (Array.isArray(S.decisionQueue) && S.decisionQueue.length > 0) ||
+    S.gameOver ||
+    S.succession
+  )
+    return;
+
+  // Опрос детей, ожидающих выбора профессии
+  const pendingKids = alive().filter((p) => p.pendingJobPick && !p.job);
+  if (pendingKids.length > 0) {
+    pendingKids.forEach((k) => {
+      k.pendingJobPick = false;
+      enqueueDecision("childGrown", { pid: k.id });
+    });
     return;
   }
+
   S.eventCd--;
   if (S.eventCd > 0) return;
   S.eventCd = (S.diff === "soft" ? 10 : 7) + irnd(8);
@@ -112,36 +160,58 @@ function maybeEvent() {
   for (const e of pool) {
     roll -= e.w;
     if (roll <= 0) {
-      S.regenUsed[e.id] = S.tick;
-      triggerEventById(e.id, {});
+      enqueueDecision(e.id, {});
       return;
     }
   }
 }
+
 function resolveChoice(i) {
-  const pd = S.pendingDecision;
-  if (!pd) return;
-  const ev = EVENTS.find((e) => e.id === pd.eid);
+  if (!Array.isArray(S.decisionQueue)) S.decisionQueue = [];
+  const current = S.pendingDecision || S.decisionQueue[0];
+  if (!current) return;
+  const ev = EVENTS.find((e) => e.id === current.eid);
   if (!ev || !ev.ch[i]) return;
-  const vars = pd.vars || {};
+  const vars = current.vars || {};
   if (ev.ch[i].cond && !ev.ch[i].cond(vars)) return;
   if (ev.ch[i].disabled && ev.ch[i].disabled(vars)) return;
+
   const sel = typeof $ === "function" ? $("decJobSel") : null;
   const hSel = typeof $ === "function" ? $("decHeirSel") : null;
   if (hSel) vars.pickedHeir = +hSel.value;
   if (sel) vars.pickedJob = sel.value;
-  S.pendingDecision = null;
-  $("decision").innerHTML = "";
+
+  // Выполняем выбор
   ev.ch[i].fx(vars);
+
+  // Снимаем решённое событие с очереди
+  if (S.decisionQueue.length > 0) {
+    S.decisionQueue.shift();
+  }
+  S.decisionBatchDone = (S.decisionBatchDone || 0) + 1;
+
+  if (S.decisionQueue.length > 0) {
+    // В очереди ещё есть события — переходим к следующему
+    S.pendingDecision = S.decisionQueue[0];
+  } else {
+    // Все решения приняты
+    S.pendingDecision = null;
+    S.decisionBatchDone = 0;
+    S.decisionBatchTotal = 0;
+    if ($("decision")) $("decision").innerHTML = "";
+  }
+
   rebuildTerritory();
   markAll();
   renderAll();
   save(true);
 }
-/* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
-/* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
+
+/* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST === */
 if (typeof module !== "undefined" && module.exports) {
   Object.assign(globalThis, {
+    prepareEventVars,
+    enqueueDecision,
     triggerEventById,
     maybeEvent,
     resolveChoice,
@@ -149,6 +219,8 @@ if (typeof module !== "undefined" && module.exports) {
     registerEvents,
   });
   module.exports = {
+    prepareEventVars,
+    enqueueDecision,
     triggerEventById,
     maybeEvent,
     resolveChoice,

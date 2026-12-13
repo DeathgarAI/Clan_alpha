@@ -782,10 +782,13 @@ function autoWorkersTick(s) {
     };
 
     if (ab > 0) {
+      const sNeed = Math.max(
+        1,
+        S.trend && S.trend.need ? S.trend.need : popTotal(),
+      );
       const needFoodNow =
         mode === "balanced" &&
-        ((S.trend.food || 0) < 0 ||
-          foodUnits() < (S.trend.need || popTotal()) * 4);
+        ((S.trend.food || 0) < 0 || foodUnits() / (sNeed * 4) < 2.0);
       if (mode !== "balanced" || needFoodNow) {
         const j = pickJob();
         if (j) S.jobs[j] = (S.jobs[j] || 0) + ab;
@@ -907,8 +910,6 @@ function autoHousingTick() {
     D.build = 1;
   }
 }
-
-
 
 function planCostCraft(cost) {
   if (!S || !cost) return null;
