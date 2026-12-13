@@ -11,17 +11,147 @@ function isEvolvedSkill(sk) {
   return baseSkillFor(sk) !== sk;
 }
 
+function isJobObsolete(j, era) {
+  const curEra = era != null ? era : typeof S !== "undefined" && S ? S.era : 0;
+  const def = typeof JOB_TREE !== "undefined" ? JOB_TREE[j] : null;
+  return !!(def && def.sunsetEra != null && curEra >= def.sunsetEra);
+}
+
+const STARTER_JOBS = new Set([
+  "gather",
+  "hunt",
+  "wood",
+  "knap",
+  "craft",
+  "keeper",
+  "healer",
+  "warrior",
+]);
+
+function isJobUnlockedForSettlement(j) {
+  if (isJobObsolete(j)) return false;
+  if (STARTER_JOBS.has(j)) return true;
+  if (j === "fish" && typeof has === "function" && has("traps")) return true;
+  if (typeof S !== "undefined" && S && S.unlockedJobs) {
+    return !!S.unlockedJobs[j];
+  }
+  return false;
+}
+
+function unlockJobForSettlement(j, reason) {
+  if (typeof S === "undefined" || !S) return false;
+  if (!S.unlockedJobs) S.unlockedJobs = {};
+  if (S.unlockedJobs[j]) return false;
+
+  S.unlockedJobs[j] = true;
+  const def = JOBS[j];
+  if (def && typeof log === "function") {
+    log(
+      "people",
+      def.i,
+      `🎉 <b>Новое ремесло:</b> профессия «${def.n}» теперь доступна всему поселению${reason ? ` (${reason})` : ""}!`,
+    );
+    if (typeof toast === "function") {
+      toast(`Открыто ремесло: ${def.n}!`, "ok", def.i);
+    }
+  }
+  if (typeof D !== "undefined") D.people = 1;
+  return true;
+}
+
+function getAvailableEvolutions(p) {
+  if (!p || !p.job || typeof JOB_TREE === "undefined") return [];
+  const treeNode = JOB_TREE[p.job];
+  if (
+    !treeNode ||
+    !Array.isArray(treeNode.evolvesTo) ||
+    !treeNode.evolvesTo.length
+  )
+    return [];
+
+  return treeNode.evolvesTo.filter((branch) => {
+    if (isJobObsolete(branch.job)) return false;
+    if (branch.reqTech && typeof has === "function" && !has(branch.reqTech))
+      return false;
+    const reqSk = branch.reqSkill || JOBS[p.job].sk;
+    const curLvl =
+      typeof lvl === "function"
+        ? lvl(p, reqSk)
+        : Math.floor((p.sk[reqSk] || 0) / 12);
+    return curLvl >= (branch.reqLvl || EVOLVE_LVL);
+  });
+}
+
+function evolvePersonJob(p, targetJobId, reason) {
+  if (!p || !targetJobId || !JOBS[targetJobId]) return;
+  const oldJobName = JOBS[p.job] ? JOBS[p.job].n : "без дела";
+  p.job = targetJobId;
+
+  // Инициализируем связанный навык персонажа
+  const newSk = JOBS[targetJobId].sk;
+  if (p.sk && p.sk[newSk] == null) {
+    p.sk[newSk] = 0;
+  }
+
+  // Разблокируем профессию для всего поселения
+  unlockJobForSettlement(
+    targetJobId,
+    reason || `благодаря мастерству жителя ${p.name}`,
+  );
+
+  if (typeof log === "function") {
+    log(
+      "people",
+      "🧬",
+      `<b>${esc(p.name)}</b> осваивает новое призвание: «${oldJobName}» → <b>«${JOBS[targetJobId].n}»</b>.`,
+    );
+  }
+  if (typeof D !== "undefined") D.people = 1;
+}
+
+function migrateObsoleteJobs(newEra) {
+  if (typeof S === "undefined" || !S || typeof JOB_TREE === "undefined") return;
+  for (const j in JOB_TREE) {
+    const node = JOB_TREE[j];
+    if (node && node.sunsetEra != null && newEra >= node.sunsetEra) {
+      if (node.sunsetBehavior === "migrate" && node.sunsetMigrateTo) {
+        const tgt = node.sunsetMigrateTo;
+        // Гарантируем разблокировку целевой профессии для поселения
+        unlockJobForSettlement(tgt, "наступление новой эпохи");
+
+        // Миграция именованных персонажей
+        alive().forEach((p) => {
+          if (p.job === j) {
+            evolvePersonJob(p, tgt, "требование новой эпохи");
+          }
+        });
+
+        // Миграция безымянных рабочих
+        if (S.jobs && S.jobs[j] > 0) {
+          S.jobs[tgt] = (S.jobs[tgt] || 0) + S.jobs[j];
+          S.jobs[j] = 0;
+        }
+
+        if (typeof log === "function") {
+          log(
+            "world",
+            "🌅",
+            `Эпоха изменилась: ремесло «${JOBS[j].n}» ушло в прошлое. Все работники перешли на «${JOBS[tgt].n}».`,
+          );
+        }
+      }
+    }
+  }
+  if (typeof D !== "undefined") D.people = 1;
+}
+
 function canPersonTakeJob(p, j) {
   if (!p || !j || !JOBS[j]) return false;
   if (p.id === S.rulerId) return false;
   if (age(p) < 12 || age(p) >= 70) return false;
+  if (isJobObsolete(j)) return false;
   if (!jobReady(j).ok) return false;
-
-  const reqSk = JOBS[j].sk;
-  // Если профессия требует эволюционировавшего навыка, персонаж обязан иметь его в p.sk
-  if (isEvolvedSkill(reqSk)) {
-    if (!p.sk || p.sk[reqSk] == null) return false;
-  }
+  if (!isJobUnlockedForSettlement(j)) return false;
   return true;
 }
 
@@ -192,6 +322,12 @@ if (typeof module !== "undefined" && module.exports) {
   Object.assign(globalThis, {
     baseSkillFor,
     isEvolvedSkill,
+    isJobObsolete,
+    isJobUnlockedForSettlement,
+    unlockJobForSettlement,
+    getAvailableEvolutions,
+    evolvePersonJob,
+    migrateObsoleteJobs,
     canPersonTakeJob,
     jobForSkill,
     jobExp,
@@ -204,6 +340,12 @@ if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     baseSkillFor,
     isEvolvedSkill,
+    isJobObsolete,
+    isJobUnlockedForSettlement,
+    unlockJobForSettlement,
+    getAvailableEvolutions,
+    evolvePersonJob,
+    migrateObsoleteJobs,
     canPersonTakeJob,
     jobForSkill,
     jobExp,

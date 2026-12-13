@@ -3,6 +3,77 @@
 /* ============================ ДАННЫЕ ИВЕНТОВ: массив EVENTS + хелперы волчьих рейдов wolfRaidStock/wolfInflictInjury (перенесено из events.js; оркестратор triggerEventById/maybeEvent/resolveChoice + era-инфра остаются в events.js) ============================ */
 const EVENTS = [
   {
+    id: "evolveChoice",
+    w: 0,
+    cond: () => false,
+    title: "Выбор новой стези",
+    icon: "🧬",
+    wiki: "mechanics:legacy",
+    text: (v) => {
+      const p = byId(v.pid);
+      if (!p || !p.alive) return "Мастер скончался до совершения выбора.";
+      const curJ = JOBS[p.job] ? JOBS[p.job].n : "ремесленник";
+      return `<b>${esc(p.name)}</b> достигает вершины мастерства в деле «${curJ}». Перед мастером открывается выбор нового жизненного пути.`;
+    },
+    ch: [
+      {
+        t: (v) => v.opt1Title || "Первый путь",
+        cond: (v) => !!v.opt1Job && !!byId(v.pid) && byId(v.pid).alive,
+        h: (v) =>
+          `Освоить профессию «${JOBS[v.opt1Job] ? JOBS[v.opt1Job].n : v.opt1Job}» и открыть её поселению`,
+        fx: (v) => {
+          const p = byId(v.pid);
+          if (
+            p &&
+            p.alive &&
+            v.opt1Job &&
+            typeof evolvePersonJob === "function"
+          ) {
+            evolvePersonJob(p, v.opt1Job);
+          }
+        },
+      },
+      {
+        t: (v) => v.opt2Title || "Второй путь",
+        cond: (v) => !!v.opt2Job && !!byId(v.pid) && byId(v.pid).alive,
+        h: (v) =>
+          `Освоить профессию «${JOBS[v.opt2Job] ? JOBS[v.opt2Job].n : v.opt2Job}» и открыть её поселению`,
+        fx: (v) => {
+          const p = byId(v.pid);
+          if (
+            p &&
+            p.alive &&
+            v.opt2Job &&
+            typeof evolvePersonJob === "function"
+          ) {
+            evolvePersonJob(p, v.opt2Job);
+          }
+        },
+      },
+      {
+        t: "Остаться в текущей профессии",
+        cond: (v) => !!byId(v.pid) && byId(v.pid).alive,
+        h: "Отложить эволюцию и продолжать привычный труд",
+        fx: (v) => {
+          const p = byId(v.pid);
+          if (p && typeof log === "function") {
+            log(
+              "people",
+              "⏳",
+              `${esc(p.name)} решает пока продолжать своё привычное ремесло.`,
+            );
+          }
+        },
+      },
+      {
+        t: "Помянуть мастера",
+        cond: (v) => !byId(v.pid) || !byId(v.pid).alive,
+        h: "Мастер не дожил до выбора",
+        fx: () => {},
+      },
+    ],
+  },
+  {
     id: "wanderers",
     w: 5,
     cd: 20,

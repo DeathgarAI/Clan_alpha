@@ -180,6 +180,9 @@ function updateEra() {
     S.era = e;
     document.body.dataset.era = String(e);
     droneEra(e);
+    if (typeof migrateObsoleteJobs === "function") {
+      migrateObsoleteJobs(e);
+    }
     const f = $("eraFlash");
     f.classList.remove("go");
     void f.offsetWidth;
@@ -200,7 +203,6 @@ function updateEra() {
     markAll();
   }
 }
-
 
 /* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
 /* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */

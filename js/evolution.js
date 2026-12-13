@@ -4,23 +4,31 @@
 function autoEvolveTick() {
   if (typeof isAutoOn !== "function" || !isAutoOn("autoEvolve")) return;
   alive().forEach((p) => {
-    for (const sk in SKILLS) {
-      const ev = SKILLS[sk][2],
-        et = SKILLS[sk][3];
-      if (ev && et && has(et) && p.sk[ev] == null && lvl(p, sk) >= EVOLVE_LVL) {
-        p.sk[ev] = 0;
-        log(
-          "people",
-          "🧬",
-          `<b>${esc(p.name)}</b>: «${SKILLS[sk][0]}» → «${SKILLS[ev][0]}» с нуля.`,
-        );
-        D.people = 1;
-        break;
+    if (p.id === S.rulerId || age(p) < 12 || age(p) >= 70 || !p.job) return;
+    const branches =
+      typeof getAvailableEvolutions === "function"
+        ? getAvailableEvolutions(p)
+        : [];
+    if (!branches.length) return;
+
+    if (branches.length === 1) {
+      if (typeof evolvePersonJob === "function") {
+        evolvePersonJob(p, branches[0].job);
+      }
+    } else if (branches.length > 1) {
+      // При наличии выбора ветки решение помещается в очередь игрока
+      if (typeof enqueueDecision === "function") {
+        enqueueDecision("evolveChoice", {
+          pid: p.id,
+          opt1Job: branches[0].job,
+          opt1Title: `${JOBS[branches[0].job].i} ${JOBS[branches[0].job].n}`,
+          opt2Job: branches[1].job,
+          opt2Title: `${JOBS[branches[1].job].i} ${JOBS[branches[1].job].n}`,
+        });
       }
     }
   });
 }
-
 
 /* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
 /* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */

@@ -195,6 +195,24 @@ function migrateSave(d) {
   if (!Array.isArray(d.lands)) d.lands = [];
   if (!d.warScore || typeof d.warScore !== "object") d.warScore = {};
   if (!d.ui || typeof d.ui !== "object") d.ui = {};
+  if (!d.unlockedJobs || typeof d.unlockedJobs !== "object")
+    d.unlockedJobs = {};
+  [
+    "gather",
+    "hunt",
+    "wood",
+    "knap",
+    "craft",
+    "keeper",
+    "healer",
+    "warrior",
+  ].forEach((j) => {
+    if (d.unlockedJobs[j] == null) d.unlockedJobs[j] = true;
+  });
+  if (d.era >= 2) {
+    d.unlockedJobs.farmer = true;
+    delete d.unlockedJobs.gather;
+  }
   if (!Array.isArray(d.decisionQueue)) d.decisionQueue = [];
   if (d.pendingDecision) {
     if (

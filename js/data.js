@@ -283,7 +283,7 @@ const FOOD_ORDER = [
   "flour",
   "grain",
 ];
-const FOOD_JOBS = ["gather", "hunt", "fish", "farmer", "herder"];
+const FOOD_JOBS = ["gather", "hunt", "fish", "farmer", "herder", "rancher"];
 /* ---- ТТХ добычи: зверь ---- */
 const ANIMALS = {
   hare: {
@@ -926,6 +926,89 @@ const RECIPES = [
     d: "Складывает пространство как ткань.",
   },
 ];
+
+const JOB_TREE = {
+  gather: {
+    id: "gather",
+    evolvesTo: [
+      { job: "farmer", reqSkill: "gather", reqLvl: 25, reqTech: "farming" },
+    ],
+    sunsetEra: 2, // Бронзовый век
+    sunsetBehavior: "migrate",
+    sunsetMigrateTo: "farmer",
+  },
+  knap: {
+    id: "knap",
+    evolvesTo: [
+      { job: "builder", reqSkill: "knap", reqLvl: 25, reqTech: "construction" },
+      { job: "miner", reqSkill: "knap", reqLvl: 25, reqTech: "mining" },
+    ],
+    sunsetEra: null, // Не устаревает
+  },
+  hunt: {
+    id: "hunt",
+    evolvesTo: [
+      { job: "herder", reqSkill: "hunt", reqLvl: 25, reqTech: "domestication" },
+      {
+        job: "rancher",
+        reqSkill: "hunt",
+        reqLvl: 25,
+        reqTech: "domestication",
+      },
+    ],
+    sunsetEra: 11, // До космической эпохи
+    sunsetBehavior: "migrate",
+    sunsetMigrateTo: "rancher",
+  },
+  fish: {
+    id: "fish",
+    evolvesTo: [
+      {
+        job: "fishfarmer",
+        reqSkill: "fish",
+        reqLvl: 25,
+        reqTech: "fishfarm_t",
+      },
+      { job: "sailor", reqSkill: "fish", reqLvl: 25, reqTech: "sail_t" },
+    ],
+    sunsetEra: null,
+  },
+  wood: {
+    id: "wood",
+    evolvesTo: [
+      { job: "forester", reqSkill: "wood", reqLvl: 25, reqTech: "forestry_t" },
+    ],
+    sunsetEra: null,
+  },
+  craft: {
+    id: "craft",
+    evolvesTo: [
+      { job: "engineer", reqSkill: "craft", reqLvl: 25, reqTech: "steam_t" },
+    ],
+    sunsetEra: null,
+  },
+  keeper: {
+    id: "keeper",
+    evolvesTo: [
+      { job: "scientist", reqSkill: "lore", reqLvl: 25, reqTech: "writing" },
+    ],
+    sunsetEra: null,
+  },
+  healer: { id: "healer", evolvesTo: [], sunsetEra: null },
+  warrior: { id: "warrior", evolvesTo: [], sunsetEra: null },
+  farmer: { id: "farmer", evolvesTo: [], sunsetEra: null },
+  herder: { id: "herder", evolvesTo: [], sunsetEra: null },
+  rancher: { id: "rancher", evolvesTo: [], sunsetEra: null },
+  builder: { id: "builder", evolvesTo: [], sunsetEra: null },
+  miner: { id: "miner", evolvesTo: [], sunsetEra: null },
+  forester: { id: "forester", evolvesTo: [], sunsetEra: null },
+  fishfarmer: { id: "fishfarmer", evolvesTo: [], sunsetEra: null },
+  smelter: { id: "smelter", evolvesTo: [], sunsetEra: null },
+  sailor: { id: "sailor", evolvesTo: [], sunsetEra: null },
+  scientist: { id: "scientist", evolvesTo: [], sunsetEra: null },
+  engineer: { id: "engineer", evolvesTo: [], sunsetEra: null },
+};
+
 const SKILLS = {
   gather: ["Собирательство", "🧺", "farm", "farming"],
   hunt: ["Охота", "🏹", "herd", "domestication"],
@@ -1053,15 +1136,28 @@ const JOBS = {
     i: "🌾",
     sk: "farm",
     t: "farming",
-    y: (s) => ({ grain: 3.2 * smult(s, [0.5, 1, 1.8, 0.2]), fiber: 0.5 }),
+    // Сглаженный базовый выход продовольствия, предотвращающий зимний коллапс
+    y: (s) => ({
+      grain: 3.2 * smult(s, [0.8, 1.2, 1.6, 0.5]),
+      berries: 1.0 * smult(s, [0.6, 1.0, 1.2, 0.4]),
+      fiber: 0.6,
+    }),
   },
   herder: {
     n: "Пастух",
     i: "🐐",
     sk: "herd",
     t: "domestication",
-    y: () => ({ milk: 1.6, meat: 0.7, hides: 0.2 }),
-    note: "Уход за стадом и возврат зверя в угодья",
+    y: () => ({ milk: 1.8, meat: 0.5, hides: 0.2 }),
+    note: "Пастбищное разведение: молоко и возврат дичи",
+  },
+  rancher: {
+    n: "Животновод",
+    i: "🐂",
+    sk: "herd",
+    t: "domestication",
+    y: () => ({ meat: 2.2, hides: 0.8, bone: 0.4 }),
+    note: "Стойловое разведение: мясо и шкуры",
   },
   forester: {
     n: "Лесничий",
@@ -2087,6 +2183,7 @@ const AI_EVENTS = [
 /* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
 if (typeof module !== "undefined" && module.exports) {
   Object.assign(globalThis, {
+    JOB_TREE,
     RES,
     FOOD_ORDER,
     FOOD_JOBS,
@@ -2126,6 +2223,7 @@ if (typeof module !== "undefined" && module.exports) {
     smult,
   });
   module.exports = {
+    JOB_TREE,
     RES,
     FOOD_ORDER,
     FOOD_JOBS,

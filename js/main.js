@@ -45,6 +45,16 @@ function newGame() {
     resProg: {},
     pinnedRes: ["wood", "flint"],
     tech: { fire: 1, knapping: 1, weaving: 1 },
+    unlockedJobs: {
+      gather: true,
+      hunt: true,
+      wood: true,
+      knap: true,
+      craft: true,
+      keeper: true,
+      healer: true,
+      warrior: true,
+    },
     jobs: {},
     demo: { a: 0, c: 0, e: 0 },
     people: [],
@@ -1319,24 +1329,26 @@ document.addEventListener("click", (e) => {
       renderAll();
       break;
     case "evolve": {
-      const p = byId(+el.dataset.id),
-        sk = el.dataset.sk;
-      if (
-        p &&
-        SKILLS[sk] &&
-        SKILLS[sk][2] &&
-        p.sk[SKILLS[sk][2]] == null &&
-        lvl(p, sk) >= EVOLVE_LVL
-      ) {
-        const ev = SKILLS[sk][2];
-        p.sk[ev] = 0;
-        log(
-          "people",
-          "🧬",
-          `<b>${esc(p.name)}</b>: «${SKILLS[sk][0]}» → «${SKILLS[ev][0]}» с нуля.`,
-        );
-        toast(`${p.name}: ${SKILLS[ev][0]}!`, "ok", "🧬");
-        SFX.tech();
+      const p = byId(+el.dataset.id);
+      if (p && typeof getAvailableEvolutions === "function") {
+        const branches = getAvailableEvolutions(p);
+        if (branches.length === 1) {
+          if (typeof evolvePersonJob === "function") {
+            evolvePersonJob(p, branches[0].job);
+          }
+          SFX.tech();
+        } else if (branches.length > 1) {
+          if (typeof enqueueDecision === "function") {
+            enqueueDecision("evolveChoice", {
+              pid: p.id,
+              opt1Job: branches[0].job,
+              opt1Title: `${JOBS[branches[0].job].i} ${JOBS[branches[0].job].n}`,
+              opt2Job: branches[1].job,
+              opt2Title: `${JOBS[branches[1].job].i} ${JOBS[branches[1].job].n}`,
+            });
+          }
+          SFX.click();
+        }
         markAll();
         renderAll();
       }

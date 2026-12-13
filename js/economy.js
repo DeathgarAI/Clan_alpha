@@ -15,7 +15,8 @@ function toolMult(job) {
     m *= 1 + 0.3 * Math.min(3, stock("plow"));
     if (has("aqueduct")) m *= 1.1;
   }
-  if (job === "herder") m *= 1 + 0.3 * Math.min(2, bcount("pen"));
+  if (job === "herder" || job === "rancher")
+    m *= 1 + 0.3 * Math.min(2, bcount("pen"));
   if (job === "miner" && bcount("mine") > 0)
     m *= 1 + 0.5 * Math.min(5, bcount("mine"));
   if (job === "sailor") {
@@ -185,14 +186,16 @@ function produce(s) {
       S.trend.planted += n;
     } else if (j === "fishfarmer") {
       stockFish(power * 4 * (1 + bcount("fishpond")));
-    } else if (j === "herder") {
+    } else if (j === "herder" || j === "rancher") {
       const y = def.y(s);
       for (const r in y) {
         const amt = y[r] * power;
         addRes(r, amt);
         if (RES[r][2] === "food") foodIn += amt * RES[r][4];
       }
-      if (bcount("pen") > 0) stockAnimals(power * 0.6);
+      if (bcount("pen") > 0) {
+        stockAnimals(power * (j === "rancher" ? 0.8 : 0.6));
+      }
     } else {
       const y = def.y(s);
       for (const r in y) {

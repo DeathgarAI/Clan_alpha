@@ -764,11 +764,35 @@ function viewPeople() {
     const def = JOBS[j],
       w = workersOf(j),
       ready = jobReadyMap.get(j);
+    const isObsolete = typeof isJobObsolete === "function" && isJobObsolete(j);
+    const isUnlocked =
+      typeof isJobUnlockedForSettlement === "function"
+        ? isJobUnlockedForSettlement(j)
+        : true;
     const mentors = aliveList.filter((p) => p.job === j && age(p) >= 70).length;
-    html += `<div class="job-row ${ready.ok ? "" : "blocked"} ${(S.jobs[j] || 0) > 0 ? "active" : ""}" data-tip="<b>${def.n}</b><br>${def.note || ""}<br>Навык: ${SKILLS[def.sk][0]}" data-wiki="jobs:${j}"><span class="ji">${def.i}</span><span class="job-name">${def.n}</span><span class="job-out">${jobEstimate(j, w)}</span>
-  ${w.named.length ? `<span class="hint" data-tip="${w.named.map((p) => esc(p.name) + " (ур. " + jlvl(p, j) + ")").join(", ")}">👤${w.named.length}</span>` : ""}
-  ${mentors ? `<span class="hint ok" data-tip="Наставники старше 70 лет отдают 50% опыта">🕯️${mentors}</span>` : ""}
-  <span class="stepper"><button data-a="jobMinus" data-id="${j}" ${(S.jobs[j] || 0) <= 0 ? "disabled" : ""}>−</button><b>${fmt(S.jobs[j] || 0)}</b><button data-a="jobPlus" data-id="${j}" ${idle.abstractFree <= 0 || !ready.ok ? "disabled" : ""}>+</button></span></div>`;
+
+    let badge = "";
+    if (isObsolete) {
+      badge = `<span class="tag bad" style="margin-right:6px">🔒 Устарело</span>`;
+    } else if (!isUnlocked) {
+      badge = `<span class="tag warn" style="margin-right:6px">🔒 Не освоено</span>`;
+    } else if (!STARTER_JOBS.has(j)) {
+      badge = `<span class="tag ok" style="margin-right:6px">★ Открыто</span>`;
+    }
+
+    html += `<div class="job-row ${ready.ok && !isObsolete && isUnlocked ? "" : "blocked"} ${(S.jobs[j] || 0) > 0 ? "active" : ""}" style="${isObsolete ? "opacity:.45;order:99" : ""}" data-tip="<b>${def.n}</b><br>${def.note || ""}<br>Навык: ${SKILLS[def.sk][0]}${isObsolete ? "<br><span class='bad'>Профессия устарела в этой эпохе</span>" : !isUnlocked ? "<br><span class='warn'>Требуется первая эволюция жителя для открытия</span>" : ""}" data-wiki="jobs:${j}">
+      <span class="ji">${def.i}</span>
+      <span class="job-name">${def.n}</span>
+      ${badge}
+      <span class="job-out">${isObsolete ? "<span class='bad'>Устарело в этой эпохе</span>" : !isUnlocked ? "<span class='warn'>Не открыто поселением</span>" : jobEstimate(j, w)}</span>
+      ${w.named.length ? `<span class="hint" data-tip="${w.named.map((p) => esc(p.name) + " (ур. " + jlvl(p, j) + ")").join(", ")}">👤${w.named.length}</span>` : ""}
+      ${mentors ? `<span class="hint ok" data-tip="Наставники старше 70 лет отдают 50% опыта">🕯️${mentors}</span>` : ""}
+      <span class="stepper">
+        <button data-a="jobMinus" data-id="${j}" ${(S.jobs[j] || 0) <= 0 ? "disabled" : ""}>−</button>
+        <b>${fmt(S.jobs[j] || 0)}</b>
+        <button data-a="jobPlus" data-id="${j}" ${idle.abstractFree <= 0 || !ready.ok || isObsolete || !isUnlocked ? "disabled" : ""}>+</button>
+      </span>
+    </div>`;
   }
   const unnamedTot = S.demo.a + S.demo.c + S.demo.e;
   if (unnamedTot > 0) {
@@ -845,18 +869,13 @@ function viewPeople() {
         })
         .join("");
       let evo = "";
-      for (const sk in SKILLS) {
-        const ev = SKILLS[sk][2],
-          et = SKILLS[sk][3];
-        if (
-          ev &&
-          et &&
-          has(et) &&
-          p.sk[ev] == null &&
-          lvl(p, sk) >= EVOLVE_LVL
-        ) {
-          evo = `<button class="btn btn-g btn-s" data-a="evolve" data-id="${p.id}" data-sk="${sk}" style="margin-top:7px">🧬 ${SKILLS[sk][0]} → ${SKILLS[ev][0]}</button>`;
-          break;
+      if (typeof getAvailableEvolutions === "function") {
+        const avBranches = getAvailableEvolutions(p);
+        if (avBranches.length === 1) {
+          const b = avBranches[0];
+          evo = `<button class="btn btn-g btn-s" data-a="evolve" data-id="${p.id}" style="margin-top:7px">🧬 Эволюция: ${JOBS[b.job].n}</button>`;
+        } else if (avBranches.length > 1) {
+          evo = `<button class="btn btn-g btn-s" data-a="evolve" data-id="${p.id}" style="margin-top:7px">🧬 Выбрать стезю (${avBranches.length})</button>`;
         }
       }
       const sp = p.spouse != null ? pMap.get(p.spouse) : null;
