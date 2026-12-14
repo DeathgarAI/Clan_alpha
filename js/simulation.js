@@ -1,8 +1,45 @@
 "use strict";
 
 /* ============================ СИМУЛЯЦИЯ: чистый игровой цикл (tick без рендера/аудио/сохранения), цели, провозглашение, распределение рабочих (перенесено из main.js) ============================ */
-function tickSimulation() {
+
+/* === БАЗА ПОД-ТИКОВ (S.sub = 0..SUB_TICKS-1 внутри одного сезона) ===
+ * Сейчас старые системы (produce, consume, buildTick, researchTick, warsTick,
+ * worldTick, maybeEvent) оставлены на границе сезона ради 100% совместимости.
+ * Когда решим дробить конкретную систему:
+ *   1. Переносим её шаг в subTickStep(dt) с множителем dt = 1 / SUB_TICKS.
+ *   2. Убираем дубль из tickSimulation() — при прямом вызове tickSimulation()
+ *      (например, из тестов) он сам докрутит оставшиеся subTickStep(dt) за сезон.
+ */
+function subTickStep(dt) {
   if (!S || S.gameOver) return false;
+  // Заготовка под будущие дробные пересчёты (craftTick, buildTick, researchTick, produce/consume с dt)
+  void dt;
+  return true;
+}
+
+function subTickSimulation() {
+  if (!S || S.gameOver) return { seasonDone: false, ran: false };
+  const subMax =
+    typeof SUB_TICKS === "number" && SUB_TICKS > 1 ? SUB_TICKS : 1;
+  if (!subTickStep(1 / subMax)) return { seasonDone: false, ran: false };
+  S.sub = (S.sub || 0) + 1;
+  if (S.sub < subMax) return { seasonDone: false, ran: true };
+  S.sub = 0;
+  const ran = tickSimulation(true);
+  return { seasonDone: true, ran };
+}
+
+function tickSimulation(fromSubTick) {
+  if (!S || S.gameOver) return false;
+  const subMax =
+    typeof SUB_TICKS === "number" && SUB_TICKS > 1 ? SUB_TICKS : 1;
+  if (!fromSubTick) {
+    const rem = Math.max(0, subMax - (S.sub || 0));
+    for (let i = 0; i < rem; i++) {
+      if (!subTickStep(1 / subMax)) return false;
+    }
+    S.sub = 0;
+  }
   S.tick++;
   const s = S.tick % 4,
     newYear = s === 0;
@@ -408,6 +445,11 @@ function distribute() {
     if (p.id !== S.rulerId && age(p) >= 12 && age(p) < 70 && !p.job)
       p.job = autoJobFor(p);
   });
+  if (typeof planNeedJobs === "function") {
+    const eco = typeof isAutoOn === "function" && isAutoOn("ecoGuard");
+    S.jobs = planNeedJobs(S.demo.a, { season: S.tick % 4, eco });
+    return;
+  }
 
   const seasonalNeed = Math.max(
     1,
@@ -528,6 +570,8 @@ function distribute() {
 /* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
 if (typeof module !== "undefined" && module.exports) {
   Object.assign(globalThis, {
+    subTickStep,
+    subTickSimulation,
     tickSimulation,
     objDesc,
     reqEraForStage,
@@ -537,6 +581,8 @@ if (typeof module !== "undefined" && module.exports) {
     distribute,
   });
   module.exports = {
+    subTickStep,
+    subTickSimulation,
     tickSimulation,
     objDesc,
     reqEraForStage,

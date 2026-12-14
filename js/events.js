@@ -61,6 +61,40 @@ function prepareEventVars(eid, vars) {
   } else if (eid === "refugees") {
     vars.minFood = 10 + S.stage * 3;
     vars.dueFood = Math.max(vars.minFood, Math.round(foodUnits() * 0.25));
+  } else if (eid === "feast") {
+    vars.minFood = Math.max(15, Math.round(popTotal() * 2));
+    vars.dueFood = Math.max(vars.minFood, Math.round(foodUnits() * 0.15));
+  } else if (eid === "comet") {
+    vars.minFood = Math.max(10, Math.round(popTotal() * 1.0) + S.stage * 5);
+    vars.dueFood = Math.max(vars.minFood, Math.round(foodUnits() * 0.08));
+    vars.duePaper = 1 + Math.floor(S.stage / 2);
+    vars.knGain = Math.round((6 + S.era * 4) * knMult());
+  } else if (eid === "trader") {
+    vars.minFood = Math.max(15, Math.round(popTotal() * 1.2) + S.stage * 8);
+    vars.dueFoodBig = Math.max(vars.minFood, Math.round(foodUnits() * 0.1));
+    vars.dueFoodSmall = Math.max(5, Math.round(vars.dueFoodBig * 0.35));
+    vars.oreGain = 6 + S.stage * 4 + S.era * 2;
+    vars.knBig = Math.round((4 + S.era * 3) * knMult());
+    vars.knSmall = Math.round((3 + S.era * 2) * knMult());
+    vars.knTiny = Math.max(1, Math.round(1 * knMult()));
+  } else if (eid === "wolves") {
+    vars.dueMeat = Math.max(8, Math.round(popTotal() * 0.8) + S.stage * 4);
+  } else if (eid === "matchmake") {
+    vars.dueFood = Math.max(12 + S.stage * 5, Math.round(popTotal() * 1.0));
+  } else if (eid === "rulerSick") {
+    vars.dueHerbs = 2 + S.stage;
+  } else if (eid === "plague") {
+    vars.dueHerbs = 4 + S.stage * 2;
+  } else if (eid === "goldvein") {
+    vars.dueWood = 6 + S.stage * 4;
+  } else if (eid === "inspiration") {
+    vars.dueFood = Math.max(2, Math.round(popTotal() * 0.25) + S.stage * 2);
+    vars.duePaper = 1 + Math.floor(S.stage / 2);
+    vars.dueFlint = 2 + S.stage * 2;
+    vars.knGain = Math.round((5 + S.era * 4) * knMult());
+    vars.knSmall = Math.max(2, Math.round(2 * knMult()));
+  } else if (eid === "contact") {
+    vars.knGain = Math.round((40 + S.era * 15) * knMult());
   } else if (eid === "rebellion") {
     vars.minFood = Math.max(4, Math.round(popTotal() * 0.5));
     let mats = 0;

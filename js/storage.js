@@ -145,6 +145,10 @@ function migrateSave(d) {
     d.world = { region: 0, ents: [] };
   if (!Array.isArray(d.world.ents)) d.world.ents = [];
   if (!d.demo || typeof d.demo !== "object") d.demo = { a: 0, c: 0, e: 0 };
+  const subMax =
+    typeof SUB_TICKS === "number" && SUB_TICKS > 1 ? SUB_TICKS : 1;
+  if (!Number.isFinite(d.sub) || d.sub < 0 || d.sub >= subMax) d.sub = 0;
+  else d.sub = Math.floor(d.sub);
   d.unrest = clamp(Number(d.unrest) || 0, 0, 3);
   d.demo.a = Math.max(0, Math.floor(Number(d.demo.a) || 0));
   d.demo.c = Math.max(0, Math.floor(Number(d.demo.c) || 0));
@@ -195,8 +199,12 @@ function migrateSave(d) {
   if (!Array.isArray(d.lands)) d.lands = [];
   if (!d.warScore || typeof d.warScore !== "object") d.warScore = {};
   if (!d.ui || typeof d.ui !== "object") d.ui = {};
-  if (!d.unlockedJobs || typeof d.unlockedJobs !== "object")
-    d.unlockedJobs = {};
+  const hadUnlockedJobs = !!(
+    d.unlockedJobs &&
+    typeof d.unlockedJobs === "object" &&
+    !Array.isArray(d.unlockedJobs)
+  );
+  if (!hadUnlockedJobs) d.unlockedJobs = {};
   [
     "gather",
     "hunt",
@@ -209,6 +217,47 @@ function migrateSave(d) {
   ].forEach((j) => {
     if (d.unlockedJobs[j] == null) d.unlockedJobs[j] = true;
   });
+  // Старые сейвы (до введения unlockedJobs): открываем профессии, чьи техи уже изучены
+  if (!hadUnlockedJobs && typeof JOBS !== "undefined") {
+    for (const j in JOBS) {
+      if (!JOBS[j].t || (d.tech && d.tech[JOBS[j].t])) {
+        d.unlockedJobs[j] = true;
+      }
+    }
+  }
+  // Восстановление по фактическому состоянию сейва (даже если сейв уже успели перезаписать)
+  d.people.forEach((p) => {
+    if (p && p.job && typeof JOBS !== "undefined" && JOBS[p.job]) {
+      d.unlockedJobs[p.job] = true;
+    }
+    if (p && p.sk) {
+      if (p.sk.farm != null) d.unlockedJobs.farmer = true;
+      if (p.sk.herd != null) {
+        d.unlockedJobs.herder = true;
+        d.unlockedJobs.rancher = true;
+      }
+      if (p.sk.mason != null) d.unlockedJobs.builder = true;
+      if (p.sk.forestry != null) d.unlockedJobs.forester = true;
+      if (p.sk.sail != null) d.unlockedJobs.sailor = true;
+      if (p.sk.sci != null) d.unlockedJobs.scientist = true;
+      if (p.sk.engineering != null) d.unlockedJobs.engineer = true;
+    }
+  });
+  for (const j in d.jobs) {
+    if (d.jobs[j] > 0) d.unlockedJobs[j] = true;
+  }
+  if ((d.bld.workshop || 0) > 0 || (d.bld.walls || 0) > 0)
+    d.unlockedJobs.builder = true;
+  if ((d.bld.mine || 0) > 0) d.unlockedJobs.miner = true;
+  if ((d.bld.field || 0) > 0) d.unlockedJobs.farmer = true;
+  if ((d.bld.pen || 0) > 0) d.unlockedJobs.herder = true;
+  if ((d.bld.nursery || 0) > 0) d.unlockedJobs.forester = true;
+  if ((d.bld.fishpond || 0) > 0) d.unlockedJobs.fishfarmer = true;
+  if ((d.bld.port || 0) > 0) d.unlockedJobs.sailor = true;
+  if ((d.bld.library || 0) > 0 || (d.bld.uni || 0) > 0)
+    d.unlockedJobs.scientist = true;
+  if ((d.bld.factory || 0) > 0) d.unlockedJobs.engineer = true;
+
   if (d.era >= 2) {
     d.unlockedJobs.farmer = true;
     delete d.unlockedJobs.gather;

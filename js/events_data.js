@@ -143,14 +143,29 @@ const EVENTS = [
     ch: [
       {
         t: "Сыграть свадьбу",
-        h: () =>
-          foodUnits() >= 12
-            ? "−12 ед. пищи · супруг(а), союз с соседом (+20 отн.)"
-            : "Не хватает пищи на свадебный пир (нужно 12)",
-        disabled: () => foodUnits() < 12,
-        fx: () => {
-          if (foodUnits() < 12) return;
-          removeFood(12);
+        h: (v) => {
+          const cost =
+            v.dueFood != null
+              ? v.dueFood
+              : Math.max(12 + S.stage * 5, Math.round(popTotal() * 1.0));
+          return foodUnits() + 1e-6 >= cost
+            ? `−${cost} ед. пищи · супруг(а), союз с соседом (+20 отн.)`
+            : `Не хватает пищи на свадебный пир (нужно ${cost})`;
+        },
+        disabled: (v) => {
+          const cost =
+            v.dueFood != null
+              ? v.dueFood
+              : Math.max(12 + S.stage * 5, Math.round(popTotal() * 1.0));
+          return foodUnits() + 1e-6 < cost;
+        },
+        fx: (v) => {
+          const cost =
+            v.dueFood != null
+              ? v.dueFood
+              : Math.max(12 + S.stage * 5, Math.round(popTotal() * 1.0));
+          if (foodUnits() + 1e-6 < cost) return;
+          removeFood(cost);
           const r = ruler();
           if (!r || !r.alive) return;
           const nm = pick(r.sex === "m" ? NAMES_F : NAMES_M);
@@ -216,8 +231,10 @@ const EVENTS = [
     ch: [
       {
         t: "Лечить травами",
-        h: () => {
-          if (stock("herbs") < 2) return "Нет трав (нужно 2 🌿)";
+        h: (v) => {
+          const needH = v.dueHerbs != null ? v.dueHerbs : 2 + S.stage;
+          if (stock("herbs") + 1e-6 < needH)
+            return `Нет трав (нужно ${needH} 🌿)`;
           const he = workersOf("healer");
           const r = ruler();
           const bestNamed = he.named.reduce(
@@ -238,13 +255,17 @@ const EVENTS = [
               0.95,
             ) * 100,
           );
-          return `−2 🌿 травы · шанс успеха ${pct}% (зависит от уровня целителя)`;
+          return `−${needH} 🌿 травы · шанс успеха ${pct}% (зависит от уровня целителя)`;
         },
-        disabled: () => stock("herbs") < 2,
-        fx: () => {
+        disabled: (v) => {
+          const needH = v.dueHerbs != null ? v.dueHerbs : 2 + S.stage;
+          return stock("herbs") + 1e-6 < needH;
+        },
+        fx: (v) => {
+          const needH = v.dueHerbs != null ? v.dueHerbs : 2 + S.stage;
           const r = ruler();
-          if (!r || !r.alive || stock("herbs") < 2) return;
-          addRes("herbs", -2);
+          if (!r || !r.alive || stock("herbs") + 1e-6 < needH) return;
+          addRes("herbs", -needH);
           const he = workersOf("healer");
           const bestNamed = he.named.reduce(
             (max, p) => Math.max(max, lvl(p, "heal")),
@@ -329,7 +350,7 @@ const EVENTS = [
         fx: () => {
           S.stability = clamp(S.stability - 2, 0, 100);
           if (S.hunger > 0) S.hunger = 0;
-          const conserved = Math.min(12, Math.round(popTotal() * 0.4));
+          const conserved = Math.max(4, Math.round(popTotal() * 0.4));
           if (conserved > 0) {
             addRes("grain", Math.round(conserved * 0.5));
             addRes("berries", Math.round(conserved * 0.5));
@@ -347,7 +368,8 @@ const EVENTS = [
         fx: () => {
           let got = 0,
             misses = 0;
-          for (let i = 0; i < 4; i++) {
+          const tries = 4 + S.stage;
+          for (let i = 0; i < tries; i++) {
             const r = huntOnce(0.75);
             if (r && !r.miss) {
               got += ANIMALS[r.sp].meat;
@@ -402,10 +424,15 @@ const EVENTS = [
     cond: () => S.era < 4,
     title: "Волчья стая",
     icon: "🐺",
-    text: () =>
-      stock("meat") >= 8
+    text: (v) => {
+      const dm =
+        v.dueMeat != null
+          ? v.dueMeat
+          : Math.max(8, Math.round(popTotal() * 0.8) + S.stage * 4);
+      return stock("meat") + 1e-6 >= dm
         ? "Голодные волки кружат у хижин."
-        : "Голодные волки кружат у хижин, а мяса для откупа в запасах нет.",
+        : `Голодные волки кружат у хижин, а мяса для откупа (нужно ${dm} 🍖) в запасах нет.`;
+    },
     ch: [
       {
         t: "Отогнать от логова",
@@ -488,17 +515,41 @@ const EVENTS = [
       },
       {
         t: "Откупиться мясом",
-        h: () => (stock("meat") >= 8 ? "−8 🍖 мяса" : "Нет мяса (нужно 8 🍖)"),
-        disabled: () => stock("meat") < 8,
-        fx: () => {
-          if (stock("meat") < 8) return;
-          addRes("meat", -8);
-          log("people", "🐺", "Стая отступила, получив добычу.");
+        h: (v) => {
+          const dm =
+            v.dueMeat != null
+              ? v.dueMeat
+              : Math.max(8, Math.round(popTotal() * 0.8) + S.stage * 4);
+          return stock("meat") + 1e-6 >= dm
+            ? `−${dm} 🍖 мяса`
+            : `Нет мяса (нужно ${dm} 🍖)`;
+        },
+        disabled: (v) => {
+          const dm =
+            v.dueMeat != null
+              ? v.dueMeat
+              : Math.max(8, Math.round(popTotal() * 0.8) + S.stage * 4);
+          return stock("meat") + 1e-6 < dm;
+        },
+        fx: (v) => {
+          const dm =
+            v.dueMeat != null
+              ? v.dueMeat
+              : Math.max(8, Math.round(popTotal() * 0.8) + S.stage * 4);
+          if (stock("meat") + 1e-6 < dm) return;
+          addRes("meat", -dm);
+          log("people", "🐺", `Стая отступила, получив добычу (−${dm} 🍖).`);
         },
       },
       {
         t: "Отгонять факелами и палками",
-        cond: () => stock("meat") < 8,
+        cond: (v) => {
+          const dm =
+            v.dueMeat != null
+              ? v.dueMeat
+              : Math.max(8, Math.round(popTotal() * 0.8) + S.stage * 4);
+          return stock("meat") + 1e-6 < dm;
+        },
         h: () => {
           const parts = ["Без мяса — риск травмы или потерь"];
           if (has("dog")) parts.push("🐕 псы +30%");
@@ -520,7 +571,7 @@ const EVENTS = [
           if (chance(0.5)) {
             wolfInflictInjury(shielded);
           } else {
-            const lost = wolfRaidStock(5, 10, shielded);
+            const lost = wolfRaidStock(5 + S.stage * 3, 10 + S.stage * 5, shielded);
             if (lost.length) {
               S.stability = clamp(S.stability - 2, 0, 100);
               log(
@@ -740,15 +791,19 @@ const EVENTS = [
     ch: [
       {
         t: "Записать и изучить знамение",
-        h: () =>
-          has("paper_t") && stock("paper") >= 1
-            ? "−1 📜 бумага, −1 ⚖️ · +знания"
-            : "Суеверия волнуют людей (−3 ⚖️) · +знания",
-        fx: () => {
-          const kn = 6 + S.era * 2;
+        h: (v) => {
+          const dp = v.duePaper != null ? v.duePaper : 1 + Math.floor(S.stage / 2);
+          const kn = v.knGain != null ? v.knGain : Math.round((6 + S.era * 4) * knMult());
+          return has("paper_t") && stock("paper") >= dp
+            ? `−${dp} 📜 бумага, −1 ⚖️ · +${kn} 📚`
+            : `Суеверия волнуют людей (−3 ⚖️) · +${kn} 📚`;
+        },
+        fx: (v) => {
+          const dp = v.duePaper != null ? v.duePaper : 1 + Math.floor(S.stage / 2);
+          const kn = v.knGain != null ? v.knGain : Math.round((6 + S.era * 4) * knMult());
           S.knowledge += kn;
-          if (has("paper_t") && stock("paper") >= 1) {
-            addRes("paper", -1);
+          if (has("paper_t") && stock("paper") >= dp) {
+            addRes("paper", -dp);
             S.stability = clamp(S.stability - 1, 0, 100);
           } else {
             S.stability = clamp(S.stability - 3, 0, 100);
@@ -762,16 +817,25 @@ const EVENTS = [
       },
       {
         t: "Умилостивить небо",
-        h: () =>
-          foodUnits() >= 10
-            ? "−10 ед. пищи · +5 ⚖️ согласия"
-            : "Не хватает пищи (нужно 10)",
-        disabled: () => foodUnits() < 10,
-        fx: () => {
-          if (foodUnits() < 10) return;
-          removeFood(10);
+        h: (v) => {
+          const mf = v.minFood != null ? v.minFood : Math.max(10, Math.round(popTotal() * 1.0) + S.stage * 5);
+          const cost = v.dueFood != null ? v.dueFood : Math.max(mf, Math.round(foodUnits() * 0.08));
+          return foodUnits() + 1e-6 >= cost
+            ? `−${cost} ед. пищи (8%, мин. ${mf}) · +5 ⚖️ согласия`
+            : `Не хватает пищи (нужно ${cost})`;
+        },
+        disabled: (v) => {
+          const mf = v.minFood != null ? v.minFood : Math.max(10, Math.round(popTotal() * 1.0) + S.stage * 5);
+          const cost = v.dueFood != null ? v.dueFood : Math.max(mf, Math.round(foodUnits() * 0.08));
+          return foodUnits() + 1e-6 < cost;
+        },
+        fx: (v) => {
+          const mf = v.minFood != null ? v.minFood : Math.max(10, Math.round(popTotal() * 1.0) + S.stage * 5);
+          const cost = v.dueFood != null ? v.dueFood : Math.max(mf, Math.round(foodUnits() * 0.08));
+          if (foodUnits() + 1e-6 < cost) return;
+          removeFood(cost);
           S.stability = clamp(S.stability + 5, 0, 100);
-          log("rod", "☄️", "Обряд и общая трапеза успокоили народ.");
+          log("rod", "☄️", `Обряд и общая трапеза успокоили народ (−${cost} ед. пищи).`);
         },
       },
       {
@@ -1232,42 +1296,66 @@ const EVENTS = [
       `Заезжий купец предлагает ${S.era >= 3 ? "железную руду" : "олово"} в обмен на провизию.`,
     ch: [
       {
-        t: "Обменять (15 пищи)",
-        h: () =>
-          foodUnits() >= 15
-            ? `−15 ед. пищи · +6 ${S.era >= 3 ? "🌑 железной руды" : "⚪ олова"}, +4 📚`
-            : "Не хватает пищи (нужно 15)",
-        disabled: () => foodUnits() < 15,
-        fx: () => {
-          if (foodUnits() < 15) return;
-          removeFood(15);
-          addRes(S.era >= 3 ? "ironOre" : "tinOre", 6);
-          S.knowledge += 4;
+        t: (v) => {
+          const df = v.dueFoodBig != null ? v.dueFoodBig : 15 + S.stage * 8;
+          return `Обменять (${df} пищи)`;
+        },
+        h: (v) => {
+          const df = v.dueFoodBig != null ? v.dueFoodBig : 15 + S.stage * 8;
+          const og = v.oreGain != null ? v.oreGain : 6 + S.stage * 4 + S.era * 2;
+          const kn = v.knBig != null ? v.knBig : Math.round((4 + S.era * 3) * knMult());
+          return foodUnits() + 1e-6 >= df
+            ? `−${df} ед. пищи · +${og} ${S.era >= 3 ? "🌑 железной руды" : "⚪ олова"}, +${kn} 📚`
+            : `Не хватает пищи (нужно ${df})`;
+        },
+        disabled: (v) => {
+          const df = v.dueFoodBig != null ? v.dueFoodBig : 15 + S.stage * 8;
+          return foodUnits() + 1e-6 < df;
+        },
+        fx: (v) => {
+          const df = v.dueFoodBig != null ? v.dueFoodBig : 15 + S.stage * 8;
+          const og = v.oreGain != null ? v.oreGain : 6 + S.stage * 4 + S.era * 2;
+          const kn = v.knBig != null ? v.knBig : Math.round((4 + S.era * 3) * knMult());
+          if (foodUnits() + 1e-6 < df) return;
+          removeFood(df);
+          addRes(S.era >= 3 ? "ironOre" : "tinOre", og);
+          S.knowledge += kn;
           log(
             "world",
             "🧳",
-            "Торговец ушёл, оставив ценную руду и записи о ремесле (+4 📚).",
+            `Торговец ушёл, оставив руду (+${og}) и записи о ремесле (+${kn} 📚).`,
           );
         },
       },
       {
-        t: "Угостить и расспросить (5 пищи)",
-        h: () =>
-          foodUnits() >= 5
-            ? "−5 ед. пищи · купец откроет одного соседа (разведка) и пути (+3 📚)"
-            : "Не хватает пищи (нужно 5)",
-        disabled: () => foodUnits() < 5,
-        fx: () => {
-          if (foodUnits() < 5) return;
-          removeFood(5);
-          S.knowledge += 3;
+        t: (v) => {
+          const df = v.dueFoodSmall != null ? v.dueFoodSmall : 5 + S.stage * 3;
+          return `Угостить и расспросить (${df} пищи)`;
+        },
+        h: (v) => {
+          const df = v.dueFoodSmall != null ? v.dueFoodSmall : 5 + S.stage * 3;
+          const kn = v.knSmall != null ? v.knSmall : Math.round((3 + S.era * 2) * knMult());
+          return foodUnits() + 1e-6 >= df
+            ? `−${df} ед. пищи · купец откроет одного соседа (разведка) и пути (+${kn} 📚)`
+            : `Не хватает пищи (нужно ${df})`;
+        },
+        disabled: (v) => {
+          const df = v.dueFoodSmall != null ? v.dueFoodSmall : 5 + S.stage * 3;
+          return foodUnits() + 1e-6 < df;
+        },
+        fx: (v) => {
+          const df = v.dueFoodSmall != null ? v.dueFoodSmall : 5 + S.stage * 3;
+          const kn = v.knSmall != null ? v.knSmall : Math.round((3 + S.era * 2) * knMult());
+          if (foodUnits() + 1e-6 < df) return;
+          removeFood(df);
+          S.knowledge += kn;
           const wild = S.world.ents.find((e) => e.status === "wild");
           if (wild) {
             wild.status = "scouted";
             log(
               "world",
               "🧳",
-              `Купец поведал о народе <b>${esc(wild.name)}</b> и путях через горы (+3 📚).`,
+              `Купец поведал о народе <b>${esc(wild.name)}</b> и путях через горы (+${kn} 📚).`,
             );
             D.world = 1;
             D.map = 1;
@@ -1275,20 +1363,24 @@ const EVENTS = [
             log(
               "world",
               "🧳",
-              "Купец поделился рассказами о далёких торговых путях (+3 📚).",
+              `Купец поделился рассказами о далёких торговых путях (+${kn} 📚).`,
             );
           }
         },
       },
       {
         t: "Отпустить без сделки",
-        h: "Без затрат · пара дорожных слухов (+1 📚)",
-        fx: () => {
-          S.knowledge += 1;
+        h: (v) => {
+          const kn = v.knTiny != null ? v.knTiny : Math.max(1, Math.round(1 * knMult()));
+          return `Без затрат · пара дорожных слухов (+${kn} 📚)`;
+        },
+        fx: (v) => {
+          const kn = v.knTiny != null ? v.knTiny : Math.max(1, Math.round(1 * knMult()));
+          S.knowledge += kn;
           log(
             "world",
             "🧳",
-            "Купец переночевал у костра и отправился дальше (+1 📚).",
+            `Купец переночевал у костра и отправился дальше (+${kn} 📚).`,
           );
         },
       },
@@ -1425,19 +1517,48 @@ const EVENTS = [
     text: () => "Запасы полны, а осень выдалась на редкость щедрой.",
     ch: [
       {
-        t: "Устроить пир (20 пищи)",
-        h: () =>
-          foodUnits() >= 20
-            ? "−20 ед. пищи · +10 ⚖️ согласия, +5 репутации рода"
-            : "Не хватает пищи (нужно 20)",
-        disabled: () => foodUnits() < 20,
-        fx: () => {
-          if (foodUnits() < 20) return;
-          removeFood(20);
+        t: (v) => {
+          const minFood =
+            v.minFood != null ? v.minFood : Math.max(15, Math.round(popTotal() * 2));
+          const cost =
+            v.dueFood != null
+              ? v.dueFood
+              : Math.max(minFood, Math.round(foodUnits() * 0.15));
+          return `Устроить пир (${cost} пищи)`;
+        },
+        h: (v) => {
+          const minFood =
+            v.minFood != null ? v.minFood : Math.max(15, Math.round(popTotal() * 2));
+          const cost =
+            v.dueFood != null
+              ? v.dueFood
+              : Math.max(minFood, Math.round(foodUnits() * 0.15));
+          return foodUnits() + 1e-6 >= cost
+            ? `−${cost} ед. пищи (15%, мин. ${minFood}) · +10 ⚖️ согласия, +5 репутации рода`
+            : `Не хватает пищи (нужно ${cost})`;
+        },
+        disabled: (v) => {
+          const minFood =
+            v.minFood != null ? v.minFood : Math.max(15, Math.round(popTotal() * 2));
+          const cost =
+            v.dueFood != null
+              ? v.dueFood
+              : Math.max(minFood, Math.round(foodUnits() * 0.15));
+          return foodUnits() + 1e-6 < cost;
+        },
+        fx: (v) => {
+          const minFood =
+            v.minFood != null ? v.minFood : Math.max(15, Math.round(popTotal() * 2));
+          const cost =
+            v.dueFood != null
+              ? v.dueFood
+              : Math.max(minFood, Math.round(foodUnits() * 0.15));
+          if (foodUnits() + 1e-6 < cost) return;
+          removeFood(cost);
           S.stability = clamp(S.stability + 10, 0, 100);
           const rd = rulingDyn();
           if (rd) rd.rep = clamp(rd.rep + 5, 0, 200);
-          log("rod", "🎉", "Пир гремел до самого рассвета.");
+          log("rod", "🎉", `Пир гремел до самого рассвета (−${cost} ед. пищи).`);
         },
       },
       {
@@ -1605,8 +1726,10 @@ const EVENTS = [
     ch: [
       {
         t: "Карантин и травы",
-        h: () => {
-          if (stock("herbs") < 4) return "Не хватает трав (нужно 4 🌿)";
+        h: (v) => {
+          const needH = v.dueHerbs != null ? v.dueHerbs : 4 + S.stage * 2;
+          if (stock("herbs") + 1e-6 < needH)
+            return `Не хватает трав (нужно ${needH} 🌿)`;
           const h = workersOf("healer");
           const best = h.named.reduce(
             (max, p) => Math.max(max, lvl(p, "heal")),
@@ -1625,12 +1748,16 @@ const EVENTS = [
               0.95,
             ) * 100,
           );
-          return `−4 🌿 травы · шанс остановить мор ${pct}%`;
+          return `−${needH} 🌿 травы · шанс остановить мор ${pct}%`;
         },
-        disabled: () => stock("herbs") < 4,
-        fx: () => {
-          if (stock("herbs") < 4) return;
-          addRes("herbs", -4);
+        disabled: (v) => {
+          const needH = v.dueHerbs != null ? v.dueHerbs : 4 + S.stage * 2;
+          return stock("herbs") + 1e-6 < needH;
+        },
+        fx: (v) => {
+          const needH = v.dueHerbs != null ? v.dueHerbs : 4 + S.stage * 2;
+          if (stock("herbs") + 1e-6 < needH) return;
+          addRes("herbs", -needH);
           const h = workersOf("healer");
           const best = h.named.reduce(
             (max, p) => Math.max(max, lvl(p, "heal")),
@@ -1718,14 +1845,18 @@ const EVENTS = [
         h: "Больше руды в породе и добыче, но −2 ⚖️ и риск обвала",
         fx: () => {
           S.flags.goldveinTick = S.tick;
+          const addOre = 40 + S.stage * 20;
           const stoneCells = T.cells.filter((c) => c.min.stone).slice(0, 3);
           stoneCells.forEach((c) => {
-            c.min.copperOre = (c.min.copperOre || 0) + 40;
-            if (has("iron_t")) c.min.ironOre = (c.min.ironOre || 0) + 40;
+            c.min.copperOre = (c.min.copperOre || 0) + addOre;
+            if (has("iron_t")) c.min.ironOre = (c.min.ironOre || 0) + addOre;
           });
           rebuildTerritory();
           const miners = workersOf("miner");
-          addRes("copperOre", Math.min(12, 3 + miners.count * 2));
+          addRes(
+            "copperOre",
+            Math.min(20 + S.stage * 5, 3 + miners.count * 2 + S.stage * 3),
+          );
           S.stability = clamp(S.stability - 2, 0, 100);
           log("people", "⛏️", "Шахтёры вгрызлись в глубокую жилу.");
           if (chance(0.35)) {
@@ -1767,24 +1898,31 @@ const EVENTS = [
       },
       {
         t: "Укрепить своды брёвнами",
-        h: () =>
-          stock("wood") >= 6
-            ? "−6 🌲 дерево · безопасно, скромный прирост руды"
-            : "Не хватает дерева (нужно 6 🌲)",
-        disabled: () => stock("wood") < 6,
-        fx: () => {
-          if (stock("wood") < 6) return;
+        h: (v) => {
+          const dw = v.dueWood != null ? v.dueWood : 6 + S.stage * 4;
+          return stock("wood") + 1e-6 >= dw
+            ? `−${dw} 🌲 дерево · безопасно, прирост руды`
+            : `Не хватает дерева (нужно ${dw} 🌲)`;
+        },
+        disabled: (v) => {
+          const dw = v.dueWood != null ? v.dueWood : 6 + S.stage * 4;
+          return stock("wood") + 1e-6 < dw;
+        },
+        fx: (v) => {
+          const dw = v.dueWood != null ? v.dueWood : 6 + S.stage * 4;
+          if (stock("wood") + 1e-6 < dw) return;
           S.flags.goldveinTick = S.tick;
-          addRes("wood", -6);
+          addRes("wood", -dw);
+          const addOre = 25 + S.stage * 15;
           T.cells
             .filter((c) => c.min.stone)
             .slice(0, 2)
             .forEach((c) => {
-              c.min.copperOre = (c.min.copperOre || 0) + 25;
-              if (has("iron_t")) c.min.ironOre = (c.min.ironOre || 0) + 25;
+              c.min.copperOre = (c.min.copperOre || 0) + addOre;
+              if (has("iron_t")) c.min.ironOre = (c.min.ironOre || 0) + addOre;
             });
           rebuildTerritory();
-          addRes("copperOre", 3);
+          addRes("copperOre", 3 + S.stage * 2);
           S.stability = clamp(S.stability + 1, 0, 100);
           log(
             "people",
@@ -1930,8 +2068,9 @@ const EVENTS = [
           S.world.ents.forEach((e) => {
             if (e.race !== "люди") e.rel = clamp(e.rel + 35, -100, 100);
           });
-          S.knowledge += 40;
-          log("world", "👽", "Заключён первый договор между расами.");
+          const kn = (v && v.knGain) != null ? v.knGain : Math.round((40 + S.era * 15) * knMult());
+          S.knowledge += kn;
+          log("world", "👽", `Заключён первый договор между расами (+${kn} 📚).`);
         },
       },
       {
@@ -1962,46 +2101,71 @@ const EVENTS = [
     ch: [
       {
         t: "Записать открытие",
-        h: () =>
-          has("paper_t")
-            ? stock("paper") >= 1
-              ? "−1 📜 бумага · +знания (без опыта)"
-              : "Нужна бумага (1 📜)"
-            : stock("flint") >= 2
-              ? "−2 🔸 кремень · +знания (без опыта)"
-              : "Нужен кремень (2 🔸)",
-        disabled: () =>
-          has("paper_t") ? stock("paper") < 1 : stock("flint") < 2,
-        fx: () => {
+        h: (v) => {
+          const dp = v.duePaper != null ? v.duePaper : 1 + Math.floor(S.stage / 2);
+          const df = v.dueFlint != null ? v.dueFlint : 2 + S.stage * 2;
+          const kn = v.knGain != null ? v.knGain : Math.round((5 + S.era * 4) * knMult());
+          return has("paper_t")
+            ? stock("paper") >= dp
+              ? `−${dp} 📜 бумага · +${kn} 📚 (без опыта)`
+              : `Нужна бумага (${dp} 📜)`
+            : stock("flint") >= df
+              ? `−${df} 🔸 кремень · +${kn} 📚 (без опыта)`
+              : `Нужен кремень (${df} 🔸)`;
+        },
+        disabled: (v) => {
+          const dp = v.duePaper != null ? v.duePaper : 1 + Math.floor(S.stage / 2);
+          const df = v.dueFlint != null ? v.dueFlint : 2 + S.stage * 2;
+          return has("paper_t") ? stock("paper") < dp : stock("flint") < df;
+        },
+        fx: (v) => {
+          const dp = v.duePaper != null ? v.duePaper : 1 + Math.floor(S.stage / 2);
+          const df = v.dueFlint != null ? v.dueFlint : 2 + S.stage * 2;
           if (has("paper_t")) {
-            if (stock("paper") < 1) return;
-            addRes("paper", -1);
+            if (stock("paper") < dp) return;
+            addRes("paper", -dp);
           } else {
-            if (stock("flint") < 2) return;
-            addRes("flint", -2);
+            if (stock("flint") < df) return;
+            addRes("flint", -df);
           }
-          const kn = 5 + S.era * 3;
+          const kn = v.knGain != null ? v.knGain : Math.round((5 + S.era * 4) * knMult());
           S.knowledge += kn;
           log("tech", "💡", `Догадку запечатлели на будущее (+${kn} 📚).`);
         },
       },
       {
         t: "Опробовать в мастерской",
-        h: () =>
-          !alive().some((x) => age(x) >= 12 && x.id !== S.rulerId)
+        h: (v) => {
+          const cost =
+            v.dueFood != null
+              ? v.dueFood
+              : Math.max(2, Math.round(popTotal() * 0.25) + S.stage * 2);
+          return !alive().some((x) => age(x) >= 12 && x.id !== S.rulerId)
             ? "Нет свободных жителей для обучения"
-            : foodUnits() >= 2
-              ? "−2 ед. пищи · опыт одному жителю"
-              : "Не хватает пищи (нужно 2)",
-        disabled: () =>
-          foodUnits() < 2 ||
-          !alive().some((x) => age(x) >= 12 && x.id !== S.rulerId),
-        fx: () => {
+            : foodUnits() + 1e-6 >= cost
+              ? `−${cost} ед. пищи · опыт одному жителю`
+              : `Не хватает пищи (нужно ${cost})`;
+        },
+        disabled: (v) => {
+          const cost =
+            v.dueFood != null
+              ? v.dueFood
+              : Math.max(2, Math.round(popTotal() * 0.25) + S.stage * 2);
+          return (
+            foodUnits() + 1e-6 < cost ||
+            !alive().some((x) => age(x) >= 12 && x.id !== S.rulerId)
+          );
+        },
+        fx: (v) => {
+          const cost =
+            v.dueFood != null
+              ? v.dueFood
+              : Math.max(2, Math.round(popTotal() * 0.25) + S.stage * 2);
           const cand = alive().filter(
             (x) => age(x) >= 12 && x.id !== S.rulerId,
           );
-          if (foodUnits() < 2 || !cand.length) return;
-          removeFood(2);
+          if (foodUnits() + 1e-6 < cost || !cand.length) return;
+          removeFood(cost);
           const working = cand.filter((x) => x.job);
           const p = pick(working.length ? working : cand);
           let sk = p.job ? JOBS[p.job].sk : "gather";
@@ -2019,13 +2183,17 @@ const EVENTS = [
       },
       {
         t: "Обсудить у костра",
-        h: "Без затрат · +2 📚",
-        fx: () => {
-          S.knowledge += 2;
+        h: (v) => {
+          const kn = v.knSmall != null ? v.knSmall : Math.max(2, Math.round(2 * knMult()));
+          return `Без затрат · +${kn} 📚`;
+        },
+        fx: (v) => {
+          const kn = v.knSmall != null ? v.knSmall : Math.max(2, Math.round(2 * knMult()));
+          S.knowledge += kn;
           log(
             "tech",
             "💡",
-            "Короткий спор у костра оставил крупицу знаний (+2 📚).",
+            `Короткий спор у костра оставил крупицу знаний (+${kn} 📚).`,
           );
         },
       },

@@ -275,4 +275,49 @@ describe("js/main.js — игровой цикл, цели, провозглаш
     expect(w.eval("S.ui.dipGuide")).toBe(false);
     expect(panel.textContent).toContain("Дипломатические связи");
   });
+
+  it("база под-тиков двигает S.sub внутри сезона и завершает сезон на SUB_TICKS-м шаге без поломки tick()", () => {
+    expect(w.eval("S.tick")).toBe(0);
+    expect(w.eval("S.sub")).toBe(0);
+
+    w.subTick();
+    expect(w.eval("S.sub")).toBe(1);
+    expect(w.eval("S.tick")).toBe(0);
+    expect(w.eval("nowTick()")).toBeCloseTo(0.25, 5);
+
+    w.subTick();
+    w.subTick();
+    expect(w.eval("S.sub")).toBe(3);
+    expect(w.eval("S.tick")).toBe(0);
+
+    // 4-й под-тик закрывает сезон
+    w.subTick();
+    expect(w.eval("S.sub")).toBe(0);
+    expect(w.eval("S.tick")).toBe(1);
+    expect(w.eval("nowTick()")).toBe(1);
+
+    // Прямой вызов tick() из середины сезона корректно завершает сезон
+    w.subTick();
+    expect(w.eval("S.sub")).toBe(1);
+    w.tick();
+    expect(w.eval("S.sub")).toBe(0);
+    expect(w.eval("S.tick")).toBe(2);
+  });
+
+  it("в очереди строительства можно менять порядок элементов с сохранением прогресса", () => {
+    w.eval(`
+      S.queue = [
+        { id: "walls", left: 6 },
+        { id: "hut", left: 6 },
+      ];
+      S.ui.tab = "build";
+      markAll(); renderAll();
+    `);
+    w.document
+      .querySelector('[data-a="moveBuild"][data-i="1"][data-dir="-1"]')
+      .click();
+    expect(w.eval("S.queue[0].id")).toBe("hut");
+    expect(w.eval("S.queue[1].id")).toBe("walls");
+    expect(w.eval("S.queue[1].left")).toBe(6);
+  });
 });

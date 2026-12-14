@@ -257,7 +257,7 @@ function openAutoModal() {
         <select data-ch="autoCfg" data-k="idleAssign" ${masterOff ? "disabled" : ""}>
           <option value="off" ${c.idleAssign === "off" ? "selected" : ""}>Не трогать</option>
           <option value="food" ${c.idleAssign === "food" ? "selected" : ""}>🍖 На добычу пищи</option>
-          <option value="balanced" ${c.idleAssign === "balanced" ? "selected" : ""}>⚖️ Сбалансировано</option>
+          <option value="balanced" ${c.idleAssign === "balanced" ? "selected" : ""}>🧠 Умное автораспределение</option>
           ${jobOpts}
         </select>
       </div>

@@ -112,6 +112,14 @@ const byId = (id) =>
 const alive = () => S.people.filter((p) => p.alive);
 const ruler = () => (S.rulerId != null ? byId(S.rulerId) : null);
 const age = (p) => Math.floor((S.tick - p.birth) / 4);
+// Дробное время в сезонах с учётом скрытых под-тиков (S.sub / SUB_TICKS).
+// Удобно для кулдаунов и таймеров при постепенном переносе систем на под-тики.
+function nowTick() {
+  if (!S) return 0;
+  const sub =
+    typeof SUB_TICKS === "number" && SUB_TICKS > 1 ? SUB_TICKS : 1;
+  return (S.tick || 0) + (S.sub || 0) / sub;
+}
 const lvl = (p, sk) => Math.floor((p.sk[sk] || 0) / 12);
 function jlvl(p, j) {
   let sk = JOBS[j].sk;
@@ -442,6 +450,7 @@ if (typeof module !== "undefined" && module.exports) {
     alive,
     ruler,
     age,
+    nowTick,
     lvl,
     jlvl,
     kidsOf,
@@ -500,6 +509,7 @@ if (typeof module !== "undefined" && module.exports) {
     alive,
     ruler,
     age,
+    nowTick,
     lvl,
     jlvl,
     kidsOf,

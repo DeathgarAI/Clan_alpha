@@ -598,6 +598,278 @@ function autoCraftTick() {
   }
 }
 
+function planNeedJobs(poolCount, opts = {}) {
+  const pool = Math.max(0, Math.floor(Number(poolCount) || 0));
+  const out = {};
+  if (!S || pool <= 0) return out;
+
+  const s = opts.season != null ? opts.season : S.tick % 4;
+  const eco = opts.eco != null ? !!opts.eco : false;
+  const canDo = (j) =>
+    typeof jobAssignable === "function" ? jobAssignable(j) : jobReady(j).ok;
+  const namedCnt = (j) => (JOBS[j] ? workersOf(j).named.length : 0);
+
+  let rem = pool;
+  const addJob = (j, n) => {
+    const take = Math.min(rem, Math.max(0, Math.floor(n)));
+    if (take <= 0) return 0;
+    out[j] = (out[j] || 0) + take;
+    rem -= take;
+    return take;
+  };
+  const totalIn = (j) => namedCnt(j) + (out[j] || 0);
+
+  // 1. Потолки по ресурсам и состоянию поселения
+  const trees = T ? T.trees : 0;
+  const treesMax =
+    T && Array.isArray(T.cells)
+      ? T.cells.reduce((a, c) => a + (c.treesMax || 0), 0)
+      : trees;
+  const anim = T ? T.animalTotal : 0;
+  const fish = T && T.water ? T.fishTotal : 0;
+  const berryCap = T ? T.berryCap || 0 : 0;
+
+  const capOf = (j) => {
+    if (!canDo(j)) return 0;
+    if (j === "hunt") {
+      if (eco && anim <= 10) return 0;
+      return Math.floor(anim / (eco ? 20 : 15));
+    }
+    if (j === "fish") {
+      if (!T || !T.water || (eco && fish <= 20)) return 0;
+      return Math.floor(fish / (eco ? 35 : 30));
+    }
+    if (j === "wood") {
+      if (eco && trees <= 20) return 0;
+      return Math.floor(trees / (eco ? 30 : 25));
+    }
+    if (j === "gather") {
+      const yB = Math.max(
+        0.5,
+        JOBS.gather.y(s).berries * toolMult("gather") * skillMult(eraAvg()),
+      );
+      const maxForBerry = Math.max(
+        1,
+        Math.ceil((berryCap * (eco ? 1.0 : 1.25)) / yB),
+      );
+      return maxForBerry;
+    }
+    if (j === "builder") {
+      if (!S.queue || S.queue.length === 0) return 0;
+      const qLeft = S.queue.reduce((a, q) => a + Math.max(0, q.left || 0), 0);
+      return clamp(Math.ceil(qLeft / 5), 1, Math.max(2, Math.ceil(pool * 0.3)));
+    }
+    if (j === "healer") {
+      const wounded = alive().filter((p) => p.health < 90).length;
+      if (stock("herbs") < 1 && wounded === 0) return pool >= 12 ? 1 : 0;
+      return clamp(Math.ceil(Math.max(1, wounded) / 2), 1, 3);
+    }
+    if (j === "smelter") {
+      if (bcount("forge") === 0) return 0;
+      const hasRaw =
+        (stock("copperOre") >= 2 ||
+          stock("tinOre") >= 2 ||
+          stock("ironOre") >= 2 ||
+          stock("sand") >= 2) &&
+        (stock("coal") >= 1 || stock("wood") >= 4);
+      return hasRaw ? Math.min(3, bcount("forge") + 1) : 0;
+    }
+    if (j === "forester") {
+      if (trees >= Math.max(120, Math.round(treesMax * 0.85))) return 0;
+      return Math.max(1, Math.ceil(pool * 0.15));
+    }
+    if (j === "fishfarmer") {
+      if (!T || !T.water) return 0;
+      if (fish >= 220) return 0;
+      return Math.max(1, Math.ceil(pool * 0.12));
+    }
+    if (j === "craft") {
+      return Math.max(1, Math.min(3, Math.ceil(pool * 0.12)));
+    }
+    return pool;
+  };
+  const roomFor = (j) => Math.max(0, capOf(j) - totalIn(j));
+
+  // 2. Воины (мир / угроза / война)
+  const atWar =
+    S.world &&
+    Array.isArray(S.world.ents) &&
+    S.world.ents.some((e) => e.status === "war");
+  const threat =
+    !atWar &&
+    S.world &&
+    Array.isArray(S.world.ents) &&
+    S.world.ents.some(
+      (e) =>
+        e.status === "scouted" &&
+        e.rel < -25 &&
+        e.mil > defensePower() * 0.7,
+    );
+  const warShare = atWar ? 0.22 : threat ? 0.14 : pool <= 4 ? 0 : 0.08;
+  const warTarget = canDo("warrior")
+    ? Math.max(atWar ? 2 : 0, Math.round(popTotal() * warShare))
+    : 0;
+
+  // 3. Адаптивный бюджет еды с учётом сезона и текущего запаса
+  const need = Math.max(
+    1,
+    S.trend && S.trend.need ? S.trend.need : popTotal(),
+  );
+  const foodSeasons = foodUnits() / need;
+  const winterSoon = s === 2;
+  const foodMult =
+    foodSeasons < 3
+      ? 1.65
+      : foodSeasons < 6 || (winterSoon && foodSeasons < 8)
+        ? 1.35
+        : foodSeasons < 12
+          ? 1.15
+          : 0.85;
+  const targetFoodIn = need * foodMult;
+
+  const estFoodYield = (j) => {
+    const sm = skillMult(eraAvg());
+    const tm = toolMult(j);
+    if (j === "fish") return 2.2 * 0.75 * 3 * tm * sm;
+    if (j === "hunt") return 3.8 * tm * sm;
+    if (j === "herder") return (1.8 + 0.5) * tm * sm;
+    if (j === "rancher") return 2.2 * tm * sm;
+    if (j === "farmer") {
+      const y = JOBS.farmer.y(s);
+      return ((y.grain || 0) * 0.8 + (y.berries || 0)) * tm * sm;
+    }
+    if (j === "gather") return (JOBS.gather.y(s).berries || 0) * tm * sm;
+    return 0;
+  };
+
+  let curFoodEst = 0;
+  FOOD_JOBS.forEach((j) => {
+    curFoodEst += namedCnt(j) * estFoodYield(j);
+  });
+
+  const foodRanked = FOOD_JOBS.filter((j) => roomFor(j) > 0 && estFoodYield(j) > 0)
+    .sort((a, b) => estFoodYield(b) - estFoodYield(a));
+
+  const maxFoodPool =
+    foodSeasons < 3
+      ? Math.ceil(pool * 0.85)
+      : foodSeasons < 6
+        ? Math.ceil(pool * 0.65)
+        : Math.ceil(pool * 0.55);
+  let foodAssigned = 0;
+
+  for (const j of foodRanked) {
+    if (curFoodEst >= targetFoodIn || foodAssigned >= maxFoodPool || rem <= 0)
+      break;
+    const perW = estFoodYield(j);
+    const needW = Math.ceil((targetFoodIn - curFoodEst) / perW);
+    const take = addJob(
+      j,
+      Math.min(needW, roomFor(j), maxFoodPool - foodAssigned),
+    );
+    curFoodEst += take * perW;
+    foodAssigned += take;
+  }
+
+  // 4. Обязательные службы: стройка, лечение, оборона, восстановление угодий
+  if (rem > 0 && roomFor("builder") > 0) {
+    addJob("builder", roomFor("builder"));
+  }
+  if (rem > 0 && roomFor("healer") > 0) {
+    addJob("healer", roomFor("healer"));
+  }
+  if (rem > 0 && warTarget > totalIn("warrior") && !(foodSeasons < 2 && !atWar)) {
+    addJob("warrior", warTarget - totalIn("warrior"));
+  }
+  if (rem > 0 && roomFor("forester") > 0 && totalIn("wood") > 0) {
+    const needF = Math.max(
+      1,
+      Math.ceil((totalIn("wood") * 1.1) / (3 * (1 + bcount("nursery")))),
+    );
+    addJob("forester", Math.min(needF, roomFor("forester")));
+  }
+  if (rem > 0 && roomFor("fishfarmer") > 0 && totalIn("fish") > 0) {
+    addJob("fishfarmer", Math.min(2, roomFor("fishfarmer")));
+  }
+
+  // 5. Материалы, наука, ремёсла — по текущему дефициту и весам
+  if (rem > 0) {
+    const qNeed = { wood: 0, stone: 0, clay: 0 };
+    if (Array.isArray(S.queue)) {
+      S.queue.forEach((q) => {
+        const c = BUILDINGS[q.id] && BUILDINGS[q.id].cost;
+        if (!c) return;
+        for (const k in qNeed) qNeed[k] += c[k] || 0;
+      });
+    }
+    const needWood = stock("wood") < 35 + qNeed.wood;
+    const needStone =
+      stock("stone") < 20 + qNeed.stone ||
+      stock("flint") < 12 ||
+      stock("clay") < 10 + qNeed.clay;
+
+    const weights = [
+      ["wood", needWood ? 26 : 12],
+      ["knap", needStone ? 24 : canDo("miner") ? 6 : 12],
+      ["miner", canDo("miner") ? 26 : 0],
+      ["smelter", roomFor("smelter") > 0 ? 14 : 0],
+      ["scientist", canDo("scientist") ? 32 : 0],
+      ["engineer", canDo("engineer") ? 20 : 0],
+      ["keeper", canDo("scientist") ? 6 : 20],
+      ["craft", roomFor("craft") > 0 ? 8 : 0],
+      ["forester", roomFor("forester") > 0 ? 10 : 0],
+      ["fishfarmer", roomFor("fishfarmer") > 0 ? 8 : 0],
+    ].filter(([j, w]) => w > 0 && roomFor(j) > 0);
+
+    const wSum = weights.reduce((a, x) => a + x[1], 0);
+    if (wSum > 0) {
+      const remStart = rem;
+      for (const [j, w] of weights) {
+        if (rem <= 0) break;
+        const share = Math.round((remStart * w) / wSum);
+        addJob(j, Math.min(share, roomFor(j)));
+      }
+      // Добираем остаток округления по убыванию веса
+      for (const [j] of weights.slice().sort((a, b) => b[1] - a[1])) {
+        if (rem <= 0) break;
+        addJob(j, roomFor(j));
+      }
+    }
+  }
+
+  // 6. Если в редком случае все приоритеты забиты под потолок — пристраиваем остаток
+  if (rem > 0) {
+    const fallback = [
+      "scientist",
+      "keeper",
+      "farmer",
+      "gather",
+      "miner",
+      "knap",
+      "craft",
+      "engineer",
+      "herder",
+      "rancher",
+      "warrior",
+    ].filter((j) => canDo(j));
+    if (fallback.length) {
+      let idx = 0;
+      let guard = 0;
+      while (rem > 0 && guard++ < pool * 2) {
+        const j = fallback[idx % fallback.length];
+        if (roomFor(j) > 0) addJob(j, 1);
+        else if (fallback.every((x) => roomFor(x) <= 0)) {
+          addJob(j, rem);
+          break;
+        }
+        idx++;
+      }
+    }
+  }
+
+  return out;
+}
+
 function pickBestFoodJob(eco, s) {
   const canDo = (j) =>
     typeof jobAssignable === "function" ? jobAssignable(j) : jobReady(j).ok;
@@ -618,6 +890,29 @@ function autoWorkersTick(s) {
   if (!S || !S.autoCfg || !S.autoCfg.master) return;
   if (!S.autoMem) S.autoMem = {};
   const eco = isAutoOn("ecoGuard");
+
+  // Режим «Умное автораспределение»: ИИ сам адаптивно управляет безымянным штатом
+  if (isAutoOn("idleAssign") && S.autoCfg.idleAssign === "balanced") {
+    S.autoMem.borrowedBuildersList = [];
+    S.autoMem.winterShifts = [];
+    S.autoMem.warRecruited = 0;
+    S.jobs = planNeedJobs(S.demo.a, { season: s, eco });
+    alive().forEach((p) => {
+      if (
+        p.id === S.rulerId ||
+        age(p) < 12 ||
+        age(p) >= 70 ||
+        p.job ||
+        p.pendingJobPick
+      )
+        return;
+      p.job =
+        typeof autoJobFor === "function"
+          ? autoJobFor(p)
+          : pickBestFoodJob(eco, s);
+    });
+    return;
+  }
 
   // 1. При истощении леса/рыбы переводим лишних добытчиков в восстановление
   if (eco) {
@@ -919,6 +1214,20 @@ function buildTick() {
   }
 }
 
+function moveBuildQueue(idx, dir) {
+  if (!S || !Array.isArray(S.queue)) return false;
+  const i = Number(idx);
+  const d = Number(dir);
+  if (!Number.isInteger(i) || !Number.isInteger(d) || d === 0) return false;
+  const j = i + d;
+  if (i < 0 || i >= S.queue.length || j < 0 || j >= S.queue.length)
+    return false;
+  const tmp = S.queue[i];
+  S.queue[i] = S.queue[j];
+  S.queue[j] = tmp;
+  return true;
+}
+
 function autoHousingTick() {
   if (typeof isAutoOn !== "function" || !isAutoOn("autoHousing")) return;
   const hut = BUILDINGS.hut;
@@ -1007,13 +1316,64 @@ function planCraft(resId, needAmt) {
   }
   return planCostCraft({ [resId]: stock(resId) + needAmt });
 }
+function planMaxCraft(resId, maxBatches = Infinity) {
+  if (!S || !resId || maxBatches <= 0) return null;
+  const r = RECIPES.find((x) => x.o === resId && recUnlocked(x));
+  if (!r) return null;
+  const cap = typeof ITEM_CAPS !== "undefined" ? ITEM_CAPS[resId] : null;
+  if (cap != null) {
+    const room = cap - stock(resId);
+    if (room <= 0) return null;
+    maxBatches = Math.min(maxBatches, Math.ceil(room / r.q));
+  }
+  const hardCap = Math.min(maxBatches, 10000);
+  if (hardCap <= 0) return null;
+
+  const tryBatches = (b) =>
+    b > 0 ? planCostCraft({ [resId]: stock(resId) + b * r.q }) : null;
+
+  let loPlan = tryBatches(1);
+  if (!loPlan) return null;
+  let lo = 1;
+  if (hardCap === 1) return { batches: 1, out: r.q, plan: loPlan };
+
+  let hi = Math.min(hardCap, 2);
+  while (true) {
+    const p = tryBatches(hi);
+    if (p) {
+      lo = hi;
+      loPlan = p;
+      if (hi >= hardCap) break;
+      hi = Math.min(hardCap, hi * 2);
+    } else {
+      break;
+    }
+  }
+  if (lo < hi) {
+    let l = lo + 1,
+      rBound = hi - 1;
+    while (l <= rBound) {
+      const mid = Math.floor((l + rBound) / 2);
+      const p = tryBatches(mid);
+      if (p) {
+        lo = mid;
+        loPlan = p;
+        l = mid + 1;
+      } else {
+        rBound = mid - 1;
+      }
+    }
+  }
+  return { batches: lo, out: lo * r.q, plan: loPlan };
+}
+
 function execCraftPlan(plan) {
   if (!S || !plan || !Array.isArray(plan.steps) || !plan.steps.length)
     return null;
   const made = {};
   for (const st of plan.steps) {
     const r = st.r;
-    if (!r || !recUnlocked(r)) return null;
+    if (!r || !recUnlocked(r) || st.batches <= 0) return null;
     const job = ["copper", "tin", "bronze", "iron", "steel", "glass"].includes(
       r.o,
     )
@@ -1022,17 +1382,18 @@ function execCraftPlan(plan) {
     const p =
       namedWorkers(job).sort((x, y) => jlvl(y, job) - jlvl(x, job))[0] ||
       alive().find((x) => x.id !== S.rulerId && age(x) >= 12);
-    for (let i = 0; i < st.batches; i++) {
-      if (!pay(r.in)) return null;
-      addRes(r.o, r.q);
-      made[r.o] = (made[r.o] || 0) + r.q;
-      S.stats.crafts[r.o] = (S.stats.crafts[r.o] || 0) + r.q;
-      if (p) {
-        let sk = JOBS[job].sk;
-        while (SKILLS[sk] && SKILLS[sk][2] && p.sk[SKILLS[sk][2]] != null)
-          sk = SKILLS[sk][2];
-        p.sk[sk] = (p.sk[sk] || 0) + 6;
-      }
+    const needAll = {};
+    for (const k in r.in) needAll[k] = r.in[k] * st.batches;
+    if (!pay(needAll)) return null;
+    const totalOut = r.q * st.batches;
+    addRes(r.o, totalOut);
+    made[r.o] = (made[r.o] || 0) + totalOut;
+    S.stats.crafts[r.o] = (S.stats.crafts[r.o] || 0) + totalOut;
+    if (p) {
+      let sk = JOBS[job].sk;
+      while (SKILLS[sk] && SKILLS[sk][2] && p.sk[SKILLS[sk][2]] != null)
+        sk = SKILLS[sk][2];
+      p.sk[sk] = (p.sk[sk] || 0) + 6 * st.batches;
     }
   }
   return made;
@@ -1049,14 +1410,17 @@ if (typeof module !== "undefined" && module.exports) {
     consume,
     autoCraftTick,
     buildTick,
+    moveBuildQueue,
     RAW_RESERVE_KEYS,
     canPayWithReserve,
     autoToolTarget,
+    planNeedJobs,
     autoWorkersTick,
     autoHousingTick,
     toolWearTick,
     planCostCraft,
     planCraft,
+    planMaxCraft,
     execCraftPlan,
   });
   module.exports = {
@@ -1068,14 +1432,17 @@ if (typeof module !== "undefined" && module.exports) {
     consume,
     autoCraftTick,
     buildTick,
+    moveBuildQueue,
     RAW_RESERVE_KEYS,
     canPayWithReserve,
     autoToolTarget,
+    planNeedJobs,
     autoWorkersTick,
     autoHousingTick,
     toolWearTick,
     planCostCraft,
     planCraft,
+    planMaxCraft,
     execCraftPlan,
   };
 }

@@ -463,9 +463,16 @@ function viewBuild() {
   <p class="hint">Скорость работ: <b>${speed.toFixed(2)} сез./сез.</b> · Множитель зодчества: <b>×${coeff.toFixed(2)}</b> (мастерство строителей + технологии) · Строителей: <b>${bWorkers.count}</b> чел.</p>`;
 
   if (isStalled) {
+    const builderOpen =
+      typeof isJobUnlockedForSettlement === "function"
+        ? isJobUnlockedForSettlement("builder")
+        : true;
+    const msg = builderOpen
+      ? "Открыто знание «Строительство», но в поселении не назначено ни одного строителя."
+      : `Знание «Строительство» изучено, но профессия строителя ещё не освоена. ${typeof jobUnlockHint === "function" ? jobUnlockHint("builder") : ""}`;
     html += `<div class="heir-warn" style="margin:10px 0;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
-      <span>⚠️ <b>Стройка остановлена!</b> Открыто знание «Строительство», но в поселении не назначено ни одного строителя.</span>
-      <button class="btn btn-s btn-p" data-a="tab" data-id="people">👥 Назначить в «Народе»</button>
+      <span>⚠️ <b>Стройка остановлена!</b> ${msg}</span>
+      <button class="btn btn-s btn-p" data-a="tab" data-id="people">👥 Перейти в «Народ»</button>
     </div>`;
   }
 
@@ -477,9 +484,9 @@ function viewBuild() {
         const b = BUILDINGS[q.id];
         const pct = clamp((1 - q.left / b.time) * 100, 0, 100);
         const stalled = i === 0 && has("construction") && bWorkers.count === 0;
-        const fullRef = i > 0 || q.left >= b.time;
+        const fullRef = q.left >= b.time;
         const eta = speed > 0.05 ? Math.ceil(q.left / speed) : null;
-        return `<div class="queue-item">${b.i} <b>${b.n}</b><span class="meter"><i style="width:${pct}%"></i></span><span class="mono hint">${stalled ? '<span class="warn">⏸ нужен строитель</span>' : `${Math.max(0, q.left).toFixed(1)} сез.${eta ? ` (≈${eta} сез.)` : ""}`}</span><button class="btn btn-s" data-a="cancelBuild" data-i="${i}" title="${fullRef ? "Убрать из очереди (возврат 100%)" : "Отменить стройку (возврат 50%)"}">✕</button></div>`;
+        return `<div class="queue-item"><span class="tq-num">${i + 1}</span>${b.i} <b>${b.n}</b><span class="meter"><i style="width:${pct}%"></i></span><span class="mono hint">${stalled ? '<span class="warn">⏸ нужен строитель</span>' : `${Math.max(0, q.left).toFixed(1)} сез.${eta ? ` (≈${eta} сез.)` : ""}`}</span><span class="tq-btns"><button class="tq-btn" data-a="moveBuild" data-i="${i}" data-dir="-1" ${i > 0 ? "" : "disabled"} title="Выше в очереди">▲</button><button class="tq-btn" data-a="moveBuild" data-i="${i}" data-dir="1" ${i < S.queue.length - 1 ? "" : "disabled"} title="Ниже в очереди">▼</button><button class="tq-btn" data-a="cancelBuild" data-i="${i}" title="${fullRef ? "Убрать из очереди (возврат 100%)" : "Отменить стройку (возврат 50%)"}">✕</button></span></div>`;
       })
       .join("");
   } else {
@@ -648,15 +655,61 @@ function viewSettle() {
 
 /* ---------- НАРОД ---------- */
 function evoChip(p, sk) {
-  const ev = SKILLS[sk][2];
+  const treeNode =
+    p.job && typeof JOB_TREE !== "undefined" ? JOB_TREE[p.job] : null;
+  const isJobPrimarySk = p.job && JOBS[p.job] && JOBS[p.job].sk === sk;
+
+  // 1. Для текущей профессии приоритет у веток JOB_TREE
+  if (treeNode && isJobPrimarySk) {
+    const branches = (treeNode.evolvesTo || []).filter(
+      (b) => typeof isJobObsolete !== "function" || !isJobObsolete(b.job),
+    );
+    if (!branches.length) return "";
+    const cur = lvl(p, sk);
+    const reqLvl = Math.min(...branches.map((b) => b.reqLvl || EVOLVE_LVL));
+    const readyBranches = branches.filter((b) => !b.reqTech || has(b.reqTech));
+    if (readyBranches.length) {
+      if (cur >= reqLvl) {
+        return `<span class="hint ok" data-tip="Готово к переходу в новую профессию">🧬 готово</span>`;
+      }
+      return `<span class="hint" data-tip="До эволюции профессии (${readyBranches.map((b) => JOBS[b.job].n).join(" / ")})">🧬 ${cur}/${reqLvl}</span>`;
+    }
+    const techNames = [
+      ...new Set(
+        branches
+          .map((b) => {
+            const t = b.reqTech && TECHS.find((x) => x[0] === b.reqTech);
+            return t ? t[1] : b.reqTech;
+          })
+          .filter(Boolean),
+      ),
+    ].join(" / ");
+    if (cur >= reqLvl) {
+      return `<span class="hint warn" data-tip="Уровень достаточен (${cur}/${reqLvl}), откройте технологию: ${esc(techNames)}">🔒 ${esc(techNames)}</span>`;
+    }
+    return `<span class="hint" data-tip="Эволюция на ${reqLvl}-м ур. после изучения: ${esc(techNames)}">🧬 ${cur}/${reqLvl} 🔒</span>`;
+  }
+
+  // 2. Скрываем лишние замки на неактивных/уже сменённых ветках
+  if (sk === "rule" && p.id !== S.rulerId) return "";
+  if (p.job === "miner" && sk === "knap") return "";
+
+  // 3. Вторичные навыки без смены профессии (rule→dip, heal→med, war→strat, smelt→chem, mason→arch)
+  const ev = SKILLS[sk] && SKILLS[sk][2];
   if (!ev) return "";
   const et = SKILLS[sk][3];
-  if (!has(et)) {
+  const cur = lvl(p, sk);
+  if (p.sk[ev] != null) return "";
+  if (et && !has(et)) {
     const t = TECHS.find((x) => x[0] === et);
-    return `<span class="hint" data-tip="Эволюция: ${EVOLVE_LVL}-й уровень и знание «${t ? t[1] : ""}»">🧬 🔒 ${lvl(p, sk)}/${EVOLVE_LVL}</span>`;
+    const tn = t ? t[1] : et;
+    if (cur >= EVOLVE_LVL) {
+      return `<span class="hint warn" data-tip="Уровень достаточен (${cur}/${EVOLVE_LVL}), откройте технологию: ${esc(tn)}">🔒 ${esc(tn)}</span>`;
+    }
+    return `<span class="hint" data-tip="Эволюция в «${SKILLS[ev][0]}» на ${EVOLVE_LVL}-м ур. после изучения «${esc(tn)}»">🧬 ${cur}/${EVOLVE_LVL} 🔒</span>`;
   }
-  if (p.sk[ev] != null || lvl(p, sk) >= EVOLVE_LVL) return "";
-  return `<span class="hint" data-tip="До эволюции в «${SKILLS[ev][0]}»">🧬 ${Math.min(lvl(p, sk), EVOLVE_LVL)}/${EVOLVE_LVL}</span>`;
+  if (cur >= EVOLVE_LVL) return "";
+  return `<span class="hint" data-tip="До эволюции в «${SKILLS[ev][0]}»">🧬 ${cur}/${EVOLVE_LVL}</span>`;
 }
 function jobEstimate(j, w) {
   const ready = jobReady(j);
@@ -780,11 +833,15 @@ function viewPeople() {
       badge = `<span class="tag ok" style="margin-right:6px">★ Открыто</span>`;
     }
 
-    html += `<div class="job-row ${ready.ok && !isObsolete && isUnlocked ? "" : "blocked"} ${(S.jobs[j] || 0) > 0 ? "active" : ""}" style="${isObsolete ? "opacity:.45;order:99" : ""}" data-tip="<b>${def.n}</b><br>${def.note || ""}<br>Навык: ${SKILLS[def.sk][0]}${isObsolete ? "<br><span class='bad'>Профессия устарела в этой эпохе</span>" : !isUnlocked ? "<br><span class='warn'>Требуется первая эволюция жителя для открытия</span>" : ""}" data-wiki="jobs:${j}">
+    const unlockMsg =
+      !isObsolete && !isUnlocked && typeof jobUnlockHint === "function"
+        ? jobUnlockHint(j)
+        : "Не открыто поселением";
+    html += `<div class="job-row ${ready.ok && !isObsolete && isUnlocked ? "" : "blocked"} ${(S.jobs[j] || 0) > 0 ? "active" : ""}" style="${isObsolete ? "opacity:.45;order:99" : ""}" data-tip="<b>${def.n}</b><br>${def.note || ""}<br>Навык: ${SKILLS[def.sk][0]}${isObsolete ? "<br><span class='bad'>Профессия устарела в этой эпохе</span>" : !isUnlocked ? `<br><span class='warn'>${unlockMsg}</span>` : ""}" data-wiki="jobs:${j}">
       <span class="ji">${def.i}</span>
       <span class="job-name">${def.n}</span>
       ${badge}
-      <span class="job-out">${isObsolete ? "<span class='bad'>Устарело в этой эпохе</span>" : !isUnlocked ? "<span class='warn'>Не открыто поселением</span>" : jobEstimate(j, w)}</span>
+      <span class="job-out">${isObsolete ? "<span class='bad'>Устарело в этой эпохе</span>" : !isUnlocked ? `<span class='warn'>${unlockMsg}</span>` : jobEstimate(j, w)}</span>
       ${w.named.length ? `<span class="hint" data-tip="${w.named.map((p) => esc(p.name) + " (ур. " + jlvl(p, j) + ")").join(", ")}">👤${w.named.length}</span>` : ""}
       ${mentors ? `<span class="hint ok" data-tip="Наставники старше 70 лет отдают 50% опыта">🕯️${mentors}</span>` : ""}
       <span class="stepper">
@@ -953,9 +1010,27 @@ function viewCraft() {
          ? planCostCraft(r.in)
          : null;
      const remain = cap != null ? cap - cur : Infinity;
+     const directMax = afford
+       ? Math.min(
+           Math.ceil(remain / r.q),
+           ...Object.keys(r.in).map((k) => Math.floor(stock(k) / r.in[k])),
+         )
+       : 0;
+     const maxRes =
+       (afford || craftPlan) && typeof planMaxCraft === "function"
+         ? planMaxCraft(r.o)
+         : null;
+     const maxPlan5 =
+       maxRes && maxRes.batches >= 5 && directMax < 5 && typeof planMaxCraft === "function"
+         ? planMaxCraft(r.o, 5)
+         : null;
      const n5 = Math.min(5, Math.ceil(remain / r.q));
      const n5Label = n5 < 5 ? `+${n5} (макс)` : "×5";
-     return `<div class="rec-actions"><button class="btn btn-s ${afford ? "btn-p" : ""}" data-a="craft" data-id="${r.o}" data-n="1" ${afford ? "" : "disabled"}>Создать</button>${n5 > 1 ? `<button class="btn btn-s" data-a="craft" data-id="${r.o}" data-n="${n5}" ${afford ? "" : "disabled"}>${n5Label}</button>` : ""}${craftPlan ? `<button class="btn btn-s btn-g" data-a="quickCraftCost" data-kind="rec" data-id="${r.o}" data-tip="Создать недостающие компоненты: ${esc(craftSpendStr(craftPlan.netSpent))}">⚒️ Докрафтить</button>` : ""}
+     const showMaxBtn =
+       maxRes &&
+       (maxRes.batches > 1 || (!afford && maxRes.batches === 1)) &&
+       !(afford && maxRes.batches <= 5 && directMax === maxRes.batches);
+     return `<div class="rec-actions"><button class="btn btn-s ${afford ? "btn-p" : ""}" data-a="craft" data-id="${r.o}" data-n="1" ${afford ? "" : "disabled"}>Создать</button>${n5 > 1 ? `<button class="btn btn-s" data-a="craft" data-id="${r.o}" data-n="${n5}" ${afford ? "" : "disabled"}>${n5Label}</button>` : ""}${craftPlan ? `<button class="btn btn-s btn-g" data-a="quickCraftCost" data-kind="rec" data-id="${r.o}" data-tip="Создать недостающие компоненты на 1 шт.: ${esc(craftSpendStr(craftPlan.netSpent))}">⚒️ Докрафтить</button>` : ""}${maxPlan5 ? `<button class="btn btn-s btn-g" data-a="quickCraftMax" data-id="${r.o}" data-n="5" data-tip="Скрафтить +${maxPlan5.out} шт. с докрафтом деталей из: ${esc(craftSpendStr(maxPlan5.plan.netSpent))}">⚒️ ×5</button>` : ""}${showMaxBtn ? `<button class="btn btn-s btn-g" data-a="quickCraftMax" data-id="${r.o}" data-tip="Скрафтить максимум (+${maxRes.out} шт.) с докрафтом деталей из: ${esc(craftSpendStr(maxRes.plan.netSpent))}">⚒️ Макс (+${maxRes.out})</button>` : ""}
    ${r.auto ? `<label class="auto-t"><input type="checkbox" data-ch="auto" data-id="${r.o}" ${S.auto[r.o] ? "checked" : ""} ${autoOk ? "" : "disabled"}> авто${typeof isAutoOn === "function" && isAutoOn("craftLimits") ? ` (до ${getAutoLimit(r.o)})` : ""}</label>` : ""}</div>`;
    })()}</div>`;
     });

@@ -1262,7 +1262,7 @@ header::after {
 .skillbar .meter {
   flex: 1;
   height: 6px;
-  min-width: 60px;
+  min-width: 36px;
 }
 .skillbar b {
   font-family: var(--fm);

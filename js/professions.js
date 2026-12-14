@@ -57,6 +57,53 @@ function jobAssignable(j) {
   return true;
 }
 
+function jobUnlockHint(j) {
+  if (j === "smelter") return "Изучите технологию «Плавка меди»";
+  if (j === "fish") return "Изучите технологию «Ловушки и сети»";
+  if (typeof JOB_TREE === "undefined") return "Требуется эволюция жителя";
+
+  const sources = [];
+  for (const src in JOB_TREE) {
+    const node = JOB_TREE[src];
+    if (!node || !Array.isArray(node.evolvesTo)) continue;
+    for (const br of node.evolvesTo) {
+      if (br.job === j) sources.push({ src, br });
+    }
+  }
+  if (!sources.length) return "Не открыто поселением";
+
+  const { src, br } = sources[0];
+  const srcDef = JOBS[src];
+  const reqLvl = br.reqLvl || EVOLVE_LVL;
+  const reqSk = br.reqSkill || (srcDef && srcDef.sk);
+  const reqTech = br.reqTech || (JOBS[j] && JOBS[j].t);
+
+  if (reqTech && typeof has === "function" && !has(reqTech)) {
+    const t = TECHS.find((x) => x[0] === reqTech);
+    return `Нужна теха «${t ? t[1] : reqTech}», затем именной ${srcDef ? srcDef.i + " " + srcDef.n : src} ${reqLvl} ур.`;
+  }
+
+  const eligible =
+    typeof alive === "function"
+      ? alive().filter(
+          (p) => p.id !== S.rulerId && age(p) >= 12 && age(p) < 70,
+        )
+      : [];
+  const onSrc = eligible
+    .filter((p) => p.job === src)
+    .sort((a, b) => lvl(b, reqSk) - lvl(a, reqSk));
+  if (onSrc.length) {
+    const best = onSrc[0];
+    const lv = lvl(best, reqSk);
+    if (lv >= reqLvl) {
+      return `Готово к открытию! Откройте карточку ${esc(best.name)} ниже и нажмите эволюцию`;
+    }
+    return `Откроет именной ${srcDef.i} ${srcDef.n} на ${reqLvl} ур. (${esc(best.name)}: ${lv}/${reqLvl})`;
+  }
+  const bestAny = eligible.sort((a, b) => lvl(b, reqSk) - lvl(a, reqSk))[0];
+  return `Назначьте именного жителя ${srcDef.i} ${srcDef.n} до ${reqLvl} ур.${bestAny ? ` (ближе всех: ${esc(bestAny.name)}, ур. ${lvl(bestAny, reqSk)})` : ""}`;
+}
+
 function unlockJobForSettlement(j, reason) {
   if (typeof S === "undefined" || !S) return false;
   if (!S.unlockedJobs) S.unlockedJobs = {};
@@ -363,6 +410,7 @@ if (typeof module !== "undefined" && module.exports) {
     evolvePersonJob,
     migrateObsoleteJobs,
     jobAssignable,
+    jobUnlockHint,
     canPersonTakeJob,
     jobForSkill,
     jobExp,
@@ -382,6 +430,7 @@ if (typeof module !== "undefined" && module.exports) {
     evolvePersonJob,
     migrateObsoleteJobs,
     jobAssignable,
+    jobUnlockHint,
     canPersonTakeJob,
     jobForSkill,
     jobExp,

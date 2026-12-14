@@ -2062,6 +2062,7 @@ const LOGCATS = {
 // Снижено с 1000 до 25 (если нужно иначе - скажи)
 const EVOLVE_LVL = 25,
   TICK_MS = 2400,
+  SUB_TICKS = 4, // число скрытых под-тиков внутри 1 сезона (4 в сезоне = 16 в году)
   SAVE_KEY = "rod_chronicle_v4";
 const AI_EVENTS = [
   {
@@ -2218,6 +2219,7 @@ if (typeof module !== "undefined" && module.exports) {
     LOGCATS,
     EVOLVE_LVL,
     TICK_MS,
+    SUB_TICKS,
     SAVE_KEY,
     AI_EVENTS,
     smult,
