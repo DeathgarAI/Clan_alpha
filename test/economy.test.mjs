@@ -400,4 +400,22 @@ describe("queueTech / researchTick / updateEra / autoCraftTick (потолок �
     const totalOut = plan.steps.reduce((s, st) => s + st.r.q * st.batches, 0);
     expect(totalOut).toBe(1);
   });
+
+  it("techPrereqChain строит цепочку, clearTechQueue очищает очередь, а researchTick без цели копит S.knowledge", () => {
+    expect(techPrereqChain("bronze_t")).toEqual([
+      "mining",
+      "copper_t",
+      "bronze_t",
+    ]);
+
+    S.resQueue = ["drying", "pottery"];
+    clearTechQueue();
+    expect(S.resQueue).toEqual([]);
+
+    S.research = null;
+    S.trend.kn = 5;
+    S.knowledge = 0;
+    researchTick();
+    expect(S.knowledge).toBe(5);
+  });
 });

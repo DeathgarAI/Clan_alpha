@@ -599,17 +599,19 @@ function autoCraftTick() {
 }
 
 function pickBestFoodJob(eco, s) {
+  const canDo = (j) =>
+    typeof jobAssignable === "function" ? jobAssignable(j) : jobReady(j).ok;
   const order =
     s === 3
       ? ["fish", "herder", "gather", "hunt", "farmer"]
       : ["fish", "herder", "farmer", "gather", "hunt"];
   for (const j of order) {
-    if (!jobReady(j).ok) continue;
+    if (!canDo(j)) continue;
     if (eco && j === "hunt" && T && T.animalTotal <= 10) continue;
     if (eco && j === "fish" && T && T.fishTotal <= 20) continue;
     return j;
   }
-  return jobReady("gather").ok ? "gather" : null;
+  return canDo("gather") ? "gather" : canDo("farmer") ? "farmer" : null;
 }
 
 function autoWorkersTick(s) {
@@ -623,7 +625,9 @@ function autoWorkersTick(s) {
       T &&
       T.trees <= 20 &&
       (S.jobs.wood || 0) > 0 &&
-      jobReady("forester").ok
+      (typeof jobAssignable === "function"
+        ? jobAssignable("forester")
+        : jobReady("forester").ok)
     ) {
       const move = S.jobs.wood;
       S.jobs.wood = 0;
@@ -634,7 +638,9 @@ function autoWorkersTick(s) {
       T.water &&
       T.fishTotal <= 25 &&
       (S.jobs.fish || 0) > 0 &&
-      jobReady("fishfarmer").ok
+      (typeof jobAssignable === "function"
+        ? jobAssignable("fishfarmer")
+        : jobReady("fishfarmer").ok)
     ) {
       const move = S.jobs.fish;
       S.jobs.fish = 0;
@@ -643,7 +649,12 @@ function autoWorkersTick(s) {
   }
 
   // 2. Временный резерв строителей на время активной стройки
-  if (isAutoOn("builderReserve") && jobReady("builder").ok) {
+  if (
+    isAutoOn("builderReserve") &&
+    (typeof jobAssignable === "function"
+      ? jobAssignable("builder")
+      : jobReady("builder").ok)
+  ) {
     if (S.queue.length > 0) {
       const list = S.autoMem.borrowedBuildersList || [];
       const curBuilders = workersOf("builder").count;
@@ -777,11 +788,20 @@ function autoWorkersTick(s) {
           "miner",
           "scientist",
           "keeper",
-        ].filter((j) => jobReady(j).ok);
+        ].filter((j) =>
+          typeof jobAssignable === "function"
+            ? jobAssignable(j)
+            : jobReady(j).ok,
+        );
         if (!rot.length) return null;
         return rot.sort((a, b) => (S.jobs[a] || 0) - (S.jobs[b] || 0))[0];
       }
-      return JOBS[mode] && jobReady(mode).ok ? mode : null;
+      return JOBS[mode] &&
+        (typeof jobAssignable === "function"
+          ? jobAssignable(mode)
+          : jobReady(mode).ok)
+        ? mode
+        : null;
     };
 
     if (ab > 0) {
@@ -806,7 +826,11 @@ function autoWorkersTick(s) {
           "scientist",
           "keeper",
         ]
-          .filter((j) => jobReady(j).ok)
+          .filter((j) =>
+            typeof jobAssignable === "function"
+              ? jobAssignable(j)
+              : jobReady(j).ok,
+          )
           .sort((a, b) => (S.jobs[a] || 0) - (S.jobs[b] || 0));
         if (rot.length) {
           for (let i = 0; i < rot.length && ab > 0; i++) {
@@ -848,7 +872,13 @@ function autoWorkersTick(s) {
           typeof autoJobFor === "function"
             ? autoJobFor(p)
             : pickBestFoodJob(eco, s);
-      else if (JOBS[mode] && jobReady(mode).ok) p.job = mode;
+      else if (
+        JOBS[mode] &&
+        (typeof jobAssignable === "function"
+          ? jobAssignable(mode)
+          : jobReady(mode).ok)
+      )
+        p.job = mode;
     });
   }
 }

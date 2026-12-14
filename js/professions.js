@@ -14,7 +14,17 @@ function isEvolvedSkill(sk) {
 function isJobObsolete(j, era) {
   const curEra = era != null ? era : typeof S !== "undefined" && S ? S.era : 0;
   const def = typeof JOB_TREE !== "undefined" ? JOB_TREE[j] : null;
-  return !!(def && def.sunsetEra != null && curEra >= def.sunsetEra);
+  if (!def || def.sunsetEra == null || curEra < def.sunsetEra) return false;
+  if (
+    def.sunsetMigrateTo &&
+    JOBS[def.sunsetMigrateTo] &&
+    JOBS[def.sunsetMigrateTo].t
+  ) {
+    if (typeof has === "function" && !has(JOBS[def.sunsetMigrateTo].t)) {
+      return false;
+    }
+  }
+  return true;
 }
 
 const STARTER_JOBS = new Set([
@@ -32,10 +42,19 @@ function isJobUnlockedForSettlement(j) {
   if (isJobObsolete(j)) return false;
   if (STARTER_JOBS.has(j)) return true;
   if (j === "fish" && typeof has === "function" && has("traps")) return true;
+  if (j === "smelter" && typeof has === "function" && has("copper_t"))
+    return true;
   if (typeof S !== "undefined" && S && S.unlockedJobs) {
     return !!S.unlockedJobs[j];
   }
-  return false;
+  return typeof jobUnlocked === "function" ? jobUnlocked(j) : false;
+}
+
+function jobAssignable(j) {
+  if (typeof jobReady === "function" && !jobReady(j).ok) return false;
+  if (isJobObsolete(j)) return false;
+  if (!isJobUnlockedForSettlement(j)) return false;
+  return true;
 }
 
 function unlockJobForSettlement(j, reason) {
@@ -84,13 +103,27 @@ function getAvailableEvolutions(p) {
 
 function evolvePersonJob(p, targetJobId, reason) {
   if (!p || !targetJobId || !JOBS[targetJobId]) return;
-  const oldJobName = JOBS[p.job] ? JOBS[p.job].n : "без дела";
+  const oldJob = p.job;
+  const oldJobName = JOBS[oldJob] ? JOBS[oldJob].n : "без дела";
   p.job = targetJobId;
+  delete p.evolveDeclinedJob;
 
-  // Инициализируем связанный навык персонажа
+  // Инициализируем связанный навык персонажа (и вторичный навык прежней профессии, если есть)
   const newSk = JOBS[targetJobId].sk;
   if (p.sk && p.sk[newSk] == null) {
     p.sk[newSk] = 0;
+  }
+  if (oldJob && JOBS[oldJob] && p.sk) {
+    const oldSk = JOBS[oldJob].sk;
+    const evSk = oldSk && SKILLS[oldSk] && SKILLS[oldSk][2];
+    const evTech = oldSk && SKILLS[oldSk] && SKILLS[oldSk][3];
+    if (
+      evSk &&
+      (!evTech || (typeof has === "function" && has(evTech))) &&
+      p.sk[evSk] == null
+    ) {
+      p.sk[evSk] = 0;
+    }
   }
 
   // Разблокируем профессию для всего поселения
@@ -113,26 +146,27 @@ function migrateObsoleteJobs(newEra) {
   if (typeof S === "undefined" || !S || typeof JOB_TREE === "undefined") return;
   for (const j in JOB_TREE) {
     const node = JOB_TREE[j];
-    if (node && node.sunsetEra != null && newEra >= node.sunsetEra) {
+    if (isJobObsolete(j, newEra)) {
       if (node.sunsetBehavior === "migrate" && node.sunsetMigrateTo) {
         const tgt = node.sunsetMigrateTo;
-        // Гарантируем разблокировку целевой профессии для поселения
+        const hadWorkers =
+          alive().some((p) => p.job === j) || (S.jobs && S.jobs[j] > 0);
+        const wasLocked = !S.unlockedJobs || !S.unlockedJobs[tgt];
+
         unlockJobForSettlement(tgt, "наступление новой эпохи");
 
-        // Миграция именованных персонажей
         alive().forEach((p) => {
           if (p.job === j) {
             evolvePersonJob(p, tgt, "требование новой эпохи");
           }
         });
 
-        // Миграция безымянных рабочих
         if (S.jobs && S.jobs[j] > 0) {
           S.jobs[tgt] = (S.jobs[tgt] || 0) + S.jobs[j];
           S.jobs[j] = 0;
         }
 
-        if (typeof log === "function") {
+        if ((hadWorkers || wasLocked) && typeof log === "function") {
           log(
             "world",
             "🌅",
@@ -328,6 +362,7 @@ if (typeof module !== "undefined" && module.exports) {
     getAvailableEvolutions,
     evolvePersonJob,
     migrateObsoleteJobs,
+    jobAssignable,
     canPersonTakeJob,
     jobForSkill,
     jobExp,
@@ -346,6 +381,7 @@ if (typeof module !== "undefined" && module.exports) {
     getAvailableEvolutions,
     evolvePersonJob,
     migrateObsoleteJobs,
+    jobAssignable,
     canPersonTakeJob,
     jobForSkill,
     jobExp,

@@ -92,7 +92,7 @@ describe("Этап 3: частичная автоматизация (делег�
     expect(S.queue.length).toBe(1);
   });
 
-  it("autoEvolve эволюционирует навык на 1000-м уровне и не сбрасывает прогресс повторно", () => {
+  it("autoEvolve эволюционирует профессию на 25+ уровне и не сбрасывает прогресс повторно", () => {
     S.stage = 1;
     S.autoCfg.autoEvolve = true;
     S.people.push({
@@ -101,18 +101,58 @@ describe("Этап 3: частичная автоматизация (делег�
       sex: "m",
       birth: -80,
       alive: true,
-      sk: { gather: 12000 }, // 12000 / 12 = 1000 ур.
+      job: "gather",
+      sk: { gather: 12000 }, // 12000 / 12 = 1000 ур. (>= EVOLVE_LVL 25)
       traits: [],
       mastered: {},
     });
 
     autoEvolveTick();
+    expect(S.people[0].job).toBe("farmer");
     expect(S.people[0].sk.farm).toBe(0);
+    expect(S.unlockedJobs.farmer).toBe(true);
 
     // Имитируем накопление опыта в новом навыке — повторный тик не должен сбрасывать в 0
     S.people[0].sk.farm = 48;
     autoEvolveTick();
+    expect(S.people[0].job).toBe("farmer");
     expect(S.people[0].sk.farm).toBe(48);
+  });
+
+  it("autoEvolve не срабатывает при выключенной опции, без нужной технологии или ниже порога уровня", () => {
+    S.stage = 1;
+    const p = {
+      id: 1,
+      name: "Ученик",
+      sex: "m",
+      birth: -80,
+      alive: true,
+      job: "gather",
+      sk: { gather: 360 }, // 30 ур.
+      traits: [],
+      mastered: {},
+    };
+    S.people.push(p);
+
+    // 1. Опция выключена
+    S.autoCfg.autoEvolve = false;
+    autoEvolveTick();
+    expect(p.job).toBe("gather");
+    expect(p.sk.farm).toBeUndefined();
+
+    // 2. Нет технологии farming
+    S.autoCfg.autoEvolve = true;
+    delete S.tech.farming;
+    autoEvolveTick();
+    expect(p.job).toBe("gather");
+    expect(p.sk.farm).toBeUndefined();
+
+    // 3. Технология есть, но уровень ниже порога (10 < 25)
+    S.tech.farming = 1;
+    p.sk.gather = 120;
+    autoEvolveTick();
+    expect(p.job).toBe("gather");
+    expect(p.sk.farm).toBeUndefined();
   });
 
   it("autoWarReinforce набирает воинов при войне и распускает резерв после мира", () => {

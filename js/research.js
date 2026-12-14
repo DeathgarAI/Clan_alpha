@@ -143,6 +143,9 @@ function researchTick() {
         SFX.tech();
         S.research = null;
         updateEra();
+        if (typeof migrateObsoleteJobs === "function") {
+          migrateObsoleteJobs(S.era);
+        }
         if (Array.isArray(S.resQueue)) {
           while (S.resQueue.length) {
             const nxt = S.resQueue.shift();

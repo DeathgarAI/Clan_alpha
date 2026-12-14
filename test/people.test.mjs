@@ -454,4 +454,75 @@ describe("killPerson / crown / findBestRegent / mentorPass", () => {
     expect(young.sk.gather).toBeGreaterThan(12);
     expect(young.mentorName).toBe(elder.name);
   });
+
+  it("assignApprentices: в 16 лет ученик освобождается от наставника", () => {
+    const mentor = newPerson({
+      name: "М",
+      sex: "m",
+      age: 40,
+      sk: { knap: 60 },
+      job: "knap",
+    });
+    const teen = newPerson({ name: "Т", sex: "m", age: 16, sk: {} });
+    teen.apprenticeOf = mentor.id;
+    teen.mentorName = mentor.name;
+    mentor.childApprentice = teen.id;
+
+    assignApprentices();
+
+    expect(teen.apprenticeOf).toBeNull();
+    expect(teen.mentorName).toBeNull();
+    expect(mentor.childApprentice).toBeNull();
+  });
 });
+
+describe("jobExp / rankJobsFor / bestJobFor / autoJobFor", () => {
+  beforeEach(() =>
+    __setS({
+      rngSeed: 0,
+      stage: 0,
+      tech: { fire: 1, knapping: 1, weaving: 1 },
+    }),
+  );
+  afterEach(() => setRng(mulberry32(0)));
+
+  it("jobExp берёт максимум по цепочке эволюции навыка или 0 при отсутствии опыта", () => {
+    expect(jobExp({ sk: { gather: 60, farm: 120 } }, "gather")).toBe(120);
+    expect(jobExp({ sk: { gather: 60 } }, "gather")).toBe(60);
+    expect(jobExp({ sk: { war: 48, strat: 96 } }, "warrior")).toBe(96);
+    expect(jobExp({ sk: {} }, "gather")).toBe(0);
+  });
+
+  it("rankJobsFor возвращает доступные профессии (включая gather при пустых техах), а bestJobFor — первую", () => {
+    __setS({ rngSeed: 0, tech: {} });
+    const p = newPerson({ name: "А", sex: "m", age: 25, sk: { gather: 60 } });
+    const ranked = rankJobsFor(p);
+
+    expect(Array.isArray(ranked)).toBe(true);
+    expect(ranked.length).toBeGreaterThan(0);
+    expect(ranked).toContain("gather");
+    expect(bestJobFor(p)).toBe(ranked[0]);
+  });
+
+  it("autoJobFor возвращает валидную профессию и воспроизводим на одном сиде", () => {
+    setRng(mulberry32(7));
+    const p1 = newPerson({
+      name: "А",
+      sex: "m",
+      age: 25,
+      sk: { gather: 60, craft: 30 },
+    });
+    const a = autoJobFor(p1);
+    expect(Object.keys(JOBS)).toContain(a);
+
+    setRng(mulberry32(7));
+    const p2 = newPerson({
+      name: "А2",
+      sex: "m",
+      age: 25,
+      sk: { gather: 60, craft: 30 },
+    });
+    expect(autoJobFor(p2)).toBe(a);
+  });
+});
+

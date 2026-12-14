@@ -565,9 +565,12 @@ function assignIdle() {
   const foodYears = foodUnits() / (seasonalNeed * 4);
   const needFood = (S.trend.food || 0) < 0 || foodYears < 2.0;
 
+  const canDo = (j) =>
+    typeof jobAssignable === "function" ? jobAssignable(j) : jobReady(j).ok;
+
   if (needFood) {
     for (const j of ["fish", "herder", "farmer", "gather", "hunt"].filter(
-      (x) => jobReady(x).ok && !jobAtCap(x),
+      (x) => canDo(x) && !jobAtCap(x),
     )) {
       if (ab <= 0) break;
       const take =
@@ -603,13 +606,19 @@ function assignIdle() {
         ]
   ).filter(
     (j) =>
-      jobReady(j).ok && !jobAtCap(j) && (j !== "builder" || S.queue.length > 0),
+      canDo(j) && !jobAtCap(j) && (j !== "builder" || S.queue.length > 0),
   );
 
   let i = 0;
   while (ab > 0) {
     const avail = rot.filter((j) => !jobAtCap(j));
-    const j = avail.length ? avail[i % avail.length] : "gather";
+    const j = avail.length
+      ? avail[i % avail.length]
+      : canDo("gather")
+        ? "gather"
+        : canDo("farmer")
+          ? "farmer"
+          : "craft";
     S.jobs[j] = (S.jobs[j] || 0) + 1;
     ab--;
     i++;
@@ -1281,7 +1290,9 @@ document.addEventListener("click", (e) => {
       const free = assigned().abstractFree;
       const step = Math.max(1, Number(el.dataset.step || S.ui.jobStep || 1));
       const add = Math.min(step, free);
-      if (add > 0 && jobReady(j).ok) {
+      const ok =
+        typeof jobAssignable === "function" ? jobAssignable(j) : jobReady(j).ok;
+      if (add > 0 && ok) {
         S.jobs[j] = (S.jobs[j] || 0) + add;
         SFX.click();
         markAll();
@@ -1331,6 +1342,7 @@ document.addEventListener("click", (e) => {
     case "evolve": {
       const p = byId(+el.dataset.id);
       if (p && typeof getAvailableEvolutions === "function") {
+        delete p.evolveDeclinedJob;
         const branches = getAvailableEvolutions(p);
         if (branches.length === 1) {
           if (typeof evolvePersonJob === "function") {
@@ -1431,6 +1443,7 @@ document.addEventListener("change", (e) => {
         }
         p.job = el.value || null;
         p.mentorName = null;
+        delete p.evolveDeclinedJob;
         markAll();
         renderAll();
       }

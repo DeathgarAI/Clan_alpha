@@ -86,11 +86,15 @@ function enqueueDecision(eid, vars) {
   if (!ev) return;
   if (!Array.isArray(S.decisionQueue)) S.decisionQueue = [];
 
-  // Защита от дублей выбора профессии для одного и того же персонажа
-  if (eid === "childGrown" && vars && vars.pid != null) {
+  // Защита от дублей выбора профессии/эволюции для одного и того же персонажа
+  if (
+    (eid === "childGrown" || eid === "evolveChoice") &&
+    vars &&
+    vars.pid != null
+  ) {
     if (
       S.decisionQueue.some(
-        (d) => d.eid === "childGrown" && d.vars && d.vars.pid === vars.pid,
+        (d) => d.eid === eid && d.vars && d.vars.pid === vars.pid,
       )
     ) {
       return;

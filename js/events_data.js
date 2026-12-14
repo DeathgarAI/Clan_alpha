@@ -56,12 +56,15 @@ const EVENTS = [
         h: "Отложить эволюцию и продолжать привычный труд",
         fx: (v) => {
           const p = byId(v.pid);
-          if (p && typeof log === "function") {
-            log(
-              "people",
-              "⏳",
-              `${esc(p.name)} решает пока продолжать своё привычное ремесло.`,
-            );
+          if (p) {
+            p.evolveDeclinedJob = p.job;
+            if (typeof log === "function") {
+              log(
+                "people",
+                "⏳",
+                `${esc(p.name)} решает пока продолжать своё привычное ремесло.`,
+              );
+            }
           }
         },
       },

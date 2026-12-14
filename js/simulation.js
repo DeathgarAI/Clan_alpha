@@ -430,15 +430,18 @@ function distribute() {
 
   let ab = S.demo.a;
 
+  const canDo = (j) =>
+    typeof jobAssignable === "function" ? jobAssignable(j) : jobReady(j).ok;
+
   // 1. Если запасов меньше 2 лет, первоочерёдно закрываем потребность в пище
   if (!foodSurplus) {
     const targetFood = seasonalNeed * 1.35;
     let foodEst = 0;
     FOOD_JOBS.forEach((j) => {
-      if (jobReady(j).ok) foodEst += workersOf(j).count * 3.5;
+      if (canDo(j)) foodEst += workersOf(j).count * 3.5;
     });
     for (const j of ["fish", "herder", "farmer", "gather", "hunt"].filter(
-      (x) => jobReady(x).ok,
+      (x) => canDo(x),
     )) {
       while (foodEst < targetFood && ab > 0 && !jobAtCap(j)) {
         S.jobs[j] = (S.jobs[j] || 0) + 1;
@@ -467,7 +470,7 @@ function distribute() {
   ];
 
   prio.forEach(([j, n]) => {
-    if (!jobReady(j).ok) return;
+    if (!canDo(j)) return;
     while (n-- > 0 && ab > 0 && !jobAtCap(j)) {
       S.jobs[j] = (S.jobs[j] || 0) + 1;
       ab--;
@@ -487,7 +490,7 @@ function distribute() {
       "scientist",
       "engineer",
       "keeper",
-    ].filter((j) => jobReady(j).ok && (j !== "builder" || S.queue.length > 0));
+    ].filter((j) => canDo(j) && (j !== "builder" || S.queue.length > 0));
 
     let idx = 0;
     while (ab > 0 && surplusRot.length) {
@@ -504,15 +507,17 @@ function distribute() {
   const spread = (
     foodSurplus
       ? ["wood", "knap", "miner", "craft", "scientist"]
-      : ["gather", "wood", "knap", "craft", "keeper"]
-  ).filter((j) => jobReady(j).ok);
+      : ["gather", "farmer", "wood", "knap", "craft", "keeper"]
+  ).filter((j) => canDo(j));
 
   let i = 0;
   while (ab > 0 && spread.length) {
     const availSpread = spread.filter((x) => !jobAtCap(x));
     const j = availSpread.length
       ? availSpread[i % availSpread.length]
-      : "gather";
+      : canDo("gather")
+        ? "gather"
+        : spread[0];
     S.jobs[j] = (S.jobs[j] || 0) + 1;
     ab--;
     i++;
