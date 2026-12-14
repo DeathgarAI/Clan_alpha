@@ -237,4 +237,24 @@ describe("js/main.js — игровой цикл, цели, провозглаш
     expect(w.eval("S.tick")).toBe(16);
     expect(w.eval('stock("flint")')).toBe(55);
   });
+
+  it("вкладка «Род» по умолчанию показывает правящий род и переключается между родами", () => {
+    w.eval(`
+      const r = ruler();
+      foundDynasty(r, "gather");
+      const p2 = newPerson({ name: "Мастер", sex: "m", age: 25, job: "knap", sk: { knap: 140 } });
+      foundDynasty(p2, "knap");
+      S.ui.tab = "rod";
+      markAll(); renderPanel(true);
+    `);
+    const panel = w.document.getElementById("panel");
+    expect(panel.textContent).toContain("Род: Собирателей");
+
+    const secondId = w.eval("S.dyn[1].id");
+    w.document
+      .querySelector(`[data-a="selDyn"][data-id="${secondId}"]`)
+      .click();
+    expect(panel.textContent).toContain("Род: Кремнёвого Скола");
+    expect(panel.textContent).toContain("Мастер");
+  });
 });

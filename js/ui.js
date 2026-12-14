@@ -1044,14 +1044,25 @@ const AI_STRAT = {
   calm: ["🕊️", "Успокоить народ"],
 };
 
-function dynCard(d) {
+const shortDynName = (d) =>
+  d && d.name ? esc(String(d.name).replace(/^Род\s+/i, "")) : "Безымянный";
+
+function dynCard(d, isSel) {
   const mem = alive().filter((p) => p.dyn === d.id),
     rd = rulingDyn();
   const spec =
     d.spec && JOBS[d.spec] ? `${JOBS[d.spec].i} ${JOBS[d.spec].n}` : "—";
   const parent = d.parent ? S.dyn.find((x) => x.id === d.parent) : null;
-  return `<div class="dyn-card" style="border-color:${d.color}55"><b style="color:${d.color}">${d.name}</b>${rd && rd.id === d.id ? " 👑" : ""}${d.cadet ? ` <span class="tag">отделившийся</span>` : ""}
- <div class="hint">${d.motto}</div><div class="hint">Основатель ${esc(d.founder)} · год ${d.born}${parent ? " · от " + parent.name : ""}</div>
+  const selStyle = isSel
+    ? `border-color:${d.color};box-shadow:0 0 0 1px ${d.color}88,0 6px 20px ${d.color}22`
+    : `border-color:${d.color}44;opacity:.88`;
+  return `<button type="button" class="dyn-card" data-a="selDyn" data-id="${d.id}" style="text-align:left;width:100%;cursor:pointer;${selStyle}">
+ <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px">
+  <b style="color:${d.color}">${esc(d.name)}</b>${rd && rd.id === d.id ? " 👑" : ""}${d.cadet ? ` <span class="tag" style="white-space:nowrap">отделившийся</span>` : ""}
+  ${isSel ? `<span class="tag" style="margin-left:auto;white-space:nowrap;color:${d.color};border-color:${d.color}">✓ Выбран</span>` : ""}
+ </div>
+ <div class="hint">${esc(d.motto)}</div>
+ <div class="hint">Основатель ${esc(d.founder)} · год ${d.born}${parent ? " · от " + esc(parent.name) : ""}</div>
  <div class="hint">Склонность: <b>${spec}</b> (${Math.round((d.specWeight || 0.5) * 100)}%) · добыча пищи ~20%</div>
  <div class="hint">Живых: ${mem.length}${
    mem.length
@@ -1063,16 +1074,126 @@ function dynCard(d) {
        (mem.length > 4 ? "…" : "")
      : ""
  }</div>
- <div class="dyn-rep"><span class="hint">Репутация</span><span class="meter"><i style="width:${clamp(d.rep, 0, 100)}%;background:${d.color}"></i></span><b class="mono">${Math.round(d.rep)}</b></div></div>`;
+ <div class="dyn-rep"><span class="hint">Репутация</span><span class="meter"><i style="width:${clamp(d.rep, 0, 100)}%;background:${d.color}"></i></span><b class="mono">${Math.round(d.rep)}</b></div></button>`;
 }
+
+function dynInspectorHtml(d, isRuling) {
+  const mem = alive()
+    .filter((p) => p.dyn === d.id)
+    .sort((a, b) => {
+      if (a.id === S.rulerId) return -1;
+      if (b.id === S.rulerId) return 1;
+      return age(b) - age(a);
+    });
+  const spec =
+    d.spec && JOBS[d.spec] ? `${JOBS[d.spec].i} ${JOBS[d.spec].n}` : "—";
+  const parent = d.parent ? S.dyn.find((x) => x.id === d.parent) : null;
+
+  // Сводка профессий внутри рода
+  const jobCounts = {};
+  let kidsCnt = 0,
+    idleCnt = 0;
+  mem.forEach((p) => {
+    const a = age(p);
+    if (p.id === S.rulerId) {
+      jobCounts._ruler = (jobCounts._ruler || 0) + 1;
+    } else if (a < 12) {
+      kidsCnt++;
+    } else if (p.job && JOBS[p.job]) {
+      jobCounts[p.job] = (jobCounts[p.job] || 0) + 1;
+    } else if (a < 70) {
+      idleCnt++;
+    } else {
+      jobCounts._elder = (jobCounts._elder || 0) + 1;
+    }
+  });
+  const profChips = [];
+  if (jobCounts._ruler) profChips.push(`<span class="chip">👑 Правитель ×${jobCounts._ruler}</span>`);
+  Object.keys(jobCounts)
+    .filter((k) => k !== "_ruler" && k !== "_elder" && JOBS[k])
+    .sort((a, b) => jobCounts[b] - jobCounts[a])
+    .forEach((j) =>
+      profChips.push(`<span class="chip">${JOBS[j].i} ${JOBS[j].n} ×${jobCounts[j]}</span>`),
+    );
+  if (idleCnt) profChips.push(`<span class="chip warn">💤 Без дела ×${idleCnt}</span>`);
+  if (kidsCnt) profChips.push(`<span class="chip">👶 Дети ×${kidsCnt}</span>`);
+  if (jobCounts._elder) profChips.push(`<span class="chip">🕯️ Наставники ×${jobCounts._elder}</span>`);
+
+  const membersHtml = mem.length
+    ? `<div class="grid-cards">${mem
+        .map((p) => {
+          const a = age(p),
+            isR = p.id === S.rulerId;
+          const top = Object.keys(p.sk || {})
+            .filter((k) => SKILLS[k] && p.sk[k] >= 12)
+            .sort((x, y) => p.sk[y] - p.sk[x])[0];
+          const sp = spouseOf(p);
+          const role = isR
+            ? "👑 Правит державой"
+            : a < 12
+              ? "👶 Ребёнок" + (p.mentorName ? ` (уч. ${esc(p.mentorName)})` : "")
+              : p.job && JOBS[p.job]
+                ? `${JOBS[p.job].i} ${JOBS[p.job].n}`
+                : a >= 70
+                  ? "🕯️ Старейшина"
+                  : "💤 Без дела";
+          return `<div class="person-card">
+            <div class="p-head">
+              <div class="p-ava">${esc(p.name[0])}</div>
+              <div>
+                <b>${isR ? "👑 " : p.sex === "m" ? "♂ " : "♀ "}${esc(p.name)}</b>
+                <div class="hint">${a} лет · ${role}</div>
+              </div>
+            </div>
+            ${top ? `<div class="hint">${SKILLS[top][1]} ${SKILLS[top][0]} — ур. ${lvl(p, top)}</div>` : ""}
+            ${sp && sp.alive ? `<div class="hint">💞 ${esc(sp.name)}</div>` : ""}
+            ${p.health < 65 ? `<div class="hint bad">❤️ ${Math.round(p.health)}/100</div>` : ""}
+            <div class="traits">${(p.traits || []).map((t) => (TRAITS[t] ? `<span class="chip" data-tip="${TRAITS[t][1]}" data-wiki="traits:${t}">${TRAITS[t][0]}</span>` : "")).join("")}</div>
+          </div>`;
+        })
+        .join("")}</div>`
+    : `<p class="hint">В этом роду сейчас нет живых представителей.</p>`;
+
+  return `<div class="card" style="border-color:${d.color}88">
+    <div class="rec-head" style="margin-bottom:4px;flex-wrap:wrap">
+      <span class="ri">🏛️</span>
+      <b class="serif" style="font-size:19px;color:${d.color}">Род: ${shortDynName(d)}</b>
+      <span class="tag" style="margin-left:auto;border-color:${d.color}66;color:${d.color}">${isRuling ? "👑 Правящий род" : "Сторонний род"}</span>
+    </div>
+    <div class="hint">${esc(d.motto)} · основатель ${esc(d.founder)} (год ${d.born})${parent ? ` · от ${esc(parent.name)}` : ""}${d.cadet ? " · отделившаяся ветвь" : ""}</div>
+    <div class="hint" style="margin-top:4px">Склонность: <b>${spec}</b> (${Math.round((d.specWeight || 0.5) * 100)}%) · живых: <b>${mem.length}</b></div>
+    <div class="dyn-rep"><span class="hint">Репутация</span><span class="meter"><i style="width:${clamp(d.rep, 0, 100)}%;background:${d.color}"></i></span><b class="mono">${Math.round(d.rep)}</b></div>
+    <div class="sect" style="font-size:14px;margin:12px 0 6px">⚒️ Профессии рода</div>
+    <div class="chain" style="margin-bottom:4px">${profChips.join("") || '<span class="hint">Нет работников</span>'}</div>
+    <div class="sect" style="font-size:14px;margin:12px 0 8px">👥 Состав рода (${mem.length})</div>
+    ${membersHtml}
+  </div>`;
+}
+
 function viewRod() {
   const r = ruler(),
     rd = rulingDyn();
-  let html = `<div class="sect" style="margin-top:0">🏛️ Род и память <button class="wiki-q" data-wl="mechanics:dynasty" title="О родах и престолонаследии">?</button></div>`;
-  html += rd
-    ? dynCard(rd)
-    : `<div class="card"><b>Безымянный род</b><p class="hint">Род возникает, когда кто-либо из жителей достигает 10-го уровня мастерства.</p></div>`;
-  html += `<div class="sect">⚖️ Закон престола</div><p class="hint">Наследник избирается среди всех членов рода; отделившиеся в собственную ветвь не учитываются.</p>`;
+  const sortedDyns = S.dyn
+    .slice()
+    .sort((a, b) => (rd && b.id === rd.id ? 1 : 0) - (rd && a.id === rd.id ? 1 : 0) || b.rep - a.rep);
+  let selDyn =
+    S.ui && S.ui.selDyn != null
+      ? S.dyn.find((x) => x.id === S.ui.selDyn)
+      : null;
+  if (!selDyn) selDyn = rd || sortedDyns[0] || null;
+
+  let html = `<div class="sect" style="margin-top:0">🏛️ ${sortedDyns.length ? `Роды державы (${sortedDyns.length})` : "Род и память"} <button class="wiki-q" data-wl="mechanics:dynasty" title="О родах и престолонаследии">?</button></div>`;
+
+  if (sortedDyns.length) {
+    html += `<div class="grid-cards" style="margin-bottom:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))">${sortedDyns
+      .map((d) => dynCard(d, !!(selDyn && selDyn.id === d.id)))
+      .join("")}</div>`;
+    html += dynInspectorHtml(selDyn, !!(rd && rd.id === selDyn.id));
+  } else {
+    html += `<div class="card"><b>Безымянный род</b><p class="hint">Род возникает, когда кто-либо из жителей достигает 10-го уровня мастерства. После основания первого рода здесь появятся карточки родов.</p></div>`;
+  }
+
+  html += `<div class="sect">⚖️ Закон престола</div><p class="hint">Наследник избирается среди всех членов правящего рода; отделившиеся в собственную ветвь не учитываются.</p>`;
   if (r) {
     const kids = kidsOf(r.id);
     html += `<div class="sect">👶 Кровь правителя</div>`;
@@ -1088,16 +1209,6 @@ function viewRod() {
         `</div>`;
     else html += `<p class="hint warn">Колыбель пуста.</p>`;
   }
-  html += `<div class="sect">🏛️ Все рода (${S.dyn.length})</div>`;
-  html += S.dyn.length
-    ? `<div class="grid-cards">` +
-      S.dyn
-        .slice()
-        .sort((a, b) => b.rep - a.rep)
-        .map(dynCard)
-        .join("") +
-      `</div>`
-    : `<p class="hint">Пока ни один мастер не стяжал имени.</p>`;
   if (S.reigns.length)
     html +=
       `<div class="sect">⚱️ Ушедшие правители</div>` +

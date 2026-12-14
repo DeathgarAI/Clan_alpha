@@ -123,6 +123,7 @@ function newGame() {
       tab: "settle",
       logFilter: "all",
       selEnt: null,
+      selDyn: null,
       selTile: null,
       unread: 0,
       overlay: "own",
@@ -1386,6 +1387,13 @@ document.addEventListener("click", (e) => {
       S.ui.selTile = null;
       markAll();
       renderPanel(true);
+      SFX.click();
+      break;
+    case "selDyn":
+      S.ui.selDyn = +el.dataset.id;
+      D.rod = 1;
+      renderPanel(true);
+      if (el.dataset.top && $("panel")) $("panel").scrollTop = 0;
       SFX.click();
       break;
     case "ent":
