@@ -27,7 +27,7 @@ document.addEventListener("pointercancel", () => (pointerHeld = false));
 function appendLogNode(e) {
   const list = $("logList");
   if (!list) return;
-  if (S.ui.logFilter !== "all" && e.cat !== S.ui.logFilter) return;
+  if (typeof isLogCatVisible === "function" && !isLogCatVisible(e.cat)) return;
   const d = document.createElement("div");
   d.className = "log-entry c-" + e.cat;
   d.innerHTML = `<span class="li">${e.icon}</span><span><span class="lt">Год ${e.y} · ${SEASONS[e.s]}</span>${e.html}</span>`;
@@ -36,9 +36,15 @@ function appendLogNode(e) {
 }
 function rebuildLog() {
   const l = $("logList");
+  if (!l) return;
   l.innerHTML = "";
-  const f = S.ui.logFilter;
-  const arr = S.log.filter((e) => f === "all" || e.cat === f).slice(-120);
+  const arr = S.log
+    .filter((e) => typeof isLogCatVisible !== "function" || isLogCatVisible(e.cat))
+    .slice(-120);
+  if (!arr.length) {
+    l.innerHTML = `<div class="hint" style="text-align:center;padding:32px 10px;color:var(--muted)">Все записи скрыты текущими фильтрами.<br><button class="btn btn-s" data-a="logFilter" data-id="all" style="margin-top:10px">✨ Включить все</button></div>`;
+    return;
+  }
   for (let i = arr.length - 1; i >= 0; i--) {
     const e = arr[i];
     const d = document.createElement("div");
@@ -84,6 +90,49 @@ function renderStatus() {
     `Год ${Math.floor(S.tick / 4) + 1} · ${SEASON_I[S.tick % 4]} ${SEASONS[S.tick % 4]}`;
   const stabCls =
     S.stability > 55 ? "m-ok" : S.stability > 30 ? "m-warn" : "m-bad";
+  const curSt = Math.round(S.stability);
+  const stInfo =
+    typeof stabilityState === "function"
+      ? stabilityState(curSt)
+      : {
+          tier: 2,
+          name: "⚖️ Спокойствие",
+          cls: "",
+          prod: 1,
+          foodProd: 1,
+          build: 1,
+          kn: 1,
+          birth: 1,
+          trade: 1,
+        };
+  const stCalcNow =
+    typeof calcStabilityTarget === "function"
+      ? calcStabilityTarget()
+      : { target: S.trend.stabTarget ?? 54, factors: S.trend.stabFactors || [] };
+  const pctStr = (m) => {
+    const d = Math.round((m - 1) * 100);
+    return (d >= 0 ? "+" : "−") + Math.abs(d) + "%";
+  };
+  const armMult = (0.7 + (S.stability / 100) * 0.5).toFixed(2);
+  const stFx =
+    stInfo.tier === 2
+      ? `Базовый уровень · Армия ×${armMult}`
+      : `Добыча ${pctStr(stInfo.prod)}${stInfo.foodProd !== stInfo.prod ? ` (пища ${pctStr(stInfo.foodProd)})` : ""} · Стройка ${pctStr(stInfo.build)} · Наука ${pctStr(stInfo.kn)} · Торговля ${pctStr(stInfo.trade)} · Рост ${pctStr(stInfo.birth)}${stInfo.tier === 4 ? " · Род +1 реп./год" : ""} · Армия ×${armMult}`;
+  const nextHint =
+    stInfo.tier === 4
+      ? "Максимум: +10% ко всему и +1 реп./год"
+      : stInfo.tier === 3
+        ? "До 85+ (✨ Воодушевление +10%)"
+        : stInfo.tier === 2
+          ? "70+ даст 🙂 Благоденствие (+5%); ниже 45 — спад"
+          : stInfo.tier === 1
+            ? "Ниже 30 начнётся смута и риск бунта!"
+            : "Опасность бунта! Срочно поднимите едой или пиром";
+
+  const factorsLine = stCalcNow.factors.length
+    ? `<div class='tip-sec'><b style='color:var(--ink)'>Факторы:</b> ${stCalcNow.factors.join(" · ")}</div>`
+    : "";
+  const stabTip = `<b>${stInfo.name}</b> (${curSt}/100 → цель ${Math.round(stCalcNow.target)})<br><span class='${stInfo.cls || "inf"}'>${stFx}</span>${factorsLine}<div class='tip-sec' style='color:#a89a8a;border-top:none;margin-top:3px'>${nextHint}</div>`;
   if (!Array.isArray(S.pinnedRes)) S.pinnedRes = [];
   const pinnedKeys = S.pinnedRes.filter((k) => RES[k] && S.seen[k]).slice(0, 8);
   let pinnedHtml = "";
@@ -120,7 +169,7 @@ function renderStatus() {
  <span class="stat" data-tip="Численность дикого зверя. Без разведения запасы иссякнут" data-wiki="mechanics:gather">🦌 <b>${fmt(T ? T.animalTotal : 0)}</b></span>
  <span class="stat" data-tip="${T && T.water ? "Рыба в водоёмах владений" : "Во владениях нет водоёма — рыбалка недоступна"}" data-wiki="mechanics:water">🐟 <b>${T && T.water ? fmt(T.fishTotal) : "—"}</b></span>
  <span class="stat ${techIdle ? "stat-inf" : ""}" data-a="tab" data-id="tech" style="cursor:pointer" data-tip="${techIdle ? "<b>Исследование не выбрано!</b> Нажмите, чтобы перейти в «Знания»" : "Знания: население даёт ×" + knMult().toFixed(2)}" data-wiki="mechanics:knowledge">📚 <b>${fmt(S.knowledge)}</b><span class="trend-up">${fmt1(S.trend.kn || 0)}</span></span>
- <span class="stat" data-tip="Согласие народа. При падении ниже 30 возможен бунт" data-wiki="mechanics:stability">⚖️ <span class="meter ${stabCls}"><i style="width:${S.stability}%"></i></span><b>${Math.round(S.stability)}</b></span>
+ <span class="stat" data-tip="${stabTip}" data-wiki="mechanics:stability">⚖️ <span class="meter ${stabCls}"><i style="width:${S.stability}%"></i></span><b>${Math.round(S.stability)}</b></span>
  <span class="stat ${house > cap ? "bad" : ""}" data-a="tab" data-id="build" style="cursor:pointer" data-tip="Жильё: ${fmt(house)}/${fmt(cap)} мест (хижин: ${bcount("hut")}). Нажмите, чтобы открыть «Стройку»" data-wiki="buildings:hut">🏠 <b>${fmt(cap)}</b></span>
  ${(() => {
    const aw =
@@ -640,7 +689,8 @@ function warBannerHtml() {
   const cards = wars
     .map((e, idx) => {
       const sc = (S.warScore && S.warScore[e.id]) || 0;
-      const their = e.mil || 0;
+      const their =
+        typeof aiDefensePower === "function" ? aiDefensePower(e) : e.mil || 0;
       const avgD =
         ((our - their) / (our + their + 1)) * 10 + (e.leads ? 3 + braveB : 0);
       const canLead = r && r.alive && (age(r) >= 16 || (reg && reg.alive));
@@ -1411,12 +1461,26 @@ function viewRod() {
 }
 
 function renderFilters() {
-  $("chFilters").innerHTML = Object.keys(LOGCATS)
-    .map(
-      (k) =>
-        `<button class="fchip ${S && S.ui.logFilter === k ? "sel" : ""}" data-a="logFilter" data-id="${k}">${LOGCATS[k][1]} ${LOGCATS[k][0]}</button>`,
-    )
+  const el = $("chFilters");
+  if (!el) return;
+  const realCats = Object.keys(LOGCATS).filter((k) => k !== "all");
+  const hiddenCount =
+    S && S.ui && S.ui.logHidden
+      ? realCats.filter((k) => S.ui.logHidden[k]).length
+      : 0;
+  const allOn = hiddenCount === 0;
+  const total = realCats.length;
+
+  let html = `<button class="fchip ${allOn ? "sel" : ""}" data-a="logFilter" data-id="all" title="${allOn ? "Все категории включены" : "Включить все категории"}">✨ Все${!allOn ? ` (${total - hiddenCount}/${total})` : ""}</button>`;
+
+  html += realCats
+    .map((k) => {
+      const on = typeof isLogCatVisible !== "function" || isLogCatVisible(k);
+      return `<button class="fchip ${on ? "on" : "off"}" data-a="logFilter" data-id="${k}" title="${on ? `Отключить «${LOGCATS[k][0]}» (Shift+клик — оставить только эту)` : `Включить «${LOGCATS[k][0]}»`}">${LOGCATS[k][1]} ${LOGCATS[k][0]}</button>`;
+    })
     .join("");
+
+  el.innerHTML = html;
 }
 
 document.addEventListener("mouseover", (e) => {

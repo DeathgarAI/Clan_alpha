@@ -104,9 +104,17 @@ function genRegion(stage) {
   S.world.region = stage;
   const n = 5 + Math.min(4, stage);
   for (let i = 0; i < n; i++) {
-    const lag = stage > 0 && chance(0.4);
+    const lag = stage > 0 && i >= 2 && chance(0.18);
     const ent = genEntity(lag ? stage - 1 : stage, 1 + (i % 3), i, n, lag);
-    if (ent) S.world.ents.push(ent);
+    if (ent) {
+      if (stage >= 1 && !lag && i < 2) {
+        ent.pop = Math.round(ent.pop * 1.25);
+        ent.food = ent.pop * 8;
+        ent.warriors = Math.max(1, Math.round(ent.pop * 0.14));
+        ent.mil = ent.warriors * (1 + ent.era * 0.16) * aiWeapon(ent.era);
+      }
+      S.world.ents.push(ent);
+    }
   }
   S.ui.selEnt = null;
   S.warScore = {};
@@ -736,6 +744,12 @@ function resolveWarVictory(e) {
       `<b class="gold">Победа!</b> Земля <b>${esc(e.name)}</b> признаёт вашу власть.`,
     );
   }
+  if (e.status === "conquered") {
+    S.world.ents.forEach((o) => {
+      if (o !== e && ["scouted", "trade", "ally"].includes(o.status))
+        o.rel = clamp(o.rel - 8, -100, 100);
+    });
+  }
   e.joinedOnce = true;
   e.rel = clamp(e.rel + 30, -100, 100);
   e.leads = false;
@@ -803,12 +817,21 @@ function resolveWarDefeat(e) {
     maybeAutoPause("war", `Автопауза: поражение в войне с ${e.name}!`);
 }
 
+function aiDefensePower(e) {
+  if (!e) return 0;
+  let fort = e.stage * 5 + e.era * 3;
+  if (has("chariot")) fort *= 0.85;
+  if (has("siege")) fort *= 0.6;
+  if (has("gunpowder")) fort *= 0.75;
+  if (has("aviation")) fort *= 0.55;
+  return e.mil + fort;
+}
 function warsTick() {
   S.world.ents.forEach((e) => {
     if (e.status !== "war") return;
     S.flags.lastCombat = S.tick;
     const our = militaryPower(),
-      their = e.mil;
+      their = aiDefensePower(e);
     let d = ((our - their) / (our + their + 1)) * 10 + (rnd() * 6 - 3);
     const r = ruler();
     const regent =
@@ -924,12 +947,14 @@ function autoWorldTick(newYear) {
         D.world = 1;
         D.map = 1;
       }
-      if (e.rel < 65) {
+      if (e.rel < 65 && (!e.cd || !e.cd.gift || S.tick >= e.cd.gift)) {
         const cost = 10 + S.stage * 5;
         const safeFood = Math.max(cost * 2, (S.trend.need || popTotal()) * 4);
         if (foodUnits() < safeFood) break;
         removeFood(cost);
         e.rel = clamp(e.rel + 8, -100, 100);
+        if (!e.cd) e.cd = {};
+        e.cd.gift = S.tick + 4;
         sent++;
         log(
           "world",
@@ -949,7 +974,12 @@ function autoWorldTick(newYear) {
     const charmB =
       r && r.alive && r.traits && r.traits.includes("charming") ? 3 : 0;
     const targets = S.world.ents
-      .filter((e) => ["vassal", "conquered"].includes(e.status) && e.rel < 30)
+      .filter(
+        (e) =>
+          ["vassal", "conquered"].includes(e.status) &&
+          e.rel < 30 &&
+          (!e.cd || !e.cd.gift || S.tick >= e.cd.gift),
+      )
       .sort((a, b) => a.rel - b.rel);
     let sentPacify = 0;
     for (const e of targets) {
@@ -957,6 +987,8 @@ function autoWorldTick(newYear) {
       if (foodUnits() - giftCost < minKeep) break;
       removeFood(giftCost);
       e.rel = clamp(e.rel + 8 + dipB + charmB, -100, 100);
+      if (!e.cd) e.cd = {};
+      e.cd.gift = S.tick + 4;
       sentPacify++;
       D.world = 1;
     }
@@ -985,6 +1017,7 @@ if (typeof module !== "undefined" && module.exports) {
     cleanupDeadNeighbors,
     tickAiSkirmishes,
     trySpawnFrontierNeighbor,
+    aiDefensePower,
   });
   module.exports = {
     aiWeapon,
@@ -1000,5 +1033,6 @@ if (typeof module !== "undefined" && module.exports) {
     cleanupDeadNeighbors,
     tickAiSkirmishes,
     trySpawnFrontierNeighbor,
+    aiDefensePower,
   };
 }

@@ -1424,6 +1424,25 @@ header::after {
   font-weight: 700;
   border-color: transparent;
 }
+.fchip.on {
+  color: var(--ink);
+  background: rgba(0, 0, 0, 0.32);
+  border-color: var(--line2);
+}
+.fchip.off {
+  color: var(--dim);
+  border-color: rgba(255, 255, 255, 0.08);
+  border-style: dashed;
+  background: rgba(0, 0, 0, 0.12);
+  text-decoration: line-through;
+  opacity: 0.42;
+}
+.fchip.off:hover {
+  opacity: 0.85;
+  border-style: solid;
+  border-color: var(--line);
+  text-decoration: none;
+}
 #logList {
   flex: 1;
   overflow-y: auto;
@@ -2350,6 +2369,19 @@ header::after {
 }
 #tip.tip-locked[data-pos="above"]::before {
   bottom: -12px;
+}
+#tip {
+  max-width: 330px !important;
+}
+#tip .dim {
+  color: #b8aba0 !important;
+}
+#tip .tip-sec {
+  margin-top: 5px;
+  padding-top: 4px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.12);
+  color: #c4b7a8;
+  font-size: 11px;
 }
 .tip-lockbar {
   position: absolute;

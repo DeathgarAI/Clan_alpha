@@ -26,6 +26,10 @@ function toolMult(job) {
   m *= 1 + 0.15 * Math.min(2, effBcount("power"));
   if (has("robotics")) m *= 1.2;
   if (FOOD_JOBS.includes(job)) m *= DIFF[S.diff].food;
+  if (typeof stabilityState === "function") {
+    const st = stabilityState();
+    m *= FOOD_JOBS.includes(job) ? st.foodProd : st.prod;
+  }
   if (S.flags.regent) m *= 0.85;
   if (S.flags.usurpUntil && S.tick < S.flags.usurpUntil) m *= 0.85;
   return m;
@@ -226,7 +230,15 @@ function produce(s) {
         (p) => p.traits && p.traits.includes("curious"),
       ).length;
       if (curN > 0 && w.count > 0) k *= 1 + (0.2 * curN) / w.count;
-      if (j === "scientist") k *= 1 + 0.3 * Math.min(3, effBcount("uni"));
+      if (j === "scientist") {
+        const libC =
+          typeof effBcount === "function"
+            ? effBcount("library")
+            : bcount("library");
+        const uniC =
+          typeof effBcount === "function" ? effBcount("uni") : bcount("uni");
+        k *= 1 + 0.2 * Math.min(3, libC) + 0.3 * Math.min(3, uniC);
+      }
       knIn += k;
     }
     w.named.forEach((p) => {
@@ -285,10 +297,11 @@ function produce(s) {
   if (has("math")) knIn *= 1.15;
   if (has("printing")) knIn *= 1.2;
   if (has("internet")) knIn *= 1.3;
+  if (typeof stabilityState === "function") knIn *= stabilityState().kn;
   let tributeFood = 0,
     tributeKn = 0;
   const leaderDip = effLeader && effLeader.alive ? lvl(effLeader, "dip") : 0;
-  const tradeMult =
+  let tradeMult =
     1 +
     leaderDip * 0.02 +
     (has("coin") ? 0.25 : 0) +
@@ -298,6 +311,7 @@ function produce(s) {
     (has("roads") ? 0.1 : 0) +
     0.2 * Math.min(3, stock("sail")) +
     0.5 * Math.min(2, effBcount("port"));
+    if (typeof stabilityState === "function") tradeMult *= stabilityState().trade;
   let tradeN = 0,
     subN = 0,
     holdN = 0;
@@ -456,6 +470,13 @@ function consume(s) {
       const lost = Math.floor(w) + (chance(w % 1) ? 1 : 0);
       if (lost > 0) addRes("clothes", -lost);
     }
+  }
+  const activeWars =
+    S.world && Array.isArray(S.world.ents)
+      ? S.world.ents.filter((e) => e.status === "war").length
+      : 0;
+  if (activeWars > 0) {
+    need += workersOf("warrior").count * 0.5 * Math.min(3, activeWars);
   }
   if (!Number.isFinite(need) || need < 0) need = 0;
   S.trend.need = need;
@@ -1216,6 +1237,7 @@ function buildTick() {
   }
   let speed = base * constructCoeff();
   speed *= 1 + 0.15 * Math.min(3, stock("wheel"));
+  if (typeof stabilityState === "function") speed *= stabilityState().build;
   const q = S.queue[0];
   q.left -= speed;
   S.trend.buildSpeed = speed;

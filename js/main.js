@@ -129,6 +129,7 @@ function newGame() {
     ui: {
       tab: "settle",
       logFilter: "all",
+      logHidden: {},
       selEnt: null,
       selDyn: null,
       selTile: null,
@@ -1571,11 +1572,33 @@ document.addEventListener("click", (e) => {
       renderAll();
       break;
     }
-    case "logFilter":
-      S.ui.logFilter = el.dataset.id;
+    case "logFilter": {
+      if (!S || !S.ui) break;
+      const id = el.dataset.id;
+      if (!S.ui.logHidden) S.ui.logHidden = {};
+      const realCats = Object.keys(LOGCATS).filter((k) => k !== "all");
+
+      if (id === "all") {
+        S.ui.logHidden = {};
+      } else if (e.shiftKey || e.altKey) {
+        // Shift+клик / Alt+клик: оставить только выбранную категорию
+        S.ui.logHidden = {};
+        for (const c of realCats) {
+          if (c !== id) S.ui.logHidden[c] = true;
+        }
+      } else {
+        // Обычный клик: переключить вкл/выкл
+        S.ui.logHidden[id] = !S.ui.logHidden[id];
+        const hiddenCount = realCats.filter((c) => S.ui.logHidden[c]).length;
+        if (hiddenCount === 0) S.ui.logHidden = {};
+      }
+
+      save(true);
       renderFilters();
       rebuildLog();
+      SFX.click();
       break;
+    }
   }
 });
 document.addEventListener("change", (e) => {

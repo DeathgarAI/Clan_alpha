@@ -29,6 +29,98 @@ function subTickSimulation() {
   return { seasonDone: true, ran };
 }
 
+function calcStabilityTarget() {
+  const rNow = ruler();
+  const regent =
+    S.flags && S.flags.regent && S.regentId != null ? byId(S.regentId) : null;
+  const effectiveLeader = regent && regent.alive ? regent : rNow;
+  const effectiveRuleLvl =
+    effectiveLeader && effectiveLeader.alive
+      ? lvl(effectiveLeader, "rule") + lvl(effectiveLeader, "dip")
+      : 0;
+  const regentPenalty =
+    S.flags && S.flags.regent
+      ? regent && regent.alive
+        ? Math.max(2, 6 - effectiveRuleLvl)
+        : 8
+      : 0;
+  const overPop = Math.max(0, popTotal() - housingCap());
+  const housePenalty =
+    overPop > 0
+      ? Math.min(
+          32,
+          10 + Math.round((overPop / Math.max(1, housingCap())) * 20),
+        )
+      : 0;
+  const activeWars =
+    S.world && Array.isArray(S.world.ents)
+      ? S.world.ents.filter((e) => e.status === "war").length
+      : 0;
+  const templeB =
+    typeof effBcount === "function" ? effBcount("temple") : bcount("temple");
+  const palaceB =
+    typeof effBcount === "function" ? effBcount("palace") : bcount("palace");
+  const hutWorn =
+    bcount("hut") > 0 && typeof bldCond === "function" && bldCond("hut") < 60
+      ? Math.min(8, Math.ceil((bcount("hut") * (60 - bldCond("hut"))) / 40))
+      : 0;
+
+  const factors = [];
+  let target = 54;
+  if (S.hunger === 0 && foodUnits() > popTotal() * 3) {
+    target += 8;
+    factors.push("+8 сытость");
+  }
+  if (S.hunger > 0) {
+    target -= 18;
+    factors.push("−18 голод");
+  }
+  if (housePenalty > 0) {
+    target -= housePenalty;
+    factors.push(`−${housePenalty} теснота`);
+  }
+  if (hutWorn > 0) {
+    target -= hutWorn;
+    factors.push(`−${hutWorn} ветхие хижины`);
+  }
+  if (templeB > 0) {
+    const v = templeB * 5;
+    target += v;
+    factors.push(`+${v.toFixed(0)} храмы`);
+  }
+  if (palaceB > 0) {
+    const v = palaceB * 3;
+    target += v;
+    factors.push(`+${v.toFixed(0)} дворец`);
+  }
+  if (effectiveRuleLvl > 0) {
+    const v = effectiveRuleLvl * 0.4;
+    target += v;
+    factors.push(`+${v.toFixed(1)} правление`);
+  }
+  if (effectiveLeader && effectiveLeader.traits.includes("kind")) {
+    target += 3;
+    factors.push("+3 добрый");
+  }
+  if (effectiveLeader && effectiveLeader.traits.includes("wrath")) {
+    target -= 4;
+    factors.push("−4 гневливый");
+  }
+  if (regentPenalty > 0) {
+    target -= regentPenalty;
+    factors.push(`−${regentPenalty} регентство`);
+  }
+  if (S.flags && S.flags.usurpUntil && S.tick < S.flags.usurpUntil) {
+    target -= 6;
+    factors.push("−6 смута престола");
+  }
+  if (activeWars > 0) {
+    const v = Math.min(12, activeWars * 3);
+    target -= v;
+    factors.push(`−${v} война`);
+  }
+  return { target: clamp(target, 0, 100), factors };
+}
 function tickSimulation(fromSubTick) {
   if (!S || S.gameOver) return false;
   const subMax =
@@ -126,42 +218,22 @@ function tickSimulation(fromSubTick) {
       }
     }
   });
-  const rNow = ruler();
-  const regent = S.flags.regent && S.regentId != null ? byId(S.regentId) : null;
-  const effectiveLeader = regent && regent.alive ? regent : rNow;
-  const effectiveRuleLvl =
-    effectiveLeader && effectiveLeader.alive
-      ? lvl(effectiveLeader, "rule") + lvl(effectiveLeader, "dip")
-      : 0;
-  const regentPenalty = S.flags.regent
-    ? regent && regent.alive
-      ? Math.max(2, 6 - effectiveRuleLvl)
-      : 8
-    : 0;
-  const overPop = Math.max(0, popTotal() - housingCap());
-  const housePenalty =
-    overPop > 0
-      ? Math.min(
-          32,
-          10 + Math.round((overPop / Math.max(1, housingCap())) * 20),
-        )
-      : 0;
-  const target =
-    58 +
-    (S.hunger === 0 && foodUnits() > popTotal() * 3 ? 8 : 0) -
-    (S.hunger > 0 ? 18 : 0) -
-    housePenalty +
-    effBcount("temple") * 5 +
-    effBcount("palace") * 3 -
-    (bcount("hut") > 0 && bldCond("hut") < 60
-      ? Math.min(8, Math.ceil((bcount("hut") * (60 - bldCond("hut"))) / 40))
-      : 0) +
-    effectiveRuleLvl * 0.4 +
-    (effectiveLeader && effectiveLeader.traits.includes("kind") ? 3 : 0) -
-    (effectiveLeader && effectiveLeader.traits.includes("wrath") ? 4 : 0) -
-    regentPenalty -
-    (S.flags.usurpUntil && S.tick < S.flags.usurpUntil ? 6 : 0);
-  S.stability = clamp(S.stability + (target - S.stability) * 0.06, 0, 100);
+  const stCalc = calcStabilityTarget();
+  S.trend.stabTarget = stCalc.target;
+  S.trend.stabFactors = stCalc.factors;
+  S.stability = clamp(
+    S.stability + (stCalc.target - S.stability) * 0.08,
+    0,
+    100,
+  );
+  if (
+    newYear &&
+    typeof stabilityState === "function" &&
+    stabilityState().tier === 4
+  ) {
+    const rd = rulingDyn();
+    if (rd) rd.rep = clamp(rd.rep + 1, 0, 200);
+  }
   if (S.stability < 30) {
     if (!S.flags.lowStabWarned) {
       S.flags.lowStabWarned = true;
@@ -579,6 +651,7 @@ if (typeof module !== "undefined" && module.exports) {
     subTickStep,
     subTickSimulation,
     tickSimulation,
+    calcStabilityTarget,
     objDesc,
     reqEraForStage,
     checkObjectives,
@@ -590,6 +663,7 @@ if (typeof module !== "undefined" && module.exports) {
     subTickStep,
     subTickSimulation,
     tickSimulation,
+    calcStabilityTarget,
     objDesc,
     reqEraForStage,
     checkObjectives,

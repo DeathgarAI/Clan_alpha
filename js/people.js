@@ -268,6 +268,7 @@ function birthRoll() {
   if (S.diff === "hard") p -= 0.06;
   if (S.flags.heirAdvice) p += 0.06;
   if (has("colonies")) p += 0.05;
+  if (typeof stabilityState === "function") p *= stabilityState().birth;
   if (chance(p)) {
     const sex = chance(0.5) ? "m" : "f",
       nm = pick(sex === "m" ? NAMES_M : NAMES_F);
@@ -742,7 +743,10 @@ function tickNamedMortality() {
 
 function stepAbstractDemographics(prevC, prevA, prevE) {
   const secure = foodUnits() > popTotal() * 2;
-  const growth = (secure ? 0.036 : 0.006) + (has("colonies") ? 0.012 : 0);
+  const stBirth =
+    typeof stabilityState === "function" ? stabilityState().birth : 1;
+  const growth =
+    ((secure ? 0.036 : 0.006) + (has("colonies") ? 0.012 : 0)) * stBirth;
   const probRound = (x) => Math.floor(x) + (chance(x % 1) ? 1 : 0);
   const up = Math.min(prevC, probRound(prevC / 14));
   const old = Math.min(prevA, probRound(prevA / 48));

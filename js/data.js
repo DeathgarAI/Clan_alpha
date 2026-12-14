@@ -1381,11 +1381,11 @@ const BUILDINGS = {
   library: {
     n: "Библиотека",
     i: "📚",
-    cost: { stone: 40, wood: 40, paper: 10 },
+    cost: { stone: 40, wood: 40, clay: 16, hides: 6 },
     time: 12,
     t: "writing",
     max: 3,
-    d: "+1.5 знаний за сезон",
+    d: "+1.5 знаний за сезон, +20% к выработке учёных",
     upkeep: {
       seasonAlt: [
         ["paper", 0.4],

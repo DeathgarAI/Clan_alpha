@@ -122,15 +122,17 @@ function showTipFor(el) {
 
   const r = el.getBoundingClientRect();
   const tipW = tip.offsetWidth || 290;
-  let x = clamp(
-    r.left + r.width / 2 - tipW / 2,
-    8,
-    window.innerWidth - tipW - 12,
+  let x = Math.round(
+    clamp(
+      r.left + r.width / 2 - tipW / 2,
+      8,
+      window.innerWidth - tipW - 12,
+    ),
   );
-  let y = r.bottom + 8;
+  let y = Math.round(r.bottom + 8);
   let pos = "below";
   if (y + (tip.offsetHeight || 80) + 12 > window.innerHeight) {
-    y = r.top - (tip.offsetHeight || 80) - 8;
+    y = Math.round(r.top - (tip.offsetHeight || 80) - 8);
     pos = "above";
   }
   if (y < 8) y = 8;

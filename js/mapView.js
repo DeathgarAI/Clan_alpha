@@ -187,7 +187,8 @@ function diplomacyCardHtml() {
       if (e.status === "war") {
         const sc = (S.warScore && S.warScore[e.id]) || 0;
         const our = militaryPower(),
-          their = e.mil;
+          their =
+            typeof aiDefensePower === "function" ? aiDefensePower(e) : e.mil;
         const rW = ruler(),
           regW =
             S.flags && S.flags.regent && S.regentId != null
@@ -208,10 +209,17 @@ function diplomacyCardHtml() {
         </div>`;
       }
       const acts = [];
-      const A = (d, l, t, dis, c) =>
+      const A = (d, l, t, dis, c) => {
+        const cd = typeof dipCdLeft === "function" ? dipCdLeft(e, d) : 0;
+        const lbl = cd > 0 ? `${l} (${cd})` : l;
+        const tip =
+          cd > 0
+            ? `${t}<br><span class='warn'>⏳ Перезарядка: ${cd} сез.</span>`
+            : t;
         acts.push(
-          `<button class="btn btn-s ${c || ""}" data-a="ent" data-id="${e.id}" data-do="${d}" ${dis ? "disabled" : ""} data-tip="${t}">${l}</button>`,
+          `<button class="btn btn-s ${c || ""}" data-a="ent" data-id="${e.id}" data-do="${d}" ${dis || cd > 0 ? "disabled" : ""} data-tip="${tip}">${lbl}</button>`,
         );
+      };
       if (!subSt) {
         if (e.status !== "war") {
           A(
@@ -240,11 +248,15 @@ function diplomacyCardHtml() {
             e.rel < 20,
             "btn-g",
           );
+          const ac =
+            typeof assimilationCost === "function"
+              ? assimilationCost(e)
+              : { food: 30 + S.stage * 10, kn: 15 };
           A(
             "assimilate",
             "🤝 Ассимилировать",
-            "+земли мирно",
-            e.rel < 60,
+            `+земли мирно · ${ac.kn} 📚 или ${ac.food} 🍖`,
+            e.rel < 60 || (S.knowledge < ac.kn && foodUnits() < ac.food),
             "btn-g",
           );
           const marryCost = 12 + S.stage * 5;
@@ -405,28 +417,37 @@ function diplomacyCardHtml() {
         const subSt = ["conquered", "assimilated", "vassal"].includes(x.status);
         const col = entStatusColor(x.status);
         const sc = S.warScore[x.id] || 0;
-        const assimCost = 30 + S.stage * 10;
-        const canAssimPay = S.knowledge >= 15 || foodUnits() >= assimCost;
+        const ac =
+          typeof assimilationCost === "function"
+            ? assimilationCost(x)
+            : { food: 30 + S.stage * 10, kn: 15 };
+        const canAssimPay = S.knowledge >= ac.kn || foodUnits() >= ac.food;
         const vr = vassalReq(x);
+        const cdG = typeof dipCdLeft === "function" ? dipCdLeft(x, "gift") : 0;
+        const cdT = typeof dipCdLeft === "function" ? dipCdLeft(x, "trade") : 0;
+        const cdAl = typeof dipCdLeft === "function" ? dipCdLeft(x, "ally") : 0;
+        const cdV = typeof dipCdLeft === "function" ? dipCdLeft(x, "vassal") : 0;
+        const cdAs =
+          typeof dipCdLeft === "function" ? dipCdLeft(x, "assimilate") : 0;
         const quickGift =
           (!subSt && x.status !== "war") || (subSt && x.rel < 80)
-            ? `<button class="btn btn-s" data-a="ent" data-id="${x.id}" data-do="gift" ${foodUnits() < giftCost ? "disabled" : ""} data-tip="${subSt ? "Умиротворить" : "Дар"} (−${giftCost} пищи · +8 отн.)">🎁</button>`
+            ? `<button class="btn btn-s" data-a="ent" data-id="${x.id}" data-do="gift" ${foodUnits() < giftCost || cdG > 0 ? "disabled" : ""} data-tip="${subSt ? "Умиротворить" : "Дар"} (−${giftCost} пищи · +8 отн.)${cdG > 0 ? ` · ⏳ ${cdG} сез.` : ""}">🎁${cdG > 0 ? ` ${cdG}` : ""}</button>`
             : "";
         const quickTrade =
           x.status === "scouted" && x.rel >= 0
-            ? `<button class="btn btn-s" data-a="ent" data-id="${x.id}" data-do="trade" data-tip="Открыть торговлю">⚖️</button>`
+            ? `<button class="btn btn-s" data-a="ent" data-id="${x.id}" data-do="trade" ${cdT > 0 ? "disabled" : ""} data-tip="Открыть торговлю${cdT > 0 ? ` · ⏳ ${cdT} сез.` : ""}">⚖️</button>`
             : "";
         const quickAlly =
           !subSt && x.status !== "war" && x.status !== "ally"
-            ? `<button class="btn btn-s" data-a="ent" data-id="${x.id}" data-do="ally" ${x.rel < 50 ? "disabled" : ""} data-tip="Союз (нужны отн. ≥ 50)">🕊️</button>`
+            ? `<button class="btn btn-s" data-a="ent" data-id="${x.id}" data-do="ally" ${x.rel < 50 || cdAl > 0 ? "disabled" : ""} data-tip="Союз (нужны отн. ≥ 50)${cdAl > 0 ? ` · ⏳ ${cdAl} сез.` : ""}">🕊️</button>`
             : "";
         const quickVassal =
           !subSt && x.status !== "war"
-            ? `<button class="btn btn-s btn-g" data-a="ent" data-id="${x.id}" data-do="vassal" ${x.rel < 20 ? "disabled" : ""} data-tip="Старшинство — вассал (отн. ≥ 20, престиж ≥ ${vr.need} [расход −${vr.cost} ⚜️] или мощь ≥ ${vr.minMil.toFixed(1)})">👑</button>`
+            ? `<button class="btn btn-s btn-g" data-a="ent" data-id="${x.id}" data-do="vassal" ${x.rel < 20 || cdV > 0 ? "disabled" : ""} data-tip="Старшинство — вассал (отн. ≥ 20, престиж ≥ ${vr.need} [расход −${vr.cost} ⚜️] или мощь ≥ ${vr.minMil.toFixed(1)})${cdV > 0 ? ` · ⏳ ${cdV} сез.` : ""}">👑</button>`
             : "";
         const quickAssim =
           !subSt && x.status !== "war"
-            ? `<button class="btn btn-s btn-g" data-a="ent" data-id="${x.id}" data-do="assimilate" ${x.rel < 60 || !canAssimPay ? "disabled" : ""} data-tip="Ассимилировать мирно (отн. ≥ 60, 15 📚 или ${assimCost} 🍖)">🤝</button>`
+            ? `<button class="btn btn-s btn-g" data-a="ent" data-id="${x.id}" data-do="assimilate" ${x.rel < 60 || !canAssimPay || cdAs > 0 ? "disabled" : ""} data-tip="Ассимилировать мирно (отн. ≥ 60, ${ac.kn} 📚 или ${ac.food} 🍖)${cdAs > 0 ? ` · ⏳ ${cdAs} сез.` : ""}">🤝</button>`
             : "";
         return `<div class="dip-row" style="border-left:3px solid ${col}">
           <div class="dip-meta">

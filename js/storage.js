@@ -314,6 +314,7 @@ function migrateSave(d) {
     d.ui.overlay = "diplomacy";
   }
   if (!VALID_OVERLAYS.includes(d.ui.overlay)) d.ui.overlay = "own";
+  if (!d.ui.logHidden || typeof d.ui.logHidden !== "object") d.ui.logHidden = {};
   if (!d.ui.mv || typeof d.ui.mv !== "object") d.ui.mv = { z: 1, ox: 0, oy: 0 };
   d.ui.unread = 0;
   ensureAutoCfg(d);

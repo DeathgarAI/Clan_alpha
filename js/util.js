@@ -222,7 +222,8 @@ const submitted = () =>
   S.world.ents.filter((e) =>
     ["conquered", "assimilated", "vassal"].includes(e.status),
   );
-const knMult = () => 1 + Math.min(2, realmPop() * 0.008);
+const knMult = () =>
+  1 + Math.min(4.5, Math.log10(1 + realmPop() / 35) * 1.85);
 const stageBasePop = (s) =>
   s <= 0 ? 2 : Math.round(25 * Math.pow(3.1, s - 1));
 function warHeat() {
@@ -302,6 +303,74 @@ function toolDemand(id) {
       return 0;
   }
 }
+
+function stabilityState(v = S ? S.stability : 60) {
+  const s = clamp(Number(v) || 0, 0, 100);
+  if (s >= 85) {
+    return {
+      tier: 4,
+      name: "✨ Воодушевление",
+      cls: "ok",
+      prod: 1.1,
+      foodProd: 1.1,
+      build: 1.1,
+      kn: 1.1,
+      birth: 1.15,
+      trade: 1.1,
+    };
+  }
+  if (s >= 70) {
+    return {
+      tier: 3,
+      name: "🙂 Благоденствие",
+      cls: "ok",
+      prod: 1.05,
+      foodProd: 1.05,
+      build: 1.05,
+      kn: 1.05,
+      birth: 1.08,
+      trade: 1.05,
+    };
+  }
+  if (s >= 45) {
+    return {
+      tier: 2,
+      name: "⚖️ Спокойствие",
+      cls: "",
+      prod: 1,
+      foodProd: 1,
+      build: 1,
+      kn: 1,
+      birth: 1,
+      trade: 1,
+    };
+  }
+  if (s >= 30) {
+    return {
+      tier: 1,
+      name: "😒 Брожение",
+      cls: "warn",
+      prod: 0.9,
+      foodProd: 0.95,
+      build: 0.85,
+      kn: 0.9,
+      birth: 0.75,
+      trade: 0.9,
+    };
+  }
+  return {
+    tier: 0,
+    name: "🔥 Смута",
+    cls: "bad",
+    prod: 0.8,
+    foodProd: 0.9,
+    build: 0.7,
+    kn: 0.75,
+    birth: 0.5,
+    trade: 0.75,
+  };
+}
+
 function militaryPower() {
   const w = workersOf("warrior");
   if (w.count === 0) return 0;
@@ -325,6 +394,7 @@ function militaryPower() {
   p *= 0.7 + (S.stability / 100) * 0.5;
   const r = ruler();
   if (r && r.traits.includes("wrath")) p *= 1.1;
+  if (S.hunger > 0) p *= S.hunger > 1 ? 0.45 : 0.65;
   S.world.ents.forEach((e) => {
     if (e.status === "vassal") p += e.mil * 0.25;
   });
@@ -336,6 +406,13 @@ const defensePower = () =>
   Math.min(10, stock("armor")) * 4 +
   S.stage * 3 +
   2;
+
+function isLogCatVisible(cat) {
+  if (!cat || cat === "all") return true;
+  if (!S || !S.ui) return true;
+  if (!S.ui.logHidden || typeof S.ui.logHidden !== "object") return true;
+  return !S.ui.logHidden[cat];
+}
 function log(cat, icon, html) {
   if (S && S.__testMode) {
     S.log.push({
@@ -354,7 +431,7 @@ function log(cat, icon, html) {
   S.log.push(e);
   if (S.log.length > 160) S.log.shift();
   appendLogNode(e);
-  if (!chronVisible()) {
+  if (!chronVisible() && isLogCatVisible(cat)) {
     S.ui.unread = (S.ui.unread || 0) + 1;
     D.tabs = 1;
   }
@@ -480,6 +557,8 @@ if (typeof module !== "undefined" && module.exports) {
     stageBasePop,
     warHeat,
     prestige,
+    stabilityState,
+    isLogCatVisible,
     militaryPower,
     defensePower,
     log,
@@ -542,6 +621,8 @@ if (typeof module !== "undefined" && module.exports) {
     stageBasePop,
     warHeat,
     prestige,
+    stabilityState,
+    isLogCatVisible,
     militaryPower,
     defensePower,
     maybeAutoPause,

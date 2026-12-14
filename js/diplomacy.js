@@ -1,6 +1,27 @@
 "use strict";
 
 /* ============================ ДИПЛОМАТИЯ: действия игрока по сущностям (перенесено из world.js) ============================ */
+const DIP_CD_TICKS = 4; // 1 год (4 сезона)
+
+function dipCdLeft(e, act) {
+  if (!e || !e.cd || !e.cd[act]) return 0;
+  return Math.max(0, e.cd[act] - S.tick);
+}
+
+function setDipCd(e, act, ticks = DIP_CD_TICKS) {
+  if (!e) return;
+  if (!e.cd) e.cd = {};
+  e.cd[act] = S.tick + ticks;
+}
+
+function assimilationCost(e) {
+  const pop = e ? e.pop || 10 : 10;
+  const st = e ? e.stage || 0 : 0;
+  const food = Math.round(30 + S.stage * 15 + Math.min(450, pop * 0.6));
+  const kn = Math.round(15 + st * 15 + S.era * 4);
+  return { food, kn };
+}
+
 function entScout(e, r, fail) {
   const c = scoutCost();
   if (foodUnits() < c) return fail(`Разведчикам требуется ${c} ед. пищи`);
@@ -17,9 +38,12 @@ function entScout(e, r, fail) {
 }
 
 function entGift(e, r, fail) {
+  const cd = dipCdLeft(e, "gift");
+  if (cd > 0) return fail(`Дары можно отправлять раз в год (через ${cd} сез.)`);
   const c = 10 + S.stage * 5;
   if (foodUnits() < c) return fail(`Для дара требуется ${c} ед. пищи`);
   removeFood(c);
+  setDipCd(e, "gift");
   const dipB = r && r.alive ? Math.round(lvl(r, "dip") * 0.35) : 0;
   const charmB = r && r.alive && r.traits.includes("charming") ? 3 : 0;
   e.rel = clamp(e.rel + 8 + dipB + charmB, -100, 100);
@@ -28,20 +52,27 @@ function entGift(e, r, fail) {
 }
 
 function entTrade(e, r, fail) {
+  const cd = dipCdLeft(e, "trade");
+  if (cd > 0) return fail(`Торговый договор можно обновить через ${cd} сез.`);
   if (e.rel < 0) return fail("При плохих отношениях торговля невозможна");
   e.status = "trade";
+  setDipCd(e, "trade");
   log("world", "🤝", `Открыт торговый путь: <b>${esc(e.name)}</b>.`);
   return;
 }
 
 function entUntrade(e, r, fail) {
   e.status = "scouted";
+  setDipCd(e, "trade");
   return;
 }
 
 function entAlly(e, r, fail) {
+  const cd = dipCdLeft(e, "ally");
+  if (cd > 0) return fail(`Союзные переговоры доступны через ${cd} сез.`);
   if (e.rel < 50) return fail("Для союза нужны отношения ≥ 50");
   e.status = "ally";
+  setDipCd(e, "ally");
   log(
     "world",
     "🕊️",
@@ -57,6 +88,8 @@ function entVassal(e, r, fail) {
   if (e.status === "wild")
     return fail("Сначала необходимо разведать этот народ");
   if (e.rel < 20) return fail("Нужны отношения ≥ 20");
+  const cd = dipCdLeft(e, "vassal");
+  if (cd > 0) return fail(`Требовать старшинство можно через ${cd} сез.`);
   const vr = vassalReq(e);
   const forceOk =
     prestige() >= vr.minPresForForce && militaryPower() >= vr.minMil;
@@ -69,6 +102,7 @@ function entVassal(e, r, fail) {
       `Сосед не признает власть беззащитного: нужна мощь ≥ ${(e.mil * 0.5).toFixed(1)} (у вас ${militaryPower().toFixed(1)}) или престиж ≥ ${Math.round(vr.need * 1.2)} (у вас ${Math.round(prestige())})`,
     );
   S.prestigeSpent = (S.prestigeSpent || 0) + vr.cost;
+  setDipCd(e, "vassal");
   e.status = "vassal";
   e.rel = clamp(e.rel - 30, -100, 100);
   S.world.ents.forEach((o) => {
@@ -173,6 +207,7 @@ function entUnally(e, r, fail) {
   if (e.status !== "ally") return fail("Вы не состоите в союзе с этим народом");
   e.status = "trade";
   e.rel = clamp(e.rel - 20, -100, 100);
+  setDipCd(e, "ally");
   log(
     "world",
     "🕊️",
@@ -195,11 +230,19 @@ function entWar(e, r, fail) {
     return fail(
       "Действует перемирие (осталось " + (e.truceUntil - S.tick) + " сез.)",
     );
+  const cd = dipCdLeft(e, "war");
+  if (cd > 0)
+    return fail(`Объявить войну этому народу можно через ${cd} сез.`);
 
   e.status = "war";
   e.defeatWarned = false;
   S.warScore[e.id] = 0;
   e.rel = clamp(e.rel - 40, -100, 100);
+  setDipCd(e, "war");
+  S.world.ents.forEach((o) => {
+    if (o !== e && ["scouted", "trade", "ally"].includes(o.status))
+      o.rel = clamp(o.rel - 8, -100, 100);
+  });
   log(
     "war",
     "⚔️",
@@ -241,13 +284,14 @@ function entAssimilate(e, r, fail) {
   if (e.status === "wild")
     return fail("Сначала необходимо разведать этот народ");
   if (e.rel < 60) return fail("Нужны отношения ≥ 60");
+  const cd = dipCdLeft(e, "assimilate");
+  if (cd > 0) return fail(`Переговоры об объединении доступны через ${cd} сез.`);
 
-  const fc = 30 + S.stage * 10;
-  if (S.knowledge >= 15) S.knowledge -= 15;
-  else if (foodUnits() >= fc) removeFood(fc);
-  else return fail(`Требуется 15 ед. знаний или ${fc} ед. пищи`);
-
-  e.status = "assimilated";
+  const ac = assimilationCost(e);
+  if (S.knowledge >= ac.kn) S.knowledge -= ac.kn;
+  else if (foodUnits() + 1e-6 >= ac.food) removeFood(ac.food);
+  else return fail(`Требуется ${ac.kn} 📚 знаний или ${ac.food} 🍖 пищи`);
+  setDipCd(e, "assimilate");
   e.rel = 100;
   const migrants = e.joinedOnce ? 0 : Math.max(1, Math.round(e.pop * 0.3));
   if (migrants > 0) {
@@ -403,6 +447,10 @@ if (typeof module !== "undefined" && module.exports) {
   Object.assign(globalThis, {
     entAction,
     vassalReq,
+    DIP_CD_TICKS,
+    dipCdLeft,
+    setDipCd,
+    assimilationCost,
     toggleAmbassador,
     entScout,
     entGift,
@@ -424,6 +472,10 @@ if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     entAction,
     vassalReq,
+    DIP_CD_TICKS,
+    dipCdLeft,
+    setDipCd,
+    assimilationCost,
     toggleAmbassador,
     entScout,
     entGift,

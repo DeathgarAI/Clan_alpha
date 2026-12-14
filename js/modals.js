@@ -439,7 +439,7 @@ function openBonusesModal() {
       ${row("Шахты", "⛏️", bcount("mine"), 5, `+${Math.round(effBcount("mine") * 50)}% к добыче руд`, effBcount("mine") > 0, "По +50% к выработке шахтёров (1.5 🌲/сез.)")}
       ${row("Стены", "🧱", bcount("walls"), 3, `+${Math.round(effBcount("walls") * 8)} к обороне`, effBcount("walls") > 0, "По +8 к защите от набегов")}
       ${row("Порты", "⚓", bcount("port"), 2, `+${Math.round(effBcount("port") * 50)}% к торговле`, effBcount("port") > 0, "По +50% к прибыли со сделок")}
-      ${row("Библиотеки", "📚", bcount("library"), 3, `+${(effBcount("library") * 1.5).toFixed(1)} 📚/сез.`, effBcount("library") > 0)}
+      ${row("Библиотеки", "📚", bcount("library"), 3, `+${(effBcount("library") * 1.5).toFixed(1)} 📚/сез.`, effBcount("library") > 0, "Также дают +20% к выработке учёных")}
       ${row("Университеты", "🎓", bcount("uni"), 3, `+${(effBcount("uni") * 4).toFixed(1)} 📚/сез.`, effBcount("uni") > 0, "Также дают +30% к выработке учёных")}
       ${row("Электростанции", "⚡", bcount("power"), 2, `+${Math.round(effBcount("power") * 15)}% к производству`, effBcount("power") > 0, "Общий множитель ко всем профессиям")}
       ${row("Дворцы и храмы", "🏛️", bcount("palace") + bcount("temple"), null, `+${Math.round(effBcount("palace") * 3 + effBcount("temple") * 5)} к согласию`, effBcount("palace") + effBcount("temple") > 0, "Поддерживают порядок и приносят престиж")}
@@ -457,6 +457,21 @@ function openBonusesModal() {
 
     <div class="sect">👑 Правитель, дипломатия и мир</div>
     <div class="bon-list">
+      ${(() => {
+        const stInfo =
+          typeof stabilityState === "function"
+            ? stabilityState()
+            : { tier: 2, name: "⚖️ Спокойствие", prod: 1, build: 1, kn: 1, birth: 1 };
+        const pStr = (m) => {
+          const d = Math.round((m - 1) * 100);
+          return (d >= 0 ? "+" : "−") + Math.abs(d) + "%";
+        };
+        const effStr =
+          stInfo.tier === 2
+            ? "Норма (0%)"
+            : `Добыча ${pStr(stInfo.prod)}, Стройка ${pStr(stInfo.build)}, Наука ${pStr(stInfo.kn)}, Рост ${pStr(stInfo.birth)}`;
+        return row("Согласие народа", "⚖️", Math.round(S.stability), 100, `${stInfo.name}: ${effStr}`, stInfo.tier >= 3, "85+ Воодушевление (+10%), 70+ Благоденствие (+5%), <45 Брожение, <30 Смута");
+      })()}
       ${row("Правление и дипломатия", "👑", null, null, `+${((ruleLvl + dipLvl) * 0.4).toFixed(1)} к согласию`, ruleLvl + dipLvl > 0, `Правление ур. ${ruleLvl}, Дипломатия ур. ${dipLvl}`)}
       ${row("Дипломатия правителя", "🤝", null, null, `+${dipLvl * 2}% к торговле / дарам`, dipLvl > 0, "Снижает риск мятежей вассалов")}
       ${row("Черты лидера", "🎭", null, null, leader && leader.traits.length ? leader.traits.map((t) => (TRAITS[t] ? TRAITS[t][0] : t)).join(", ") : "Без черт", leader && leader.traits.length > 0)}
