@@ -931,7 +931,7 @@ const JOB_TREE = {
   gather: {
     id: "gather",
     evolvesTo: [
-      { job: "farmer", reqSkill: "gather", reqLvl: 25, reqTech: "farming" },
+      { job: "farmer", reqSkill: "gather", reqLvl: 250, reqTech: "farming" },
     ],
     sunsetEra: 2, // Бронзовый век
     sunsetBehavior: "migrate",
@@ -940,19 +940,19 @@ const JOB_TREE = {
   knap: {
     id: "knap",
     evolvesTo: [
-      { job: "builder", reqSkill: "knap", reqLvl: 25, reqTech: "construction" },
-      { job: "miner", reqSkill: "knap", reqLvl: 25, reqTech: "mining" },
+      { job: "builder", reqSkill: "knap", reqLvl: 250, reqTech: "construction" },
+      { job: "miner", reqSkill: "knap", reqLvl: 250, reqTech: "mining" },
     ],
     sunsetEra: null, // Не устаревает
   },
   hunt: {
     id: "hunt",
     evolvesTo: [
-      { job: "herder", reqSkill: "hunt", reqLvl: 25, reqTech: "domestication" },
+      { job: "herder", reqSkill: "hunt", reqLvl: 250, reqTech: "domestication" },
       {
         job: "rancher",
         reqSkill: "hunt",
-        reqLvl: 25,
+        reqLvl: 250,
         reqTech: "domestication",
       },
     ],
@@ -966,31 +966,31 @@ const JOB_TREE = {
       {
         job: "fishfarmer",
         reqSkill: "fish",
-        reqLvl: 25,
+        reqLvl: 250,
         reqTech: "fishfarm_t",
       },
-      { job: "sailor", reqSkill: "fish", reqLvl: 25, reqTech: "sail_t" },
+      { job: "sailor", reqSkill: "fish", reqLvl: 250, reqTech: "sail_t" },
     ],
     sunsetEra: null,
   },
   wood: {
     id: "wood",
     evolvesTo: [
-      { job: "forester", reqSkill: "wood", reqLvl: 25, reqTech: "forestry_t" },
+      { job: "forester", reqSkill: "wood", reqLvl: 250, reqTech: "forestry_t" },
     ],
     sunsetEra: null,
   },
   craft: {
     id: "craft",
     evolvesTo: [
-      { job: "engineer", reqSkill: "craft", reqLvl: 25, reqTech: "steam_t" },
+      { job: "engineer", reqSkill: "craft", reqLvl: 250, reqTech: "steam_t" },
     ],
     sunsetEra: null,
   },
   keeper: {
     id: "keeper",
     evolvesTo: [
-      { job: "scientist", reqSkill: "lore", reqLvl: 25, reqTech: "writing" },
+      { job: "scientist", reqSkill: "lore", reqLvl: 250, reqTech: "writing" },
     ],
     sunsetEra: null,
   },
@@ -2059,8 +2059,8 @@ const LOGCATS = {
   event: ["События", "🔮"],
   sys: ["Летопись", "🕯️"],
 };
-// Снижено с 1000 до 25 (если нужно иначе - скажи)
-const EVOLVE_LVL = 25,
+// Порог эволюции профессии (250 уровней = 3000 XP; ~50 уровней за поколение)
+const EVOLVE_LVL = 250,
   TICK_MS = 2400,
   SUB_TICKS = 4, // число скрытых под-тиков внутри 1 сезона (4 в сезоне = 16 в году)
   SAVE_KEY = "rod_chronicle_v4";

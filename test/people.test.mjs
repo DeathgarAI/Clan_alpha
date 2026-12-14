@@ -93,44 +93,41 @@ describe("isCloseKin — близкое родство", () => {
 describe("inheritBirth — передача мастерства", () => {
   beforeEach(() => __setS({ tech: {} }));
 
-  it("без genetics: базовый share 0 + rnd*0.5 (в диапазоне [0, 0.5])", () => {
+  it("без genetics: базовый share 0.75..0.85", () => {
     const child = makePerson({ sk: {} });
     const parent = makePerson({ sk: { gather: 60, craft: 30 } });
     const share = inheritBirth(child, [parent]);
-    expect(share).toBeGreaterThanOrEqual(0);
-    expect(share).toBeLessThanOrEqual(0.5);
-    // доля мастерства скопирована
+    expect(share).toBeGreaterThanOrEqual(0.75);
+    expect(share).toBeLessThanOrEqual(0.85);
+    // максимум навыка скопирован с коэффициентом
     expect(child.sk.gather).toBeCloseTo(60 * share, 5);
     expect(child.sk.craft).toBeCloseTo(30 * share, 5);
   });
 
-  it("с genetics: базовый 0.15 + rnd*0.45 (в диапазоне [0.15, 0.6])", () => {
+  it("с genetics: базовый share 0.85..0.95", () => {
     globalThis.S.tech.genetics = 1;
     const child = makePerson({ sk: {} });
     const parent = makePerson({ sk: { gather: 100 } });
     const share = inheritBirth(child, [parent]);
-    expect(share).toBeGreaterThanOrEqual(0.15);
-    expect(share).toBeLessThanOrEqual(0.6);
+    expect(share).toBeGreaterThanOrEqual(0.85);
+    expect(share).toBeLessThanOrEqual(0.95);
     expect(child.sk.gather).toBeCloseTo(100 * share, 5);
   });
 
-  it("двое родителей: доля делится поровну", () => {
+  it("двое родителей: берётся максимум навыка (не делится пополам)", () => {
     const child = makePerson({ sk: {} });
     const p1 = makePerson({ sk: { gather: 100 } });
     const p2 = makePerson({ sk: { gather: 50 } });
     const share = inheritBirth(child, [p1, p2]);
-    // каждый родитель даёт sk * share/2
-    expect(child.sk.gather).toBeCloseTo(
-      (100 * share) / 2 + (50 * share) / 2,
-      5,
-    );
+    // берётся максимальный родительский навык (100 * share)
+    expect(child.sk.gather).toBeCloseTo(100 * share, 5);
   });
 
   it("родитель = null — не падает, ничего не копирует", () => {
     const child = makePerson({ sk: {} });
     const share = inheritBirth(child, [null]);
-    expect(share).toBeGreaterThanOrEqual(0);
-    expect(share).toBeLessThanOrEqual(0.5);
+    expect(share).toBeGreaterThanOrEqual(0.75);
+    expect(share).toBeLessThanOrEqual(0.85);
     expect(child.sk).toEqual({});
   });
 

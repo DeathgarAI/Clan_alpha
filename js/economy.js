@@ -217,9 +217,9 @@ function produce(s) {
       let sk = def.sk;
       while (SKILLS[sk] && SKILLS[sk][2] && p.sk[SKILLS[sk][2]] != null)
         sk = SKILLS[sk][2];
-      let g = 3 + rnd() * 3;
+      let g = 3.5 + rnd() * 1.0;
       if (j === "warrior") g *= heat;
-      if (j === "healer") g = 2 + rnd() * 1.5;
+      if (j === "healer") g = 2.5 + rnd() * 1.0;
       if (p.traits && p.traits.includes("diligent")) g *= 1.2;
       if (p.traits && p.traits.includes("lazy")) g *= 0.85;
       if (j === "warrior" && p.traits && p.traits.includes("brave")) g *= 1.25;
@@ -228,7 +228,10 @@ function produce(s) {
         let csk = JOBS[j].sk;
         while (SKILLS[csk] && SKILLS[csk][2] && ch.sk[SKILLS[csk][2]] != null)
           csk = SKILLS[csk][2];
-        ch.sk[csk] = (ch.sk[csk] || 0) + g * 0.3;
+        const mLevel = lvl(p, sk);
+        // Менторство зависит от мастерства наставника: чем выше уровень, тем больше опыт
+        const mentorMult = 0.25 + Math.min(1.25, mLevel * 0.01);
+        ch.sk[csk] = (ch.sk[csk] || 0) + g * mentorMult;
         g *= 0.7;
       }
       p.sk[sk] = (p.sk[sk] || 0) + g;

@@ -252,7 +252,7 @@ describe("produce / consume / applySpoilage / toolWearTick", () => {
     expect(T.trees).toBeGreaterThan(treesBefore);
   });
 
-  it("produce: ученик забирает 30% опыта наставника", () => {
+  it("produce: ученик перенимает опыт наставника, масштабируясь от его уровня", () => {
     const teacher = newPerson({
       name: "Мастер",
       sex: "m",
@@ -269,11 +269,12 @@ describe("produce / consume / applySpoilage / toolWearTick", () => {
     teacher.childApprentice = kid.id;
     kid.apprenticeOf = teacher.id;
 
-    setRng(() => 0.5); // g = 3 + 0.5*3 = 4.5 -> kid +1.35, teacher +3.15
+    // g = 3.5 + 0.5 * 1.0 = 4.0; mentor lvl 0 -> mult 0.25 -> kid +1.0, teacher +2.8
+    setRng(() => 0.5);
     produce(0);
 
-    expect(kid.sk.knap).toBeCloseTo(1.35, 5);
-    expect(teacher.sk.knap).toBeCloseTo(3.15, 5);
+    expect(kid.sk.knap).toBeCloseTo(1.0, 5);
+    expect(teacher.sk.knap).toBeCloseTo(2.8, 5);
   });
 
   it("consume: зимой без одежды тратит ×1.3, с одеждой ×1.1, при голоде снижает здоровье", () => {

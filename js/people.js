@@ -34,15 +34,26 @@ function newPerson(o) {
   return p;
 }
 function inheritBirth(child, parents) {
-  const base = has("genetics") ? 0.25 : 0.1,
-    span = has("genetics") ? 0.35 : 0.4;
+  const base = has("genetics") ? 0.85 : 0.75,
+    span = 0.1;
   const share = base + rnd() * span;
   child.inheritShare = share;
-  parents.forEach((par) => {
-    if (!par) return;
-    for (const sk in par.sk)
-      child.sk[sk] =
-        (child.sk[sk] || 0) + (par.sk[sk] * share) / parents.length;
+  const validParents = (parents || []).filter(Boolean);
+  if (!validParents.length) return share;
+
+  const allSkills = new Set();
+  validParents.forEach((par) => {
+    if (par && par.sk) Object.keys(par.sk).forEach((sk) => allSkills.add(sk));
+  });
+
+  allSkills.forEach((sk) => {
+    let maxVal = 0;
+    validParents.forEach((par) => {
+      if (par && par.sk && par.sk[sk] > maxVal) maxVal = par.sk[sk];
+    });
+    if (maxVal > 0) {
+      child.sk[sk] = maxVal * share;
+    }
   });
   return share;
 }
