@@ -286,7 +286,7 @@ function birthRoll() {
       log(
         "rod",
         "👶",
-        `В роду пополнение: <b>${esc(nm)}</b> (перенято <b>${Math.round(share * 100)}%</b> опыта родителей).`,
+        `У <b>${esc(r.name)}</b> и <b>${esc(sp.name)}</b> ${sex === "f" ? "родилась дочь" : "родился сын"} <b>${esc(nm)}</b> (задаток <b>${Math.round(share * 100)}%</b>).`,
       );
       SFX.birth();
       toast(`${nm} — пополнение в роду`, "ok", "👶");
@@ -334,7 +334,7 @@ function cadetBirths() {
       log(
         "rod",
         "👶",
-        `${d ? d.name : "Народ"}: ${c.sex === "f" ? "родилась" : "родился"} <b>${esc(c.name)}</b> (наследие ${Math.round(share * 100)}%).`,
+        `${d ? d.name : "Народ"}: у <b>${esc(m.name)}</b> и <b>${esc(f.name)}</b> ${c.sex === "f" ? "родилась дочь" : "родился сын"} <b>${esc(c.name)}</b> (задаток ${Math.round(share * 100)}%).`,
       );
       D.rod = 1;
       D.people = 1;
@@ -373,7 +373,7 @@ function tryFormAdultMarriages(heirId) {
   alive()
     .slice()
     .forEach((p) => {
-      if (p.id === S.rulerId || p.spouse != null || p.id === heirId) return;
+      if (p.id === S.rulerId || p.spouse != null) return;
       const a = age(p);
       if (a < 20 || a > 27 || !chance(0.5)) return;
       let sp = alive().find(
@@ -406,9 +406,103 @@ function tryFormAdultMarriages(heirId) {
         "💞",
         `<b>${esc(p.name)}</b> и <b>${esc(sp.name)}</b> создали семью.`,
       );
-      if (p.dyn != null && chance(p.traits.includes("ambitious") ? 0.55 : 0.35))
+      if (
+        p.id !== heirId &&
+        p.dyn != null &&
+        chance(p.traits.includes("ambitious") ? 0.55 : 0.35)
+      )
         foundCadet(p);
     });
+}
+
+function marriageCandidatesFor(p) {
+  if (!p || !p.alive || p.spouse != null) return [];
+  return alive()
+    .filter(
+      (q) =>
+        q.id !== p.id &&
+        q.sex !== p.sex &&
+        q.spouse == null &&
+        age(q) >= 16 &&
+        age(q) <= 55 &&
+        !isCloseKin(p, q),
+    )
+    .sort((a, b) => Math.abs(age(a) - age(p)) - Math.abs(age(b) - age(p)));
+}
+
+function marryWithLocal(p, cand) {
+  if (!p || !p.alive || !cand || !cand.alive) return { ok: false, why: "Житель не найден" };
+  if (p.spouse != null) return { ok: false, why: `${p.name} уже в браке` };
+  if (cand.spouse != null) return { ok: false, why: `${cand.name} уже в браке` };
+  if (p.sex === cand.sex) return { ok: false, why: "Нужен партнёр противоположного пола" };
+  if (age(p) < 16 || age(cand) < 16) return { ok: false, why: "Для брака нужно достичь 16 лет" };
+  if (isCloseKin(p, cand)) return { ok: false, why: "Слишком близкое родство" };
+
+  p.spouse = cand.id;
+  cand.spouse = p.id;
+
+  let note = "";
+  if (p.dyn != null && cand.dyn == null) {
+    cand.dyn = p.dyn;
+    const d = S.dyn.find((x) => x.id === p.dyn);
+    if (d) note = ` (${esc(cand.name)} входит в ${d.name})`;
+  } else if (p.dyn == null && cand.dyn != null) {
+    p.dyn = cand.dyn;
+    const d = S.dyn.find((x) => x.id === cand.dyn);
+    if (d) note = ` (${esc(p.name)} входит в ${d.name})`;
+  } else if (p.dyn != null && cand.dyn != null && p.dyn !== cand.dyn) {
+    const d1 = S.dyn.find((x) => x.id === p.dyn);
+    const d2 = S.dyn.find((x) => x.id === cand.dyn);
+    if (d1) d1.rep = clamp(d1.rep + 3, 0, 200);
+    if (d2) d2.rep = clamp(d2.rep + 3, 0, 200);
+    note = " (союз родов: +3 репутации)";
+  }
+
+  log(
+    "rod",
+    "💞",
+    `Свадьба в поселении: <b>${esc(p.name)}</b> и <b>${esc(cand.name)}</b> создали семью${note}.`,
+  );
+  SFX.birth();
+  return { ok: true };
+}
+
+function marryWithOutside(p) {
+  if (!p || !p.alive) return { ok: false, why: "Житель не найден" };
+  if (p.spouse != null) return { ok: false, why: `${p.name} уже в браке` };
+  if (age(p) < 16) return { ok: false, why: "Для брака нужно достичь 16 лет" };
+  const cap = p.id === S.rulerId ? 28 : 26;
+  if (alive().length >= cap)
+    return { ok: false, why: "В поселении слишком много именных — выберите пару среди своих" };
+  if (S.flags && S.flags.lastOutsideMarryTick != null && S.tick - S.flags.lastOutsideMarryTick < 4) {
+    const left = 4 - (S.tick - S.flags.lastOutsideMarryTick);
+    return { ok: false, why: `Дальних сватов можно звать раз в год (через ${left} сез.)` };
+  }
+  const cost = 12 + S.stage * 5;
+  if (foodUnits() + 1e-6 < cost)
+    return { ok: false, why: `Для свадебного пира требуется ${cost} ед. пищи` };
+
+  removeFood(cost);
+  if (!S.flags) S.flags = {};
+  S.flags.lastOutsideMarryTick = S.tick;
+
+  const nm = pick(p.sex === "m" ? NAMES_F : NAMES_M);
+  const sp = newPerson({
+    name: nm,
+    sex: p.sex === "m" ? "f" : "m",
+    age: clamp(age(p) - 2 + irnd(5), 18, 36),
+    sk: { [pick(["gather", "craft", "lore"])]: 24 + irnd(26) },
+    dyn: p.dyn,
+  });
+  p.spouse = sp.id;
+  sp.spouse = p.id;
+  log(
+    "rod",
+    "💞",
+    `На пир у костра прибыл(а) <b>${esc(nm)}</b> и вступил(а) в брак с <b>${esc(p.name)}</b> (−${cost} ед. пищи).`,
+  );
+  SFX.birth();
+  return { ok: true };
 }
 
 function assignMissingJobs() {
@@ -476,6 +570,19 @@ function detachMentorshipOnDeath(p) {
 
 function killPerson(p, cause) {
   if (!p.alive) return;
+  const spBefore = spouseOf(p);
+  const rBefore = ruler();
+  const wasRulerSpouse = !!(spBefore && rBefore && spBefore.id === rBefore.id);
+  const wasRulerKid = !!(
+    rBefore &&
+    p.parents &&
+    p.parents.includes(rBefore.id)
+  );
+  const wasRegent = !!(S.flags && S.flags.regent && p.id === S.regentId);
+  const curHeir =
+    typeof heirCandidates === "function" ? heirCandidates()[0] : null;
+  const wasHeir = !!(curHeir && curHeir.id === p.id);
+
   p.alive = false;
   p.deathCause = cause;
   p.deathTick = S.tick;
@@ -503,10 +610,10 @@ function killPerson(p, cause) {
         );
     }
   }
-  const sp = spouseOf(p);
+  const sp = spouseOf({ alive: true, spouse: p.spouse });
   if (sp && sp.alive) sp.spouse = null;
   p.spouse = null;
-  if (S.flags && S.flags.regent && p.id === S.regentId) {
+  if (wasRegent) {
     log(
       "rod",
       "⚱️",
@@ -552,9 +659,39 @@ function killPerson(p, cause) {
     save(true);
     openSuccession(cause);
   } else {
-    log("people", "⚱️", `<b>${esc(p.name)}</b> ${cause} на ${a}-м году жизни.`);
+    if (wasRulerSpouse) {
+      log(
+        "rod",
+        "💔",
+        `<b class="bad">Утрата в роду:</b> супруг(а) правителя <b>${esc(p.name)}</b> ${cause} на ${a}-м году жизни.`,
+      );
+    } else if (wasRulerKid || wasHeir) {
+      log(
+        "rod",
+        "⚱️",
+        `<b>${wasRulerKid ? "Дитя правителя" : "Наследник рода"} ${esc(p.name)}</b> ${cause} на ${a}-м году жизни.`,
+      );
+    } else {
+      log("people", "⚱️", `<b>${esc(p.name)}</b> ${cause} на ${a}-м году жизни.`);
+    }
     if (a < 16) S.stability = clamp(S.stability - 2, 0, 100);
     SFX.death();
+
+    const pMode = typeof getPref === "function" ? getPref("pauseDeath") : "family";
+    if (wasRulerSpouse || wasRulerKid || wasHeir || wasRegent) {
+      const msg = wasRulerSpouse
+        ? `умер(ла) супруг(а) правителя (${p.name})`
+        : wasRegent
+          ? `умер(ла) регент (${p.name})`
+          : wasRulerKid
+            ? `умер(ла) ребёнок правителя (${p.name})`
+            : `умер(ла) наследник рода (${p.name})`;
+      if (pMode === "off") toast(msg[0].toUpperCase() + msg.slice(1), "warn", "💔");
+      if (typeof maybeAutoPause === "function")
+        maybeAutoPause("family", `Автопауза: ${msg}`);
+    } else if (typeof maybeAutoPause === "function") {
+      maybeAutoPause("deathAll", `Автопауза: умер(ла) ${p.name} (${a} л.)`);
+    }
   }
   D.rod = 1;
   D.people = 1;
@@ -788,6 +925,9 @@ if (typeof module !== "undefined" && module.exports) {
     assignMissingJobs,
     detachMentorshipOnDeath,
     growChildAptitude,
+    marriageCandidatesFor,
+    marryWithLocal,
+    marryWithOutside,
   });
   module.exports = {
     newPerson,
@@ -802,5 +942,8 @@ if (typeof module !== "undefined" && module.exports) {
     assignMissingJobs,
     detachMentorshipOnDeath,
     growChildAptitude,
+    marriageCandidatesFor,
+    marryWithLocal,
+    marryWithOutside,
   };
 }

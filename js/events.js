@@ -22,6 +22,27 @@ function registerEvents(arr) {
     if (e && e.id && !EVENTS.some((x) => x.id === e.id)) EVENTS.push(e);
   }
 }
+
+function eraMetalOffer(amt) {
+  for (const k of ["steel", "iron", "bronze", "copper"]) {
+    if (stock(k) >= amt) return [k, amt];
+  }
+  return null;
+}
+function eraScale(base) {
+  return Math.max(1, Math.round(base * (1 + S.era * 0.25 + S.stage * 0.35)));
+}
+
+function eraFoodCost(base) {
+  return Math.max(
+    eraScale(base),
+    Math.round(popTotal() * (0.45 + S.era * 0.08)),
+  );
+}
+
+function eraXpGain(base) {
+  return Math.round(base * (1 + S.era * 0.15));
+}
 function prepareEventVars(eid, vars) {
   vars = Object.assign({}, vars || {});
   if (eid === "defeat") {
@@ -255,6 +276,10 @@ if (typeof module !== "undefined" && module.exports) {
     resolveChoice,
     eraMatches,
     registerEvents,
+    eraMetalOffer,
+    eraScale,
+    eraFoodCost,
+    eraXpGain,
   });
   module.exports = {
     prepareEventVars,
@@ -264,5 +289,9 @@ if (typeof module !== "undefined" && module.exports) {
     resolveChoice,
     eraMatches,
     registerEvents,
+    eraMetalOffer,
+    eraScale,
+    eraFoodCost,
+    eraXpGain,
   };
 }

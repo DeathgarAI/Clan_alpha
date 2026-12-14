@@ -268,36 +268,45 @@ function entAssimilate(e, r, fail) {
   return;
 }
 
-function entMarry(e, r, fail) {
-  if (!r || !r.alive || r.spouse != null) return fail("Правитель уже в браке");
+function entMarryForPerson(e, target, fail) {
+  if (!target || !target.alive) return fail("Персонаж не найден");
+  if (target.spouse != null) return fail(`${target.name} уже в браке`);
+  if (age(target) < 16) return fail("Для брака нужно достичь 16 лет");
+  const cap = target.id === S.rulerId ? 28 : 26;
+  if (alive().length >= cap)
+    return fail("В поселении слишком много именных — выберите пару среди своих");
   if (e.status === "wild")
     return fail("Сначала необходимо разведать этот народ");
   if (e.status === "war") return fail("Нельзя заключить брак во время войны");
   if (e.rel < 0)
     return fail("При плохих отношениях (ниже 0) брачный союз невозможен");
   const marryCost = 12 + S.stage * 5;
-  if (foodUnits() < marryCost)
+  if (foodUnits() + 1e-6 < marryCost)
     return fail(`Для свадебного пира требуется ${marryCost} ед. пищи`);
   removeFood(marryCost);
-  const nm = pick(r.sex === "m" ? NAMES_F : NAMES_M);
+  const nm = pick(target.sex === "m" ? NAMES_F : NAMES_M);
   const sp = newPerson({
     name: nm,
-    sex: r.sex === "m" ? "f" : "m",
-    age: 18 + irnd(8),
+    sex: target.sex === "m" ? "f" : "m",
+    age: clamp(age(target) - 2 + irnd(6), 18, 36),
     sk: { lore: 30 + irnd(30) },
     traits: ["kind"],
-    dyn: r.dyn,
+    dyn: target.dyn,
   });
-  sp.spouse = r.id;
-  r.spouse = sp.id;
+  sp.spouse = target.id;
+  target.spouse = sp.id;
   e.rel = clamp(e.rel + 20, -100, 100);
   log(
     "rod",
     "💞",
-    `Династический брак: ${esc(nm)} из земель «${esc(e.name)}» (+20 к отн.).`,
+    `Династический брак: <b>${esc(target.name)}</b> и <b>${esc(nm)}</b> из земель «${esc(e.name)}» (+20 к отн.).`,
   );
   SFX.birth();
-  return;
+  return true;
+}
+
+function entMarry(e, r, fail) {
+  return entMarryForPerson(e, r, fail);
 }
 
 function entLead(e, r, fail) {
@@ -407,6 +416,7 @@ if (typeof module !== "undefined" && module.exports) {
     entPeace,
     entAssimilate,
     entMarry,
+    entMarryForPerson,
     entLead,
     entUnlead,
     ENT_ACTION_HANDLERS,
@@ -427,6 +437,7 @@ if (typeof module !== "undefined" && module.exports) {
     entPeace,
     entAssimilate,
     entMarry,
+    entMarryForPerson,
     entLead,
     entUnlead,
     ENT_ACTION_HANDLERS,

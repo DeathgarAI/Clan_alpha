@@ -9,6 +9,7 @@ const DEFAULT_PREFS = {
   pauseEra: true,
   pauseWar: true,
   pauseCrisis: false,
+  pauseDeath: "family", // "off" | "family" | "all"
   sfx: true,
   music: true,
   tipMode: "all", // "off" | "important" | "all"

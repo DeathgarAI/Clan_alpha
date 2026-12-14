@@ -318,6 +318,14 @@ function diplomacyCardHtml() {
             "−" + (10 + S.stage * 5) + " пищи · +8 к отношениям",
             foodUnits() < 10 + S.stage * 5,
           );
+        const marryCost = 12 + S.stage * 5;
+        if (r && r.alive && r.spouse == null)
+          A(
+            "marry",
+            "💞 Брак",
+            `−${marryCost} пищи · отн. ≥ 0, +20 к отн.`,
+            e.rel < 0 || foodUnits() < marryCost,
+          );
       }
       html += `<div class="ent-actions">${acts.join("")}</div>`;
     } else {

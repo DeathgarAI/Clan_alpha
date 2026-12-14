@@ -39,7 +39,28 @@ function openSuccession(cause) {
       const badge = isRightful
         ? `<div class="hint ok">👑 ${hasDes ? "Названый преемник" : "Законный преемник"} (${a < 16 ? "⚠ регентство" : "+5 ⚖️"})</div>`
         : `<div class="hint bad">⚠ В обход преемника: −${hasDes ? 25 : 20} ⚖️ · смута 4 г. (−15% добычи)</div>`;
-      html += `<button class="heir-card" style="${isRightful ? "border-color:var(--gold)" : ""}" data-a="heir" data-id="${h.id}"><b class="serif" style="font-size:17px">${h.sex === "m" ? "👦" : "👧"} ${esc(h.name)}</b><div class="hint">${a} лет · ${h.traits.map((t) => TRAITS[t][0]).join(", ") || "без черт"}</div>${top ? `<div class="hint">${SKILLS[top][1]} ${SKILLS[top][0]} — ур. ${lvl(h, top)}</div>` : ""}${badge}</button>`;
+      const pars = (h.parents || []).map(byId).filter(Boolean);
+      const isChild = !!(deadR && h.parents && h.parents.includes(deadR.id));
+      const isSib = !!(
+        !isChild &&
+        deadR &&
+        deadR.parents &&
+        h.parents &&
+        h.parents.some((pid) => deadR.parents.includes(pid))
+      );
+      const relStr = isChild
+        ? h.sex === "f"
+          ? "Дочь правителя"
+          : "Сын правителя"
+        : isSib
+          ? h.sex === "f"
+            ? "Сестра правителя"
+            : "Брат правителя"
+          : "Сородич";
+      const parStr = pars.length
+        ? `<div class="hint">👪 от ${pars.map((x) => esc(x.name) + (x.alive ? "" : " †")).join(" и ")}</div>`
+        : "";
+      html += `<button class="heir-card" style="${isRightful ? "border-color:var(--gold)" : ""}" data-a="heir" data-id="${h.id}"><b class="serif" style="font-size:17px">${h.sex === "m" ? "👦" : "👧"} ${esc(h.name)}</b><div class="hint">${relStr} · ${a} лет · ${h.traits.map((t) => TRAITS[t][0]).join(", ") || "без черт"}</div>${parStr}${top ? `<div class="hint">${SKILLS[top][1]} ${SKILLS[top][0]} — ур. ${lvl(h, top)}</div>` : ""}${badge}</button>`;
     });
     html += `</div>`;
   } else {
@@ -150,6 +171,14 @@ function openSettingsModal() {
    <div><b>🍽️ Кризис (голод / риск бунта)</b><div class="hint">Пауза при начале голода или согласии ниже 30</div></div>
    <input type="checkbox" data-ch="pref" data-pref="pauseCrisis" ${p.pauseCrisis ? "checked" : ""}>
   </label>
+  <div class="set-row">
+   <div><b>⚱️ Автопауза при смерти</b><div class="hint">Останавливать время при утрате в семье или среди жителей</div></div>
+   <select data-ch="pref" data-pref="pauseDeath">
+    <option value="off" ${p.pauseDeath === "off" ? "selected" : ""}>Не ставить</option>
+    <option value="family" ${!p.pauseDeath || p.pauseDeath === "family" ? "selected" : ""}>Супруг(а), дети, наследник, регент</option>
+    <option value="all" ${p.pauseDeath === "all" ? "selected" : ""}>Любой именной житель</option>
+   </select>
+  </div>
   <label class="set-row set-chk">
    <div><b>🔊 Звук в игре</b><div class="hint">Костёр, ветер и звуковые эффекты</div></div>
    <input type="checkbox" data-ch="pref" data-pref="sfx" ${p.sfx !== false ? "checked" : ""}>
@@ -552,6 +581,95 @@ function openWarehouseModal(filter, search) {
   }
 }
 
+function openMarriageModal(pid) {
+  if (!S) return;
+  const p = byId(pid != null ? pid : S.rulerId);
+  if (!p || !p.alive) return;
+  const curSp = p.spouse != null ? byId(p.spouse) : null;
+  if (curSp && curSp.alive) return;
+  if (p.spouse != null) p.spouse = null;
+
+  const locals =
+    typeof marriageCandidatesFor === "function" ? marriageCandidatesFor(p) : [];
+  const marryCost = 12 + S.stage * 5;
+  const neighbors = (S.world && Array.isArray(S.world.ents) ? S.world.ents : [])
+    .filter((e) => e.status !== "wild" && e.status !== "war")
+    .sort((a, b) => b.rel - a.rel);
+
+  const cap = p.id === S.rulerId ? 28 : 26;
+  const popFull = alive().length >= cap;
+  const cdLeft =
+    S.flags && S.flags.lastOutsideMarryTick != null
+      ? Math.max(0, 4 - (S.tick - S.flags.lastOutsideMarryTick))
+      : 0;
+  const canOutside = !popFull && cdLeft === 0 && foodUnits() + 1e-6 >= marryCost;
+
+  const localsHtml = locals.length
+    ? `<div class="heir-grid">${locals
+        .map((c) => {
+          const top = Object.keys(c.sk || {}).sort((a, b) => c.sk[b] - c.sk[a])[0];
+          const dyn = c.dyn != null ? S.dyn.find((d) => d.id === c.dyn) : null;
+          const dynNote =
+            p.dyn != null && c.dyn == null
+              ? `<span class="ok">Войдёт в род</span>`
+              : p.dyn != null && c.dyn != null && p.dyn !== c.dyn
+                ? `<span style="color:${dyn ? dyn.color : "var(--gold)"}">${dyn ? dyn.name : "Другой род"} (+3 реп.)</span>`
+                : dyn
+                  ? `<span style="color:${dyn.color}">${dyn.name}</span>`
+                  : "Без рода";
+          return `<button class="heir-card" data-a="marryLocal" data-pid="${p.id}" data-cid="${c.id}">
+            <b>${c.sex === "m" ? "♂" : "♀"} ${esc(c.name)}</b> <span class="hint">· ${age(c)} лет</span>
+            <div class="hint">${dynNote}</div>
+            <div class="hint">${(c.traits || []).map((t) => TRAITS[t][0]).join(", ") || "без черт"}</div>
+            ${top && SKILLS[top] ? `<div class="hint">${SKILLS[top][1]} ${SKILLS[top][0]} — ур. ${lvl(c, top)}</div>` : ""}
+          </button>`;
+        })
+        .join("")}</div>`
+    : `<p class="hint">Подходящей свободной пары в поселении нет (учитываются возраст 16–55 и запрет близкородственных браков).</p>`;
+
+  const nbHtml = neighbors.length
+    ? `<div class="dip-list" style="margin-top:8px">${neighbors
+        .map((e) => {
+          const ok = !popFull && e.rel >= 0 && foodUnits() + 1e-6 >= marryCost;
+          const stNames = {
+            scouted: "развед.",
+            trade: "торг.",
+            ally: "союз",
+            vassal: "вассал",
+            conquered: "покор.",
+            assimilated: "ассим.",
+          };
+          return `<div class="dip-row">
+            <div class="dip-meta">
+              <b>${STAGES[Math.min(e.stage, 10)][2]} ${esc(e.name)}</b> <span class="tag">${stNames[e.status] || e.status}</span>
+              <div class="hint">Отн. <b class="${e.rel >= 0 ? "ok" : "bad"}">${Math.round(e.rel)}</b> · ${e.rel < 0 ? "нужны отношения ≥ 0" : `+20 к отн.`}</div>
+            </div>
+            <button class="btn btn-s ${ok ? "btn-p" : ""}" data-a="marryEnt" data-pid="${p.id}" data-eid="${e.id}" ${ok ? "" : "disabled"}>💞 Свадьба (${marryCost} 🍖)</button>
+          </div>`;
+        })
+        .join("")}</div>`
+    : `<p class="hint">Разведанных мирных соседей пока нет.</p>`;
+
+  openModal(`<h2>💞 Поиск пары</h2>
+    <p class="lede">Подбор супруга(и) для: <b>${esc(p.name)}</b> (${age(p)} лет)${p.id === S.rulerId ? " · правитель" : ""}.</p>
+
+    <div class="sect" style="margin-top:0">👥 Внутри поселения (бесплатно)</div>
+    ${localsHtml}
+
+    <div class="sect">🌍 Династический брак с соседями</div>
+    ${popFull ? `<p class="hint warn">Достигнут лимит именных жителей (${cap}) — возможен только брак внутри поселения.</p>` : nbHtml}
+
+    <div class="sect">👣 Пригласить путника со стороны</div>
+    <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+      <div class="hint">Позвать пару из дальних земель на свадебный пир (−${marryCost} 🍖)${cdLeft > 0 ? ` · <span class="warn">доступно через ${cdLeft} сез.</span>` : ""}</div>
+      <button class="btn btn-s ${canOutside ? "btn-g" : ""}" data-a="marryOutside" data-pid="${p.id}" ${canOutside ? "" : "disabled"}>💞 Позвать пару (${marryCost} 🍖)</button>
+    </div>
+
+    <div style="text-align:center;margin-top:16px">
+      <button class="btn" data-a="modalClose">Закрыть</button>
+    </div>`);
+}
+
 function showHelp() {
   // Кодекс мира — теперь это полноценная вики. См. js/wiki.js → openWiki().
   if (typeof openWiki === "function") {
@@ -585,6 +703,7 @@ if (typeof module !== "undefined" && module.exports) {
     whSearch,
     openWarehouseModal,
     showHelp,
+    openMarriageModal,
   });
   module.exports = {
     modalDismissable,
@@ -601,5 +720,6 @@ if (typeof module !== "undefined" && module.exports) {
     whSearch,
     openWarehouseModal,
     showHelp,
+    openMarriageModal,
   };
 }

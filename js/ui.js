@@ -159,11 +159,17 @@ function renderRuler() {
  <div class="kv"><span>❤️ Здоровье</span><span class="meter ${hCls}" style="width:110px"><i style="width:${r.health}%"></i></span></div>
  <div class="kv"><span>👑 Правление</span><b class="mono">ур. ${lvl(r, "rule")}</b></div>
  ${(() => {
+   const pars = (r.parents || []).map(byId).filter(Boolean);
+   return pars.length
+     ? `<div class="kv"><span>👪 Родители</span><span>${pars.map((x) => esc(x.name) + (x.alive ? "" : " †")).join(" и ")}</span></div>`
+     : "";
+ })()}
+ ${(() => {
    if (!S.flags.regent) return "";
    const reg = S.regentId != null ? byId(S.regentId) : null;
    return `<div class="hint warn" style="margin:4px 0 6px">👑 Регент: ${reg && reg.alive ? `<b>${esc(reg.name)}</b> (${age(reg)} л., правление ур. ${lvl(reg, "rule")})` : "Совет старейшин"}</div>`;
  })()}
- <div class="kv"><span>💞 Супруг(а)</span><span>${sp && sp.alive ? esc(sp.name) + ", " + age(sp) + " л." : "<span class='warn'>нет</span>"}</span></div>
+ <div class="kv"><span>💞 Супруг(а)</span><span>${sp && sp.alive ? esc(sp.name) + ", " + age(sp) + " л." : a >= 16 ? `<span class='warn'>нет</span> <button class="btn btn-s btn-p" data-a="openMarry" data-id="${r.id}" style="padding:1px 7px;font-size:11px;margin-left:4px">💞 Найти пару</button>` : "<span class='dim'>рано (с 16 л.)</span>"}</span></div>
  <div class="kv"><span>👶 Дети</span><span>${kids.length ? kids.map((k) => esc(k.name) + " (" + age(k) + ")").join(", ") : "<span class='warn'>нет</span>"}</span></div>
  <div class="traits">${r.traits.map((t) => `<span class="chip" data-tip="${TRAITS[t][1]}">${TRAITS[t][0]}</span>`).join("")}</div>
  ${S.flags && S.flags.usurpUntil && S.tick < S.flags.usurpUntil ? `<div class="hint bad" style="margin-top:6px">⚔️ Смута престола: −15% добычи, −6 ⚖️ (ещё ${Math.ceil((S.flags.usurpUntil - S.tick) / 4)} г.)</div>` : ""}${heir ? `<div class="hint" style="margin-top:9px">👑 Наследник рода: <b>${esc(heir.name)}</b>${S.flags && S.flags.designatedHeir === heir.id ? " <span class='gold'>(названый)</span>" : ""}</div>` : a > 38 ? `<div class="heir-warn">⚠ В роду нет наследника!</div>` : `<div class="hint warn" style="margin-top:9px">Роду нужен наследник.</div>`}`;
@@ -1022,9 +1028,13 @@ function viewPeople() {
         }
       }
       const sp = p.spouse != null ? pMap.get(p.spouse) : null;
+      const pars = (p.parents || []).map((id) => pMap.get(id)).filter(Boolean);
+      const pKids = aliveList.filter((q) => q.parents && q.parents.includes(p.id));
       html += `<div class="person-card"><div class="p-head"><div class="p-ava">${esc(p.name[0])}</div><div><b>${isR ? "👑 " : p.sex === "m" ? "♂ " : "♀ "}${esc(p.name)}</b><div class="hint">${a} лет ${a >= 70 ? "· наставник" : a < 12 ? "· ребёнок" : ""} ${dyn ? `· <span style="color:${dyn.color}">${dyn.name}</span>` : ""}</div></div></div>
   ${p.inheritShare != null && a < 16 ? `<div class="hint">🧬 задаток ${Math.round(p.inheritShare * 100)}% ${a < 6 ? "(с 6 лет)" : "(раскрывается до 16)"}</div>` : ""}
-  ${sp && sp.alive ? `<div class="hint">💞 ${esc(sp.name)}</div>` : ""}
+  ${pars.length ? `<div class="hint">👪 от ${pars.map((x) => esc(x.name) + (x.alive ? "" : " †")).join(" и ")}</div>` : ""}
+  ${sp && sp.alive ? `<div class="hint">💞 ${esc(sp.name)}</div>` : a >= 16 ? `<div class="hint" style="margin-top:4px"><button class="btn btn-s" data-a="openMarry" data-id="${p.id}" style="padding:2px 8px;font-size:11px">💞 Найти пару</button></div>` : ""}
+  ${pKids.length ? `<div class="hint">👶 ${pKids.map((k) => `${esc(k.name)} (${age(k)})`).join(", ")}</div>` : ""}
   ${top.map((sk) => `<div class="skillbar"><span data-tip="Опыт ${Math.round(p.sk[sk])} · +${lvl(p, sk) * 5}% к добыче" data-wiki="skills:${sk}">${SKILLS[sk][1]} ${SKILLS[sk][0]}</span><span class="meter"><i style="width:${clamp((lvl(p, sk) / EVOLVE_LVL) * 100, 0, 100)}%"></i></span><b>${lvl(p, sk)}</b>${evoChip(p, sk)}</div>`).join("") || `<div class="hint">Навыки ещё спят</div>`}
   <div class="traits">${p.traits.map((t) => `<span class="chip" data-tip="${TRAITS[t][1]}" data-wiki="traits:${t}">${TRAITS[t][0]}</span>`).join("")}
   ${p.apprenticeOf != null ? `<span class="chip inf" data-tip="30% опыта учителя идёт ребёнку">🎓 ${esc(p.mentorName || "")}</span>` : ""}
@@ -1289,6 +1299,8 @@ function dynInspectorHtml(d, isRuling) {
             .filter((k) => SKILLS[k] && p.sk[k] >= 12)
             .sort((x, y) => p.sk[y] - p.sk[x])[0];
           const sp = spouseOf(p);
+          const pars = (p.parents || []).map(byId).filter(Boolean);
+          const pKids = alive().filter((q) => q.parents && q.parents.includes(p.id));
           const role = isR
             ? "👑 Правит державой"
             : a < 12
@@ -1307,7 +1319,9 @@ function dynInspectorHtml(d, isRuling) {
               </div>
             </div>
             ${top ? `<div class="hint">${SKILLS[top][1]} ${SKILLS[top][0]} — ур. ${lvl(p, top)}</div>` : ""}
-            ${sp && sp.alive ? `<div class="hint">💞 ${esc(sp.name)}</div>` : ""}
+            ${sp && sp.alive ? `<div class="hint">💞 ${esc(sp.name)}</div>` : a >= 16 ? `<div class="hint" style="margin-top:4px"><button class="btn btn-s" data-a="openMarry" data-id="${p.id}" style="padding:2px 8px;font-size:11px">💞 Найти пару</button></div>` : ""}
+            ${pars.length ? `<div class="hint">👪 от ${pars.map((x) => esc(x.name) + (x.alive ? "" : " †")).join(" и ")}</div>` : ""}
+            ${pKids.length ? `<div class="hint">👶 ${pKids.map((k) => `${esc(k.name)} (${age(k)})`).join(", ")}</div>` : ""}
             ${p.health < 65 ? `<div class="hint bad">❤️ ${Math.round(p.health)}/100</div>` : ""}
             <div class="traits">${(p.traits || []).map((t) => (TRAITS[t] ? `<span class="chip" data-tip="${TRAITS[t][1]}" data-wiki="traits:${t}">${TRAITS[t][0]}</span>` : "")).join("")}</div>
           </div>`;
@@ -1364,7 +1378,14 @@ function viewRod() {
         kids
           .map((k) => {
             const top = Object.keys(k.sk).sort((a, b) => k.sk[b] - k.sk[a])[0];
-            return `<div class="person-card"><b>${k.sex === "m" ? "👦" : "👧"} ${esc(k.name)}</b><div class="hint">${age(k)} лет · наследие ${k.inheritShare != null ? Math.round(k.inheritShare * 100) : "—"}%${top ? " · " + SKILLS[top][1] + " ур. " + lvl(k, top) : ""}</div></div>`;
+            const kSp = spouseOf(k);
+            const kMarry =
+              kSp && kSp.alive
+                ? `<div class="hint">💞 ${esc(kSp.name)}</div>`
+                : age(k) >= 16
+                  ? `<div style="margin-top:5px"><button class="btn btn-s" data-a="openMarry" data-id="${k.id}" style="padding:2px 8px;font-size:11px">💞 Устроить брак</button></div>`
+                  : "";
+            return `<div class="person-card"><b>${k.sex === "m" ? "👦" : "👧"} ${esc(k.name)}</b><div class="hint">${age(k)} лет · наследие ${k.inheritShare != null ? Math.round(k.inheritShare * 100) : "—"}%${top ? " · " + SKILLS[top][1] + " ур. " + lvl(k, top) : ""}</div>${kMarry}</div>`;
           })
           .join("") +
         `</div>`;

@@ -1500,6 +1500,61 @@ document.addEventListener("click", (e) => {
       }
       entAction(+el.dataset.id, el.dataset.do);
       break;
+    case "openMarry":
+      if (typeof openMarriageModal === "function")
+        openMarriageModal(+el.dataset.id);
+      break;
+    case "marryLocal": {
+      const p = byId(+el.dataset.pid);
+      const c = byId(+el.dataset.cid);
+      if (typeof marryWithLocal === "function") {
+        const res = marryWithLocal(p, c);
+        if (res.ok) {
+          closeModal();
+          markAll();
+          renderAll();
+          save(true);
+        } else {
+          toast(res.why, "warn");
+          SFX.error();
+        }
+      }
+      break;
+    }
+    case "marryEnt": {
+      const p = byId(+el.dataset.pid);
+      const ent = S.world && S.world.ents.find((x) => x.id === +el.dataset.eid);
+      if (ent && typeof entMarryForPerson === "function") {
+        const ok = entMarryForPerson(ent, p, (m) => {
+          toast(m, "warn");
+          SFX.error();
+          return false;
+        });
+        if (ok) {
+          closeModal();
+          markAll();
+          renderAll();
+          save(true);
+        }
+      }
+      break;
+    }
+    case "marryOutside": {
+      const p = byId(+el.dataset.pid);
+      if (typeof marryWithOutside === "function") {
+        const res = marryWithOutside(p);
+        if (res.ok) {
+          closeModal();
+          markAll();
+          renderAll();
+          save(true);
+        } else {
+          toast(res.why, "warn");
+          SFX.error();
+        }
+      }
+      break;
+    }
     case "launch": {
       if (stock("ark") < 1 || S.voyage > 0 || S.launched) break;
       if (bldCond("launchpad") < 100 || isBldPaused("launchpad")) {

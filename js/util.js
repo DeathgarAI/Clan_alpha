@@ -400,19 +400,11 @@ function maybeAutoPause(kind, msg) {
   else if (kind === "era") hit = !!p.pauseEra;
   else if (kind === "war") hit = !!p.pauseWar;
   else if (kind === "crisis") hit = !!p.pauseCrisis;
+  else if (kind === "family")
+    hit = p.pauseDeath === "family" || p.pauseDeath === "all";
+  else if (kind === "deathAll") hit = p.pauseDeath === "all";
   if (hit && typeof pauseGame === "function") pauseGame(msg);
 }
-
-
-
-
-
-
-
-
-
-
-
 
 /* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) ===
  *
