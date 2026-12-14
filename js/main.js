@@ -736,6 +736,7 @@ document.addEventListener("click", (e) => {
       const ent = S.world && S.world.ents.find((x) => x.id === +el.dataset.id);
       S.ui.tab = "map";
       S.ui.overlay = "diplomacy";
+      S.ui.dipGuide = false;
       S.ui.selEnt = +el.dataset.id;
       if (ent) S.ui.selTile = { x: ent.mx, y: ent.my };
       markAll();
@@ -1369,6 +1370,7 @@ document.addEventListener("click", (e) => {
     }
     case "selEnt": {
       const id = +el.dataset.id;
+      S.ui.dipGuide = false;
       if (S.ui.selEnt === id) {
         S.ui.selEnt = null;
         S.ui.selTile = null;
@@ -1383,8 +1385,16 @@ document.addEventListener("click", (e) => {
       break;
     }
     case "clearEnt":
+      S.ui.dipGuide = false;
       S.ui.selEnt = null;
       S.ui.selTile = null;
+      markAll();
+      renderPanel(true);
+      SFX.click();
+      break;
+    case "dipGuide":
+      S.ui.dipGuide = !S.ui.dipGuide;
+      if (S.ui.dipGuide) S.ui.selEnt = null;
       markAll();
       renderPanel(true);
       SFX.click();

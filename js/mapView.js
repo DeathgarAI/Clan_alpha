@@ -38,7 +38,130 @@ function mapHeaderHtml() {
   return html;
 }
 
+function diplomacyGuideHtml() {
+  const statuses = [
+    {
+      icon: "❔",
+      name: "Неизвестны",
+      color: "#8a7f72",
+      req: "Стартовое состояние новых племён и народов на краю карты.",
+      givesUs: "Видна только отметка ❔ на карте. Договоры, торговля и война закрыты.",
+      givesThem: "Живут и развиваются автономно; при вражде или голоде могут совершить набег (после набега раскрываются).",
+      exit: "Отправить разведку («🧭 Разведать» за пищу) или изучить технологию «Спутник».",
+      notes: "Численность, сила и запасы скрыты туманом до завершения разведки.",
+    },
+    {
+      icon: "🧭",
+      name: "Разведаны",
+      color: "#ffc24d",
+      req: "Проведена разведка, заключён мир после войны или разорвана торговля.",
+      givesUs: "Открывает численность, военную мощь, эпоху и все дипломатические действия (дар, торговлю, союз, старшинство, ассимиляцию, брак, набег, войну).",
+      givesThem: "Полная самостоятельность; при плохих отношениях (< −45) и перевесе сил могут объявить войну.",
+      exit: "Заключить торговлю, союз, подчинить (вассалитет/ассимиляция) или объявить войну.",
+      notes: "После белого мира или поражения действует перемирие (20–24 сезона), пока оно не кончится — набеги и война недоступны.",
+    },
+    {
+      icon: "⚖️",
+      name: "Торговля",
+      color: "#59c8ff",
+      req: "Сосед разведан, не воюет с вами, отношения ≥ 0.",
+      givesUs: "Каждый сезон приносит особый ресурс соседа (+0.5 × множитель), немного пищи (+0.4 × множитель), знаний (+0.15) и улучшает отношения (+0.3/сез.).",
+      givesThem: "Мирный обмен и рост доверия без потери независимости.",
+      exit: "Кнопка «🚫 Разорвать» (возврат к «Разведаны») или переход к Союзу / Вассалитету / Ассимиляции.",
+      notes: "Прибыль усиливают Порты, Паруса, Монета, Банки, Трирема, Дороги и навык Дипломатии. При множестве торговых путей действует убывающая отдача.",
+    },
+    {
+      icon: "🕊️",
+      name: "Союз",
+      color: "#8fd6a0",
+      req: "Отношения ≥ 50, сосед разведан и не в войне.",
+      givesUs: "Надёжный мирный сосед (+0.5 к отношениям в год) и защита от его набегов.",
+      givesThem: "Гарантия ненападения с вашей стороны (войну нельзя объявить до разрыва союза) и сохранение полной свободы.",
+      exit: "Кнопка «🚫 Разорвать союз» (переводит в «Торговлю» и снижает отношения на −20) либо мирное объединение (Ассимиляция / Старшинство).",
+      notes: "Важно: союз НЕ отдаёт земли и НЕ засчитывается в объединение региона для провозглашения нового строя.",
+    },
+    {
+      icon: "⚔️",
+      name: "Война",
+      color: "#ff5c5c",
+      req: "Наличие воинов (⚔️) и отсутствие перемирия; либо мятеж подчинённых / нападение враждебного соседа.",
+      givesUs: "Ежесезонный бой по военной мощи (счёт −100..+100), опыт воинов ×2.5. При +100 — полная победа, захват земель, +5 к согласию, +10 к репутации рода.",
+      givesThem: "Сражается каждый сезон. При −60 требует тяжёлую дань за мир, при −100 наносит разгром (забирает до 3 пограничных участков, 30% пищи и 20% материалов).",
+      exit: "Победа (+100), белый мир «🏳️ Мир» (возможен при счёте ≥ −20, даёт перемирие на 20 сезонов и +10 к отн.) или выплата дани при поражении.",
+      notes: "Правитель (или регент) может возглавить войско («👑 Возглавить»: +3 к счёту/сез., +4.5 с чертой «Храбрый»), рискуя здоровьем.",
+    },
+    {
+      icon: "👑",
+      name: "Вассалитет (Старшинство)",
+      color: "#6fd66f",
+      req: "Отношения ≥ 20 + высокий престиж (тратится 25% от порога) либо перевес военной мощи ≥ 1.25× при базовом престиже. При слабой армии (< 0.5×) нужен повышенный престиж (1.2×). Отношения снижаются на −30 (и −10 у прочих подчинённых).",
+      givesUs: "Земли переходят в вашу зону добычи (может открыть воду), регулярная дань ресурсами/пищей/знаниями, +25% от армии вассала к вашей военной мощи, зачёт в объединение региона.",
+      givesThem: "Сохраняет своё население, армию и внутреннюю автономию под старшинством сюзерена.",
+      exit: "Мятеж вассала при падении лояльности (отношения < 25), низком согласии (< 40) или регентстве — вассал забирает земли и начинает войну.",
+      notes: "Лояльность постепенно остывает каждый год (медленнее при высокой Дипломатии и «Феодализме»). Следите за меткой ⚠️ (< 25) и дарите дары («🎁 Умиротворить»).",
+    },
+    {
+      icon: "🏳️",
+      name: "Покорённые",
+      color: "#6fd66f",
+      req: "Военная победа (+100 к счёту войны) при отношениях ≤ 20.",
+      givesUs: "Все земли в вашей зоне добычи, переселение ~15% жителей в ваше ядро, регулярная дань, зачёт в объединение региона.",
+      givesThem: "Потеря внешней самостоятельности и передача угодий победителю.",
+      exit: "Восстание (мятеж и война) при падении лояльности (< 25), низком согласии или слабой обороне.",
+      notes: "Отношения остывают быстрее, чем у вассалов (1.5–4+ в год), и нет военного бонуса +25% к армии. Удерживаются высокой обороной (> 2.5× мощи) и дарами.",
+    },
+    {
+      icon: "🤝",
+      name: "Ассимилированы",
+      color: "#6fd66f",
+      req: "Отношения ≥ 60 + 15 ед. знаний или пища (30 + 10 × строй); либо победа в войне при тёплых отношениях (> 20).",
+      givesUs: "Земли навсегда в вашей зоне добычи, переселение до ~30% населения в столицу, отношения сразу 100, стабильная дань, зачёт в объединение региона.",
+      givesThem: "Вхождение в состав вашей державы на правах единого народа и прекращение войн.",
+      exit: "При положительных отношениях не восстают (мятеж возможен лишь если отношения упадут ниже 0).",
+      notes: "Самый надёжный способ объединения региона без постоянного риска восстаний.",
+    },
+  ];
+
+  const cardsHtml = statuses
+    .map(
+      (s) => `<div class="card" style="border-left:3px solid ${s.color}">
+      <div class="rec-head" style="margin-bottom:6px">
+        <span class="ri">${s.icon}</span>
+        <b style="color:${s.color};font-size:15px">${s.name}</b>
+      </div>
+      <div class="kv"><span><b>Требования</b></span><span style="text-align:right;max-width:70%">${s.req}</span></div>
+      <div class="kv"><span><b>Даёт вам</b></span><span style="text-align:right;max-width:70%">${s.givesUs}</span></div>
+      <div class="kv"><span><b>Даёт другой стороне</b></span><span style="text-align:right;max-width:70%">${s.givesThem}</span></div>
+      <div class="kv"><span><b>Как выйти</b></span><span style="text-align:right;max-width:70%">${s.exit}</span></div>
+      <div class="hint" style="margin-top:6px"><b>Особенности:</b> ${s.notes}</div>
+    </div>`,
+    )
+    .join("");
+
+  const compareHtml = `<div class="card" style="margin-bottom:10px;border-color:var(--acc1)">
+    <div class="rec-head"><span class="ri">⚖️</span><b class="serif" style="font-size:17px">В чём разница: Ассимиляция и Вассалитет</b></div>
+    <div class="grid-cards">
+      <div class="person-card" style="border-color:rgba(111,214,111,.45)">
+        <b style="color:var(--ok)">🤝 Ассимиляция</b>
+        <div class="hint" style="margin-top:6px"><b>Население и культура:</b> до ~30% жителей переселяются в ваше поселение, народ культурно вливается в державу, отношения становятся 100.</div>
+        <div class="hint" style="margin-top:4px"><b>Права:</b> единые законы и общая культура внутри державы без отдельной дипломатии.</div>
+        <div class="hint" style="margin-top:4px"><b>Самостоятельность:</b> самостоятельность рода/народа полностью растворяется в вашей державе; при отн. ≥ 0 мятежи исключены.</div>
+      </div>
+      <div class="person-card" style="border-color:rgba(232,182,76,.45)">
+        <b style="color:var(--gold)">👑 Вассалитет (Старшинство)</b>
+        <div class="hint" style="margin-top:6px"><b>Обязательства:</b> вассал отдаёт земли в зону добычи, платит дань и добавляет <b>25% своей армии</b> к вашей военной мощи.</div>
+        <div class="hint" style="margin-top:4px"><b>Права вассала:</b> сохраняет собственное население, армию и внутреннюю автономию.</div>
+        <div class="hint" style="margin-top:4px"><b>Возможности сюзерена:</b> подчинение без войны (отн. ≥ 20, за престиж или силу), зачёт в объединение региона и военная поддержка.</div>
+        <div class="hint" style="margin-top:4px"><b>Прекращение:</b> при падении лояльности (&lt; 25), низком согласии (&lt; 40) или регентстве вассал может поднять мятеж и вернуть независимость войной.</div>
+      </div>
+    </div>
+  </div>`;
+
+  return `${compareHtml}<div style="display:flex;flex-direction:column;gap:8px">${cardsHtml}</div>`;
+}
+
 function diplomacyCardHtml() {
+  if (S.ui && S.ui.dipGuide) return diplomacyGuideHtml();
   const e = S.world.ents.find((x) => x.id === S.ui.selEnt);
   if (e) {
     const known = e.status !== "wild",
@@ -405,12 +528,14 @@ function mapSubPanelHtml() {
           (stRank[a.status] ?? 9) - (stRank[b.status] ?? 9) || b.rel - a.rel,
       );
     const wildCount = S.world.ents.length - knownEnts.length;
+    const inGuide = !!(S.ui && S.ui.dipGuide);
     html += `<div class="region-chips">
-      <button class="rchip ${S.ui.selEnt == null ? "sel" : ""}" data-a="clearEnt">📜 Все связи (${knownEnts.length}${wildCount ? ` · ❔ ${wildCount}` : ""})</button>
+      <button class="rchip ${S.ui.selEnt == null && !inGuide ? "sel" : ""}" data-a="clearEnt">📜 Все связи (${knownEnts.length}${wildCount ? ` · ❔ ${wildCount}` : ""})</button>
+      <button class="rchip ${inGuide ? "sel" : ""}" data-a="dipGuide">📖 Справка</button>
       ${knownEnts
         .map(
           (e) =>
-            `<button class="rchip ${S.ui.selEnt === e.id ? "sel" : ""}" data-a="selEnt" data-id="${e.id}" style="border-color:${entStatusColor(e.status)}66">${stIcon[e.status] || ""} ${esc(e.name)} <span class="mono" style="opacity:.75">${Math.round(e.rel)}</span></button>`,
+            `<button class="rchip ${S.ui.selEnt === e.id && !inGuide ? "sel" : ""}" data-a="selEnt" data-id="${e.id}" style="border-color:${entStatusColor(e.status)}66">${stIcon[e.status] || ""} ${esc(e.name)} <span class="mono" style="opacity:.75">${Math.round(e.rel)}</span></button>`,
         )
         .join("")}
     </div>`;
@@ -586,6 +711,7 @@ function bindMapCanvas() {
       const entHit = mapEntAt(p.x, p.y);
       const t = mapTileAt(p.x, p.y);
       if (S.ui.overlay === "diplomacy") {
+        S.ui.dipGuide = false;
         if (entHit) {
           S.ui.selEnt = entHit.id;
           S.ui.selTile = { x: entHit.mx, y: entHit.my };
@@ -937,6 +1063,7 @@ if (typeof module !== "undefined" && module.exports) {
     OVERLAYS,
     entStatusColor,
     mapHeaderHtml,
+    diplomacyGuideHtml,
     diplomacyCardHtml,
     ttxTable,
     tileInfoHtml,
@@ -960,6 +1087,7 @@ if (typeof module !== "undefined" && module.exports) {
     OVERLAYS,
     entStatusColor,
     mapHeaderHtml,
+    diplomacyGuideHtml,
     diplomacyCardHtml,
     ttxTable,
     tileInfoHtml,

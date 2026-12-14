@@ -257,4 +257,22 @@ describe("js/main.js — игровой цикл, цели, провозглаш
     expect(panel.textContent).toContain("Род: Кремнёвого Скола");
     expect(panel.textContent).toContain("Мастер");
   });
+
+  it("в дипломатии открывается вкладка «Справка» со статусами и сравнением Ассимиляции и Вассалитета", () => {
+    w.eval(`
+      S.ui.tab = "map";
+      S.ui.overlay = "diplomacy";
+      markAll(); renderPanel(true);
+    `);
+    w.document.querySelector('[data-a="dipGuide"]').click();
+    const panel = w.document.getElementById("panel");
+    expect(panel.textContent).toContain("В чём разница: Ассимиляция и Вассалитет");
+    expect(panel.textContent).toContain("Вассалитет (Старшинство)");
+    expect(panel.textContent).toContain("Ассимилированы");
+
+    // Возврат к списку связей по кнопке «Все связи»
+    w.document.querySelector('[data-a="clearEnt"]').click();
+    expect(w.eval("S.ui.dipGuide")).toBe(false);
+    expect(panel.textContent).toContain("Дипломатические связи");
+  });
 });
