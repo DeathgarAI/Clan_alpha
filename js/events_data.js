@@ -1268,12 +1268,7 @@ const EVENTS = [
           } else if (S.demo.a > 0) {
             S.demo.a--;
             S.stats.deaths++;
-            let ab = S.demo.a;
-            for (const j in S.jobs) {
-              const take = Math.min(S.jobs[j], ab);
-              S.jobs[j] = take;
-              ab -= take;
-            }
+            if (typeof capJobsToAdults === "function") capJobsToAdults();
             S.stability = 36;
             S.unrest = 0;
             log("rod", "⚰️", "Зачинщик казнён — народ притих.");

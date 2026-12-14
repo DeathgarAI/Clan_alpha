@@ -44,6 +44,7 @@ function entGift(e, r, fail) {
   if (foodUnits() < c) return fail(`Для дара требуется ${c} ед. пищи`);
   removeFood(c);
   setDipCd(e, "gift");
+  e.lastPacifyTick = S.tick;
   const dipB = r && r.alive ? Math.round(lvl(r, "dip") * 0.35) : 0;
   const charmB = r && r.alive && r.traits.includes("charming") ? 3 : 0;
   e.rel = clamp(e.rel + 8 + dipB + charmB, -100, 100);

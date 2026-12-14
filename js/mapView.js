@@ -34,6 +34,8 @@ function mapHeaderHtml() {
       html += `<div class="hint warn" style="margin-bottom:8px">⏳ Все соседи объединены! Для провозглашения строя «${nextStageName()}» достигните эпохи: <b>${ERAS[re][1]} ${ERAS[re][0]}</b>.</div>`;
     else if (S.stage === 7 && !S.launched)
       html += `<div class="hint warn" style="margin-bottom:8px">🚀 Все соседи объединены! Для перехода дальше постройте и запустите Ковчег.</div>`;
+    else if (S.stage >= STAGES.length - 1)
+      html += `<div class="hint ok" style="margin-bottom:8px">🌌 Все сектора галактики объединены под вашей короной! Достигнут высший предел строя.</div>`;
   }
   return html;
 }

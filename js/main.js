@@ -591,14 +591,16 @@ function assignIdle() {
     typeof jobAssignable === "function" ? jobAssignable(j) : jobReady(j).ok;
 
   if (needFood) {
-    for (const j of ["fish", "herder", "farmer", "gather", "hunt"].filter(
-      (x) => canDo(x) && !jobAtCap(x),
-    )) {
-      if (ab <= 0) break;
-      const take =
-        j === "gather" ? ab : Math.min(ab, Math.max(1, Math.ceil(ab * 0.4)));
-      S.jobs[j] = (S.jobs[j] || 0) + take;
-      ab -= take;
+    for (const j of ["fish", "herder", "farmer", "gather", "hunt"]) {
+      if (!canDo(j)) continue;
+      while (ab > 0 && !jobAtCap(j)) {
+        S.jobs[j] = (S.jobs[j] || 0) + 1;
+        ab--;
+        // На собирательство не тратим весь пул сразу, даём шанс распределиться
+        if (j === "gather" && ab > 0 && ["fish", "herder", "farmer", "hunt"].some(x => canDo(x) && !jobAtCap(x))) {
+          break;
+        }
+      }
     }
   }
 
@@ -1131,16 +1133,8 @@ document.addEventListener("click", (e) => {
         addRes(r.o, r.q);
         made += r.q;
         S.stats.crafts[r.o] = (S.stats.crafts[r.o] || 0) + r.q;
-        const job = [
-          "copper",
-          "tin",
-          "bronze",
-          "iron",
-          "steel",
-          "glass",
-        ].includes(r.o)
-          ? "smelter"
-          : "craft";
+        const job =
+          typeof jobForRecipe === "function" ? jobForRecipe(r) : "craft";
         const p =
           namedWorkers(job).sort((x, y) => jlvl(y, job) - jlvl(x, job))[0] ||
           alive().find((x) => x.id !== S.rulerId && age(x) >= 12);

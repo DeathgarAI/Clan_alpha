@@ -198,6 +198,32 @@ function workersOf(j) {
     avg: (sum + ab * eraAvg()) / Math.max(1, nw.length + ab),
   };
 }
+
+function capJobsToAdults() {
+  if (!S || !S.jobs || !S.demo) return;
+  const target = Math.max(0, Math.floor(Number(S.demo.a) || 0));
+  const keys = Object.keys(S.jobs).filter((j) => (S.jobs[j] || 0) > 0);
+  const total = keys.reduce((s, j) => s + S.jobs[j], 0);
+  if (total <= target) return;
+  if (target === 0) {
+    keys.forEach((j) => (S.jobs[j] = 0));
+    return;
+  }
+  let allocated = 0;
+  const fractions = [];
+  keys.forEach((j) => {
+    const raw = (S.jobs[j] * target) / total;
+    const base = Math.floor(raw);
+    S.jobs[j] = base;
+    allocated += base;
+    fractions.push({ j, frac: raw - base });
+  });
+  let rem = target - allocated;
+  fractions.sort((a, b) => b.frac - a.frac);
+  for (let i = 0; i < rem && i < fractions.length; i++) {
+    S.jobs[fractions[i].j]++;
+  }
+}
 function assigned() {
   const abstractFree = Math.max(
     0,
@@ -532,6 +558,7 @@ if (typeof module !== "undefined" && module.exports) {
     nowTick,
     lvl,
     jlvl,
+    capJobsToAdults,
     kidsOf,
     spouseOf,
     popTotal,
@@ -567,13 +594,13 @@ if (typeof module !== "undefined" && module.exports) {
     maybeAutoPause,
     scoutCost,
     toolDemand,
-    housingCap,
   });
   module.exports = {
     $,
     mulberry32,
     setRng,
     getRng,
+    capJobsToAdults,
     rnd,
     uiRnd,
     irnd,
@@ -628,7 +655,6 @@ if (typeof module !== "undefined" && module.exports) {
     maybeAutoPause,
     scoutCost,
     toolDemand,
-    housingCap,
     get S() {
       return S;
     },

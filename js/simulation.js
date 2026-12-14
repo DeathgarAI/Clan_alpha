@@ -434,14 +434,17 @@ function checkObjectives() {
       S.objIndex++;
       D.obj = 1;
       if (o.proclaim) {
-        S.pendingProclaim = true;
-        S.proclaimReady = true;
-        if (!$("modalRoot").classList.contains("on")) openProclaim();
+        if (S.stage < STAGES.length - 1) {
+          S.pendingProclaim = true;
+          S.proclaimReady = true;
+          if (!$("modalRoot").classList.contains("on")) openProclaim();
+        }
         break;
       }
     } else break;
   }
   const canProclaim =
+    S.stage < STAGES.length - 1 &&
     S.world &&
     Array.isArray(S.world.ents) &&
     S.world.ents.length > 0 &&
@@ -464,6 +467,13 @@ const nextStageName = () =>
     : "Держава Предела-" + (S.stage + 1 - 10);
 
 function proclaim() {
+  if (!S || S.stage >= STAGES.length - 1) {
+    if (S) {
+      S.pendingProclaim = false;
+      S.proclaimReady = false;
+    }
+    return;
+  }
   S.stage++;
   S.objIndex = Math.max(S.objIndex, 6 + (S.stage - 1) * 3);
   S.pendingProclaim = false;

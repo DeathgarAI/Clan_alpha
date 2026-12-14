@@ -589,28 +589,33 @@ function killPerson(p, cause) {
   p.deathTick = S.tick;
   S.stats.deaths++;
   const a = age(p);
-  detachMentorshipOnDeath(p);
-  if (p.job) {
-    const heirs = alive()
-      .filter((q) => q.job === p.job && age(q) >= 12)
-      .sort((x, y) => jlvl(x, p.job) - jlvl(y, p.job));
-    if (heirs.length) {
-      const h = heirs[0];
-      let got = false;
-      for (const sk in p.sk) {
-        if (p.sk[sk] >= 36) {
-          h.sk[sk] = (h.sk[sk] || 0) + p.sk[sk] * 0.3;
-          got = true;
-        }
+  const apprenticeId = p.childApprentice;
+  const apprentice = apprenticeId ? byId(apprenticeId) : null;
+  let h = apprentice && apprentice.alive ? apprentice : null;
+  if (!h && p.job) {
+    const colleagues = alive()
+      .filter((q) => q.id !== p.id && q.job === p.job && age(q) >= 12)
+      .sort((x, y) => jlvl(y, p.job) - jlvl(x, p.job));
+    if (colleagues.length) h = colleagues[0];
+  }
+  if (h) {
+    let got = false;
+    for (const sk in p.sk) {
+      if (p.sk[sk] >= 36) {
+        h.sk[sk] = (h.sk[sk] || 0) + p.sk[sk] * 0.3;
+        got = true;
       }
-      if (got)
-        log(
-          "people",
-          "🕯️",
-          `Перед смертью <b>${esc(p.name)}</b> передаёт ученику <b>${esc(h.name)}</b> треть своего мастерства.`,
-        );
+    }
+    if (got) {
+      const roleStr = h.id === apprenticeId ? "ученику" : "старшему подмастерью";
+      log(
+        "people",
+        "🕯️",
+        `Перед смертью <b>${esc(p.name)}</b> передаёт ${roleStr} <b>${esc(h.name)}</b> треть своего мастерства.`,
+      );
     }
   }
+  detachMentorshipOnDeath(p);
   const sp = spouseOf({ alive: true, spouse: p.spouse });
   if (sp && sp.alive) sp.spouse = null;
   p.spouse = null;
@@ -771,12 +776,7 @@ function stepAbstractDemographics(prevC, prevA, prevE) {
     if (starve > 0)
       log("people", "💀", `Голод унёс жизни людей (${starve} чел.).`);
   }
-  let ab = S.demo.a;
-  for (const j in S.jobs) {
-    const take = Math.min(S.jobs[j], ab);
-    S.jobs[j] = take;
-    ab -= take;
-  }
+  capJobsToAdults();
 }
 
 function yearlyPeople() {

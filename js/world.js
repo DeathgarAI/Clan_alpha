@@ -777,12 +777,7 @@ function resolveWarDefeat(e) {
   if (lostPop > 0) {
     S.demo.a -= lostPop;
     S.stats.deaths += lostPop;
-    let ab = S.demo.a;
-    for (const j in S.jobs) {
-      const take = Math.min(S.jobs[j], ab);
-      S.jobs[j] = take;
-      ab -= take;
-    }
+    if (typeof capJobsToAdults === "function") capJobsToAdults();
   }
   S.stability = clamp(S.stability - 15, 0, 100);
   const rd = rulingDyn();
@@ -893,7 +888,7 @@ function autoWorldTick(newYear) {
     }
   }
 
-  // 2. Послы (раз в год, сближение с отмеченными соседями до отношений 65)
+  // 2. Послы (раз в год на Новый год, сближение с отмеченными соседями до отношений 65)
   if (newYear && typeof isAutoOn === "function" && isAutoOn("autoDiplomacy")) {
     const validTarget = (e) =>
       e &&
@@ -947,14 +942,12 @@ function autoWorldTick(newYear) {
         D.world = 1;
         D.map = 1;
       }
-      if (e.rel < 65 && (!e.cd || !e.cd.gift || S.tick >= e.cd.gift)) {
+      if (e.rel < 65) {
         const cost = 10 + S.stage * 5;
         const safeFood = Math.max(cost * 2, (S.trend.need || popTotal()) * 4);
         if (foodUnits() < safeFood) break;
         removeFood(cost);
         e.rel = clamp(e.rel + 8, -100, 100);
-        if (!e.cd) e.cd = {};
-        e.cd.gift = S.tick + 4;
         sent++;
         log(
           "world",
@@ -965,6 +958,7 @@ function autoWorldTick(newYear) {
       }
     }
   }
+
   // 3. Авто-умиротворение вассалов и покорённых при просадке отношений (< 30)
   if (typeof isAutoOn === "function" && isAutoOn("autoPacify")) {
     const giftCost = 10 + S.stage * 5;
@@ -973,23 +967,30 @@ function autoWorldTick(newYear) {
     const dipB = r && r.alive ? Math.round(lvl(r, "dip") * 0.35) : 0;
     const charmB =
       r && r.alive && r.traits && r.traits.includes("charming") ? 3 : 0;
+
+    // Авто-дары работают каждый сезон, пока лояльность < 30 (не чаще 1 раза в сезон на соседа)
     const targets = S.world.ents
       .filter(
         (e) =>
           ["vassal", "conquered"].includes(e.status) &&
           e.rel < 30 &&
-          (!e.cd || !e.cd.gift || S.tick >= e.cd.gift),
+          e.lastPacifyTick !== S.tick,
       )
       .sort((a, b) => a.rel - b.rel);
+
     let sentPacify = 0;
     for (const e of targets) {
       if (sentPacify >= 2) break;
       if (foodUnits() - giftCost < minKeep) break;
       removeFood(giftCost);
+      e.lastPacifyTick = S.tick;
       e.rel = clamp(e.rel + 8 + dipB + charmB, -100, 100);
-      if (!e.cd) e.cd = {};
-      e.cd.gift = S.tick + 4;
       sentPacify++;
+      log(
+        "world",
+        "🎁",
+        `Авто-умиротворение: отправлен дар народу <b>${esc(e.name)}</b> (лояльность: ${Math.round(e.rel)}).`,
+      );
       D.world = 1;
     }
   }

@@ -462,7 +462,7 @@ function consume(s) {
   S.demo.e = Math.max(0, Number(S.demo.e) || 0);
   need += S.demo.a + S.demo.e + S.demo.c * 0.5;
   const clothed = stock("clothes") >= popTotal() * 0.3;
-  const coldHearth = s === 3 && effBcount("hearth") > 0 && effBcount("hearth") === 0;
+  const coldHearth = s === 3 && effBcount("hearth") === 0;
   if (s === 3) {
     need *= (clothed ? 1.1 : 1.3) + (coldHearth ? 0.1 : 0);
     if (stock("clothes") >= 1) {
@@ -586,6 +586,25 @@ function runAutoRecipe(r, targetLim, rawMin, runsCap, job) {
   }
 }
 
+function jobForRecipe(r) {
+  if (!r) return "craft";
+  if (
+    r.auto === "forge" ||
+    ["copper", "tin", "bronze", "iron", "steel", "glass"].includes(r.o)
+  ) {
+    return "smelter";
+  }
+  if (
+    r.cat === "Машины" ||
+    r.cat === "Космос" ||
+    r.o === "chip" ||
+    r.o === "ai"
+  ) {
+    return "engineer";
+  }
+  return "craft";
+}
+
 function autoCraftTick() {
   if (S.autoCfg && !S.autoCfg.master) return;
   const useLim = typeof isAutoOn === "function" && isAutoOn("craftLimits");
@@ -601,12 +620,7 @@ function autoCraftTick() {
     if (!r.auto || !S.auto[r.o] || !recUnlocked(r) || effBcount(r.auto) <= 0)
       return;
     const runs = Math.min(8, cap * (has("conveyor") ? 2 : 1));
-    const job =
-      r.auto === "forge"
-        ? "smelter"
-        : r.cat === "Машины" || r.o === "chip" || r.o === "ai"
-          ? "engineer"
-          : "craft";
+    const job = jobForRecipe(r);
     const lim = useLim ? getAutoLimit(r.o) : null;
     runAutoRecipe(r, lim, rawMin, runs, job);
   });
@@ -1421,11 +1435,7 @@ function execCraftPlan(plan) {
   for (const st of plan.steps) {
     const r = st.r;
     if (!r || !recUnlocked(r) || st.batches <= 0) return null;
-    const job = ["copper", "tin", "bronze", "iron", "steel", "glass"].includes(
-      r.o,
-    )
-      ? "smelter"
-      : "craft";
+    const job = jobForRecipe(r);
     const p =
       namedWorkers(job).sort((x, y) => jlvl(y, job) - jlvl(x, job))[0] ||
       alive().find((x) => x.id !== S.rulerId && age(x) >= 12);
@@ -1622,6 +1632,7 @@ if (typeof module !== "undefined" && module.exports) {
     planCraft,
     planMaxCraft,
     execCraftPlan,
+    jobForRecipe,
   });
   module.exports = {
     toolMult,
@@ -1647,5 +1658,6 @@ if (typeof module !== "undefined" && module.exports) {
     planCraft,
     planMaxCraft,
     execCraftPlan,
+    jobForRecipe,
   };
 }

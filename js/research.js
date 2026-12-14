@@ -121,18 +121,19 @@ function researchTick() {
         S.research = null;
         break;
       }
-      let pour = 0;
+      S.resProg[S.research] = (S.resProg[S.research] || 0) + overflow;
+      overflow = 0;
       if (
         S.knowledge > 0 &&
+        S.resProg[S.research] < t[3] &&
         typeof isAutoOn === "function" &&
         isAutoOn("autoPourKn")
       ) {
-        const need = Math.max(0, t[3] - (S.resProg[S.research] || 0));
-        pour = Math.min(S.knowledge, need);
+        const need = Math.max(0, t[3] - S.resProg[S.research]);
+        const pour = Math.min(S.knowledge, need);
         S.knowledge -= pour;
+        S.resProg[S.research] += pour;
       }
-      S.resProg[S.research] = (S.resProg[S.research] || 0) + overflow + pour;
-      overflow = 0;
       if (S.resProg[S.research] >= t[3]) {
         overflow = S.resProg[S.research] - t[3];
         S.resProg[S.research] = t[3];
@@ -143,23 +144,25 @@ function researchTick() {
         SFX.tech();
         S.research = null;
         updateEra();
-        if (typeof migrateObsoleteJobs === "function") {
-          migrateObsoleteJobs(S.era);
-        }
         if (Array.isArray(S.resQueue)) {
-          while (S.resQueue.length) {
-            const nxt = S.resQueue.shift();
-            const nt = TECHS.find((x) => x[0] === nxt);
-            if (nt && !has(nxt) && (!nt[4] || has(nt[4]))) {
-              S.research = nxt;
-              break;
-            }
-          }
+          S.resQueue = S.resQueue.filter((qid) => !has(qid));
+          const idx = S.resQueue.findIndex((qid) => {
+            const qt = TECHS.find((x) => x[0] === qid);
+            return qt && (!qt[4] || has(qt[4]));
+          });
+          if (idx >= 0) S.research = S.resQueue.splice(idx, 1)[0];
         }
         markAll();
       } else break;
     }
-    if (overflow > 0 && !S.research) S.knowledge += overflow;
+    if (overflow > 0) {
+      if (S.research) {
+        S.resProg[S.research] = (S.resProg[S.research] || 0) + overflow;
+      } else {
+        S.knowledge += overflow;
+      }
+      overflow = 0;
+    }
     if (finished.length && typeof maybeAutoPause === "function") {
       const lastTech = finished[finished.length - 1];
       maybeAutoPause("techEach", `Автопауза: изучено «${lastTech}»`);

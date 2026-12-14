@@ -379,7 +379,7 @@ function mentorPass() {
         target =
           candidates.find((c) => !usedTargets.has(c.id)) || candidates[0];
       }
-      if (target) {
+      if (target && target.alive && age(target) >= 6) {
         usedTargets.add(target.id);
         let tsk = JOBS[j].sk;
         while (
@@ -388,7 +388,6 @@ function mentorPass() {
           target.sk[SKILLS[tsk][2]] != null
         )
           tsk = SKILLS[tsk][2];
-        if (age(target) < 6) return;
         const mLv = lvl(m, msk);
         const g = Math.min(
           mPool * 0.15,
