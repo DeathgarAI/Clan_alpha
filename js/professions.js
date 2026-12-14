@@ -388,11 +388,11 @@ function mentorPass() {
           target.sk[SKILLS[tsk][2]] != null
         )
           tsk = SKILLS[tsk][2];
+        if (age(target) < 6) return;
         const mLv = lvl(m, msk);
-        // Старец 70+ как читкод: передача опыта масштабируется напрямую от уровня мудрости
         const g = Math.min(
-          mPool * 0.2,
-          6 + Math.round(mLv * 0.5) + (typeof irnd === "function" ? irnd(4) : Math.floor(rnd() * 4)),
+          mPool * 0.15,
+          5 + Math.round(mLv * 0.4) + (typeof irnd === "function" ? irnd(4) : Math.floor(rnd() * 4)),
         );
         target.sk[tsk] = (target.sk[tsk] || 0) + g;
         m.apprenticeName = target.name;

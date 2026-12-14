@@ -217,6 +217,10 @@ function renderTabs() {
     TECHS.some((t) => t[3] > 0 && !has(t[0]) && (!t[4] || has(t[4])));
   const pplAlert = S.tick >= 2 && idleSum > 0;
   const worldAlert = !!S.proclaimReady;
+  const upkeepWarn =
+    S.trend &&
+    Array.isArray(S.trend.upkeepLack) &&
+    S.trend.upkeepLack.length > 0;
   const buildHalt =
     S.queue.length > 0 &&
     has("construction") &&
@@ -229,8 +233,8 @@ function renderTabs() {
       dot = `<span class="t-dot" title="Есть свободные работники: ${idleSum}"></span>`;
     if (id === "map" && worldAlert)
       dot = `<span class="t-dot t-dot-gold" title="Готово провозглашение!"></span>`;
-    if (id === "build" && buildHalt)
-      dot = `<span class="t-dot" style="background:var(--warn)" title="Стройка остановлена: нужен строитель!"></span>`;
+    if (id === "build" && (buildHalt || upkeepWarn))
+      dot = `<span class="t-dot" style="background:var(--warn)" title="${buildHalt ? "Стройка остановлена: нужен строитель!" : "Не хватает ресурсов на содержание построек!"}"></span>`;
     return `<button class="tab ${S.ui.tab === id ? "sel" : ""}" data-a="tab" data-id="${id}">${n}${dot}</button>`;
   }).join("");
   if (window.innerWidth <= 1280) {
@@ -452,6 +456,63 @@ function territoryCard() {
  </div>`;
 }
 
+function fmtUpkAmt(n) {
+  return n % 1 ? n.toFixed(1) : String(n);
+}
+function bldUpkeepLine(id, b, cnt) {
+  const u = b.upkeep;
+  if (!u || cnt <= 0) return "";
+  const cond = Math.round(bldCond(id));
+  const paused = isBldPaused(id);
+  const lack =
+    S.trend && Array.isArray(S.trend.upkeepLack) && S.trend.upkeepLack.includes(id);
+  const parts = [];
+  if (u.season) {
+    parts.push(
+      Object.entries(u.season)
+        .map(([k, v]) => `${fmtUpkAmt(v * cnt)} ${RES[k][1]}`)
+        .join(" + ") + "/сез.",
+    );
+  }
+  if (u.seasonAlt) {
+    parts.push(
+      u.seasonAlt
+        .map(([k, v]) => `${fmtUpkAmt(v * cnt)} ${RES[k][1]}`)
+        .join(" или ") + "/сез.",
+    );
+  }
+  if (u.winterAlt) {
+    parts.push(
+      "зимой: " +
+        u.winterAlt
+          .map(([k, v]) => `${fmtUpkAmt(v * cnt)} ${RES[k][1]}`)
+          .join(" или "),
+    );
+  }
+  const yr = typeof getUpkeepYearRecipe === "function" ? getUpkeepYearRecipe(id) : u.year;
+  if (yr) {
+    parts.push(
+      Object.entries(yr)
+        .map(([k, v]) => `${fmtUpkAmt(v * cnt)} ${RES[k][1]}`)
+        .join(" + ") + "/год",
+    );
+  }
+  const condCls = cond >= 80 ? "ok" : cond >= 50 ? "warn" : "bad";
+  const stTag = paused
+    ? `<span class="tag">⏸ На паузе</span>`
+    : lack
+      ? `<span class="tag bad">⚠️ Нехватка</span>`
+      : "";
+  const pauseBtn = u.toggleable
+    ? `<button class="btn btn-s" data-a="toggleBldPause" data-id="${id}" title="${paused ? "Возобновить работу здания" : "Приостановить, чтобы не тратить ресурсы"}">${paused ? "▶ Вкл" : "⏸ Пауза"}</button>`
+    : "";
+  return `<div class="hint" style="margin:4px 0 7px;display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+    <span>🔧 <b class="${condCls}">${cond}%</b></span>
+    ${parts.length ? `<span>· ${parts.join(" · ")}</span>` : ""}
+    ${stTag}
+    ${pauseBtn}
+  </div>`;
+}
 function viewBuild() {
   const coeff = constructCoeff();
   const bWorkers = workersOf("builder");
@@ -493,7 +554,10 @@ function viewBuild() {
     html += `<p class="hint" style="margin-bottom:12px">Сейчас ничего не строится. Выберите здание ниже, чтобы заложить строительство (до ${qMax} объектов в очереди).</p>`;
   }
 
-  html += `<div class="sect">🏛️ Здания и сооружения <span class="hint">(цена ≈ 16 сез. труда)</span></div><div class="grid-cards">`;
+  const hasDamaged = Object.keys(BUILDINGS).some(
+    (id) => bcount(id) > 0 && !isBldPaused(id) && bldCond(id) < 100,
+  );
+  html += `<div class="sect">🏛️ Здания и сооружения <span class="hint">(цена ≈ 16 сез. труда)</span>${hasDamaged ? `<button class="btn btn-s btn-p" data-a="repairAllBld" style="margin-left:auto">🔧 Починить все</button>` : ""}</div><div class="grid-cards">`;
   for (const id in BUILDINGS) {
     const b = BUILDINGS[id],
       un = !b.t || has(b.t);
@@ -506,7 +570,7 @@ function viewBuild() {
       un && !afford && !maxed && typeof planCostCraft === "function"
         ? planCostCraft(b.cost)
         : null;
-    html += `<div class="bld-card ${un ? "" : "locked"}" data-tip="<b>${b.n}</b><br>${b.d}" data-wiki="buildings:${id}"><div class="rec-head"><span class="ri">${b.i}</span>${b.n} ${cnt ? `<span class="tag">×${cnt}</span>` : ""}</div><div class="hint" style="margin-bottom:7px">${b.d} · ${b.time} сез. работы</div>
+    html += `<div class="bld-card ${un ? "" : "locked"}" data-tip="<b>${b.n}</b><br>${b.d}" data-wiki="buildings:${id}"><div class="rec-head"><span class="ri">${b.i}</span>${b.n} ${cnt ? `<span class="tag">×${cnt}</span>` : ""}</div><div class="hint" style="margin-bottom:7px">${b.d} · ${b.time} сез. работы</div> ${bldUpkeepLine(id, b, cnt)}
   ${un ? `<div class="chain">${resChips(b.cost)}</div><div class="rec-actions"><button class="btn btn-s ${afford && !maxed && S.queue.length < qMax ? "btn-p" : ""}" data-a="build" data-id="${id}" ${!afford || maxed || S.queue.length >= qMax ? "disabled" : ""}>${maxed ? (cnt >= b.max ? "Предел" : "В очереди") : S.queue.length >= qMax ? "Очередь полна" : "Построить"}</button>${craftPlan ? `<button class="btn btn-s btn-g" data-a="quickCraftCost" data-kind="bld" data-id="${id}" data-tip="Создать недостающие детали из запасов: ${esc(craftSpendStr(craftPlan.netSpent))}">⚒️ Докрафтить</button>` : ""}</div>` : `<div class="lockline">🔒 ${TECHS.find((t) => t[0] === b.t)[1]}</div>`}</div>`;
   }
   html += `</div>`;
@@ -639,6 +703,20 @@ function viewSettle() {
  <tr><td>🪓 Срублено / 🌱 посажено</td><td>${(S.trend.felled || 0).toFixed(1)} / ${(S.trend.planted || 0).toFixed(1)}</td></tr>
  <tr><td>🏗️ Скорость стройки (мастерство камня ×${constructCoeff().toFixed(2)})</td><td>${(S.trend.buildSpeed || 0).toFixed(2)} сез./сез.</td></tr>
  <tr><td>📚 Знания (население ×${knMult().toFixed(2)})</td><td class="inf">+${(S.trend.kn || 0).toFixed(2)}</td></tr></table>
+ ${(() => {
+   const su = (S.trend && S.trend.upkeep) || {};
+   const yu = (S.trend && S.trend.upkeepYear) || {};
+   const sStr = Object.entries(su)
+     .filter(([, v]) => v > 0.01)
+     .map(([k, v]) => `${RES[k][1]} ${fmtUpkAmt(v)}`)
+     .join(" ");
+   const yStr = Object.entries(yu)
+     .filter(([, v]) => v > 0.01)
+     .map(([k, v]) => `${RES[k][1]} ${fmtUpkAmt(v)}`)
+     .join(" ");
+   if (!sStr && !yStr) return "";
+   return `<div class="hint" style="margin:6px 0">🛠️ Содержание построек: ${sStr ? `<b>${sStr}</b>/сез.` : "нет сезонных трат"}${yStr ? ` · ремонт: <b>${yStr}</b>/год` : ""}</div>`;
+ })()}
  <div class="sect"><span>📦 Запасы на складе</span> <button class="btn btn-s" data-a="openWarehouse" style="margin-left:auto">📦 Открыть склад</button></div><div class="grid-res">`;
   Object.keys(S.seen)
     .filter((k) => RES[k])
@@ -717,13 +795,21 @@ function jobEstimate(j, w) {
   const power = w.count * skillMult(w.avg) * toolMult(j),
     s = S.tick % 4;
   if (j === "hunt") {
-    const att = Math.round(w.count * skillMult(w.avg));
+    let att = 0,
+      sumX = 0;
+    const addH = (l) => {
+      const x = 0.5 + 0.05 * Math.max(0, l);
+      att += Math.floor(x) + 1;
+      sumX += x;
+    };
+    w.named.forEach((p) => addH(jlvl(p, "hunt")));
+    for (let i = 0; i < w.ab; i++) addH(eraAvg());
     const avgMeat =
       Object.keys(ANIMALS).reduce(
         (a, k) => a + ANIMALS[k].meat * ANIMALS[k].diff,
         0,
       ) / Object.keys(ANIMALS).length;
-    return `≈${(att * avgMeat * toolMult(j)).toFixed(1)} 🍖 · попыток: ${att} · зверь: ${fmt(T.animalTotal)}`;
+    return `≈${(sumX * avgMeat * toolMult(j)).toFixed(1)} 🍖 · попыток: ${att} · зверь: ${fmt(T.animalTotal)}`;
   }
   if (j === "fish") {
     const att = Math.round(w.count * 3 * skillMult(w.avg));
@@ -804,7 +890,7 @@ function viewPeople() {
       ? `<button class="btn btn-s ${canBuildHut ? "btn-p" : ""}" data-a="build" data-id="hut" ${!canBuildHut ? "disabled" : ""} data-tip="Заложить хижину (+4 жилых места)">🏠 +Хижина</button>`
       : "";
   let html = `<div class="sect" style="margin-top:0">👥 Народ — ${fmt(house)} душ ${houseBadge} <button class="wiki-q" data-wl="buildings:hut" title="О жилье и хижинах">?</button></div>
- <p class="hint">Добыча: база 100% и <b>+5% за уровень</b> навыка. Дети наследуют от 0 до 50% опыта. Ребёнок-ученик получает 30% опыта учителя, а наставник старше 70 лет отдаёт 50%. Эволюция профессии — на ${EVOLVE_LVL}-м уровне.</p>
+ <p class="hint">Добыча: база 100% и <b>+5% за уровень</b> навыка. Дети в 6–15 лет постепенно раскрывают 48–60% опыта родителей. Ребёнок-ученик получает 30% опыта учителя, а наставник старше 70 лет отдаёт 50%. Эволюция профессии — на ${EVOLVE_LVL}-м уровне.</p>
  <div class="ppl-bar">
   <button class="btn btn-s" data-a="distribute" data-tip="Сбросить и оптимально перераспределить всех свободных и безымянных работников">🧭 Распределить разумно</button>
   <button class="btn btn-s ${idleSum > 0 ? "btn-p" : ""}" data-a="assignIdle" ${idleSum === 0 ? "disabled" : ""} data-tip="Направить только свободных людей, не трогая текущие назначения">⚡ Занять свободных${idleSum > 0 ? " (" + fmt(idleSum) + ")" : ""}</button>
@@ -937,7 +1023,7 @@ function viewPeople() {
       }
       const sp = p.spouse != null ? pMap.get(p.spouse) : null;
       html += `<div class="person-card"><div class="p-head"><div class="p-ava">${esc(p.name[0])}</div><div><b>${isR ? "👑 " : p.sex === "m" ? "♂ " : "♀ "}${esc(p.name)}</b><div class="hint">${a} лет ${a >= 70 ? "· наставник" : a < 12 ? "· ребёнок" : ""} ${dyn ? `· <span style="color:${dyn.color}">${dyn.name}</span>` : ""}</div></div></div>
-  ${p.inheritShare != null && a < 16 ? `<div class="hint">🧬 наследие ${Math.round(p.inheritShare * 100)}%</div>` : ""}
+  ${p.inheritShare != null && a < 16 ? `<div class="hint">🧬 задаток ${Math.round(p.inheritShare * 100)}% ${a < 6 ? "(с 6 лет)" : "(раскрывается до 16)"}</div>` : ""}
   ${sp && sp.alive ? `<div class="hint">💞 ${esc(sp.name)}</div>` : ""}
   ${top.map((sk) => `<div class="skillbar"><span data-tip="Опыт ${Math.round(p.sk[sk])} · +${lvl(p, sk) * 5}% к добыче" data-wiki="skills:${sk}">${SKILLS[sk][1]} ${SKILLS[sk][0]}</span><span class="meter"><i style="width:${clamp((lvl(p, sk) / EVOLVE_LVL) * 100, 0, 100)}%"></i></span><b>${lvl(p, sk)}</b>${evoChip(p, sk)}</div>`).join("") || `<div class="hint">Навыки ещё спят</div>`}
   <div class="traits">${p.traits.map((t) => `<span class="chip" data-tip="${TRAITS[t][1]}" data-wiki="traits:${t}">${TRAITS[t][0]}</span>`).join("")}

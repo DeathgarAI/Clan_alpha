@@ -34,10 +34,11 @@ function newPerson(o) {
   return p;
 }
 function inheritBirth(child, parents) {
-  const base = has("genetics") ? 0.85 : 0.75,
-    span = 0.1;
+  const base = has("genetics") ? 0.62 : 0.48,
+    span = 0.12;
   const share = base + rnd() * span;
   child.inheritShare = share;
+  child.apt = {};
   const validParents = (parents || []).filter(Boolean);
   if (!validParents.length) return share;
 
@@ -52,10 +53,36 @@ function inheritBirth(child, parents) {
       if (par && par.sk && par.sk[sk] > maxVal) maxVal = par.sk[sk];
     });
     if (maxVal > 0) {
-      child.sk[sk] = maxVal * share;
+      child.apt[sk] = maxVal * share;
     }
   });
   return share;
+}
+
+function growChildAptitude() {
+  alive().forEach((p) => {
+    if (!p.apt) return;
+    const a = age(p);
+    if (a < 6) return;
+    const keys = Object.keys(p.apt);
+    if (!keys.length) {
+      delete p.apt;
+      return;
+    }
+    const remYears = Math.max(1, 16 - a);
+    keys.forEach((sk) => {
+      const rem = p.apt[sk] || 0;
+      if (rem <= 0) {
+        delete p.apt[sk];
+        return;
+      }
+      const step = a >= 16 ? rem : rem / remYears;
+      p.sk[sk] = (p.sk[sk] || 0) + step;
+      p.apt[sk] = rem - step;
+      if (p.apt[sk] <= 0.01) delete p.apt[sk];
+    });
+    if (!Object.keys(p.apt).length) delete p.apt;
+  });
 }
 function foundDynasty(p, sk) {
   let epi = EPITHETS[sk] || "Мастеров";
@@ -613,6 +640,7 @@ function stepAbstractDemographics(prevC, prevA, prevE) {
 
 function yearlyPeople() {
   tickNamedMortality();
+  growChildAptitude();
   const prevC = S.demo.c,
     prevA = S.demo.a,
     prevE = S.demo.e;
@@ -759,6 +787,7 @@ if (typeof module !== "undefined" && module.exports) {
     tryFormAdultMarriages,
     assignMissingJobs,
     detachMentorshipOnDeath,
+    growChildAptitude,
   });
   module.exports = {
     newPerson,
@@ -772,5 +801,6 @@ if (typeof module !== "undefined" && module.exports) {
     tryFormAdultMarriages,
     assignMissingJobs,
     detachMentorshipOnDeath,
+    growChildAptitude,
   };
 }

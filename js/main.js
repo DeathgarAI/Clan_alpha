@@ -64,6 +64,9 @@ function newGame() {
     dyn: [],
     nextDyn: 1,
     bld: { hearth: 1, hut: 1 },
+    bldCond: { hearth: 100, hut: 100 },
+    bldPaused: {},
+    bldActive: { hearth: 1, hut: 1 },
     queue: [],
     auto: Object.assign({}, gp.auto || {}),
     autoLim: Object.assign({}, gp.autoLim || {}),
@@ -106,6 +109,9 @@ function newGame() {
       caught: 0,
       killed: 0,
       buildSpeed: 0,
+      upkeep: {},
+      upkeepYear: {},
+      upkeepLack: [],
       prestige: 0,
     },
     stats: {
@@ -1316,6 +1322,32 @@ document.addEventListener("click", (e) => {
       } else SFX.error();
       break;
     }
+    case "toggleBldPause": {
+      if (!S) break;
+      const bid = el.dataset.id;
+      if (!S.bldPaused) S.bldPaused = {};
+      if (!S.bldActive) S.bldActive = {};
+      S.bldPaused[bid] = !S.bldPaused[bid];
+      S.bldActive[bid] = S.bldPaused[bid] ? 0 : bldCond(bid) / 100;
+      SFX.click();
+      markAll();
+      renderAll();
+      break;
+    }
+    case "repairAllBld": {
+      if (!S || typeof repairAllBuildings !== "function") break;
+      const n = repairAllBuildings();
+      if (n > 0) {
+        SFX.craft();
+        toast(`Отремонтировано типов построек: ${n}`, "ok", "🔧");
+        markAll();
+        renderAll();
+      } else {
+        SFX.error();
+        toast("Не хватает материалов для ремонта", "warn", "⚠️");
+      }
+      break;
+    }
     case "cancelBuild": {
       if (S && S.pendingDecision) {
         toast("Сначала примите решение по текущему событию!", "warn", "⏸");
@@ -1470,6 +1502,11 @@ document.addEventListener("click", (e) => {
       break;
     case "launch": {
       if (stock("ark") < 1 || S.voyage > 0 || S.launched) break;
+      if (bldCond("launchpad") < 100 || isBldPaused("launchpad")) {
+        toast("Космодром требует ремонта или приостановлен!", "warn", "🔧");
+        SFX.error();
+        break;
+      }
       addRes("ark", -1);
       S.voyage = 4;
       SFX.launch();

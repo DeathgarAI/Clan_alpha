@@ -11,19 +11,19 @@ function toolMult(job) {
   }
   if (job === "fish") m *= 1 + 0.2 * Math.min(4, stock("net") / w);
   if (job === "farmer") {
-    m *= 1 + 0.25 * Math.min(3, bcount("field"));
+    m *= 1 + 0.25 * Math.min(3, effBcount("field"));
     m *= 1 + 0.3 * Math.min(3, stock("plow"));
     if (has("aqueduct")) m *= 1.1;
   }
   if (job === "herder" || job === "rancher")
-    m *= 1 + 0.3 * Math.min(2, bcount("pen"));
-  if (job === "miner" && bcount("mine") > 0)
-    m *= 1 + 0.5 * Math.min(5, bcount("mine"));
+    m *= 1 + 0.3 * Math.min(2, effBcount("pen"));
+  if (job === "miner" && effBcount("mine") > 0)
+    m *= 1 + 0.5 * Math.min(5, effBcount("mine"));
   if (job === "sailor") {
     m *= 1 + 0.2 * Math.min(3, stock("sail"));
-    if (bcount("port") > 0) m *= 1 + 0.5 * Math.min(2, bcount("port"));
+    if (effBcount("port") > 0) m *= 1 + 0.5 * Math.min(2, effBcount("port"));
   }
-  m *= 1 + 0.15 * Math.min(2, bcount("power"));
+  m *= 1 + 0.15 * Math.min(2, effBcount("power"));
   if (has("robotics")) m *= 1.2;
   if (FOOD_JOBS.includes(job)) m *= DIFF[S.diff].food;
   if (S.flags.regent) m *= 0.85;
@@ -87,51 +87,67 @@ function produce(s) {
     const power = w.count * sm * tm;
     if (j === "hunt") {
       const eco = typeof isAutoOn === "function" && isAutoOn("ecoGuard");
-      const attempts = Math.max(1, Math.round(w.count * sm));
-      for (let i = 0; i < attempts; i++) {
-        if (eco && T.animalTotal <= 6) break;
-        const r = huntOnce(tm * sm, eco ? 2 : 0);
-        if (r && !r.miss) {
+      const spearDiv =
+        1 + Math.min(3, stock("spear") / Math.max(1, w.count));
+      const runHunter = (lvlVal, person) => {
+        const x = 0.5 + 0.05 * Math.max(0, lvlVal);
+        const n = Math.floor(x) + 1;
+        const x1 = x / n;
+        const dangers = [];
+        for (let i = 0; i < n; i++) {
+          if (T.animalTotal < 1 || (eco && T.animalTotal <= 6)) break;
+          const r = huntOnce(tm * x1, eco ? 2 : 0);
+          if (!r) break;
           const a = ANIMALS[r.sp];
-          addRes("meat", a.meat);
-          addRes("hides", a.hide);
-          addRes("bone", a.bone);
-          foodIn += a.meat;
-          S.trend.huntMeat += a.meat;
-          S.trend.killed++;
-          if (
-            chance(
-              (a.danger * 0.12) /
-                (1 + Math.min(3, stock("spear") / Math.max(1, w.count))),
-            )
-          ) {
-            const aliveHunters = w.named.filter((p) => p.alive);
-            if (
-              aliveHunters.length &&
-              chance(aliveHunters.length / Math.max(1, w.count))
-            ) {
-              const hunter = pick(aliveHunters);
-              hunter.health -= 18 + irnd(18);
+          if (a) {
+            dangers.push({ a, d: (a.danger * 0.12) / spearDiv });
+            if (!r.miss) {
+              addRes("meat", a.meat);
+              addRes("hides", a.hide);
+              addRes("bone", a.bone);
+              foodIn += a.meat;
+              S.trend.huntMeat += a.meat;
+              S.trend.killed++;
+            }
+          }
+        }
+        if (dangers.length > 0) {
+          const actualN = dangers.length;
+          const k =
+            dangers.reduce((sum, item) => sum + item.d, 0) /
+            (actualN * actualN);
+          if (chance(k)) {
+            const worst = dangers.reduce((a, b) => (b.d > a.d ? b : a));
+            if (person && person.alive) {
+              person.health -= 18 + irnd(18);
               log(
                 "people",
                 "🤕",
-                `${esc(hunter.name)} ${hunter.sex === "f" ? "ранена" : "ранен"} зверем (${a.n}).`,
+                `${esc(person.name)} ${person.sex === "f" ? "ранена" : "ранен"} зверем (${worst.a.n}).`,
               );
-              if (hunter.health <= 0)
+              if (person.health <= 0)
                 killPerson(
-                  hunter,
-                  hunter.sex === "f" ? "погибла на охоте" : "погиб на охоте",
+                  person,
+                  person.sex === "f" ? "погибла на охоте" : "погиб на охоте",
                 );
-            } else if (S.demo.a > 0 && chance(0.25)) {
+            } else if (!person && S.demo.a > 0 && chance(0.25)) {
               S.demo.a--;
               if ((S.jobs.hunt || 0) > 0) S.jobs.hunt--;
               S.stats.deaths++;
-              log("people", "💀", `Охотник погиб на охоте (${a.n}).`);
+              log("people", "💀", `Охотник погиб на охоте (${worst.a.n}).`);
               D.people = 1;
               D.status = 1;
             }
           }
         }
+      };
+
+      w.named.forEach((p) => {
+        if (p.alive) runHunter(jlvl(p, "hunt"), p);
+      });
+      for (let i = 0; i < w.ab; i++) {
+        if (T.animalTotal < 1 || (eco && T.animalTotal <= 6)) break;
+        runHunter(eraAvg(), null);
       }
     } else if (j === "fish") {
       const eco = typeof isAutoOn === "function" && isAutoOn("ecoGuard");
@@ -182,10 +198,10 @@ function produce(s) {
       addRes("herbs", h);
       foodIn += b;
     } else if (j === "forester") {
-      const n = plantTrees(power * 3 * (1 + bcount("nursery")));
+      const n = plantTrees(power * 3 * (1 + effBcount("nursery")));
       S.trend.planted += n;
     } else if (j === "fishfarmer") {
-      stockFish(power * 4 * (1 + bcount("fishpond")));
+      stockFish(power * 4 * (1 + effBcount("fishpond")));
     } else if (j === "herder" || j === "rancher") {
       const y = def.y(s);
       for (const r in y) {
@@ -193,7 +209,7 @@ function produce(s) {
         addRes(r, amt);
         if (RES[r][2] === "food") foodIn += amt * RES[r][4];
       }
-      if (bcount("pen") > 0) {
+      if (effBcount("pen") > 0) {
         stockAnimals(power * (j === "rancher" ? 0.8 : 0.6));
       }
     } else {
@@ -210,29 +226,28 @@ function produce(s) {
         (p) => p.traits && p.traits.includes("curious"),
       ).length;
       if (curN > 0 && w.count > 0) k *= 1 + (0.2 * curN) / w.count;
-      if (j === "scientist") k *= 1 + 0.3 * Math.min(3, bcount("uni"));
+      if (j === "scientist") k *= 1 + 0.3 * Math.min(3, effBcount("uni"));
       knIn += k;
     }
     w.named.forEach((p) => {
       let sk = def.sk;
       while (SKILLS[sk] && SKILLS[sk][2] && p.sk[SKILLS[sk][2]] != null)
         sk = SKILLS[sk][2];
-      let g = 3.5 + rnd() * 1.0;
+      let g = 5.2 + rnd() * 1.2;
       if (j === "warrior") g *= heat;
-      if (j === "healer") g = 2.5 + rnd() * 1.0;
+      if (j === "healer") g = 3.2 + rnd() * 1.0;
       if (p.traits && p.traits.includes("diligent")) g *= 1.2;
       if (p.traits && p.traits.includes("lazy")) g *= 0.85;
       if (j === "warrior" && p.traits && p.traits.includes("brave")) g *= 1.25;
       const ch = p.childApprentice != null ? byId(p.childApprentice) : null;
-      if (ch && ch.alive && age(ch) < 16) {
+      if (ch && ch.alive && age(ch) >= 6 && age(ch) < 16) {
         let csk = JOBS[j].sk;
         while (SKILLS[csk] && SKILLS[csk][2] && ch.sk[SKILLS[csk][2]] != null)
           csk = SKILLS[csk][2];
         const mLevel = lvl(p, sk);
-        // Менторство зависит от мастерства наставника: чем выше уровень, тем больше опыт
-        const mentorMult = 0.25 + Math.min(1.25, mLevel * 0.01);
+        const mentorMult = clamp(0.2 + mLevel * 0.006, 0.2, 0.85);
         ch.sk[csk] = (ch.sk[csk] || 0) + g * mentorMult;
-        g *= 0.7;
+        g *= 0.75;
       }
       p.sk[sk] = (p.sk[sk] || 0) + g;
     });
@@ -244,7 +259,7 @@ function produce(s) {
   if (heat === 1) S.flags.heatLogged = false;
   addRes("meat", Math.min(6, stock("trap")) * 0.4);
   foodIn += Math.min(6, stock("trap")) * 0.4;
-  knIn += bcount("hearth") * 0.5 + bcount("library") * 1.5 + bcount("uni") * 4;
+  knIn += effBcount("hearth") * 0.5 + effBcount("library") * 1.5 + effBcount("uni") * 4;
   const r = ruler();
   const regent =
     S.flags && S.flags.regent && S.regentId != null ? byId(S.regentId) : null;
@@ -282,7 +297,7 @@ function produce(s) {
     (has("ocean") ? 0.3 : 0) +
     (has("roads") ? 0.1 : 0) +
     0.2 * Math.min(3, stock("sail")) +
-    0.5 * Math.min(2, bcount("port"));
+    0.5 * Math.min(2, effBcount("port"));
   let tradeN = 0,
     subN = 0,
     holdN = 0;
@@ -402,8 +417,8 @@ function applySpoilage() {
     1 -
     Math.min(
       0.85,
-      bcount("store") * 0.1 +
-        bcount("hearth") * 0.05 +
+      effBcount("store") * 0.1 +
+        effBcount("hearth") * 0.05 +
         Math.min(4, stock("basket")) * 0.02 +
         Math.min(4, stock("pot")) * 0.03 +
         (has("drying") ? 0.1 : 0),
@@ -433,8 +448,9 @@ function consume(s) {
   S.demo.e = Math.max(0, Number(S.demo.e) || 0);
   need += S.demo.a + S.demo.e + S.demo.c * 0.5;
   const clothed = stock("clothes") >= popTotal() * 0.3;
+  const coldHearth = s === 3 && effBcount("hearth") > 0 && effBcount("hearth") === 0;
   if (s === 3) {
-    need *= clothed ? 1.1 : 1.3;
+    need *= (clothed ? 1.1 : 1.3) + (coldHearth ? 0.1 : 0);
     if (stock("clothes") >= 1) {
       const w = Math.min(stock("clothes"), popTotal() * 0.01);
       const lost = Math.floor(w) + (chance(w % 1) ? 1 : 0);
@@ -553,11 +569,15 @@ function autoCraftTick() {
   if (S.autoCfg && !S.autoCfg.master) return;
   const useLim = typeof isAutoOn === "function" && isAutoOn("craftLimits");
   const rawMin = useLim && S.autoCfg ? S.autoCfg.craftRawMin : 0;
-  const cap = 1 + bcount("workshop") + bcount("forge") + bcount("factory");
+  const cap =
+    1 +
+    Math.floor(
+      effBcount("workshop") + effBcount("forge") + effBcount("factory"),
+    );
 
   // 1. Обычные авто-рецепты Кузницы и Фабрики (S.auto[r.o])
   RECIPES.forEach((r) => {
-    if (!r.auto || !S.auto[r.o] || !recUnlocked(r) || bcount(r.auto) === 0)
+    if (!r.auto || !S.auto[r.o] || !recUnlocked(r) || effBcount(r.auto) <= 0)
       return;
     const runs = Math.min(8, cap * (has("conveyor") ? 2 : 1));
     const job =
@@ -572,7 +592,7 @@ function autoCraftTick() {
 
   // 2. Авто-переработка пищи (мука, хлеб, сыр)
   if (typeof isAutoOn === "function" && isAutoOn("autoFoodCraft")) {
-    const foodCap = Math.min(4, 1 + bcount("hearth") + bcount("workshop"));
+    const foodCap = Math.min(4, 1 + effBcount("hearth") + effBcount("workshop"));
     ["flour", "bread", "cheese"].forEach((id) => {
       const r = RECIPES.find((x) => x.o === id);
       const lim = useLim ? getAutoLimit(id) : null;
@@ -582,7 +602,7 @@ function autoCraftTick() {
 
   // 3. Авто-поддержание базовых инструментов и полуфабрикатов
   if (typeof isAutoOn === "function" && isAutoOn("autoToolsCraft")) {
-    const toolCap = Math.min(3, 1 + bcount("workshop"));
+    const toolCap = Math.min(3, 1 + effBcount("workshop"));
     [
       "sharp",
       "cord",
@@ -805,9 +825,11 @@ function planNeedJobs(poolCount, opts = {}) {
         for (const k in qNeed) qNeed[k] += c[k] || 0;
       });
     }
-    const needWood = stock("wood") < 35 + qNeed.wood;
+    const upkWood = (S.trend && S.trend.upkeep && S.trend.upkeep.wood) || 0;
+    const upkStone = (S.trend && S.trend.upkeep && S.trend.upkeep.stone) || 0;
+    const needWood = stock("wood") < 35 + qNeed.wood + upkWood * 4;
     const needStone =
-      stock("stone") < 20 + qNeed.stone ||
+      stock("stone") < 20 + qNeed.stone + upkStone * 4 ||
       stock("flint") < 12 ||
       stock("clay") < 10 + qNeed.clay;
 
@@ -1401,11 +1423,164 @@ function execCraftPlan(plan) {
   }
   return made;
 }
+function getUpkeepYearRecipe(id) {
+  const b = BUILDINGS[id];
+  const u = b && b.upkeep;
+  if (!u) return null;
+  if (u.yearEra2 && S.era >= 2) return u.yearEra2;
+  return u.year || null;
+}
+
+function bldSeasonNeedActive(id, u, s) {
+  if (!u) return false;
+  if (u.needJob && workersOf(u.needJob).count === 0) return false;
+  if (u.needAuto) {
+    const hasAutoRec = RECIPES.some(
+      (r) => r.auto === u.needAuto && S.auto[r.o] && recUnlocked(r),
+    );
+    if (!hasAutoRec) return false;
+  }
+  const hasSeason = !!u.season || !!u.seasonAlt || (s === 3 && !!u.winterAlt);
+  return hasSeason;
+}
+
+function upkeepTick(s, newYear) {
+  if (!S) return;
+  if (!S.bldCond) S.bldCond = {};
+  if (!S.bldPaused) S.bldPaused = {};
+  if (!S.bldActive) S.bldActive = {};
+
+  const sUpk = {};
+  const yUpk = {};
+  const lack = [];
+
+  for (const id in BUILDINGS) {
+    const b = BUILDINGS[id];
+    const u = b && b.upkeep;
+    const cnt = bcount(id);
+    if (!cnt) {
+      S.bldCond[id] = 100;
+      S.bldActive[id] = 1;
+      continue;
+    }
+    if (S.bldCond[id] == null) S.bldCond[id] = 100;
+    if (isBldPaused(id)) {
+      S.bldActive[id] = 0;
+      continue;
+    }
+
+    let cond = S.bldCond[id];
+
+    // 1. Годовой ремонт
+    const yr = getUpkeepYearRecipe(id);
+    const inGrace = u && u.graceYears && S.tick < u.graceYears * 4;
+    const yearCnt = inGrace
+      ? Math.max(0, cnt - (u.graceFreeCount || cnt))
+      : cnt;
+
+    if (yr && yearCnt > 0) {
+      const yCost = {};
+      for (const k in yr) {
+        const amt = yr[k] * yearCnt;
+        yCost[k] = amt;
+        yUpk[k] = (yUpk[k] || 0) + amt;
+      }
+      if (newYear) {
+        if (pay(yCost)) {
+          cond = Math.min(100, cond + 25);
+        } else {
+          const prevCond = cond;
+          cond = Math.max(25, cond - 15);
+          lack.push(id);
+          if (prevCond >= 85 && cond < 85 && typeof log === "function") {
+            log(
+              "people",
+              b.i,
+              `<b class="warn">${b.n}: не хватает материалов на ремонт</b> — состояние снизилось до ${Math.round(cond)}%.`,
+            );
+          }
+        }
+      }
+    }
+    S.bldCond[id] = cond;
+
+    // 2. Сезонное снабжение (топливо / расходники)
+    let seasonOk = true;
+    if (bldSeasonNeedActive(id, u, s)) {
+      const toPay = {};
+      if (u.season) {
+        for (const k in u.season) {
+          toPay[k] = (toPay[k] || 0) + u.season[k] * cnt;
+        }
+      }
+      const altList = s === 3 && u.winterAlt ? u.winterAlt : u.seasonAlt;
+      let altPicked = null;
+      if (altList) {
+        for (const [ak, aAmt] of altList) {
+          const needAmt = aAmt * cnt + (toPay[ak] || 0);
+          if (stock(ak) + 1e-6 >= needAmt) {
+            altPicked = [ak, aAmt * cnt];
+            toPay[ak] = needAmt;
+            break;
+          }
+        }
+        if (!altPicked) seasonOk = false;
+      }
+
+      if (seasonOk && canPay(toPay)) {
+        pay(toPay);
+        for (const k in toPay) {
+          sUpk[k] = (sUpk[k] || 0) + toPay[k];
+        }
+      } else {
+        seasonOk = false;
+        if (!lack.includes(id)) lack.push(id);
+      }
+    }
+
+    const failMult = u && u.softFail != null ? u.softFail : 0;
+    S.bldActive[id] = (seasonOk ? 1 : failMult) * (cond / 100);
+  }
+
+  S.trend.upkeep = sUpk;
+  S.trend.upkeepYear = yUpk;
+  S.trend.upkeepLack = lack;
+}
+
+function repairAllBuildings() {
+  if (!S) return 0;
+  if (!S.bldCond) S.bldCond = {};
+  let fixed = 0;
+  for (const id in BUILDINGS) {
+    const cnt = bcount(id);
+    if (!cnt || isBldPaused(id)) continue;
+    const cond = bldCond(id);
+    if (cond >= 100) continue;
+    const yr = getUpkeepYearRecipe(id);
+    if (!yr) {
+      S.bldCond[id] = 100;
+      fixed++;
+      continue;
+    }
+    const mult = cnt * Math.max(0.25, (100 - cond) / 100);
+    const cost = {};
+    for (const k in yr) cost[k] = Math.round(yr[k] * mult * 100) / 100;
+    if (pay(cost)) {
+      S.bldCond[id] = 100;
+      if (S.bldActive) S.bldActive[id] = 1;
+      fixed++;
+    }
+  }
+  return fixed;
+}
 /* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
 /* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
 if (typeof module !== "undefined" && module.exports) {
   Object.assign(globalThis, {
     toolMult,
+    getUpkeepYearRecipe,
+    upkeepTick,
+    repairAllBuildings,
     constructCoeff,
     applySpoilage,
     minerYields,
@@ -1428,6 +1603,9 @@ if (typeof module !== "undefined" && module.exports) {
   });
   module.exports = {
     toolMult,
+    getUpkeepYearRecipe,
+    upkeepTick,
+    repairAllBuildings,
     constructCoeff,
     applySpoilage,
     minerYields,

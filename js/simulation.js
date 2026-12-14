@@ -85,7 +85,7 @@ function tickSimulation(fromSubTick) {
     }
     if (S.succession || S.gameOver) return false;
     yearlyPeople();
-    mapYear();
+    if (typeof mapWarnings === "function") mapWarnings();
     mentorPass();
     if (S.prestigeSpent > 0) {
       const rPre = ruler();
@@ -96,15 +96,18 @@ function tickSimulation(fromSubTick) {
   }
 
   if (typeof autoWorkersTick === "function") autoWorkersTick(s);
+  if (typeof upkeepTick === "function") upkeepTick(s, newYear);
   produce(s);
   consume(s);
   if (S.gameOver) return false;
+  if (typeof mapSeason === "function") mapSeason(s);
   autoCraftTick();
   buildTick();
   if (typeof autoHousingTick === "function") autoHousingTick();
   researchTick();
   if (typeof autoEvolveTick === "function") autoEvolveTick();
   alive().forEach((p) => {
+    if (age(p) < 12) return;
     for (const sk in p.sk) {
       if (lvl(p, sk) >= 10 && !p.mastered[sk]) {
         p.mastered[sk] = 1;
@@ -148,8 +151,11 @@ function tickSimulation(fromSubTick) {
     (S.hunger === 0 && foodUnits() > popTotal() * 3 ? 8 : 0) -
     (S.hunger > 0 ? 18 : 0) -
     housePenalty +
-    bcount("temple") * 5 +
-    bcount("palace") * 3 +
+    effBcount("temple") * 5 +
+    effBcount("palace") * 3 -
+    (bcount("hut") > 0 && bldCond("hut") < 60
+      ? Math.min(8, Math.ceil((bcount("hut") * (60 - bldCond("hut"))) / 40))
+      : 0) +
     effectiveRuleLvl * 0.4 +
     (effectiveLeader && effectiveLeader.traits.includes("kind") ? 3 : 0) -
     (effectiveLeader && effectiveLeader.traits.includes("wrath") ? 4 : 0) -

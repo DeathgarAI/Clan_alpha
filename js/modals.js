@@ -336,8 +336,8 @@ function openBonusesModal() {
   const ruleLvl = leader && leader.alive ? lvl(leader, "rule") : 0;
 
   // Расчёт порчи
-  const storeDiscount = bcount("store") * 10;
-  const hearthDiscount = bcount("hearth") * 5;
+  const storeDiscount = Math.round(effBcount("store") * 10);
+  const hearthDiscount = Math.round(effBcount("hearth") * 5);
   const basketCount = Math.min(4, stock("basket"));
   const basketDiscount = basketCount * 2;
   const potCount = Math.min(4, stock("pot"));
@@ -405,15 +405,15 @@ function openBonusesModal() {
 
     <div class="sect">🏗️ Эффекты строений</div>
     <div class="bon-list">
-      ${row("Очаг", "🔥", bcount("hearth"), 1, "+0.5 📚/сез. · −5% порчи", bcount("hearth") > 0)}
-      ${row("Хранилища", "📦", bcount("store"), 5, `−${storeDiscount}% порчи еды`, bcount("store") > 0, "По −10% порчи за каждое здание")}
-      ${row("Шахты", "⛏️", bcount("mine"), 5, `+${bcount("mine") * 50}% к добыче руд`, bcount("mine") > 0, "По +50% к выработке шахтёров")}
-      ${row("Стены", "🧱", bcount("walls"), 3, `+${bcount("walls") * 8} к обороне`, bcount("walls") > 0, "По +8 к защите от набегов")}
-      ${row("Порты", "⚓", bcount("port"), 2, `+${bcount("port") * 50}% к торговле`, bcount("port") > 0, "По +50% к прибыли со сделок")}
-      ${row("Библиотеки", "📚", bcount("library"), 3, `+${(bcount("library") * 1.5).toFixed(1)} 📚/сез.`, bcount("library") > 0)}
-      ${row("Университеты", "🎓", bcount("uni"), 3, `+${bcount("uni") * 4} 📚/сез.`, bcount("uni") > 0, "Также дают +30% к выработке учёных")}
-      ${row("Электростанции", "⚡", bcount("power"), 2, `+${bcount("power") * 15}% к производству`, bcount("power") > 0, "Общий множитель ко всем профессиям")}
-      ${row("Дворцы и храмы", "🏛️", bcount("palace") + bcount("temple"), null, `+${bcount("palace") * 3 + bcount("temple") * 5} к согласию`, bcount("palace") + bcount("temple") > 0, "Поддерживают порядок и приносят престиж")}
+      ${row("Очаг", "🔥", bcount("hearth"), 1, `${(effBcount("hearth") * 0.5).toFixed(1)} 📚/сез. · −${hearthDiscount}% порчи`, effBcount("hearth") > 0)}
+      ${row("Хранилища", "📦", bcount("store"), 5, `−${storeDiscount}% порчи еды`, effBcount("store") > 0, "По −10% порчи за каждое здание")}
+      ${row("Шахты", "⛏️", bcount("mine"), 5, `+${Math.round(effBcount("mine") * 50)}% к добыче руд`, effBcount("mine") > 0, "По +50% к выработке шахтёров (1.5 🌲/сез.)")}
+      ${row("Стены", "🧱", bcount("walls"), 3, `+${Math.round(effBcount("walls") * 8)} к обороне`, effBcount("walls") > 0, "По +8 к защите от набегов")}
+      ${row("Порты", "⚓", bcount("port"), 2, `+${Math.round(effBcount("port") * 50)}% к торговле`, effBcount("port") > 0, "По +50% к прибыли со сделок")}
+      ${row("Библиотеки", "📚", bcount("library"), 3, `+${(effBcount("library") * 1.5).toFixed(1)} 📚/сез.`, effBcount("library") > 0)}
+      ${row("Университеты", "🎓", bcount("uni"), 3, `+${(effBcount("uni") * 4).toFixed(1)} 📚/сез.`, effBcount("uni") > 0, "Также дают +30% к выработке учёных")}
+      ${row("Электростанции", "⚡", bcount("power"), 2, `+${Math.round(effBcount("power") * 15)}% к производству`, effBcount("power") > 0, "Общий множитель ко всем профессиям")}
+      ${row("Дворцы и храмы", "🏛️", bcount("palace") + bcount("temple"), null, `+${Math.round(effBcount("palace") * 3 + effBcount("temple") * 5)} к согласию`, effBcount("palace") + effBcount("temple") > 0, "Поддерживают порядок и приносят престиж")}
     </div>
 
     <div class="sect">📚 Наука, технологии и культура</div>

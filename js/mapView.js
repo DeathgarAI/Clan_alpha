@@ -455,7 +455,7 @@ function diplomacyCardHtml() {
   return out;
 }
 
-function ttxTable(map, defs, isFish) {
+function ttxTable(map, defs, isFish, cell) {
   const keys = Object.keys(map).filter((k) => defs[k]);
   if (!keys.length)
     return `<p class="hint">${isFish ? "Водоём пуст или отсутствует." : "Зверь в округе выбит."}</p>`;
@@ -464,7 +464,14 @@ function ttxTable(map, defs, isFish) {
    .sort((a, b) => map[b] - map[a])
    .map((k) => {
      const d = defs[k];
-     return `<tr data-tip="<b>${d.n}</b><br>${d.d}"><td>${d.i} ${d.n}</td><td>${Math.floor(map[k])}</td><td>${d.meat}</td>${isFish ? "" : `<td>${d.hide}</td>`}<td>${Math.round(d.diff * 100)}%</td><td>${Math.round((d.danger || 0) * 100)}%</td><td>+${Math.round(d.regen * 100)}%</td></tr>`;
+     const lim = cell
+       ? isFish
+         ? (cell.fishCap && cell.fishCap[k]) || d.cap
+         : typeof cellAnimalCap === "function"
+           ? cellAnimalCap(cell, k)
+           : d.cap
+       : d.cap;
+     return `<tr data-tip="<b>${d.n}</b><br>${d.d}<br>Лимит этого участка: ${Math.floor(lim)}"><td>${d.i} ${d.n}</td><td>${Math.floor(map[k])}<span class="dim">/${Math.floor(lim)}</span></td><td>${d.meat}</td>${isFish ? "" : `<td>${d.hide}</td>`}<td>${Math.round(d.diff * 100)}%</td><td>${Math.round((d.danger || 0) * 100)}%</td><td>+${Math.round(d.regen * 100)}%</td></tr>`;
    })
    .join("")}</table>`;
 }
@@ -495,8 +502,8 @@ function tileInfoHtml() {
   const mins = Object.keys(t.min).filter((k) => t.min[k] >= 1 && RES[k]);
   if (mins.length)
     html += `<div class="chain" style="margin-top:9px">${mins.map((k) => `<span class="chip">${RES[k][1]} ${RES[k][0]} ${fmt(t.min[k])}</span>`).join("")}</div>`;
-  html += `<div class="sect" style="font-size:14px">🦌 Дичь и особенности охоты</div>${ttxTable(t.animals, ANIMALS, false)}`;
-  html += `<div class="sect" style="font-size:14px">🐟 Рыба и особенности лова</div>${t.water ? ttxTable(t.fish, fishTable(), true) : '<p class="hint">Водоёма нет — ловить нечего.</p>'}`;
+  html += `<div class="sect" style="font-size:14px">🦌 Дичь и особенности охоты</div>${ttxTable(t.animals, ANIMALS, false, t)}`;
+  html += `<div class="sect" style="font-size:14px">🐟 Рыба и особенности лова</div>${t.water ? ttxTable(t.fish, fishTable(), true, t) : '<p class="hint">Водоёма нет — ловить нечего.</p>'}`;
   return html + `</div>`;
 }
 

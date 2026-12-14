@@ -68,17 +68,18 @@ function makeTile(x, y, terr, rng, stage) {
   t.owned = false;
   t.rng = Math.floor(rng() * 1e6);
   const space = stage >= 8;
+  const scaleMult = stage <= 0 ? 1 : Math.pow(1.45, Math.min(stage, 8));
   if (space) {
     if (terr === "planet") {
-      t.treesMax = t.trees = Math.round(60 + rng() * 160);
+      t.treesMax = t.trees = Math.round((60 + rng() * 160) * scaleMult);
       t.berryCap = 6 + rng() * 5;
       t.fiberCap = 4 + rng() * 4;
       t.herbCap = 2 + rng() * 2;
       for (const k in ANIMALS) {
         if (rng() < 0.5) {
-          const c = ANIMALS[k].cap;
+          const c = Math.round(ANIMALS[k].cap * scaleMult);
           t.animalCap[k] = c;
-          t.animals[k] = Math.round(c * (0.4 + rng() * 0.5));
+          t.animals[k] = Math.round(c * (0.28 + rng() * 0.22));
         }
       }
       t.min = {
@@ -92,9 +93,9 @@ function makeTile(x, y, terr, rng, stage) {
       t.lake = true;
       const ft = fishTable();
       for (const k in ft) {
-        const c = ft[k].cap;
+        const c = Math.round(ft[k].cap * scaleMult);
         t.fishCap[k] = c;
-        t.fish[k] = Math.round(c * (0.5 + rng() * 0.4));
+        t.fish[k] = Math.round(c * (0.4 + rng() * 0.35));
       }
       t.min = { sand: 150 + rng() * 150 };
     } else if (terr === "asteroid") {
@@ -126,26 +127,27 @@ function makeTile(x, y, terr, rng, stage) {
     for (const k in ft) {
       const f = ft[k];
       if (f.water === "any" || rng() < 0.7) {
-        const c = f.cap;
+        const c = Math.round(f.cap * scaleMult);
         t.fishCap[k] = c;
-        t.fish[k] = Math.round(c * (0.55 + rng() * 0.4));
+        t.fish[k] = Math.round(c * (0.4 + rng() * 0.35));
       }
     }
     t.min = { clay: 180 + rng() * 160, sand: 220 + rng() * 200 };
   } else {
     const forest = terr === "forest",
       marsh = terr === "marsh";
-    t.treesMax = t.trees = forest
-      ? Math.round(70 + rng() * 90)
+    const baseTrees = forest
+      ? 70 + rng() * 90
       : marsh
-        ? Math.round(14 + rng() * 22)
+        ? 14 + rng() * 22
         : terr === "grass"
-          ? Math.round(rng() * 12)
+          ? rng() * 12
           : terr === "hill"
-            ? Math.round(8 + rng() * 20)
+            ? 8 + rng() * 20
             : terr === "mount"
-              ? Math.round(rng() * 8)
+              ? rng() * 8
               : 0;
+    t.treesMax = t.trees = Math.round(baseTrees * scaleMult);
     t.berryCap = forest
       ? 5 + rng() * 4
       : marsh
@@ -179,9 +181,9 @@ function makeTile(x, y, terr, rng, stage) {
     for (const k in ANIMALS) {
       const a = ANIMALS[k];
       if (a.terr.includes(terr) && rng() < 0.72) {
-        const c = a.cap;
+        const c = Math.round(a.cap * scaleMult);
         t.animalCap[k] = c;
-        t.animals[k] = Math.round(c * (0.45 + rng() * 0.45));
+        t.animals[k] = Math.round(c * (0.28 + rng() * 0.22));
       }
     }
     t.min = {
@@ -340,11 +342,11 @@ function genMap(stage) {
       t.herb = t.herbCap;
       if (!t.animals.deer) {
         t.animalCap.deer = ANIMALS.deer.cap;
-        t.animals.deer = 16;
+        t.animals.deer = 11;
       }
       if (!t.animals.hare) {
         t.animalCap.hare = ANIMALS.hare.cap;
-        t.animals.hare = 26;
+        t.animals.hare = 18;
       }
       t.min.flint = Math.max(t.min.flint || 0, 160);
       t.min.stone = Math.max(t.min.stone || 0, 300);
@@ -768,19 +770,39 @@ function stockAnimals(n) {
   T.animalTotal += done;
   return done;
 }
-function regenCell(c) {
+function cellAnimalCap(c, k) {
+  const baseCap =
+    (c.animalCap && c.animalCap[k]) || (ANIMALS[k] ? ANIMALS[k].cap : 20);
+  if (c.treesMax > 0) {
+    const forestRatio = clamp((c.trees || 0) / c.treesMax, 0, 1.25);
+    return baseCap * (0.25 + 0.75 * forestRatio);
+  }
+  return baseCap;
+}
+
+function regenCell(c, season) {
+  const isYearly = season == null;
+  const sMult = isYearly ? 1 : ([1.2, 1.3, 1.0, 0.5][season] || 1) / 4;
   if (c.treesMax > 0 && c.trees > 0)
-    c.trees = Math.min(c.treesMax, c.trees + c.treesMax * 0.015);
+    c.trees = Math.min(c.treesMax, c.trees + c.treesMax * 0.015 * sMult);
   for (const k in c.animals) {
     const a = ANIMALS[k];
     if (!a) {
       delete c.animals[k];
       continue;
     }
-    const cap = c.animalCap[k] || a.cap;
+    const cap = cellAnimalCap(c, k);
     let v = c.animals[k];
-    if (v >= 1) v = Math.min(cap, v * (1 + a.regen * (1 - v / cap)));
-    else if (v > 0) v = Math.max(0, v - 0.25);
+    if (v >= 1) {
+      if (v <= cap) {
+        const repro = v >= 2 ? 0.9 : 1;
+        v = Math.min(cap, v * (1 + a.regen * repro * sMult));
+      } else {
+        v = Math.max(cap, v - Math.max(0.25, (v - cap) * 0.25 * sMult));
+      }
+    } else if (v > 0) {
+      v = Math.max(0, v - 0.25 * sMult);
+    }
     c.animals[k] = v;
   }
   const ft = fishTable();
@@ -789,23 +811,32 @@ function regenCell(c) {
       f = ft[k] || FISH[k];
     if (!f) continue;
     let v = c.fish[k];
-    if (v >= 1) v = Math.min(cap, v * (1 + f.regen * (1 - v / cap)));
-    else if (v > 0) v = Math.max(0, v - 0.2);
+    if (v >= 1) {
+      v = Math.min(cap, v * (1 + f.regen * sMult));
+    } else if (v > 0) {
+      v = Math.max(0, v - 0.2 * sMult);
+    }
     c.fish[k] = v;
   }
-  const recoverFlora = (val, cap) => {
-    if (!cap || cap <= 0) return 0;
-    const cur = val != null ? val : cap;
-    return Math.min(cap, cur + Math.max(cap * 0.05, (cap - cur) * 0.25));
-  };
-  c.berry = recoverFlora(c.berry, c.berryCap);
-  c.fiber = recoverFlora(c.fiber, c.fiberCap);
-  c.herb = recoverFlora(c.herb, c.herbCap);
+  if (isYearly) {
+    const recoverFlora = (val, cap) => {
+      if (!cap || cap <= 0) return 0;
+      const cur = val != null ? val : cap;
+      return Math.min(cap, cur + Math.max(cap * 0.05, (cap - cur) * 0.25));
+    };
+    c.berry = recoverFlora(c.berry, c.berryCap);
+    c.fiber = recoverFlora(c.fiber, c.fiberCap);
+    c.herb = recoverFlora(c.herb, c.herbCap);
+  }
 }
-function mapYear() {
-  S.map.tiles.forEach(regenCell);
-  S.lands.forEach(regenCell);
+
+function mapSeason(s) {
+  S.map.tiles.forEach((c) => regenCell(c, s));
+  S.lands.forEach((c) => regenCell(c, s));
   rebuildTerritory();
+}
+
+function mapWarnings() {
   if (T.trees < 40 && !S.flags.warnWood) {
     S.flags.warnWood = 1;
     log(
@@ -835,6 +866,13 @@ function mapYear() {
   if (T.fishTotal > 120) S.flags.warnFish = 0;
   D.map = 1;
   D.settle = 1;
+}
+
+function mapYear() {
+  S.map.tiles.forEach((c) => regenCell(c, null));
+  S.lands.forEach((c) => regenCell(c, null));
+  rebuildTerritory();
+  mapWarnings();
 }
 function tileAt(x, y) {
   const m = S.map;
@@ -975,6 +1013,9 @@ if (typeof module !== "undefined" && module.exports) {
     biomeOf,
     animalSum,
     fishSum,
+    cellAnimalCap,
+    mapSeason,
+    mapWarnings,
   });
   module.exports = {
     mulberry,
@@ -1007,6 +1048,9 @@ if (typeof module !== "undefined" && module.exports) {
     biomeOf,
     animalSum,
     fishSum,
+    cellAnimalCap,
+    mapSeason,
+    mapWarnings,
     get T() {
       return T;
     },

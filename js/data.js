@@ -1220,6 +1220,15 @@ const BUILDINGS = {
     t: null,
     max: 1,
     d: "+0.5 знаний/сезон, −5% к порче пищи, тепло зимой",
+    upkeep: {
+      winterAlt: [
+        ["sticks", 1],
+        ["wood", 0.5],
+        ["coal", 0.25],
+      ],
+      year: { stone: 0.5 },
+      graceYears: 3,
+    },
   },
   hut: {
     n: "Хижина",
@@ -1229,6 +1238,12 @@ const BUILDINGS = {
     t: null,
     max: 999,
     d: "+4 жилых места",
+    upkeep: {
+      year: { sticks: 1.5, cord: 0.5 },
+      yearEra2: { wood: 2, clay: 1 },
+      graceYears: 3,
+      graceFreeCount: 1,
+    },
   },
   store: {
     n: "Хранилище",
@@ -1238,6 +1253,9 @@ const BUILDINGS = {
     t: "drying",
     max: 5,
     d: "Каждое снижает порчу пищи на 10%",
+    upkeep: {
+      year: { sticks: 1.5, clay: 1 },
+    },
   },
   nursery: {
     n: "Питомник",
@@ -1247,6 +1265,9 @@ const BUILDINGS = {
     t: "forestry_t",
     max: 4,
     d: "Лесничий сажает вдвое больше деревьев",
+    upkeep: {
+      year: { wood: 2, fiber: 1 },
+    },
   },
   fishpond: {
     n: "Пруды",
@@ -1256,6 +1277,9 @@ const BUILDINGS = {
     t: "fishfarm_t",
     max: 4,
     d: "Рыбовод зарыбляет водоёмы вдвое быстрее",
+    upkeep: {
+      year: { clay: 2, stone: 1 },
+    },
   },
   workshop: {
     n: "Мастерская",
@@ -1265,6 +1289,10 @@ const BUILDINGS = {
     t: "construction",
     max: 5,
     d: "+1 к пределу авто-производства",
+    upkeep: {
+      year: { wood: 2, flint: 1 },
+      toggleable: true,
+    },
   },
   pen: {
     n: "Загон",
@@ -1274,6 +1302,14 @@ const BUILDINGS = {
     t: "domestication",
     max: 2,
     d: "+30% пастухам (до 2 загонов), возврат зверя",
+    upkeep: {
+      winterAlt: [
+        ["grain", 1],
+        ["fiber", 2],
+      ],
+      year: { wood: 2, cord: 1 },
+      toggleable: true,
+    },
   },
   field: {
     n: "Поля",
@@ -1283,6 +1319,9 @@ const BUILDINGS = {
     t: "farming",
     max: 3,
     d: "+25% земледельцам (до 3 полей)",
+    upkeep: {
+      year: { sticks: 2, clay: 1 },
+    },
   },
   mine: {
     n: "Шахта",
@@ -1292,6 +1331,12 @@ const BUILDINGS = {
     t: "mining",
     max: 5,
     d: "+50% к добыче шахтёров за каждую шахту",
+    upkeep: {
+      season: { wood: 1.5 },
+      needJob: "miner",
+      year: { stone: 2 },
+      toggleable: true,
+    },
   },
   forge: {
     n: "Кузница",
@@ -1301,6 +1346,12 @@ const BUILDINGS = {
     t: "copper_t",
     max: 4,
     d: "Автоматическая плавка металлов",
+    upkeep: {
+      season: { coal: 0.8 },
+      needAuto: "forge",
+      year: { clay: 2, stone: 1 },
+      toggleable: true,
+    },
   },
   walls: {
     n: "Стены",
@@ -1310,6 +1361,9 @@ const BUILDINGS = {
     t: "construction",
     max: 3,
     d: "+8 к обороне за каждую постройку",
+    upkeep: {
+      year: { stone: 4, wood: 2 },
+    },
   },
   port: {
     n: "Порт",
@@ -1319,6 +1373,10 @@ const BUILDINGS = {
     t: "sail_t",
     max: 2,
     d: "+50% к выгоде торговли за каждый порт",
+    upkeep: {
+      year: { wood: 4, cord: 2, cloth: 1 },
+      toggleable: true,
+    },
   },
   library: {
     n: "Библиотека",
@@ -1328,6 +1386,15 @@ const BUILDINGS = {
     t: "writing",
     max: 3,
     d: "+1.5 знаний за сезон",
+    upkeep: {
+      seasonAlt: [
+        ["paper", 0.4],
+        ["hides", 0.2],
+      ],
+      year: { wood: 2, stone: 1 },
+      softFail: 0.5,
+      toggleable: true,
+    },
   },
   temple: {
     n: "Храм",
@@ -1337,6 +1404,12 @@ const BUILDINGS = {
     t: "philosophy",
     max: 2,
     d: "+5 к согласию, +5 к престижу",
+    upkeep: {
+      season: { herbs: 0.4 },
+      year: { stone: 3, clay: 1 },
+      softFail: 0.5,
+      toggleable: true,
+    },
   },
   palace: {
     n: "Дворец",
@@ -1346,6 +1419,10 @@ const BUILDINGS = {
     t: "law",
     max: 1,
     d: "+15 к престижу, +3 к согласию",
+    upkeep: {
+      year: { stone: 5, wood: 3, cloth: 2 },
+      toggleable: true,
+    },
   },
   uni: {
     n: "Университет",
@@ -1355,6 +1432,12 @@ const BUILDINGS = {
     t: "university",
     max: 3,
     d: "+4 знаний за сезон",
+    upkeep: {
+      season: { paper: 1.2 },
+      year: { stone: 3, wood: 2 },
+      softFail: 0.5,
+      toggleable: true,
+    },
   },
   factory: {
     n: "Фабрика",
@@ -1364,6 +1447,16 @@ const BUILDINGS = {
     t: "factories",
     max: 5,
     d: "Авто-производство машин и чипов",
+    upkeep: {
+      season: { parts: 0.4 },
+      seasonAlt: [
+        ["fuel", 0.8],
+        ["coal", 2],
+      ],
+      needAuto: "factory",
+      year: { steel: 2, parts: 1 },
+      toggleable: true,
+    },
   },
   power: {
     n: "Электростанция",
@@ -1373,6 +1466,14 @@ const BUILDINGS = {
     t: "electricity",
     max: 2,
     d: "+15% к производству (до 2 станций)",
+    upkeep: {
+      seasonAlt: [
+        ["fuel", 1.2],
+        ["coal", 2.5],
+      ],
+      year: { parts: 1, wire: 1 },
+      toggleable: true,
+    },
   },
   launchpad: {
     n: "Космодром",
@@ -1382,6 +1483,10 @@ const BUILDINGS = {
     t: "rockets",
     max: 1,
     d: "Постройка и запуск Ковчега",
+    upkeep: {
+      year: { steel: 3, parts: 2, fuel: 2 },
+      toggleable: true,
+    },
   },
 };
 const TECHS = [

@@ -147,6 +147,16 @@ const realmPop = () =>
   popTotal() + S.holdings.reduce((s, h) => s + h.pop, 0) + submittedPop();
 const eraAvg = () => 2 + S.era * 2;
 const bcount = (id) => S.bld[id] || 0;
+const bldCond = (id) =>
+  S && S.bldCond && S.bldCond[id] != null ? S.bldCond[id] : 100;
+const isBldPaused = (id) => !!(S && S.bldPaused && S.bldPaused[id]);
+function effBcount(id) {
+  const c = bcount(id);
+  if (!c || isBldPaused(id)) return 0;
+  const act =
+    S && S.bldActive && S.bldActive[id] != null ? S.bldActive[id] : 1;
+  return c * act;
+}
 const has = (id) => !!S.tech[id];
 const jobUnlocked = (j) => !JOBS[j].t || has(JOBS[j].t);
 /* Ресурсная доступность профессии (вода, лес, зверь). */
@@ -228,14 +238,14 @@ function prestige() {
   let p =
     S.stage * 25 +
     (rulingDyn() ? rulingDyn().rep : 0) * 0.4 +
-    bcount("palace") * 15 +
-    bcount("temple") * 5 +
-    bcount("library") * 2 +
-    bcount("walls") * 2 +
-    bcount("uni") * 4 +
-    bcount("factory") * 3 +
-    bcount("power") * 5 +
-    bcount("launchpad") * 15 +
+    effBcount("palace") * 15 +
+    effBcount("temple") * 5 +
+    effBcount("library") * 2 +
+    effBcount("walls") * 2 +
+    effBcount("uni") * 4 +
+    effBcount("factory") * 3 +
+    effBcount("power") * 5 +
+    effBcount("launchpad") * 15 +
     (Array.isArray(S.lands) ? S.lands.length : 0) * 8 +
     Math.log10(Math.max(1, realmPop())) * 6 +
     Object.keys(S.tech).length * 0.6 +
@@ -322,7 +332,7 @@ function militaryPower() {
 }
 const defensePower = () =>
   militaryPower() +
-  bcount("walls") * 8 +
+  effBcount("walls") * 8 +
   Math.min(10, stock("armor")) * 4 +
   S.stage * 3 +
   2;
@@ -460,6 +470,9 @@ if (typeof module !== "undefined" && module.exports) {
     submittedPop,
     eraAvg,
     bcount,
+    bldCond,
+    isBldPaused,
+    effBcount,
     has,
     skillMult,
     jobUnlocked,
@@ -519,6 +532,9 @@ if (typeof module !== "undefined" && module.exports) {
     submittedPop,
     eraAvg,
     bcount,
+    bldCond,
+    isBldPaused,
+    effBcount,
     has,
     skillMult,
     jobUnlocked,
