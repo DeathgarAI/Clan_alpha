@@ -305,8 +305,8 @@ function openAutoModal() {
           <input type="number" min="0" max="500" value="${c.craftRawMin}" data-ch="autoCfg" data-k="craftRawMin" ${masterOff || !c.craftLimits ? "disabled" : ""} style="width:60px;padding:4px 6px" title="Минимум сырья">
         </span>
       </div>
-      ${chkRow("autoFoodCraft", "🍞", "Авто-переработка пищи", "Перемалывать зерно в муку, печь хлеб у очага и делать сыр из молока")}
-      ${chkRow("autoToolsCraft", "🔨", "Авто-поддержка инструментов", "Поддерживать корзины, горшки, ловушки, топоры, копья, сети и одежду")}
+      ${chkRow("autoFoodCraft", "🍞", "Авто-переработка пищи", `Перемалывать зерно в муку, печь хлеб у очага и делать сыр (нужны 🧶 Ремесленники: ${workersOf("craft").count})`)}
+      ${chkRow("autoToolsCraft", "🔨", "Авто-поддержка инструментов", `Поддерживать корзины, горшки, ловушки, топоры, копья, сети и одежду (нужны 🧶 Ремесленники: ${workersOf("craft").count})`)}
     </div>
 
     ${craftLimitsHtml}

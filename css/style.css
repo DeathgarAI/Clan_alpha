@@ -1231,6 +1231,57 @@ header::after {
   text-align: center;
   font-family: var(--fm);
 }
+.job-lock {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.28);
+  overflow: hidden;
+  user-select: none;
+}
+.job-lock.on {
+  border-color: var(--acc1);
+  background: rgba(255, 157, 69, 0.12);
+}
+.lock-in {
+  width: 44px;
+  padding: 3px 4px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  text-align: center;
+  font-family: var(--fm);
+  font-size: 12px;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+.lock-in::-webkit-outer-spin-button,
+.lock-in::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.lock-btn {
+  width: 26px;
+  height: 26px;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-left: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.2);
+}
+.lock-btn:hover:not(:disabled) {
+  background: var(--glow);
+}
+.lock-btn.on {
+  background: rgba(255, 157, 69, 0.22);
+}
+.lock-btn:disabled,
+.lock-in:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
 .person-card .p-head {
   display: flex;
   align-items: center;

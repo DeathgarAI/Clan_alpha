@@ -54,6 +54,7 @@ function genEntity(stage, ring, i, total, laggard) {
     ambition: 0.2 + rnd() * 0.7,
   };
   const warriors = Math.max(1, Math.round(pop * 0.12));
+  const rulerSex = chance(0.35) ? "f" : "m";
   const specs = [
     "flint",
     "hides",
@@ -90,7 +91,8 @@ function genEntity(stage, ring, i, total, laggard) {
     angle: (i / total) * Math.PI * 2 + rnd() * 0.4,
     spec: pick(specs.slice(0, Math.min(specs.length, 4 + S.era))),
     leads: false,
-    rulerName: pick(NAMES_M),
+    rulerSex,
+    rulerName: pick(rulerSex === "f" ? NAMES_F : NAMES_M),
     rulerAge: 20,
     laggard: !!laggard,
     hunger: 0,
@@ -194,17 +196,19 @@ function aiTick(e, s, newYear) {
   if (newYear) {
     b.trees = Math.min(
       400,
-      b.trees * 1.015 + (e.techIdx > AI_PATH.indexOf("forestry_t") ? 40 : 0),
+      b.trees * 1.015 + 1.5 + (e.techIdx > AI_PATH.indexOf("forestry_t") ? 40 : 0),
     );
     b.animals = Math.min(
       220,
       b.animals * (b.animals > 2 ? 1.14 : 0.6) +
+        0.5 +
         (e.techIdx > AI_PATH.indexOf("domestication") ? 8 : 0),
     );
     if (b.water)
       b.fish = Math.min(
         900,
         b.fish * (b.fish > 2 ? 1.3 : 0.6) +
+          1.5 +
           (e.techIdx > AI_PATH.indexOf("fishfarm_t") ? 30 : 0),
       );
   }
@@ -256,14 +260,17 @@ function aiTick(e, s, newYear) {
     if (e.rulerAge > 48) mort += (e.rulerAge - 48) * 0.0042 * DIFF[S.diff].mort;
     if (chance(mort)) {
       const old = e.rulerName;
-      e.rulerName = pick(NAMES_M);
+      const oldSex = e.rulerSex || "m";
+      const newSex = chance(0.35) ? "f" : "m";
+      e.rulerSex = newSex;
+      e.rulerName = pick(newSex === "f" ? NAMES_F : NAMES_M);
       e.rulerAge = 18 + irnd(12);
       e.stability -= 8;
       if (known)
         log(
           "world",
           "⚱️",
-          `${esc(e.name)}: правитель ${esc(old)} ушёл из жизни; преемник — ${esc(e.rulerName)}.`,
+          `${esc(e.name)}: ${oldSex === "f" ? "правительница" : "правитель"} ${esc(old)} ${oldSex === "f" ? "ушла" : "ушёл"} из жизни; ${newSex === "f" ? "преемница" : "преемник"} — ${esc(e.rulerName)}.`,
         );
     }
     if (chance(0.3)) {
@@ -543,7 +550,29 @@ function tickAiSkirmishes() {
         const bLabel = knownB
           ? `<b>${esc(b.name)}</b>`
           : "неизвестного племени";
-        a.name = a.name + " и " + b.name.split(" ")[0];
+        if (
+          !a.name.includes(" и ") &&
+          !a.name.startsWith("Союз") &&
+          !a.name.startsWith("Великий союз") &&
+          !a.name.startsWith("Звёздный союз") &&
+          a.name.length < 24
+        ) {
+          a.name = a.name + " и " + b.name.split(" ")[0];
+        } else if (
+          !a.name.startsWith("Союз") &&
+          !a.name.startsWith("Великий союз") &&
+          !a.name.startsWith("Звёздный союз")
+        ) {
+          const baseUnion =
+            S.stage >= 8
+              ? "Звёздный союз"
+              : S.stage >= 3
+                ? "Великий союз"
+                : "Союз племён";
+          a.name = S.world.ents.some((x) => x !== a && x.name === baseUnion)
+            ? `${baseUnion} ${pick(["Севера", "Юга", "Запада", "Востока", "Границ"])}`
+            : baseUnion;
+        }
         S.world.ents = S.world.ents.filter((e) => e !== b);
         if (S.ui && S.ui.selEnt === b.id)
           S.ui.selEnt = a.status !== "wild" ? a.id : null;
@@ -833,15 +862,18 @@ function warsTick() {
       S.flags && S.flags.regent && S.regentId != null ? byId(S.regentId) : null;
     const leader = S.flags && S.flags.regent ? regent : r;
     if (e.leads && leader && leader.alive) {
-      d += 3 + (leader.traits && leader.traits.includes("brave") ? 1.5 : 0);
+      const leadBonus =
+        3 + (leader.traits && leader.traits.includes("brave") ? 1.5 : 0);
+      d += leadBonus;
       leader.health -= 2 + rnd() * 3;
       if (leader.health <= 0) {
         e.leads = false;
+        d -= leadBonus;
         killPerson(
           leader,
           leader.sex === "f" ? "пала во главе войска" : "пал во главе войска",
         );
-        return;
+        if (S.gameOver) return;
       }
     }
     S.warScore[e.id] = (S.warScore[e.id] || 0) + d;

@@ -293,6 +293,7 @@ function entAssimilate(e, r, fail) {
   else if (foodUnits() + 1e-6 >= ac.food) removeFood(ac.food);
   else return fail(`Требуется ${ac.kn} 📚 знаний или ${ac.food} 🍖 пищи`);
   setDipCd(e, "assimilate");
+  e.status = "assimilated";
   e.rel = 100;
   const migrants = e.joinedOnce ? 0 : Math.max(1, Math.round(e.pop * 0.3));
   if (migrants > 0) {

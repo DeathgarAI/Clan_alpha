@@ -173,6 +173,16 @@ function migrateSave(d) {
     else if (!Number.isFinite(d.jobs[k]) || d.jobs[k] < 0) d.jobs[k] = 0;
     else d.jobs[k] = Math.floor(d.jobs[k]);
   }
+  if (!d.jobLocks || typeof d.jobLocks !== "object" || Array.isArray(d.jobLocks))
+    d.jobLocks = {};
+  for (const k in d.jobLocks) {
+    if (typeof JOBS !== "undefined" && !JOBS[k]) delete d.jobLocks[k];
+    else {
+      const v = Math.floor(Number(d.jobLocks[k]) || 0);
+      if (v > 0) d.jobLocks[k] = v;
+      else delete d.jobLocks[k];
+    }
+  }
   if (!d.bld || typeof d.bld !== "object" || Array.isArray(d.bld)) d.bld = {};
   for (const k in d.bld) {
     if (typeof BUILDINGS !== "undefined" && !BUILDINGS[k]) delete d.bld[k];

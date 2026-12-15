@@ -387,8 +387,20 @@ function tryFormAdultMarriages(heirId) {
           age(q) <= 32 &&
           !isCloseKin(p, q),
       );
+      let origin = null;
       if (!sp) {
         if (alive().length >= 26) return;
+        const nbPool =
+          S.world && Array.isArray(S.world.ents)
+            ? S.world.ents.filter(
+                (e) =>
+                  e.status !== "wild" &&
+                  e.status !== "war" &&
+                  e.rel >= -20 &&
+                  (e.race == null || e.race === "люди"),
+              )
+            : [];
+        origin = nbPool.length ? pick(nbPool) : null;
         sp = newPerson({
           name: pick(p.sex === "m" ? NAMES_F : NAMES_M),
           sex: p.sex === "m" ? "f" : "m",
@@ -396,8 +408,7 @@ function tryFormAdultMarriages(heirId) {
           sk: { [pick(["gather", "craft", "lore"])]: 20 + irnd(30) },
           dyn: null,
         });
-        const nb = S.world.ents.find((e) => e.status !== "wild");
-        if (nb) nb.rel = clamp(nb.rel + 3, -100, 100);
+        if (origin) origin.rel = clamp(origin.rel + 3, -100, 100);
       }
       p.spouse = sp.id;
       sp.spouse = p.id;
@@ -405,7 +416,7 @@ function tryFormAdultMarriages(heirId) {
       log(
         "rod",
         "💞",
-        `<b>${esc(p.name)}</b> и <b>${esc(sp.name)}</b> создали семью.`,
+        `<b>${esc(p.name)}</b> и <b>${esc(sp.name)}</b>${origin ? ` (из земель «${esc(origin.name)}»)` : ""} создали семью.`,
       );
       if (
         p.id !== heirId &&
@@ -616,8 +627,7 @@ function killPerson(p, cause) {
     }
   }
   detachMentorshipOnDeath(p);
-  const sp = spouseOf({ alive: true, spouse: p.spouse });
-  if (sp && sp.alive) sp.spouse = null;
+  if (spBefore && spBefore.alive) spBefore.spouse = null;
   p.spouse = null;
   if (wasRegent) {
     log(
@@ -842,6 +852,14 @@ function crown(p, fromDyn) {
   S.rulerId = p.id;
   p.job = null;
   p.mentorName = null;
+  if (p.childApprentice != null) {
+    const ch = byId(p.childApprentice);
+    if (ch && ch.apprenticeOf === p.id) {
+      ch.apprenticeOf = null;
+      ch.mentorName = null;
+    }
+    p.childApprentice = null;
+  }
   S.reignStart = Math.floor(S.tick / 4);
   S.succession = null;
   if (!S.flags) S.flags = {};

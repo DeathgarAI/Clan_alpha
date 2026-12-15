@@ -212,6 +212,10 @@ function migrateObsoleteJobs(newEra) {
           S.jobs[tgt] = (S.jobs[tgt] || 0) + S.jobs[j];
           S.jobs[j] = 0;
         }
+        if (S.jobLocks && S.jobLocks[j] > 0) {
+          S.jobLocks[tgt] = Math.max(S.jobLocks[tgt] || 0, S.jobLocks[j]);
+          delete S.jobLocks[j];
+        }
 
         if ((hadWorkers || wasLocked) && typeof log === "function") {
           log(
@@ -324,11 +328,20 @@ function autoJobFor(p) {
 function assignApprentices() {
   alive().forEach((p) => {
     const a = age(p);
-    if (a >= 16 && p.apprenticeOf != null) {
+    if (p.apprenticeOf != null) {
       const t = byId(p.apprenticeOf);
-      if (t && t.childApprentice === p.id) t.childApprentice = null;
-      p.apprenticeOf = null;
-      p.mentorName = null;
+      const invalidMentor =
+        !t ||
+        !t.alive ||
+        !t.job ||
+        t.id === S.rulerId ||
+        age(t) >= 70 ||
+        a >= 16;
+      if (invalidMentor) {
+        if (t && t.childApprentice === p.id) t.childApprentice = null;
+        p.apprenticeOf = null;
+        p.mentorName = null;
+      }
     }
     if (a >= 6 && a < 16 && p.apprenticeOf == null) {
       const par = p.parents
@@ -395,7 +408,7 @@ function mentorPass() {
         );
         target.sk[tsk] = (target.sk[tsk] || 0) + g;
         m.apprenticeName = target.name;
-        target.mentorName = m.name;
+        if (target.apprenticeOf === m.id) target.mentorName = m.name;
       }
     });
   }

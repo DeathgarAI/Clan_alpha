@@ -159,6 +159,8 @@ function effBcount(id) {
 }
 const has = (id) => !!S.tech[id];
 const jobUnlocked = (j) => !JOBS[j].t || has(JOBS[j].t);
+const jobLock = (j) =>
+  S && S.jobLocks && S.jobLocks[j] > 0 ? Math.floor(S.jobLocks[j]) : 0;
 /* Ресурсная доступность профессии (вода, лес, зверь). */
 function jobReady(j) {
   if (!jobUnlocked(j))
@@ -209,19 +211,54 @@ function capJobsToAdults() {
     keys.forEach((j) => (S.jobs[j] = 0));
     return;
   }
-  let allocated = 0;
-  const fractions = [];
+  const lockedBase = {};
+  let lockSum = 0;
   keys.forEach((j) => {
-    const raw = (S.jobs[j] * target) / total;
-    const base = Math.floor(raw);
-    S.jobs[j] = base;
-    allocated += base;
-    fractions.push({ j, frac: raw - base });
+    const lk = Math.min(S.jobs[j], jobLock(j));
+    lockedBase[j] = lk;
+    lockSum += lk;
   });
-  let rem = target - allocated;
-  fractions.sort((a, b) => b.frac - a.frac);
-  for (let i = 0; i < rem && i < fractions.length; i++) {
-    S.jobs[fractions[i].j]++;
+
+  const scalePool = (poolMap, poolTotal, budget) => {
+    const res = {};
+    if (poolTotal <= 0 || budget <= 0) {
+      for (const k in poolMap) res[k] = 0;
+      return res;
+    }
+    let allocated = 0;
+    const fractions = [];
+    for (const k in poolMap) {
+      const raw = (poolMap[k] * budget) / poolTotal;
+      const base = Math.floor(raw);
+      res[k] = base;
+      allocated += base;
+      fractions.push({ j: k, frac: raw - base });
+    }
+    const rem = budget - allocated;
+    fractions.sort((a, b) => b.frac - a.frac);
+    for (let i = 0; i < rem && i < fractions.length; i++) {
+      res[fractions[i].j]++;
+    }
+    return res;
+  };
+
+  if (target >= lockSum) {
+    const flexMap = {};
+    let flexTotal = 0;
+    keys.forEach((j) => {
+      const f = Math.max(0, S.jobs[j] - lockedBase[j]);
+      flexMap[j] = f;
+      flexTotal += f;
+    });
+    const scaledFlex = scalePool(flexMap, flexTotal, target - lockSum);
+    keys.forEach((j) => {
+      S.jobs[j] = lockedBase[j] + (scaledFlex[j] || 0);
+    });
+  } else {
+    const scaledLocks = scalePool(lockedBase, lockSum, target);
+    keys.forEach((j) => {
+      S.jobs[j] = scaledLocks[j] || 0;
+    });
   }
 }
 function assigned() {
@@ -594,6 +631,7 @@ if (typeof module !== "undefined" && module.exports) {
     maybeAutoPause,
     scoutCost,
     toolDemand,
+    jobLock,
   });
   module.exports = {
     $,
@@ -655,6 +693,7 @@ if (typeof module !== "undefined" && module.exports) {
     maybeAutoPause,
     scoutCost,
     toolDemand,
+    jobLock,
     get S() {
       return S;
     },

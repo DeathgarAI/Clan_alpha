@@ -276,10 +276,12 @@ function renderTabs() {
     S.trend &&
     Array.isArray(S.trend.upkeepLack) &&
     S.trend.upkeepLack.length > 0;
+  const builderOpen =
+    typeof isJobUnlockedForSettlement === "function"
+      ? isJobUnlockedForSettlement("builder")
+      : has("construction");
   const buildHalt =
-    S.queue.length > 0 &&
-    has("construction") &&
-    workersOf("builder").count === 0;
+    S.queue.length > 0 && builderOpen && workersOf("builder").count === 0;
   let html = TABS.map(([id, n]) => {
     let dot = "";
     if (id === "tech" && techAlert)
@@ -379,9 +381,16 @@ function renderPanel(force) {
     key = t === "log" ? "tabs" : t;
   if (!force && !D[key] && !(t === "map" && D.world)) return;
   const ae = document.activeElement;
+  const isTyping =
+    ae &&
+    ae.tagName === "INPUT" &&
+    Date.now() - Number(ae.dataset.typing || 0) < 3500;
   if (
     !force &&
-    (pointerHeld || (ae && ae.tagName === "SELECT" && $("panel").contains(ae)))
+    (pointerHeld ||
+      (ae &&
+        (ae.tagName === "SELECT" || isTyping) &&
+        $("panel").contains(ae)))
   )
     return;
   D[key] = 0;
@@ -572,23 +581,22 @@ function viewBuild() {
   const coeff = constructCoeff();
   const bWorkers = workersOf("builder");
   const speed = S.trend.buildSpeed || 0;
-  const isStalled =
-    S.queue.length > 0 && has("construction") && bWorkers.count === 0;
+  const builderOpen =
+    typeof isJobUnlockedForSettlement === "function"
+      ? isJobUnlockedForSettlement("builder")
+      : has("construction");
+  const isSlowNoBuilder = S.queue.length > 0 && bWorkers.count === 0;
 
   let html = `<div class="sect" style="margin-top:0"><span>🏗️ Строительство</span> <button class="wiki-q" data-wl="buildings:hut" title="О постройках и зодчестве">?</button></div>
   <p class="hint">Скорость работ: <b>${speed.toFixed(2)} сез./сез.</b> · Множитель зодчества: <b>×${coeff.toFixed(2)}</b> (мастерство строителей + технологии) · Строителей: <b>${bWorkers.count}</b> чел.</p>`;
 
-  if (isStalled) {
-    const builderOpen =
-      typeof isJobUnlockedForSettlement === "function"
-        ? isJobUnlockedForSettlement("builder")
-        : true;
+  if (isSlowNoBuilder) {
     const msg = builderOpen
-      ? "Открыто знание «Строительство», но в поселении не назначено ни одного строителя."
-      : `Знание «Строительство» изучено, но профессия строителя ещё не освоена. ${typeof jobUnlockHint === "function" ? jobUnlockHint("builder") : ""}`;
-    html += `<div class="heir-warn" style="margin:10px 0;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
-      <span>⚠️ <b>Стройка остановлена!</b> ${msg}</span>
-      <button class="btn btn-s btn-p" data-a="tab" data-id="people">👥 Перейти в «Народ»</button>
+      ? "Строители не назначены — община строит вполсилы (база 0.35). Назначьте строителя, чтобы ускорить работы."
+      : `Община строит базовыми силами (0.35). Профессия строителя откроется позже: ${typeof jobUnlockHint === "function" ? jobUnlockHint("builder") : ""}`;
+    html += `<div class="card" style="margin:10px 0;border-color:var(--warn);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+      <span class="hint">🏗️ <b>Строительство идёт неспешно:</b> ${msg}</span>
+      <button class="btn btn-s ${builderOpen ? "btn-p" : ""}" data-a="tab" data-id="people">👥 Перейти в «Народ»</button>
     </div>`;
   }
 
@@ -599,7 +607,7 @@ function viewBuild() {
       .map((q, i) => {
         const b = BUILDINGS[q.id];
         const pct = clamp((1 - q.left / b.time) * 100, 0, 100);
-        const stalled = i === 0 && has("construction") && bWorkers.count === 0;
+        const stalled = speed <= 0;
         const fullRef = q.left >= b.time;
         const eta = speed > 0.05 ? Math.ceil(q.left / speed) : null;
         return `<div class="queue-item"><span class="tq-num">${i + 1}</span>${b.i} <b>${b.n}</b><span class="meter"><i style="width:${pct}%"></i></span><span class="mono hint">${stalled ? '<span class="warn">⏸ нужен строитель</span>' : `${Math.max(0, q.left).toFixed(1)} сез.${eta ? ` (≈${eta} сез.)` : ""}`}</span><span class="tq-btns"><button class="tq-btn" data-a="moveBuild" data-i="${i}" data-dir="-1" ${i > 0 ? "" : "disabled"} title="Выше в очереди">▲</button><button class="tq-btn" data-a="moveBuild" data-i="${i}" data-dir="1" ${i < S.queue.length - 1 ? "" : "disabled"} title="Ниже в очереди">▼</button><button class="tq-btn" data-a="cancelBuild" data-i="${i}" title="${fullRef ? "Убрать из очереди (возврат 100%)" : "Отменить стройку (возврат 50%)"}">✕</button></span></div>`;
@@ -915,6 +923,13 @@ function jobEstimate(j, w) {
         : `🌿 +${perPat.toFixed(1)} ❤️/ран. (0.5🌿)`;
   }
   if (j === "herder") out += " · возврат зверя в угодья";
+  if (j === "craft") {
+    const cs =
+      typeof craftSupportStats === "function" ? craftSupportStats() : null;
+    if (!cs || cs.count === 0)
+      return "Нет мастеров: автокрафт Мастерской стоит, орудия без ухода";
+    return `⚒️ автокрафт ${cs.ops}/сез. · 🔨 орудия +${Math.round((cs.toolBoost - 1) * 100)}% · 🛡️ износ −${Math.round(cs.wearSave * 100)}% · 🔧 ремонт`;
+  }
   return out || JOBS[j].note || "—";
 }
 function viewPeople() {
@@ -926,6 +941,10 @@ function viewPeople() {
   const jobReadyMap = new Map(unlockedJobs.map((j) => [j, jobReady(j)]));
   const step = Math.max(1, Number(S.ui.jobStep || 1));
   const assignedAb = Object.values(S.jobs).reduce((s, v) => s + v, 0);
+  const unlockedAssignedAb = Object.keys(S.jobs).reduce((s, k) => {
+    const lk = typeof jobLock === "function" ? jobLock(k) : 0;
+    return s + Math.max(0, (S.jobs[k] || 0) - lk);
+  }, 0);
   const idleSum = idle.abstractFree + idle.namedIdle;
   const house = popTotal(),
     cap = housingCap();
@@ -946,11 +965,11 @@ function viewPeople() {
       ? `<button class="btn btn-s ${canBuildHut ? "btn-p" : ""}" data-a="build" data-id="hut" ${!canBuildHut ? "disabled" : ""} data-tip="Заложить хижину (+4 жилых места)">🏠 +Хижина</button>`
       : "";
   let html = `<div class="sect" style="margin-top:0">👥 Народ — ${fmt(house)} душ ${houseBadge} <button class="wiki-q" data-wl="buildings:hut" title="О жилье и хижинах">?</button></div>
- <p class="hint">Добыча: база 100% и <b>+5% за уровень</b> навыка. Дети в 6–15 лет постепенно раскрывают 48–60% опыта родителей. Ребёнок-ученик получает 30% опыта учителя, а наставник старше 70 лет отдаёт 50%. Эволюция профессии — на ${EVOLVE_LVL}-м уровне.</p>
+ <p class="hint">Добыча: база 100% и <b>+5% за уровень</b> навыка. Дети в 6–15 лет постепенно раскрывают 48–62%+ опыта родителей. Ребёнок-ученик получает 20–85% опыта учителя (от его уровня), а наставник старше 70 лет ежегодно передаёт опыт молодому коллеге. Эволюция профессии — на ${EVOLVE_LVL}-м уровне.</p>
  <div class="ppl-bar">
   <button class="btn btn-s" data-a="distribute" data-tip="Сбросить и оптимально перераспределить всех свободных и безымянных работников">🧭 Распределить разумно</button>
   <button class="btn btn-s ${idleSum > 0 ? "btn-p" : ""}" data-a="assignIdle" ${idleSum === 0 ? "disabled" : ""} data-tip="Направить только свободных людей, не трогая текущие назначения">⚡ Занять свободных${idleSum > 0 ? " (" + fmt(idleSum) + ")" : ""}</button>
-  <button class="btn btn-s" data-a="clearJobs" ${assignedAb === 0 ? "disabled" : ""} data-tip="Освободить всех безымянных работников для ручной перестановки">↩️ Освободить</button>
+  <button class="btn btn-s" data-a="clearJobs" ${unlockedAssignedAb === 0 ? "disabled" : ""} data-tip="Освободить незакреплённых безымянных работников для ручной перестановки">↩️ Освободить</button>
   ${quickHutBtn}
   <span class="seg" title="Шаг кнопок − / + для профессий">${[1, 5, 10, 50].map((v) => `<button data-a="jobStep" data-id="${v}" class="${step === v ? "sel" : ""}">${v}×</button>`).join("")}</span>
   <span class="ppl-idle ${idleSum > 0 ? "warn" : "ok"}">${idleSum > 0 ? `💤 Свободно: <b>${fmt(idle.abstractFree)}</b> рук${idle.namedIdle ? ` + <b>${idle.namedIdle}</b> имен.` : ""}` : "✓ Все при деле"}</span>
@@ -986,11 +1005,21 @@ function viewPeople() {
       <span class="job-out">${isObsolete ? "<span class='bad'>Устарело в этой эпохе</span>" : !isUnlocked ? `<span class='warn'>${unlockMsg}</span>` : jobEstimate(j, w)}</span>
       ${w.named.length ? `<span class="hint" data-tip="${w.named.map((p) => esc(p.name) + " (ур. " + jlvl(p, j) + ")").join(", ")}">👤${w.named.length}</span>` : ""}
       ${mentors ? `<span class="hint ok" data-tip="Наставники старше 70 лет отдают 50% опыта">🕯️${mentors}</span>` : ""}
-      <span class="stepper">
-        <button data-a="jobMinus" data-id="${j}" ${(S.jobs[j] || 0) <= 0 ? "disabled" : ""}>−</button>
-        <b>${fmt(S.jobs[j] || 0)}</b>
-        <button data-a="jobPlus" data-id="${j}" ${idle.abstractFree <= 0 || !ready.ok || isObsolete || !isUnlocked ? "disabled" : ""}>+</button>
-      </span>
+      ${(() => {
+        const cur = S.jobs[j] || 0;
+        const lk = typeof jobLock === "function" ? jobLock(j) : 0;
+        const isLocked = lk > 0;
+        const blocked = !ready.ok || isObsolete || !isUnlocked;
+        return `<span class="job-lock ${isLocked ? "on" : ""}" data-tip="${isLocked ? `<b>Минимум: ${lk} чел.</b><br>Перераспределение и автоматика не понизят ниже этого числа` : "Введите нужный минимум работников и нажмите 🔓, чтобы закрепить его от перераспределения"}">
+          <input type="number" min="0" max="9999" class="lock-in" data-ch="jobLockVal" data-id="${j}" value="${isLocked ? lk : cur}" ${blocked && !isLocked ? "disabled" : ""} aria-label="Минимум для ${def.n}">
+          <button class="lock-btn ${isLocked ? "on" : ""}" data-a="toggleJobLock" data-id="${j}" ${blocked && !isLocked ? "disabled" : ""} title="${isLocked ? "Снять замок" : "Закрепить минимум"}">${isLocked ? "🔒" : "🔓"}</button>
+        </span>
+        <span class="stepper">
+          <button data-a="jobMinus" data-id="${j}" ${cur <= lk ? "disabled" : ""} title="${isLocked && cur <= lk ? `Закреплено замком (мин. ${lk})` : ""}">−</button>
+          <b>${fmt(cur)}</b>
+          <button data-a="jobPlus" data-id="${j}" ${idle.abstractFree <= 0 || blocked ? "disabled" : ""}>+</button>
+        </span>`;
+      })()}
     </div>`;
   }
   const unnamedTot = S.demo.a + S.demo.c + S.demo.e;
@@ -1087,9 +1116,9 @@ function viewPeople() {
   ${pKids.length ? `<div class="hint">👶 ${pKids.map((k) => `${esc(k.name)} (${age(k)})`).join(", ")}</div>` : ""}
   ${top.map((sk) => `<div class="skillbar"><span data-tip="Опыт ${Math.round(p.sk[sk])} · +${lvl(p, sk) * 5}% к добыче" data-wiki="skills:${sk}">${SKILLS[sk][1]} ${SKILLS[sk][0]}</span><span class="meter"><i style="width:${clamp((lvl(p, sk) / EVOLVE_LVL) * 100, 0, 100)}%"></i></span><b>${lvl(p, sk)}</b>${evoChip(p, sk)}</div>`).join("") || `<div class="hint">Навыки ещё спят</div>`}
   <div class="traits">${p.traits.map((t) => `<span class="chip" data-tip="${TRAITS[t][1]}" data-wiki="traits:${t}">${TRAITS[t][0]}</span>`).join("")}
-  ${p.apprenticeOf != null ? `<span class="chip inf" data-tip="30% опыта учителя идёт ребёнку">🎓 ${esc(p.mentorName || "")}</span>` : ""}
-  ${p.childApprentice != null ? `<span class="chip warn" data-tip="Учитель копит опыт на 30% медленнее">🧒 ученик</span>` : ""}
-  ${a >= 70 && p.job ? `<span class="chip ok">🕯️ наставник</span>` : ""}
+  ${p.apprenticeOf != null ? `<span class="chip inf" data-tip="Получает 20–85% опыта от работы наставника (зависит от его уровня)">🎓 ${esc(p.mentorName || "")}</span>` : ""}
+  ${p.childApprentice != null ? `<span class="chip warn" data-tip="Учитель копит опыт на 25% медленнее, обучая ученика">🧒 ученик</span>` : ""}
+  ${a >= 70 && p.job ? `<span class="chip ok" data-tip="Ежегодно передаёт до 15% своего навыка молодому работнику той же профессии">🕯️ наставник</span>` : ""}
   ${p.leftRod ? `<span class="chip">🌿 свой род</span>` : ""}</div>
   ${isR ? `<div class="hint gold" style="margin-top:7px">Правит родом</div>` : a >= 12 && a < 70 ? `<select data-ch="job" data-id="${p.id}" style="margin-top:7px"><option value="">— без дела —</option>${jobOpts}</select>` : ""}
   ${evo}${p.health < 50 ? `<div class="hint bad" style="margin-top:5px">❤️ ${Math.round(p.health)} — ${p.sex === "f" ? "слаба" : "слаб"}</div>` : ""}</div>`;

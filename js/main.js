@@ -57,6 +57,7 @@ function newGame() {
       warrior: true,
     },
     jobs: {},
+    jobLocks: {},
     demo: { a: 0, c: 0, e: 0 },
     people: [],
     nextId: 1,
@@ -567,6 +568,7 @@ function assignIdle() {
     if (p.id !== S.rulerId && age(p) >= 12 && age(p) < 70 && !p.job)
       p.job = autoJobFor(p);
   });
+  if (typeof enforceJobLocks === "function") enforceJobLocks(false);
   let ab = assigned().abstractFree;
   if (ab <= 0) return;
   const maxHunt = T ? Math.floor(T.animalTotal / 15) : 0;
@@ -1386,14 +1388,45 @@ document.addEventListener("click", (e) => {
     case "jobMinus": {
       const j = el.dataset.id;
       const cur = S.jobs[j] || 0;
+      const lk = typeof jobLock === "function" ? jobLock(j) : 0;
       const step = Math.max(1, Number(el.dataset.step || S.ui.jobStep || 1));
-      const sub = Math.min(step, cur);
+      const sub = Math.min(step, Math.max(0, cur - lk));
       if (sub > 0) {
         S.jobs[j] = cur - sub;
         SFX.click();
         markAll();
         renderAll();
+      } else if (lk > 0 && cur <= lk) {
+        toast(`Закреплено замком (мин. ${lk})`, "warn", "🔒");
+        SFX.error();
       }
+      break;
+    }
+    case "toggleJobLock": {
+      if (!S) break;
+      const j = el.dataset.id;
+      if (!S.jobLocks) S.jobLocks = {};
+      if (S.jobLocks[j] > 0) {
+        delete S.jobLocks[j];
+        toast(`Замок снят: ${JOBS[j] ? JOBS[j].n : j}`, "info", "🔓");
+      } else {
+        const inp = el.parentElement && el.parentElement.querySelector(".lock-in");
+        const rawVal = inp ? Math.floor(Number(inp.value) || 0) : 0;
+        const val = rawVal > 0 ? rawVal : Math.max(1, S.jobs[j] || 0);
+        S.jobLocks[j] = val;
+        if (typeof enforceJobLocks === "function") enforceJobLocks(true);
+        const cur = S.jobs[j] || 0;
+        toast(
+          cur < val
+            ? `Закреплено ≥ ${val} (пока доступно ${cur} без снятия других замков)`
+            : `Закреплено: ${JOBS[j] ? JOBS[j].n : j} ≥ ${val}`,
+          cur < val ? "warn" : "ok",
+          "🔒",
+        );
+      }
+      SFX.click();
+      markAll();
+      renderAll();
       break;
     }
     case "jobStep":
@@ -1415,13 +1448,26 @@ document.addEventListener("click", (e) => {
       markAll();
       renderAll();
       break;
-    case "clearJobs":
-      S.jobs = {};
-      toast("Безымянные работники освобождены", "info", "↩️");
+    case "clearJobs": {
+      const kept = {};
+      for (const j in S.jobs) {
+        const lk = typeof jobLock === "function" ? jobLock(j) : 0;
+        if (lk > 0 && S.jobs[j] > 0) kept[j] = Math.min(S.jobs[j], lk);
+      }
+      S.jobs = kept;
+      const hasKept = Object.values(kept).some((v) => v > 0);
+      toast(
+        hasKept
+          ? "Свободные работники освобождены"
+          : "Безымянные работники освобождены",
+        "info",
+        "↩️",
+      );
       SFX.click();
       markAll();
       renderAll();
       break;
+    }
     case "evolve": {
       const p = byId(+el.dataset.id);
       if (p && typeof getAvailableEvolutions === "function") {
@@ -1599,6 +1645,26 @@ document.addEventListener("change", (e) => {
   const el = e.target.closest("[data-ch]");
   if (!el || !S) return;
   switch (el.dataset.ch) {
+    case "jobLockVal": {
+      const j = el.dataset.id;
+      if (!S.jobLocks) S.jobLocks = {};
+      const val = Math.max(0, Math.min(9999, Math.floor(Number(el.value) || 0)));
+      el.value = String(val);
+      if (S.jobLocks[j] > 0) {
+        if (val <= 0) {
+          delete S.jobLocks[j];
+          toast(`Замок снят: ${JOBS[j] ? JOBS[j].n : j}`, "info", "🔓");
+        } else {
+          S.jobLocks[j] = val;
+          if (typeof enforceJobLocks === "function") enforceJobLocks(true);
+        }
+        el.blur();
+        SFX.click();
+        markAll();
+        renderAll();
+      }
+      break;
+    }
     case "job": {
       const p = byId(+el.dataset.id);
       if (p) {
@@ -1624,6 +1690,14 @@ document.addEventListener("change", (e) => {
         }
         p.job = el.value || null;
         p.mentorName = null;
+        if (!p.job && p.childApprentice != null) {
+          const ch = byId(p.childApprentice);
+          if (ch && ch.apprenticeOf === p.id) {
+            ch.apprenticeOf = null;
+            ch.mentorName = null;
+          }
+          p.childApprentice = null;
+        }
         delete p.evolveDeclinedJob;
         markAll();
         renderAll();
@@ -1682,6 +1756,11 @@ document.addEventListener("change", (e) => {
     }
   }
 });
+document.addEventListener("input", (e) => {
+  if (e.target && e.target.classList && e.target.classList.contains("lock-in")) {
+    e.target.dataset.typing = String(Date.now());
+  }
+});
 document.addEventListener("keydown", (e) => {
   if (
     e.target.tagName === "INPUT" ||
@@ -1690,6 +1769,32 @@ document.addEventListener("keydown", (e) => {
   ) {
     if (e.key === "Enter" && !$("title").classList.contains("hidden"))
       newGame();
+    else if (
+      e.key === "Enter" &&
+      S &&
+      e.target.classList &&
+      e.target.classList.contains("lock-in")
+    ) {
+      const j = e.target.dataset.id;
+      const val = Math.max(
+        0,
+        Math.min(9999, Math.floor(Number(e.target.value) || 0)),
+      );
+      if (!S.jobLocks) S.jobLocks = {};
+      if (val <= 0) {
+        delete S.jobLocks[j];
+        toast(`Замок снят: ${JOBS[j] ? JOBS[j].n : j}`, "info", "🔓");
+      } else {
+        S.jobLocks[j] = val;
+        if (typeof enforceJobLocks === "function") enforceJobLocks(true);
+        toast(`Закреплено: ${JOBS[j] ? JOBS[j].n : j} ≥ ${val}`, "ok", "🔒");
+      }
+      delete e.target.dataset.typing;
+      e.target.blur();
+      SFX.click();
+      markAll();
+      renderAll();
+    }
     return;
   }
   if (!$("title").classList.contains("hidden")) {
