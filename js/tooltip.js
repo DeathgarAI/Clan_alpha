@@ -13,6 +13,10 @@ let tipPendingEl = null;
 
 let tipSourceEl = null;
 
+let tipContainer = null;
+
+let tipMatchKey = null;
+
 const TIP_SHOW_DELAY = 250;
 
 const TIP_LOCK_DELAY = 220;
@@ -51,6 +55,8 @@ function hideTip() {
   tip.style.display = "none";
   tip.classList.remove("has-wiki");
   tipSourceEl = null;
+  tipContainer = null;
+  tipMatchKey = null;
 }
 
 function isImportantTip(el) {
@@ -95,6 +101,16 @@ function showTipFor(el) {
 
   resetTipLock();
   tipSourceEl = el;
+  tipContainer = el.closest(
+    "#status, #rulerCard, #objCard, #tabs, #panel, #warBanner, #decision, header",
+  );
+  tipMatchKey = {
+    id: el.id || "",
+    wiki: el.dataset.wiki || "",
+    a: el.dataset.a || "",
+    did: el.dataset.id || "",
+    head: (el.textContent || "").trim().split(/\s+/)[0] || "",
+  };
   const inTut = typeof tutActive !== "undefined" && tutActive;
   let html = el.dataset.tip || "";
   const wk = el.dataset.wiki;
@@ -192,6 +208,49 @@ function scheduleShowTip(el) {
   }, TIP_SHOW_DELAY);
 }
 
+function syncTip() {
+  if (tip.style.display !== "block" || !tipSourceEl) return;
+  if (tipSourceEl.isConnected) return;
+  if (!tip.matches(":hover")) {
+    hideTip();
+    return;
+  }
+  let nextEl = null;
+  if (tipContainer && tipContainer.isConnected && tipMatchKey) {
+    if (tipMatchKey.id) {
+      nextEl = document.getElementById(tipMatchKey.id);
+    } else {
+      const cands = tipContainer.querySelectorAll("[data-tip]");
+      for (const c of cands) {
+        if (
+          (c.dataset.wiki || "") === tipMatchKey.wiki &&
+          (c.dataset.a || "") === tipMatchKey.a &&
+          (c.dataset.id || "") === tipMatchKey.did &&
+          ((c.textContent || "").trim().split(/\s+/)[0] || "") === tipMatchKey.head
+        ) {
+          nextEl = c;
+          break;
+        }
+      }
+    }
+  }
+  if (!nextEl) {
+    hideTip();
+    return;
+  }
+  const wasLocked = tipLocked;
+  showTipFor(nextEl);
+  if (wasLocked && tip.style.display === "block") {
+    if (tipLockTimer) {
+      clearTimeout(tipLockTimer);
+      tipLockTimer = null;
+    }
+    tipLocked = true;
+    tip.classList.remove("tip-locking");
+    tip.classList.add("tip-locked");
+  }
+}
+
 function dismissTipOnScroll() {
   hideTip();
   document.body.classList.add("is-scrolling");
@@ -238,6 +297,7 @@ if (typeof module !== "undefined" && module.exports) {
     scheduleShowTip,
     dismissTipOnScroll,
     showTipAt,
+    syncTip,
   });
   module.exports = {
     tip,
@@ -258,5 +318,6 @@ if (typeof module !== "undefined" && module.exports) {
     scheduleShowTip,
     dismissTipOnScroll,
     showTipAt,
+    syncTip,
   };
 }

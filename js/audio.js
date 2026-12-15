@@ -1,4 +1,5 @@
 "use strict";
+const MUSIC_VOL = 0.8;
 const AU = {
   ctx: null,
   master: null,
@@ -15,6 +16,11 @@ function audioInit() {
   try {
     const C = window.AudioContext || window.webkitAudioContext;
     if (!C) return;
+    if (AU.ctx && AU.ctx.close) {
+      try {
+        AU.ctx.close();
+      } catch (_) {}
+    }
     AU.ctx = new C();
     AU.master = AU.ctx.createGain();
     AU.master.gain.value = S && S.muted ? 0 : 0.5;
@@ -86,7 +92,7 @@ function audioInit() {
     // Шина генеративной музыки + мягкое эхо (delay -> lowpass -> feedback)
     AU.musicBus = AU.ctx.createGain();
     const musicOn = typeof getPref !== "function" || getPref("music") !== false;
-    AU.musicBus.gain.value = musicOn ? 0.8 : 0;
+    AU.musicBus.gain.value = musicOn ? MUSIC_VOL : 0;
     const dry = AU.ctx.createGain();
     dry.gain.value = 0.85;
     const del = AU.ctx.createDelay(1.0);
@@ -109,12 +115,29 @@ function audioInit() {
 
     AU.ready = true;
     scheduleMusic(1600);
-  } catch (e) {}
+  } catch (e) {
+    console.warn("audioInit failed:", e);
+    if (AU.ctx && AU.ctx.close) {
+      try {
+        AU.ctx.close();
+      } catch (_) {}
+    }
+    AU.ctx = null;
+    AU.master = null;
+    AU.sfxBus = null;
+    AU.musicBus = null;
+    AU.drone = [];
+    AU.ready = false;
+  }
 }
 function setMusicEnabled(on) {
   if (!AU.ready || !AU.musicBus || !AU.ctx) return;
   try {
-    AU.musicBus.gain.setTargetAtTime(on ? 0.55 : 0, AU.ctx.currentTime, 0.15);
+    AU.musicBus.gain.setTargetAtTime(
+      on ? MUSIC_VOL : 0,
+      AU.ctx.currentTime,
+      0.15,
+    );
   } catch (e) {}
 }
 
@@ -197,7 +220,7 @@ function scheduleMusic(waitMs) {
           mr() < 0.7 ? (mr() < 0.5 ? -1 : 1) : mr() < 0.5 ? -2 : 2;
         AU.lastStep = Math.max(
           0,
-          Math.min(scale.length - 1, (AU.lastStep || 2) + stepDelta),
+          Math.min(scale.length - 1, (AU.lastStep ?? 2) + stepDelta),
         );
         const freq = base * Math.pow(2, scale[AU.lastStep] / 12);
         const dur = (pad ? 4.2 : 2.6) + mr() * 1.8;

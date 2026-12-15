@@ -776,11 +776,7 @@ document.addEventListener("click", (e) => {
         S.ui.mv.center = true;
         const co = centerOffsetFor(1);
         animateMapTo(1, co.ox, co.oy);
-        const btn = $("mapCenterBtn");
-        if (btn) {
-          btn.classList.add("sel");
-          btn.textContent = "🎯 Центр: вкл";
-        }
+        if (typeof updateMapCenterBtn === "function") updateMapCenterBtn();
       } else
         zoomMap(
           el.dataset.id === "in" ? 1.22 : 1 / 1.22,
@@ -797,11 +793,7 @@ document.addEventListener("click", (e) => {
         const co = centerOffsetFor(S.ui.mv.z || 1);
         animateMapTo(S.ui.mv.z || 1, co.ox, co.oy);
       }
-      const btn = $("mapCenterBtn");
-      if (btn) {
-        btn.classList.toggle("sel", on);
-        btn.textContent = `Центрировать: ${on ? "вкл" : "выкл"}`;
-      }
+      if (typeof updateMapCenterBtn === "function") updateMapCenterBtn();
       SFX.click();
       break;
     }

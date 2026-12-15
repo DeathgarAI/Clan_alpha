@@ -108,15 +108,17 @@ const EVENTS_ERA4 = [
           if (foodUnits() + 1e-6 < fCost) return;
           removeFood(fCost);
           let subs = 0;
+          const hasSubs = S.world.ents.some((e) =>
+            ["vassal", "conquered"].includes(e.status),
+          );
           S.world.ents.forEach((e) => {
-            if (["vassal", "conquered"].includes(e.status)) {
+            if (hasSubs && ["vassal", "conquered"].includes(e.status)) {
               e.rel = clamp(e.rel + 10, -100, 100);
-              subs++;
-            } else if (!subs && ["scouted", "trade", "ally"].includes(e.status)) {
+            } else if (!hasSubs && ["scouted", "trade", "ally"].includes(e.status)) {
               e.rel = clamp(e.rel + 6, -100, 100);
             }
           });
-          S.stability = clamp(S.stability + (subs ? 5 : 6), 0, 100);
+          S.stability = clamp(S.stability + (hasSubs ? 5 : 6), 0, 100);
           log(
             "world",
             "📜",

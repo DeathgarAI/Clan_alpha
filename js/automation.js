@@ -128,7 +128,9 @@ function ensureAutoCfg(s) {
   if (!s.autoLim || typeof s.autoLim !== "object") s.autoLim = {};
   if (!s.autoMem || typeof s.autoMem !== "object") s.autoMem = {};
   s.autoCfg = Object.assign({}, AUTO_DEFAULTS, s.autoCfg || {});
-  if (!Array.isArray(s.autoCfg.ambassadors)) s.autoCfg.ambassadors = [];
+  s.autoCfg.ambassadors = Array.isArray(s.autoCfg.ambassadors)
+    ? s.autoCfg.ambassadors.slice()
+    : [];
 }
 
 function autoUnlocked(key) {
@@ -161,12 +163,17 @@ function setAutoLimit(resId, val) {
 function applyAutoPreset(mode) {
   if (!S) return;
   ensureAutoCfg(S);
+  const keep = {
+    craftLimitDef: S.autoCfg.craftLimitDef,
+    craftRawMin: S.autoCfg.craftRawMin,
+    autoPacifyMinFood: S.autoCfg.autoPacifyMinFood,
+    ambassadors: S.autoCfg.ambassadors.slice(),
+  };
   if (mode === "manual") {
     Object.assign(S.autoCfg, AUTO_DEFAULTS, {
       master: false,
       craftLimits: false,
-    });
-    S.autoCfg.ambassadors = [];
+    }, keep);
   } else if (mode === "balanced") {
     Object.assign(S.autoCfg, AUTO_DEFAULTS, {
       master: true,
@@ -179,7 +186,7 @@ function applyAutoPreset(mode) {
       autoPourKn: true,
       autoChildJob: true,
       autoHousing: true,
-    });
+    }, keep);
   } else if (mode === "full") {
     Object.assign(S.autoCfg, AUTO_DEFAULTS, {
       master: true,
@@ -198,7 +205,7 @@ function applyAutoPreset(mode) {
       autoScout: true,
       autoDiplomacy: true,
       autoPacify: true,
-    });
+    }, keep);
   }
 }
 

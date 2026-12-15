@@ -23,6 +23,8 @@ function assimilationCost(e) {
 }
 
 function entScout(e, r, fail) {
+  if (e.status !== "wild")
+    return fail("Этот народ уже разведан");
   const c = scoutCost();
   if (foodUnits() < c) return fail(`Разведчикам требуется ${c} ед. пищи`);
   removeFood(c);
@@ -38,6 +40,10 @@ function entScout(e, r, fail) {
 }
 
 function entGift(e, r, fail) {
+  if (e.status === "wild")
+    return fail("Сначала необходимо разведать этот народ");
+  if (e.status === "war")
+    return fail("Нельзя отправлять дары во время войны");
   const cd = dipCdLeft(e, "gift");
   if (cd > 0) return fail(`Дары можно отправлять раз в год (через ${cd} сез.)`);
   const isSub = ["vassal", "conquered"].includes(e.status);
@@ -94,12 +100,22 @@ function entTrade(e, r, fail) {
 }
 
 function entUntrade(e, r, fail) {
+  if (e.status !== "trade")
+    return fail("С этим народом не ведётся торговля");
   e.status = "scouted";
   setDipCd(e, "trade");
   return;
 }
 
 function entAlly(e, r, fail) {
+  if (e.status === "wild")
+    return fail("Сначала необходимо разведать этот народ");
+  if (e.status === "war")
+    return fail("Нельзя заключить союз во время войны — сначала заключите мир");
+  if (e.status === "ally")
+    return fail("Вы уже состоите в союзе с этим народом");
+  if (["conquered", "assimilated", "vassal", "union"].includes(e.status))
+    return fail("Этот народ уже в составе вашей державы или унии");
   const cd = dipCdLeft(e, "ally");
   if (cd > 0) return fail(`Союзные переговоры доступны через ${cd} сез.`);
   if (e.rel < 50) return fail("Для союза нужны отношения ≥ 50");
@@ -219,7 +235,11 @@ function entRaid(e, r, fail) {
       while (SKILLS[sk] && SKILLS[sk][2] && p.sk[SKILLS[sk][2]] != null)
         sk = SKILLS[sk][2];
       p.sk[sk] = (p.sk[sk] || 0) + 4;
-      if (chance(0.25)) p.health = clamp(p.health - (8 + irnd(10)), 0, 100);
+      if (chance(0.25)) {
+        p.health = clamp(p.health - (8 + irnd(10)), 0, 100);
+        if (p.health <= 0)
+          killPerson(p, p.sex === "f" ? "пала в набеге" : "пал в набеге");
+      }
     });
     if (e.pop < 1) {
       delete S.warScore[e.id];
@@ -260,6 +280,8 @@ function entRaid(e, r, fail) {
         sk = SKILLS[sk][2];
       p.sk[sk] = (p.sk[sk] || 0) + 2;
       p.health = clamp(p.health - (14 + irnd(16)), 0, 100);
+      if (p.health <= 0)
+        killPerson(p, p.sex === "f" ? "пала в набеге" : "пал в набеге");
     });
     log("war", "💔", `Набег на земли «${esc(e.name)}» был отбит с потерями.`);
     SFX.error();
@@ -473,6 +495,8 @@ function entMarry(e, r, fail) {
 }
 
 function entLead(e, r, fail) {
+  if (e.status !== "war")
+    return fail("Возглавить поход можно только во время войны");
   if (!r || !r.alive) return fail("Нет правителя, чтобы возглавить поход");
   if (age(r) < 16) {
     const regent = S.regentId != null ? byId(S.regentId) : null;

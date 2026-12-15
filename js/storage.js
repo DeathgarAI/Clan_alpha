@@ -188,11 +188,21 @@ function migrateSave(d) {
     if (typeof BUILDINGS !== "undefined" && !BUILDINGS[k]) delete d.bld[k];
     else if (!Number.isFinite(d.bld[k]) || d.bld[k] < 0) d.bld[k] = 0;
     else d.bld[k] = Math.floor(d.bld[k]);
+  }
   if (!d.bldCond || typeof d.bldCond !== "object" || Array.isArray(d.bldCond))
     d.bldCond = {};
   for (const k in d.bldCond) {
     if (typeof BUILDINGS !== "undefined" && !BUILDINGS[k]) delete d.bldCond[k];
-    else d.bldCond[k] = clamp(Number(d.bldCond[k]) || 100, 25, 100);
+    else {
+      const raw = d.bldCond[k];
+      const num =
+        typeof raw === "number"
+          ? raw
+          : typeof raw === "string" && raw.trim() !== ""
+            ? Number(raw)
+            : NaN;
+      d.bldCond[k] = clamp(Number.isFinite(num) ? num : 100, 25, 100);
+    }
   }
   if (
     !d.bldPaused ||
@@ -206,7 +216,6 @@ function migrateSave(d) {
     Array.isArray(d.bldActive)
   )
     d.bldActive = {};
-  }
   if (!Array.isArray(d.queue)) d.queue = [];
   if (!d.trend || typeof d.trend !== "object") d.trend = {};
   if (!d.flags || typeof d.flags !== "object") d.flags = {};
@@ -292,17 +301,25 @@ function migrateSave(d) {
     delete d.unlockedJobs.gather;
   }
   if (!Array.isArray(d.decisionQueue)) d.decisionQueue = [];
-  if (d.pendingDecision) {
-    if (
-      !d.decisionQueue.some(
-        (item) =>
-          item.eid === d.pendingDecision.eid &&
-          JSON.stringify(item.vars || {}) ===
-            JSON.stringify(d.pendingDecision.vars || {}),
-      )
-    ) {
+  if (
+    d.pendingDecision &&
+    typeof d.pendingDecision === "object" &&
+    d.pendingDecision.eid
+  ) {
+    const pv = JSON.stringify(d.pendingDecision.vars || {});
+    const idx = d.decisionQueue.findIndex(
+      (item) =>
+        item &&
+        item.eid === d.pendingDecision.eid &&
+        JSON.stringify(item.vars || {}) === pv,
+    );
+    if (idx === -1) {
       d.decisionQueue.unshift(d.pendingDecision);
+    } else if (idx > 0) {
+      d.decisionQueue.unshift(d.decisionQueue.splice(idx, 1)[0]);
     }
+    d.pendingDecision = d.decisionQueue[0] || null;
+  } else {
     d.pendingDecision = d.decisionQueue[0] || null;
   }
   if (!Number.isFinite(d.decisionBatchTotal))

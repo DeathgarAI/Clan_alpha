@@ -772,6 +772,14 @@ function mapEntAt(px, py) {
   return best;
 }
 
+function updateMapCenterBtn() {
+  const btn = $("mapCenterBtn");
+  if (!btn || !S || !S.ui || !S.ui.mv) return;
+  const on = S.ui.mv.center !== false;
+  btn.classList.toggle("sel", on);
+  btn.textContent = `Центр: ${on ? "вкл" : "выкл"}`;
+}
+
 function bindMapCanvas() {
   const cv = $("mapCanvas");
   if (!cv || cv.dataset.bound) return;
@@ -780,25 +788,33 @@ function bindMapCanvas() {
     const r = cv.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
+  const endDrag = () => {
+    mapDrag = null;
+    cv.classList.remove("drag");
+  };
   cv.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 && e.pointerType === "mouse") return;
     mapAnim.active = false;
-    cv.setPointerCapture(e.pointerId);
-    mapDrag = { ...pos(e), moved: 0 };
+    try {
+      cv.setPointerCapture(e.pointerId);
+    } catch (err) {}
+    mapDrag = { ...pos(e), moved: 0, pointerId: e.pointerId };
     cv.classList.add("drag");
   });
   cv.addEventListener("pointermove", (e) => {
     const p = pos(e);
     if (mapDrag) {
+      if (e.pointerId !== mapDrag.pointerId) return;
+      if (e.pointerType === "mouse" && (e.buttons & 1) === 0) {
+        endDrag();
+        return;
+      }
       const dx = p.x - mapDrag.x,
         dy = p.y - mapDrag.y;
       mapDrag.moved += Math.abs(dx) + Math.abs(dy);
       if (mapDrag.moved >= 6 && S.ui.mv.center !== false) {
         S.ui.mv.center = false;
-        const btn = $("mapCenterBtn");
-        if (btn) {
-          btn.classList.remove("sel");
-          btn.textContent = "Центр: выкл";
-        }
+        updateMapCenterBtn();
       }
       S.ui.mv.ox += dx;
       S.ui.mv.oy += dy;
@@ -846,6 +862,7 @@ function bindMapCanvas() {
     } else hideTip();
   });
   cv.addEventListener("pointerup", (e) => {
+    if (mapDrag && e.pointerId !== mapDrag.pointerId) return;
     cv.classList.remove("drag");
     if (mapDrag && mapDrag.moved < 6) {
       const p = pos(e);
@@ -873,14 +890,12 @@ function bindMapCanvas() {
         SFX.click();
       }
     }
-    mapDrag = null;
+    endDrag();
   });
+  cv.addEventListener("pointercancel", endDrag);
   cv.addEventListener("pointerleave", () => {
     hideTip();
-    if (mapDrag) {
-      mapDrag = null;
-      cv.classList.remove("drag");
-    }
+    if (mapDrag) endDrag();
   });
   cv.addEventListener(
     "wheel",
@@ -1223,6 +1238,7 @@ if (typeof module !== "undefined" && module.exports) {
     mapTileAt,
     zoomMap,
     drawMap,
+    updateMapCenterBtn,
   });
   module.exports = {
     OVERLAYS,
@@ -1247,5 +1263,6 @@ if (typeof module !== "undefined" && module.exports) {
     mapTileAt,
     zoomMap,
     drawMap,
+    updateMapCenterBtn,
   };
 }

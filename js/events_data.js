@@ -1108,7 +1108,7 @@ const EVENTS = [
           const take =
             v.dueFood != null
               ? v.dueFood
-              : Math.max(minFood, foodUnits() * 0.25);
+              : Math.max(minFood, Math.round(foodUnits() * 0.25));
           if (foodUnits() + 1e-6 < take) return;
           removeFood(take);
           S.stability = clamp(S.stability + 12, 0, 100);
@@ -1415,7 +1415,7 @@ const EVENTS = [
           const cost =
             v.dueFood != null
               ? v.dueFood
-              : Math.max(minFood, foodUnits() * 0.25);
+              : Math.max(minFood, Math.round(foodUnits() * 0.25));
           if (foodUnits() + 1e-6 < cost) return;
           removeFood(cost);
           const n = 3 + irnd(3) + S.stage;
@@ -1512,7 +1512,7 @@ const EVENTS = [
     text: () => "Запасы полны, а осень выдалась на редкость щедрой.",
     ch: [
       {
-        t: (v) => {
+        fx: (v) => {
           const minFood =
             v.minFood != null ? v.minFood : Math.max(15, Math.round(popTotal() * 2));
           const cost =
@@ -2057,8 +2057,9 @@ const EVENTS = [
     ch: [
       {
         t: "Мир между расами",
-        h: "Отношения улучшатся",
-        fx: () => {
+        h: (v) =>
+          `Отношения улучшатся, +${v && v.knGain != null ? v.knGain : Math.round((40 + S.era * 15) * knMult())} 📚`,
+        fx: (v) => {
           S.flags.contacted = 1;
           S.world.ents.forEach((e) => {
             if (e.race !== "люди") e.rel = clamp(e.rel + 35, -100, 100);

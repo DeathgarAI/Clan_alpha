@@ -286,11 +286,13 @@ function renderTutorialStep() {
       if (step.done) doneEl.textContent = "✓ " + step.done;
     }
     btn.disabled = !done;
+    btn.classList.toggle("btn-p", done);
     btn.classList.toggle("btn-locked", !done);
   } else {
     textEl.textContent = step.text;
     if (doneEl) doneEl.style.display = "none";
     btn.disabled = false;
+    btn.classList.add("btn-p");
     btn.classList.remove("btn-locked");
   }
 }

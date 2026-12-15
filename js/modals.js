@@ -418,7 +418,10 @@ function openBonusesModal() {
       ${row("Горшки", "🥘", stock("pot"), 4, `−${potDiscount}% порчи`, potCount > 0, "Каждый горшок снижает порчу еды на −3% (до 4 шт.)")}
       ${row("Ловушки", "🕸️", stock("trap"), 6, `+${(Math.min(6, stock("trap")) * 0.4).toFixed(1)} 🍖/сез.`, stock("trap") > 0, "Пассивная добыча мяса: +0.4/сез. за штуку (до 6 шт.)")}
       ${row("Одежда", "🧥", stock("clothes"), clothesNeeded, clothed ? "Зима: ×1.1 еды (комфорт)" : "Зима: ×1.3 еды (холод)", clothed, `Нужно одеть от 30% народа (${clothesNeeded} шт.)`)}
-      ${row("Топоры / орудия", "🔨", stock("axe") + stock("bronzetool") * 2, woodAndStone * 2, `+${Math.round((toolMult("wood") - (DIFF[S.diff].food !== 1 ? 0 : 0)) * 100 - 100)}% добычи`, stock("axe") + stock("bronzetool") > 0, "Ускоряют лесорубов и камнетёсов до +40%")}
+      ${(() => {
+        const wBon = Math.round(toolMult("wood") * 100 - 100);
+        return row("Топоры / орудия", "🔨", stock("axe") + stock("bronzetool") * 2, woodAndStone * 2, `${wBon >= 0 ? "+" : "−"}${Math.abs(wBon)}% добычи`, stock("axe") + stock("bronzetool") > 0, "Ускоряют лесорубов и камнетёсов до +40%");
+      })()}
       ${row("Копья охотников", "🔱", stock("spear"), hunters, `+${Math.round(25 * Math.min(1, stock("spear") / Math.max(1, hunters)))}% к охоте`, stock("spear") > 0 && hunters > 0, "Оснащение до 1 копья на охотника")}
       ${row("Рыбацкие сети", "🕸️", stock("net"), fishers * 4, `+${Math.round(20 * Math.min(4, stock("net") / Math.max(1, fishers)))}% к лову`, stock("net") > 0 && fishers > 0, "До 4 сетей на одного рыбака (+20% за сеть)")}
       ${row("Плуги", "🐂", stock("plow"), 3, `+${Math.round(30 * Math.min(3, stock("plow")))}% к урожаю`, stock("plow") > 0, "До 3 плугов (+30% к зерну за каждый)")}
@@ -503,7 +506,6 @@ function openWarehouseModal(filter, search) {
     mach: "⚙️ Машины/Космос",
   };
 
-  const q = whSearch.trim().toLowerCase();
   const knownKeys = Object.keys(S.seen)
     .filter((k) => RES[k])
     .sort(
@@ -512,16 +514,61 @@ function openWarehouseModal(filter, search) {
         stock(b) - stock(a),
     );
 
-  const filtered = knownKeys.filter((k) => {
-    const r = RES[k];
-    if (whFilter !== "all" && r[2] !== whFilter) return false;
-    if (q) {
-      const matchName = r[0].toLowerCase().includes(q);
-      const matchDesc = r[5].toLowerCase().includes(q);
-      if (!matchName && !matchDesc) return false;
+  const whListHtml = () => {
+    const q = whSearch.trim().toLowerCase();
+    const filtered = knownKeys.filter((k) => {
+      const r = RES[k];
+      if (whFilter !== "all" && r[2] !== whFilter) return false;
+      if (q) {
+        const matchName = r[0].toLowerCase().includes(q);
+        const matchDesc = r[5].toLowerCase().includes(q);
+        if (!matchName && !matchDesc) return false;
+      }
+      return true;
+    });
+    if (!filtered.length) {
+      return `<p class="hint" style="grid-column:1/-1;text-align:center;padding:20px 0">Ресурсов по выбранному фильтру не найдено.</p>`;
     }
-    return true;
-  });
+    return filtered
+      .map((k) => {
+        const r = RES[k];
+        const isPinned = S.pinnedRes.includes(k);
+        const pinFull = S.pinnedRes.length >= 8;
+        const rec = RECIPES.find((x) => x.o === k && recUnlocked(x));
+        const canCraft = rec && canPay(rec.in);
+        const cap = typeof ITEM_CAPS !== "undefined" ? ITEM_CAPS[k] : null;
+        const isMaxed = cap != null && stock(k) >= cap;
+        const isFood = r[2] === "food";
+        const spoilNote =
+          isFood && r[3] > 0
+            ? `· <span class="bad">портится ${r[3]}/год</span>`
+            : "";
+        const nutNote =
+          isFood && r[4] > 0
+            ? `· <span class="inf">сытность ${r[4]}</span>`
+            : "";
+
+        return `<div class="card wh-card ${isPinned ? "pinned" : ""}">
+          <div class="wh-top">
+            <span class="ri" style="font-size:24px">${r[1]}</span>
+            <div style="flex:1;min-width:120px">
+              <b>${r[0]}</b> <span class="tag">${cats[r[2]] || r[2]}</span>
+              <div class="hint">${r[5]}</div>
+              <div class="hint" style="margin-top:2px">${nutNote} ${spoilNote}</div>
+            </div>
+            <div class="wh-stock">
+              <span class="mono" style="font-size:18px;font-weight:700">${fmt(stock(k))}${cap != null ? `<span style="font-size:12px;opacity:.65">/${cap}</span>` : ""}</span>
+              ${isMaxed ? `<div class="tag ok" style="margin-top:2px;font-size:10px">предел</div>` : ""}
+            </div>
+          </div>
+          <div class="wh-actions">
+            <button class="btn btn-s ${isPinned ? "btn-p" : ""}" data-a="togglePin" data-id="${k}" ${!isPinned && pinFull ? "disabled" : ""} data-tip="${isPinned ? "Снять с верхней панели" : pinFull ? "Лимит 8/8 достигнут" : "Закрепить на верхней панели"}">${isPinned ? "📌 В шапке" : "📌 Закрепить"}</button>
+            ${rec ? (isMaxed ? `<button class="btn btn-s" disabled title="Достигнут предел бонуса">Предел (${cap})</button>` : `<button class="btn btn-s ${canCraft ? "btn-g" : ""}" data-a="craft" data-id="${k}" data-n="1" ${canCraft ? "" : "disabled"} data-tip="Создать 1 шт.">⚒️ Скрафтить</button>`) : ""}
+          </div>
+        </div>`;
+      })
+      .join("");
+  };
 
   const catBtns = Object.entries(cats)
     .map(
@@ -529,48 +576,6 @@ function openWarehouseModal(filter, search) {
         `<button class="fchip ${whFilter === catId ? "sel" : ""}" data-a="whFilter" data-id="${catId}">${label}</button>`,
     )
     .join("");
-
-  const listHtml = filtered.length
-    ? filtered
-        .map((k) => {
-          const r = RES[k];
-          const isPinned = S.pinnedRes.includes(k);
-          const pinFull = S.pinnedRes.length >= 8;
-          const rec = RECIPES.find((x) => x.o === k && recUnlocked(x));
-          const canCraft = rec && canPay(rec.in);
-          const cap = typeof ITEM_CAPS !== "undefined" ? ITEM_CAPS[k] : null;
-          const isMaxed = cap != null && stock(k) >= cap;
-          const isFood = r[2] === "food";
-          const spoilNote =
-            isFood && r[3] > 0
-              ? `· <span class="bad">портится ${r[3]}/год</span>`
-              : "";
-          const nutNote =
-            isFood && r[4] > 0
-              ? `· <span class="inf">сытность ${r[4]}</span>`
-              : "";
-
-          return `<div class="card wh-card ${isPinned ? "pinned" : ""}">
-            <div class="wh-top">
-              <span class="ri" style="font-size:24px">${r[1]}</span>
-              <div style="flex:1;min-width:120px">
-                <b>${r[0]}</b> <span class="tag">${cats[r[2]] || r[2]}</span>
-                <div class="hint">${r[5]}</div>
-                <div class="hint" style="margin-top:2px">${nutNote} ${spoilNote}</div>
-              </div>
-              <div class="wh-stock">
-                <span class="mono" style="font-size:18px;font-weight:700">${fmt(stock(k))}${cap != null ? `<span style="font-size:12px;opacity:.65">/${cap}</span>` : ""}</span>
-                ${isMaxed ? `<div class="tag ok" style="margin-top:2px;font-size:10px">предел</div>` : ""}
-              </div>
-            </div>
-            <div class="wh-actions">
-              <button class="btn btn-s ${isPinned ? "btn-p" : ""}" data-a="togglePin" data-id="${k}" ${!isPinned && pinFull ? "disabled" : ""} data-tip="${isPinned ? "Снять с верхней планели" : pinFull ? "Лимит 8/8 достигнут" : "Закрепить на верхней панели"}">${isPinned ? "📌 В шапке" : "📌 Закрепить"}</button>
-              ${rec ? (isMaxed ? `<button class="btn btn-s" disabled title="Достигнут предел бонуса">Предел (${cap})</button>` : `<button class="btn btn-s ${canCraft ? "btn-g" : ""}" data-a="craft" data-id="${k}" data-n="1" ${canCraft ? "" : "disabled"} data-tip="Создать 1 шт.">⚒️ Скрафтить</button>`) : ""}
-            </div>
-          </div>`;
-        })
-        .join("")
-    : `<p class="hint" style="grid-column:1/-1;text-align:center;padding:20px 0">Ресурсов по выбранному фильтру не найдено.</p>`;
 
   openModal(`<h2>📦 Склад и казна</h2>
     <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px">
@@ -581,7 +586,7 @@ function openWarehouseModal(filter, search) {
       </div>
     </div>
     <div class="ch-filters" style="margin-bottom:12px">${catBtns}</div>
-    <div class="wh-grid">${listHtml}</div>
+    <div class="wh-grid" id="whGrid">${whListHtml()}</div>
     <div style="display:flex;gap:10px;justify-content:center;margin-top:16px">
       <button class="btn" data-a="bonusesMenu">⚡ Эффекты утвари</button>
       <button class="btn btn-p" data-a="modalClose">Закрыть</button>
@@ -591,7 +596,8 @@ function openWarehouseModal(filter, search) {
   if (si) {
     si.addEventListener("input", (e) => {
       whSearch = e.target.value;
-      openWarehouseModal(whFilter, whSearch);
+      const g = $("whGrid");
+      if (g) g.innerHTML = whListHtml();
     });
   }
 }

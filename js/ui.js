@@ -67,6 +67,7 @@ function renderAll() {
   renderPanel(false);
   if (S.ui.tab === "map") drawMap();
   if (typeof renderAdvisor === "function") renderAdvisor();
+  if (typeof syncTip === "function") syncTip();
 }
 function renderStatus() {
   const f = foodUnits(),
@@ -403,6 +404,8 @@ function renderPanel(force) {
     if (ms)
       ms.textContent = `${mapScaleLabel(S.map.stage)} · под контролем ${mapOwnedCount()}/${S.map.size * S.map.size}`;
     if (sub) sub.innerHTML = mapSubPanelHtml();
+    if (typeof tipSourceEl !== "undefined" && tipSourceEl && !tipSourceEl.isConnected)
+      hideTip();
     drawMap();
     return;
   }
