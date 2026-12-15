@@ -58,6 +58,7 @@ function newGame() {
       warrior: true,
     },
     jobs: {},
+    jobsBySource: { own: {} },
     jobLocks: {},
     demo: { a: 0, c: 0, e: 0 },
     people: [],
@@ -175,6 +176,7 @@ function newGame() {
   r.spouse = sp.id;
   sp.spouse = r.id;
   S.rulerId = r.id;
+  if (typeof invalidateDynIndex === "function") invalidateDynIndex();
   const initRng = typeof getRng === "function" ? getRng() : null;
   if (initRng && typeof initRng.getState === "function") {
     S.rngState = initRng.getState();
@@ -462,6 +464,7 @@ function resumeGame() {
   $("title").classList.add("hidden");
   $("app").classList.add("on");
   document.body.dataset.era = String(S.era);
+  if (typeof invalidateDynIndex === "function") invalidateDynIndex();
   if (S.rngSeed != null) setRng(mulberry32(S.rngSeed, S.rngState));
   audioInit();
   if (AU.ctx && AU.ctx.state === "suspended") AU.ctx.resume();

@@ -298,9 +298,110 @@ const maxTradeRoutes = () =>
   (has("coin") ? 1 : 0) +
   (has("roads") ? 1 : 0) +
   (has("banking") ? 2 : 0);
+function ensureDynFields(d) {
+  if (!d || typeof d !== "object") return d;
+  if (d.alive == null) d.alive = true;
+  if (!d.demo || typeof d.demo !== "object") d.demo = { a: 0, c: 0, e: 0 };
+  d.demo.a = Math.max(0, Math.floor(Number(d.demo.a) || 0));
+  d.demo.c = Math.max(0, Math.floor(Number(d.demo.c) || 0));
+  d.demo.e = Math.max(0, Math.floor(Number(d.demo.e) || 0));
+  if (!d.jobs || typeof d.jobs !== "object" || Array.isArray(d.jobs))
+    d.jobs = {};
+  if (
+    !d.skillPool ||
+    typeof d.skillPool !== "object" ||
+    Array.isArray(d.skillPool)
+  )
+    d.skillPool = {};
+  if (!Number.isFinite(d.relToRuler)) d.relToRuler = 0;
+  d.relToRuler = clamp(d.relToRuler, -100, 100);
+  if (!d.lent || typeof d.lent !== "object" || Array.isArray(d.lent))
+    d.lent = { ruler: 0 };
+  if (!Number.isFinite(d.lent.ruler) || d.lent.ruler < 0) d.lent.ruler = 0;
+  if (typeof d.strategy !== "string") d.strategy = "balanced";
+  if (!Number.isFinite(d.taxRate)) d.taxRate = 0;
+  return d;
+}
+
+let _dynIdx = null;
+function invalidateDynIndex() {
+  _dynIdx = null;
+}
+function getDynIndex() {
+  if (!S) return { alive: [], byDyn: new Map(), dynMap: new Map() };
+  const pLen = Array.isArray(S.people) ? S.people.length : 0;
+  const dLen = Array.isArray(S.dyn) ? S.dyn.length : 0;
+  const sub = S.sub || 0;
+  if (
+    _dynIdx &&
+    _dynIdx.s === S &&
+    _dynIdx.tick === S.tick &&
+    _dynIdx.sub === sub &&
+    _dynIdx.pLen === pLen &&
+    _dynIdx.dLen === dLen
+  ) {
+    return _dynIdx;
+  }
+  const aliveList = [];
+  const byDyn = new Map();
+  if (Array.isArray(S.people)) {
+    for (let i = 0; i < S.people.length; i++) {
+      const p = S.people[i];
+      if (!p || !p.alive) continue;
+      aliveList.push(p);
+      const key = p.dyn != null ? p.dyn : null;
+      let arr = byDyn.get(key);
+      if (!arr) {
+        arr = [];
+        byDyn.set(key, arr);
+      }
+      arr.push(p);
+    }
+  }
+  const dynMap = new Map();
+  if (Array.isArray(S.dyn)) {
+    for (let i = 0; i < S.dyn.length; i++) {
+      const d = S.dyn[i];
+      if (d) dynMap.set(d.id, d);
+    }
+  }
+  _dynIdx = {
+    s: S,
+    tick: S.tick,
+    sub,
+    pLen,
+    dLen,
+    alive: aliveList,
+    byDyn,
+    dynMap,
+  };
+  return _dynIdx;
+}
+const dynById = (id) =>
+  id != null ? getDynIndex().dynMap.get(id) || null : null;
+const aliveByDyn = (dynId) =>
+  getDynIndex().byDyn.get(dynId != null ? dynId : null) || [];
+const namedByDyn = (dynId) => aliveByDyn(dynId);
+function totalDemo() {
+  const res = {
+    a: (S && S.demo && S.demo.a) || 0,
+    c: (S && S.demo && S.demo.c) || 0,
+    e: (S && S.demo && S.demo.e) || 0,
+  };
+  if (S && Array.isArray(S.dyn)) {
+    for (let i = 0; i < S.dyn.length; i++) {
+      const dm = S.dyn[i] && S.dyn[i].demo;
+      if (!dm) continue;
+      res.a += dm.a || 0;
+      res.c += dm.c || 0;
+      res.e += dm.e || 0;
+    }
+  }
+  return res;
+}
 function rulingDyn() {
   const r = ruler();
-  return r && r.dyn != null ? S.dyn.find((d) => d.id === r.dyn) : null;
+  return r && r.dyn != null ? dynById(r.dyn) : null;
 }
 const submitted = () =>
   S.world.ents.filter((e) =>
@@ -670,6 +771,13 @@ if (typeof module !== "undefined" && module.exports) {
     jobLock,
     tradeCostOf,
     maxTradeRoutes,
+    ensureDynFields,
+    invalidateDynIndex,
+    getDynIndex,
+    dynById,
+    aliveByDyn,
+    namedByDyn,
+    totalDemo,
   });
   module.exports = {
     $,
@@ -736,6 +844,13 @@ if (typeof module !== "undefined" && module.exports) {
     jobLock,
     tradeCostOf,
     maxTradeRoutes,
+    ensureDynFields,
+    invalidateDynIndex,
+    getDynIndex,
+    dynById,
+    aliveByDyn,
+    namedByDyn,
+    totalDemo,
     get S() {
       return S;
     },

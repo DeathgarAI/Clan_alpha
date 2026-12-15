@@ -31,6 +31,7 @@ function newPerson(o) {
     }
   }
   S.people.push(p);
+  if (typeof invalidateDynIndex === "function") invalidateDynIndex();
   return p;
 }
 function inheritBirth(child, parents) {
@@ -103,8 +104,17 @@ function foundDynasty(p, sk) {
     born: Math.floor(S.tick / 4) + 1,
     cadet: false,
     parent: null,
+    alive: true,
+    demo: { a: 0, c: 0, e: 0 },
+    jobs: {},
+    skillPool: {},
+    relToRuler: 0,
+    lent: { ruler: 0 },
+    strategy: "balanced",
+    taxRate: 0,
   };
   S.dyn.push(d);
+  if (typeof invalidateDynIndex === "function") invalidateDynIndex();
   const mark = (q) => {
     q.dyn = d.id;
     kidsOf(q.id).forEach(mark);
@@ -144,8 +154,17 @@ function foundCadet(p) {
     born: Math.floor(S.tick / 4) + 1,
     cadet: true,
     parent: parent.id,
+    alive: true,
+    demo: { a: 0, c: 0, e: 0 },
+    jobs: {},
+    skillPool: {},
+    relToRuler: 0,
+    lent: { ruler: 0 },
+    strategy: "balanced",
+    taxRate: 0,
   };
   S.dyn.push(d);
+  if (typeof invalidateDynIndex === "function") invalidateDynIndex();
   const move = (q) => {
     q.dyn = d.id;
     q.leftRod = true;
@@ -613,6 +632,7 @@ function killPerson(p, cause) {
   p.deathCause = cause;
   p.deathTick = S.tick;
   S.stats.deaths++;
+  if (typeof invalidateDynIndex === "function") invalidateDynIndex();
   const a = age(p);
   const apprenticeId = p.childApprentice;
   const apprentice = apprenticeId ? byId(apprenticeId) : null;
@@ -906,6 +926,7 @@ function crown(p, fromDyn) {
   S.rulerId = p.id;
   p.job = null;
   p.mentorName = null;
+  if (typeof invalidateDynIndex === "function") invalidateDynIndex();
   if (p.childApprentice != null) {
     const ch = byId(p.childApprentice);
     if (ch && ch.apprenticeOf === p.id) {

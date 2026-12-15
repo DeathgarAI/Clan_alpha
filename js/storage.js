@@ -223,6 +223,44 @@ function migrateSave(d) {
   if (!Array.isArray(d.queue)) d.queue = [];
   if (!d.trend || typeof d.trend !== "object") d.trend = {};
   if (!d.flags || typeof d.flags !== "object") d.flags = {};
+  if (!Array.isArray(d.dyn)) d.dyn = [];
+  if (!Number.isFinite(d.nextDyn) || d.nextDyn < 1) {
+    const maxDynId = d.dyn.reduce((m, x) => Math.max(m, (x && x.id) || 0), 0);
+    d.nextDyn = maxDynId + 1;
+  }
+  for (let i = 0; i < d.dyn.length; i++) {
+    const dyn = d.dyn[i];
+    if (!dyn || typeof dyn !== "object") continue;
+    if (typeof ensureDynFields === "function") ensureDynFields(dyn);
+    else {
+      if (dyn.alive == null) dyn.alive = true;
+      if (!dyn.demo || typeof dyn.demo !== "object")
+        dyn.demo = { a: 0, c: 0, e: 0 };
+      if (!dyn.jobs || typeof dyn.jobs !== "object" || Array.isArray(dyn.jobs))
+        dyn.jobs = {};
+      if (
+        !dyn.skillPool ||
+        typeof dyn.skillPool !== "object" ||
+        Array.isArray(dyn.skillPool)
+      )
+        dyn.skillPool = {};
+      if (!Number.isFinite(dyn.relToRuler)) dyn.relToRuler = 0;
+      if (!dyn.lent || typeof dyn.lent !== "object") dyn.lent = { ruler: 0 };
+      if (!Number.isFinite(dyn.lent.ruler) || dyn.lent.ruler < 0)
+        dyn.lent.ruler = 0;
+      if (typeof dyn.strategy !== "string") dyn.strategy = "balanced";
+      if (!Number.isFinite(dyn.taxRate)) dyn.taxRate = 0;
+    }
+  }
+  if (
+    !d.jobsBySource ||
+    typeof d.jobsBySource !== "object" ||
+    Array.isArray(d.jobsBySource) ||
+    !d.flags.dynWorkforceV1
+  ) {
+    d.jobsBySource = { own: Object.assign({}, d.jobs) };
+  }
+  if (typeof invalidateDynIndex === "function") invalidateDynIndex();
   if (!Number.isFinite(d.eventCd) || d.eventCd < 0) d.eventCd = 7;
   if (!d.regenUsed || typeof d.regenUsed !== "object") d.regenUsed = {};
   if (!d.stats || typeof d.stats !== "object") d.stats = {};
