@@ -14,6 +14,7 @@ const OVERLAYS = [
 function entStatusColor(status) {
   if (status === "war") return "#ff5c5c";
   if (["conquered", "assimilated", "vassal"].includes(status)) return "#6fd66f";
+  if (status === "union") return "#5ce0c8";
   if (status === "ally") return "#8fd6a0";
   if (status === "trade") return "#59c8ff";
   if (status === "wild") return "#8a7f72";
@@ -66,8 +67,8 @@ function diplomacyGuideHtml() {
       icon: "⚖️",
       name: "Торговля",
       color: "#59c8ff",
-      req: "Сосед разведан, не воюет с вами, отношения ≥ 0.",
-      givesUs: "Каждый сезон приносит особый ресурс соседа (+0.5 × множитель), немного пищи (+0.4 × множитель), знаний (+0.15) и улучшает отношения (+0.3/сез.).",
+      req: "Сосед разведан, не воюет, отношения ≥ 10, есть свободный торговый путь и пища на караван.",
+      givesUs: "Каждый сезон приносит особый ресурс соседа (+0.5 × множитель), пищу (+0.4 × множитель), знания (+0.15) и растит отношения (+0.3/сез. до +65).",
       givesThem: "Мирный обмен и рост доверия без потери независимости.",
       exit: "Кнопка «🚫 Разорвать» (возврат к «Разведаны») или переход к Союзу / Вассалитету / Ассимиляции.",
       notes: "Прибыль усиливают Порты, Паруса, Монета, Банки, Трирема, Дороги и навык Дипломатии. При множестве торговых путей действует убывающая отдача.",
@@ -111,6 +112,16 @@ function diplomacyGuideHtml() {
       givesThem: "Потеря внешней самостоятельности и передача угодий победителю.",
       exit: "Восстание (мятеж и война) при падении лояльности (< 25), низком согласии или слабой обороне.",
       notes: "Отношения остывают быстрее, чем у вассалов (1.5–4+ в год), и нет военного бонуса +25% к армии. Удерживаются высокой обороной (> 2.5× мощи) и дарами.",
+    },
+    {
+      icon: "🤝",
+      name: "Уния (Династическая лига)",
+      color: "#5ce0c8",
+      req: "Союз (🕊️) + отношения ≥ 80 + династический брак (💞) + престиж, знания и пища.",
+      givesUs: "Равноправное объединение для провозглашения нового строя, торговый обмен и +15% мощи соседа к обороне.",
+      givesThem: "Полная внутренняя автономия, отсутствие дани и сохранность собственной армии (не участвует в ваших наступательных войнах).",
+      exit: "Кнопка «🚫 Разорвать унию» (возврат к Союзу, −30 отн., −5 ⚖️).",
+      notes: "Надёжный дипломатический путь против сильных соседей вашего строя, которых невозможно вассализировать или ассимилировать.",
     },
     {
       icon: "🤝",
@@ -167,12 +178,14 @@ function diplomacyCardHtml() {
   const e = S.world.ents.find((x) => x.id === S.ui.selEnt);
   if (e) {
     const known = e.status !== "wild",
-      subSt = ["conquered", "assimilated", "vassal"].includes(e.status);
+      subSt = ["conquered", "assimilated", "vassal"].includes(e.status),
+      isUnion = e.status === "union";
     const stNames = {
       wild: "Неизвестны",
       scouted: "Разведаны",
       trade: "Торговля",
       ally: "Союз",
+      union: "Уния",
       war: "ВОЙНА",
       vassal: "Вассал",
       conquered: "Покорены",
@@ -222,23 +235,60 @@ function diplomacyCardHtml() {
           `<button class="btn btn-s ${c || ""}" data-a="ent" data-id="${e.id}" data-do="${d}" ${dis || cd > 0 ? "disabled" : ""} data-tip="${tip}">${lbl}</button>`,
         );
       };
-      if (!subSt) {
+      const gCost =
+        typeof giftCostOf === "function" ? giftCostOf(e) : 10 + S.stage * 5;
+      const marryCost = 12 + S.stage * 5;
+      const freeKid =
+        r && r.alive
+          ? kidsOf(r.id).some((k) => age(k) >= 16 && k.spouse == null)
+          : false;
+      const canMarry =
+        r && r.alive && (r.spouse == null || freeKid);
+
+      if (isUnion) {
+        html += `<div class="hint ok" style="margin-top:6px">🤝 Равноправная уния: даёт торговлю, +15% мощи соседа к обороне и засчитывается в объединение региона.</div>`;
+        A(
+          "ununion",
+          "🚫 Разорвать унию",
+          "Возврат к союзу (−30 отн., −5 ⚖️)",
+          false,
+        );
+        if (canMarry) {
+          A(
+            "marry",
+            r.spouse != null ? "💞 Брак (дети)" : "💞 Брак",
+            `−${marryCost} пищи · отн. ≥ 0, +20 к отн.`,
+            e.rel < 0 || foodUnits() < marryCost,
+          );
+        }
+      } else if (!subSt) {
         if (e.status !== "war") {
           A(
             "gift",
             "🎁 Дар",
-            "−" + (10 + S.stage * 5) + " пищи",
-            foodUnits() < 10 + S.stage * 5,
+            e.rel >= 35
+              ? "Дарами нельзя поднять отношения выше +35 (дальше — торговля и брак)"
+              : `−${gCost} пищи · +8 к отн. (до +35)`,
+            e.rel >= 35 || foodUnits() < gCost,
           );
           if (e.status === "trade")
-            A("untrade", "🚫 Разорвать", "Остановить обмен", false);
-          else
+            A("untrade", "🚫 Разорвать", "Остановить обмен (освободит торговый путь)", false);
+          else {
+            const tCost =
+              typeof tradeCostOf === "function" ? tradeCostOf(e) : 12;
+            const tUsed = S.world.ents.filter((x) => x.status === "trade").length;
+            const tMax =
+              typeof maxTradeRoutes === "function" ? maxTradeRoutes() : 99;
             A(
               "trade",
-              "⚖️ Торговля",
-              "+отношения",
-              e.rel < 0 || e.status === "ally",
+              `⚖️ Торговля (${tCost} 🍖)`,
+              `Путей: ${tUsed}/${tMax} · отн. ≥ 10 · −${tCost} 🍖 на караван · растит отн. (+0.3/сез. до +65)`,
+              e.rel < 10 ||
+                e.status !== "scouted" ||
+                tUsed >= tMax ||
+                foodUnits() < tCost,
             );
+          }
           if (e.status === "ally")
             A("unally", "🚫 Разорвать союз", "−20 к отношениям", false);
           else A("ally", "🕊️ Союз", "Отношения ≥ 50", e.rel < 50);
@@ -246,7 +296,7 @@ function diplomacyCardHtml() {
           A(
             "vassal",
             "👑 Старшинство",
-            `+земли и дань · престиж ${Math.round(prestige())}/${vr.need} (расход −${vr.cost} ⚜️) или мощь ${militaryPower().toFixed(1)}/${vr.minMil.toFixed(1)}`,
+            `+земли и дань · престиж ${Math.round(prestige())}/${vr.need} (расход −${vr.cost} ⚜️) либо мощь ${militaryPower().toFixed(1)}/${vr.minMil.toFixed(1)} при престиже ≥ ${vr.minPresForForce}`,
             e.rel < 20,
             "btn-g",
           );
@@ -254,23 +304,42 @@ function diplomacyCardHtml() {
             typeof assimilationCost === "function"
               ? assimilationCost(e)
               : { food: 30 + S.stage * 10, kn: 15 };
+          const popMult = S.era > e.era ? 1.4 : 1.15;
+          const minPresA = (e.stage + 1) * 20;
+          const assimBlocked =
+            e.rel < 60 ||
+            e.stage > S.stage ||
+            e.pop > realmPop() * popMult ||
+            prestige() < minPresA ||
+            (S.knowledge < ac.kn && foodUnits() < ac.food);
           A(
             "assimilate",
             "🤝 Ассимилировать",
-            `+земли мирно · ${ac.kn} 📚 или ${ac.food} 🍖`,
-            e.rel < 60 || (S.knowledge < ac.kn && foodUnits() < ac.food),
+            `+земли мирно · отн. ≥ 60, престиж ≥ ${minPresA}, народ ≤ ${fmt(Math.floor(realmPop() * popMult))}, ${ac.kn} 📚 или ${ac.food} 🍖`,
+            assimBlocked,
             "btn-g",
           );
-          const marryCost = 12 + S.stage * 5;
+          const uFood = Math.round(ac.food * 0.5);
+          const unionOk =
+            e.status === "ally" &&
+            e.rel >= 80 &&
+            !!e.marriedInto &&
+            e.stage <= S.stage &&
+            prestige() >= vr.need &&
+            S.knowledge >= ac.kn &&
+            foodUnits() >= uFood;
+          A(
+            "union",
+            "🤝 Уния",
+            `Лига равных (Союз + Брак + отн. ≥ 80 + престиж ${Math.round(prestige())}/${vr.need} [−${vr.cost} ⚜️] + ${ac.kn} 📚 + ${uFood} 🍖)`,
+            !unionOk,
+            "btn-g",
+          );
           A(
             "marry",
-            "💞 Брак",
-            `−${marryCost} пищи · отн. ≥ 0, +20 к отн.`,
-            !r ||
-              !r.alive ||
-              r.spouse != null ||
-              e.rel < 0 ||
-              foodUnits() < marryCost,
+            r && r.spouse != null && freeKid ? "💞 Брак (дети)" : "💞 Брак",
+            `−${marryCost} пищи · отн. ≥ 0, +20 к отн.${e.marriedInto ? " · родство есть" : " · откроет Унию"}`,
+            !canMarry || e.rel < 0 || foodUnits() < marryCost,
           );
           if (
             typeof autoUnlocked === "function" &&
@@ -281,7 +350,18 @@ function diplomacyCardHtml() {
               Array.isArray(S.autoCfg.ambassadors) &&
               S.autoCfg.ambassadors.includes(e.id);
             acts.push(
-              `<button class="btn btn-s ${isAmb ? "btn-p" : ""}" data-a="toggleAmb" data-id="${e.id}" data-tip="Послы раз в год укрепляют отношения дарами (до 65)">${isAmb ? "🕊️ Посол: ВКЛ" : "🕊️ Посол"}</button>`,
+              `<button class="btn btn-s ${isAmb ? "btn-p" : ""}" data-a="toggleAmb" data-id="${e.id}" data-tip="Послы раз в год укрепляют отношения дарами (до +35) и открывают торговлю">${isAmb ? "🕊️ Посол: ВКЛ" : "🕊️ Посол"}</button>`,
+            );
+          }
+          if (e.status !== "ally") {
+            const subKn = 20 + S.stage * 15,
+              subFood = 25 + S.stage * 15;
+            A(
+              "subvert",
+              "🗡️ Интрига",
+              `Поддержать смуту (−${subKn} 📚, −${subFood} 🍖 · −25 ⚖️, −28% войска врага и шанс раскола; при провале — война)`,
+              S.knowledge < subKn || foodUnits() < subFood,
+              "btn-d",
             );
           }
           A(
@@ -325,18 +405,17 @@ function diplomacyCardHtml() {
         html += `<div class="hint ok" style="margin-top:6px">Их земли теперь часть вашей зоны добычи.</div>`;
         if (e.status !== "assimilated" && e.rel < 25)
           html += `<div class="hint warn" style="margin-top:4px">⚠ Низкая лояльность (${Math.round(e.rel)}) — возможен мятеж! Укрепляйте отношения дарами или держите сильное войско.</div>`;
-        if (e.rel < 80)
+        if (e.rel < 75)
           A(
             "gift",
             "🎁 Умиротворить",
-            "−" + (10 + S.stage * 5) + " пищи · +8 к отношениям",
-            foodUnits() < 10 + S.stage * 5,
+            `−${gCost} пищи · +8 к отношениям (до 75)`,
+            foodUnits() < gCost,
           );
-        const marryCost = 12 + S.stage * 5;
-        if (r && r.alive && r.spouse == null)
+        if (canMarry)
           A(
             "marry",
-            "💞 Брак",
+            r.spouse != null ? "💞 Брак (дети)" : "💞 Брак",
             `−${marryCost} пищи · отн. ≥ 0, +20 к отн.`,
             e.rel < 0 || foodUnits() < marryCost,
           );
@@ -375,6 +454,7 @@ function diplomacyCardHtml() {
     scouted: "Разведаны",
     trade: "Торговля",
     ally: "Союз",
+    union: "Уния",
     war: "ВОЙНА",
     vassal: "Вассал",
     conquered: "Покорены",
@@ -385,9 +465,10 @@ function diplomacyCardHtml() {
     ally: 1,
     trade: 2,
     scouted: 3,
-    vassal: 4,
-    conquered: 5,
-    assimilated: 6,
+    union: 4,
+    vassal: 5,
+    conquered: 6,
+    assimilated: 7,
   };
   const knownEnts = S.world.ents
     .filter((x) => x.status !== "wild")
@@ -402,7 +483,6 @@ function diplomacyCardHtml() {
         Math.hypot(a.mx - S.map.cx, a.my - S.map.cy) -
         Math.hypot(b.mx - S.map.cx, b.my - S.map.cy),
     );
-  const giftCost = 10 + S.stage * 5;
   const sCost = scoutCost();
 
   const pacOn = typeof isAutoOn === "function" && isAutoOn("autoPacify");
@@ -416,14 +496,23 @@ function diplomacyCardHtml() {
   } else {
     out += `<div class="dip-list">${knownEnts
       .map((x) => {
-        const subSt = ["conquered", "assimilated", "vassal"].includes(x.status);
+        const subSt = ["conquered", "assimilated", "vassal"].includes(x.status),
+          isUnion = x.status === "union";
         const col = entStatusColor(x.status);
         const sc = S.warScore[x.id] || 0;
+        const gCost =
+          typeof giftCostOf === "function" ? giftCostOf(x) : 10 + S.stage * 5;
         const ac =
           typeof assimilationCost === "function"
             ? assimilationCost(x)
             : { food: 30 + S.stage * 10, kn: 15 };
         const canAssimPay = S.knowledge >= ac.kn || foodUnits() >= ac.food;
+        const popMult = S.era > x.era ? 1.4 : 1.15;
+        const minPresA = (x.stage + 1) * 20;
+        const assimAllowed =
+          x.stage <= S.stage &&
+          x.pop <= realmPop() * popMult &&
+          prestige() >= minPresA;
         const vr = vassalReq(x);
         const cdG = typeof dipCdLeft === "function" ? dipCdLeft(x, "gift") : 0;
         const cdT = typeof dipCdLeft === "function" ? dipCdLeft(x, "trade") : 0;
@@ -431,32 +520,44 @@ function diplomacyCardHtml() {
         const cdV = typeof dipCdLeft === "function" ? dipCdLeft(x, "vassal") : 0;
         const cdAs =
           typeof dipCdLeft === "function" ? dipCdLeft(x, "assimilate") : 0;
+        const giftCapX = subSt ? 75 : 35;
         const quickGift =
-          (!subSt && x.status !== "war") || (subSt && x.rel < 80)
-            ? `<button class="btn btn-s" data-a="ent" data-id="${x.id}" data-do="gift" ${foodUnits() < giftCost || cdG > 0 ? "disabled" : ""} data-tip="${subSt ? "Умиротворить" : "Дар"} (−${giftCost} пищи · +8 отн.)${cdG > 0 ? ` · ⏳ ${cdG} сез.` : ""}">🎁${cdG > 0 ? ` ${cdG}` : ""}</button>`
+          (!subSt && !isUnion && x.status !== "war" && x.rel < giftCapX) ||
+          (subSt && x.status !== "assimilated" && x.rel < giftCapX)
+            ? `<button class="btn btn-s" data-a="ent" data-id="${x.id}" data-do="gift" ${foodUnits() < gCost || cdG > 0 ? "disabled" : ""} data-tip="${subSt ? "Умиротворить" : "Дар"} (−${gCost} пищи · +8 отн., до ${giftCapX})${cdG > 0 ? ` · ⏳ ${cdG} сез.` : ""}">🎁${cdG > 0 ? ` ${cdG}` : ""}</button>`
             : "";
+        const tCost =
+          typeof tradeCostOf === "function" ? tradeCostOf(x) : 12;
+        const tUsed = S.world.ents.filter((z) => z.status === "trade").length;
+        const tMax =
+          typeof maxTradeRoutes === "function" ? maxTradeRoutes() : 99;
         const quickTrade =
-          x.status === "scouted" && x.rel >= 0
-            ? `<button class="btn btn-s" data-a="ent" data-id="${x.id}" data-do="trade" ${cdT > 0 ? "disabled" : ""} data-tip="Открыть торговлю${cdT > 0 ? ` · ⏳ ${cdT} сез.` : ""}">⚖️</button>`
+          x.status === "scouted" && x.rel >= 10
+            ? `<button class="btn btn-s" data-a="ent" data-id="${x.id}" data-do="trade" ${cdT > 0 || tUsed >= tMax || foodUnits() < tCost ? "disabled" : ""} data-tip="Открыть торговлю (−${tCost} 🍖 · путей ${tUsed}/${tMax})${cdT > 0 ? ` · ⏳ ${cdT} сез.` : ""}">⚖️</button>`
             : "";
         const quickAlly =
-          !subSt && x.status !== "war" && x.status !== "ally"
+          !subSt && !isUnion && x.status !== "war" && x.status !== "ally"
             ? `<button class="btn btn-s" data-a="ent" data-id="${x.id}" data-do="ally" ${x.rel < 50 || cdAl > 0 ? "disabled" : ""} data-tip="Союз (нужны отн. ≥ 50)${cdAl > 0 ? ` · ⏳ ${cdAl} сез.` : ""}">🕊️</button>`
             : "";
         const quickVassal =
-          !subSt && x.status !== "war"
-            ? `<button class="btn btn-s btn-g" data-a="ent" data-id="${x.id}" data-do="vassal" ${x.rel < 20 || cdV > 0 ? "disabled" : ""} data-tip="Старшинство — вассал (отн. ≥ 20, престиж ≥ ${vr.need} [расход −${vr.cost} ⚜️] или мощь ≥ ${vr.minMil.toFixed(1)})${cdV > 0 ? ` · ⏳ ${cdV} сез.` : ""}">👑</button>`
+          !subSt && !isUnion && x.status !== "war"
+            ? `<button class="btn btn-s btn-g" data-a="ent" data-id="${x.id}" data-do="vassal" ${x.rel < 20 || cdV > 0 ? "disabled" : ""} data-tip="Старшинство — вассал (отн. ≥ 20, престиж ≥ ${vr.need} [расход −${vr.cost} ⚜️] либо мощь ≥ ${vr.minMil.toFixed(1)} при престиже ≥ ${vr.minPresForForce})${cdV > 0 ? ` · ⏳ ${cdV} сез.` : ""}">👑</button>`
             : "";
         const quickAssim =
-          !subSt && x.status !== "war"
-            ? `<button class="btn btn-s btn-g" data-a="ent" data-id="${x.id}" data-do="assimilate" ${x.rel < 60 || !canAssimPay || cdAs > 0 ? "disabled" : ""} data-tip="Ассимилировать мирно (отн. ≥ 60, ${ac.kn} 📚 или ${ac.food} 🍖)${cdAs > 0 ? ` · ⏳ ${cdAs} сез.` : ""}">🤝</button>`
+          !subSt && !isUnion && x.status !== "war"
+            ? `<button class="btn btn-s btn-g" data-a="ent" data-id="${x.id}" data-do="assimilate" ${x.rel < 60 || !assimAllowed || !canAssimPay || cdAs > 0 ? "disabled" : ""} data-tip="Ассимилировать мирно (отн. ≥ 60, престиж ≥ ${minPresA}, ${ac.kn} 📚 или ${ac.food} 🍖)${cdAs > 0 ? ` · ⏳ ${cdAs} сез.` : ""}">🤝</button>`
+            : "";
+        const uFood = Math.round(ac.food * 0.5);
+        const quickUnion =
+          x.status === "ally"
+            ? `<button class="btn btn-s btn-g" data-a="ent" data-id="${x.id}" data-do="union" ${x.rel < 80 || !x.marriedInto || x.stage > S.stage || prestige() < vr.need || S.knowledge < ac.kn || foodUnits() < uFood ? "disabled" : ""} data-tip="Уния равных (брак, отн. ≥ 80, престиж ≥ ${vr.need} [−${vr.cost} ⚜️], ${ac.kn} 📚, ${uFood} 🍖)">🏛️</button>`
             : "";
         return `<div class="dip-row" style="border-left:3px solid ${col}">
           <div class="dip-meta">
             <div><b>${STAGES[Math.min(x.stage, 10)][2]} ${esc(x.name)}</b> <span class="tag" style="color:${col};border-color:${col}55">${stNames[x.status]}</span></div>
             <div class="hint">👥 ${fmt(x.pop)} · ⚔️ ${x.mil.toFixed(1)} · отн. <b class="${x.rel >= 20 ? "ok" : x.rel < 0 ? "bad" : ""}">${Math.round(x.rel)}</b>${subSt && x.status !== "assimilated" && x.rel < 25 ? ' <span class="warn" title="Опасность мятежа!">⚠️</span>' : ""}${x.status === "war" ? ` · <b class="${sc >= 0 ? "ok" : "bad"}">счёт ${Math.round(sc)}/100</b>` : ""} · ${x.mx}:${x.my}</div>
           </div>
-          <div class="dip-btns">${quickGift}${quickTrade}${quickAlly}${quickVassal}${quickAssim}<button class="btn btn-s btn-p" data-a="selEnt" data-id="${x.id}">Открыть</button></div>
+          <div class="dip-btns">${quickGift}${quickTrade}${quickAlly}${quickVassal}${quickAssim}${quickUnion}<button class="btn btn-s btn-p" data-a="selEnt" data-id="${x.id}">Открыть</button></div>
         </div>`;
       })
       .join("")}</div>`;
@@ -546,15 +647,17 @@ function mapSubPanelHtml() {
       ally: 1,
       trade: 2,
       scouted: 3,
-      vassal: 4,
-      conquered: 5,
-      assimilated: 6,
+      union: 4,
+      vassal: 5,
+      conquered: 6,
+      assimilated: 7,
     };
     const stIcon = {
       war: "⚔️",
       ally: "🕊️",
       trade: "⚖️",
       scouted: "🧭",
+      union: "🤝",
       vassal: "👑",
       conquered: "🏳️",
       assimilated: "🤝",
@@ -985,7 +1088,7 @@ function drawMap() {
     cy = g.oy + (m.cy + 0.5) * g.cs;
 
   S.world.ents.forEach((e) => {
-    const sub = ["conquered", "assimilated", "vassal"].includes(e.status);
+    const sub = ["conquered", "assimilated", "vassal", "union"].includes(e.status);
     if (!dip && e.status !== "war") return;
     if (!["trade", "ally", "war"].includes(e.status) && !sub) return;
     const x = g.ox + (e.mx + 0.5) * g.cs,

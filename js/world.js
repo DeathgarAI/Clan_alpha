@@ -248,11 +248,19 @@ function aiTick(e, s, newYear) {
     (1 + e.era * 0.16) *
     aiWeapon(e.era) *
     (0.7 + (e.stability / 100) * 0.5);
+  const aiPopCap = stageBasePop(e.stage + 1) * 1.4;
   if (newYear) {
-    if (e.food > e.pop * 2) {
+    if (e.food > e.pop * 2 && e.pop < aiPopCap) {
       if (e.pop < 8) {
         if (chance(0.34)) e.pop++;
-      } else e.pop += Math.max(1, Math.round(e.pop * 0.022));
+      } else {
+        const rate =
+          e.pop >= stageBasePop(e.stage + 1) * 0.8 ? 0.008 : 0.022;
+        e.pop = Math.min(
+          aiPopCap,
+          e.pop + Math.max(1, Math.round(e.pop * rate)),
+        );
+      }
       if (e.era < 2 && chance(0.03)) e.pop = Math.max(0, e.pop - 1);
     }
     e.rulerAge++;
@@ -303,7 +311,7 @@ function aiTick(e, s, newYear) {
   if (
     e.pop >= stageBasePop(e.stage + 1) * 0.85 &&
     e.era >= Math.min(e.stage + 1, 11) &&
-    e.stage < S.stage + 1
+    e.stage < S.stage
   ) {
     e.stage++;
     e.laggard = false;
@@ -524,11 +532,18 @@ function tickAiSkirmishes() {
       const knownA = a.status !== "wild",
         knownB = b.status !== "wild";
       if (a.mil > b.mil * 2.2) {
-        a.pop += b.pop;
+        const aiPopCapA = stageBasePop(a.stage + 1) * 1.4;
+        a.pop = Math.min(aiPopCapA, a.pop + Math.round(b.pop * 0.6));
         a.food += b.food;
-        a.warriors =
-          (a.warriors || 1) + Math.max(1, Math.round((b.warriors || 1) * 0.5));
-        a.mil += b.mil * 0.5;
+        a.warriors = Math.min(
+          Math.max(1, Math.round(aiPopCapA * 0.22)),
+          (a.warriors || 1) + Math.max(1, Math.round((b.warriors || 1) * 0.4)),
+        );
+        a.mil =
+          a.warriors *
+          (1 + a.era * 0.16) *
+          aiWeapon(a.era) *
+          (0.7 + (a.stability / 100) * 0.5);
         if (a.biome && b.biome) {
           a.biome.trees = Math.min(
             400,
@@ -663,6 +678,11 @@ function worldTick(newYear) {
   const def = defensePower(),
     dead = [];
   S.world.ents.forEach((e) => {
+    if (e.status === "union") {
+      const uCap = stageBasePop(e.stage + 1) * 1.4;
+      if (e.pop < uCap) e.pop = Math.min(uCap, e.pop * 1.002);
+      return;
+    }
     if (["conquered", "assimilated", "vassal"].includes(e.status)) {
       tickSubjectEntity(e, newYear, def);
       return;
@@ -894,6 +914,19 @@ function warsTick() {
   const warIds = new Set(
     S.world.ents.filter((e) => e.status === "war").map((e) => String(e.id)),
   );
+  if (warIds.size > 0) {
+    const rW = ruler();
+    const dipL = rW && rW.alive ? lvl(rW, "dip") : 0;
+    const warDrain = Math.max(
+      0.25,
+      (1.0 - Math.min(0.5, dipL * 0.05)) * (has("feudalism") ? 0.65 : 1),
+    );
+    S.world.ents.forEach((v) => {
+      if (v.status === "vassal") {
+        v.rel = clamp(v.rel - warDrain, -100, 100);
+      }
+    });
+  }
   for (const id in S.warScore) {
     if (!warIds.has(id)) delete S.warScore[id];
   }
@@ -931,7 +964,7 @@ function autoWorldTick(newYear) {
       e &&
       e.status !== "wild" &&
       e.status !== "war" &&
-      !["conquered", "assimilated", "vassal"].includes(e.status);
+      !["conquered", "assimilated", "vassal", "union"].includes(e.status);
 
     if (Array.isArray(S.autoCfg.ambassadors)) {
       const remaining = [];
@@ -965,26 +998,41 @@ function autoWorldTick(newYear) {
         .filter(validTarget);
     } else {
       const best = S.world.ents
-        .filter((e) => validTarget(e) && e.rel < 65)
+        .filter((e) => validTarget(e) && e.rel < 35)
         .sort((a, b) => b.rel - a.rel)[0];
       if (best) targets = [best];
     }
 
     let sent = 0;
+    const maxR = typeof maxTradeRoutes === "function" ? maxTradeRoutes() : 99;
     for (const e of targets) {
       if (sent >= 2) break;
-      if (e.status === "scouted" && e.rel >= 0) {
-        e.status = "trade";
-        log("world", "🤝", `Послы открыли торговлю: <b>${esc(e.name)}</b>.`);
-        D.world = 1;
-        D.map = 1;
+      if (e.status === "scouted" && e.rel >= 10) {
+        const used = S.world.ents.filter((x) => x.status === "trade").length;
+        const tCost =
+          typeof tradeCostOf === "function" ? tradeCostOf(e) : 12;
+        const safeTradeFood = Math.max(
+          tCost * 2,
+          (S.trend.need || popTotal()) * 4,
+        );
+        if (used < maxR && foodUnits() >= safeTradeFood) {
+          removeFood(tCost);
+          e.status = "trade";
+          log(
+            "world",
+            "🤝",
+            `Послы открыли торговлю: <b>${esc(e.name)}</b> (−${tCost} 🍖).`,
+          );
+          D.world = 1;
+          D.map = 1;
+        }
       }
-      if (e.rel < 65) {
-        const cost = 10 + S.stage * 5;
+      if (e.rel < 35) {
+        const cost = typeof giftCostOf === "function" ? giftCostOf(e) : 10 + S.stage * 5;
         const safeFood = Math.max(cost * 2, (S.trend.need || popTotal()) * 4);
         if (foodUnits() < safeFood) break;
         removeFood(cost);
-        e.rel = clamp(e.rel + 8, -100, 100);
+        e.rel = clamp(Math.min(35, e.rel + 8), -100, 100);
         sent++;
         log(
           "world",
@@ -998,7 +1046,6 @@ function autoWorldTick(newYear) {
 
   // 3. Авто-умиротворение вассалов и покорённых при просадке отношений (< 30)
   if (typeof isAutoOn === "function" && isAutoOn("autoPacify")) {
-    const giftCost = 10 + S.stage * 5;
     const minKeep = Math.max(0, Number(S.autoCfg.autoPacifyMinFood) || 0);
     const r = ruler();
     const dipB = r && r.alive ? Math.round(lvl(r, "dip") * 0.35) : 0;
@@ -1018,10 +1065,12 @@ function autoWorldTick(newYear) {
     let sentPacify = 0;
     for (const e of targets) {
       if (sentPacify >= 2) break;
+      const giftCost =
+        typeof giftCostOf === "function" ? giftCostOf(e) : 10 + S.stage * 5;
       if (foodUnits() - giftCost < minKeep) break;
       removeFood(giftCost);
       e.lastPacifyTick = S.tick;
-      e.rel = clamp(e.rel + 8 + dipB + charmB, -100, 100);
+      e.rel = clamp(Math.min(75, e.rel + 8 + dipB + charmB), -100, 100);
       sentPacify++;
       log(
         "world",

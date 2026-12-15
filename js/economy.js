@@ -338,12 +338,12 @@ function produce(s) {
     if (id && RES[id]) specGain[id] = (specGain[id] || 0) + amt;
   };
   S.world.ents.forEach((e) => {
-    if (e.status === "trade") {
+    if (e.status === "trade" || e.status === "union") {
       const dim = 1 / (1 + 0.2 * tradeN++);
       addSpec(e.spec, 0.5 * tradeMult * dim);
       tributeFood += 0.4 * tradeMult * dim;
       tributeKn += 0.15 * dim;
-      e.rel = clamp(e.rel + 0.3, -100, 100);
+      if (e.rel < 65) e.rel = clamp(Math.min(65, e.rel + 0.3), -100, 100);
     }
     if (["vassal", "conquered", "assimilated"].includes(e.status)) {
       const dim = 1 / (1 + 0.2 * subN++);
@@ -1433,7 +1433,8 @@ function buildTick() {
     return;
   }
   const b = workersOf("builder");
-  const base = b.count > 0 ? b.count * skillMult(b.avg) : 0.35;
+  const knapHelp = Math.min(4, workersOf("knap").count) * 0.08;
+  const base = b.count > 0 ? b.count * skillMult(b.avg) : 0.35 + knapHelp;
   if (base <= 0) {
     S.trend.buildSpeed = 0;
     return;

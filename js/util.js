@@ -139,7 +139,9 @@ function submittedPop() {
   return S.world.ents.reduce(
     (s, e) =>
       s +
-      (["conquered", "assimilated", "vassal"].includes(e.status) ? e.pop : 0),
+      (["conquered", "assimilated", "vassal", "union"].includes(e.status)
+        ? e.pop
+        : 0),
     0,
   );
 }
@@ -278,13 +280,24 @@ const housingCap = () =>
 const buildQueueMax = () => 3 + (S ? S.stage || 0 : 0);
 const scoutCost = () =>
   Math.round((5 + S.stage * 4) * (has("ocean") ? 0.6 : 1));
+const giftCostOf = (e) =>
+  10 + S.stage * 5 + Math.round(((e && e.pop) || 0) * 0.15);
+const tradeCostOf = (e) =>
+  12 + S.stage * 8 + Math.round(((e && e.pop) || 0) * 0.1);
+const maxTradeRoutes = () =>
+  2 +
+  S.stage +
+  effBcount("port") * 2 +
+  (has("coin") ? 1 : 0) +
+  (has("roads") ? 1 : 0) +
+  (has("banking") ? 2 : 0);
 function rulingDyn() {
   const r = ruler();
   return r && r.dyn != null ? S.dyn.find((d) => d.id === r.dyn) : null;
 }
 const submitted = () =>
   S.world.ents.filter((e) =>
-    ["conquered", "assimilated", "vassal"].includes(e.status),
+    ["conquered", "assimilated", "vassal", "union"].includes(e.status),
   );
 const knMult = () =>
   1 + Math.min(4.5, Math.log10(1 + realmPop() / 35) * 1.85);
@@ -464,12 +477,22 @@ function militaryPower() {
   });
   return p;
 }
-const defensePower = () =>
-  militaryPower() +
-  effBcount("walls") * 8 +
-  Math.min(10, stock("armor")) * 4 +
-  S.stage * 3 +
-  2;
+const defensePower = () => {
+  let unionDef = 0;
+  if (S && S.world && Array.isArray(S.world.ents)) {
+    S.world.ents.forEach((e) => {
+      if (e.status === "union") unionDef += (e.mil || 0) * 0.15;
+    });
+  }
+  return (
+    militaryPower() +
+    unionDef +
+    effBcount("walls") * 8 +
+    Math.min(10, stock("armor")) * 4 +
+    S.stage * 3 +
+    2
+  );
+};
 
 function isLogCatVisible(cat) {
   if (!cat || cat === "all") return true;
@@ -631,8 +654,11 @@ if (typeof module !== "undefined" && module.exports) {
     floaty,
     maybeAutoPause,
     scoutCost,
+    giftCostOf,
     toolDemand,
     jobLock,
+    tradeCostOf,
+    maxTradeRoutes,
   });
   module.exports = {
     $,
@@ -693,8 +719,11 @@ if (typeof module !== "undefined" && module.exports) {
     defensePower,
     maybeAutoPause,
     scoutCost,
+    giftCostOf,
     toolDemand,
     jobLock,
+    tradeCostOf,
+    maxTradeRoutes,
     get S() {
       return S;
     },
