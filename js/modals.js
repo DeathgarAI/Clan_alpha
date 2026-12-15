@@ -234,7 +234,7 @@ function openAutoModal() {
     (r) =>
       recUnlocked(r) &&
       ((r.auto && bcount(r.auto) > 0) ||
-        ["flour", "bread", "cheese"].includes(r.o)),
+        ["flour", "bread", "cheese", "leather", "bonemeal"].includes(r.o)),
   );
   const craftLimitsHtml = craftRecs.length
     ? `<div class="grid-cards" style="margin-top:8px">${craftRecs
@@ -422,9 +422,46 @@ function openBonusesModal() {
         const wBon = Math.round(toolMult("wood") * 100 - 100);
         return row("Топоры / орудия", "🔨", stock("axe") + stock("bronzetool") * 2, woodAndStone * 2, `${wBon >= 0 ? "+" : "−"}${Math.abs(wBon)}% добычи`, stock("axe") + stock("bronzetool") > 0, "Ускоряют лесорубов и камнетёсов до +40%");
       })()}
+      ${(() => {
+        const scNeed = Math.max(1, workersOf("craft").count);
+        const scChance =
+          typeof leatherScraperChance === "function"
+            ? Math.round(leatherScraperChance() * 100)
+            : 0;
+        return row(
+          "Скребки",
+          "🔪",
+          stock("scraper"),
+          scNeed,
+          scChance > 0 ? `+${scChance}% шанс ×2 кожи` : "Нет эффекта",
+          scChance > 0,
+          "До 1 на ремесленника; изнашиваются при выделке шкур",
+        );
+      })()}
       ${row("Копья охотников", "🔱", stock("spear"), hunters, `+${Math.round(25 * Math.min(1, stock("spear") / Math.max(1, hunters)))}% к охоте`, stock("spear") > 0 && hunters > 0, "Оснащение до 1 копья на охотника")}
       ${row("Рыбацкие сети", "🕸️", stock("net"), fishers * 4, `+${Math.round(20 * Math.min(4, stock("net") / Math.max(1, fishers)))}% к лову`, stock("net") > 0 && fishers > 0, "До 4 сетей на одного рыбака (+20% за сеть)")}
       ${row("Плуги", "🐂", stock("plow"), 3, `+${Math.round(30 * Math.min(3, stock("plow")))}% к урожаю`, stock("plow") > 0, "До 3 плугов (+30% к зерну за каждый)")}
+      ${(() => {
+        const fShare =
+          typeof farmerFertilizerShare === "function"
+            ? farmerFertilizerShare()
+            : 0;
+        const fReq =
+          typeof farmerFertilizerReq === "function"
+            ? farmerFertilizerReq(farmers)
+            : 0;
+        return row(
+          "Костяная мука",
+          "🪴",
+          stock("bonemeal"),
+          null,
+          fShare > 0 ? `+${Math.round(25 * fShare)}% к урожаю` : "Нет запаса",
+          fShare > 0 && farmers > 0,
+          farmers > 0
+            ? `Расход земледельцев: ${fReq.toFixed(2)}/сез. (зимой в 2 раза меньше)`
+            : "Открывается с Земледелием; тратится при работе земледельцев",
+        );
+      })()}
       ${row("Колёса", "☸️", stock("wheel"), 3, `+${Math.round(15 * Math.min(3, stock("wheel")))}% скорости`, stock("wheel") > 0, "Ускоряют стройку до +45% (по +15% за колесо)")}
       ${row("Паруса", "⛵", stock("sail"), 3, `+${Math.round(20 * Math.min(3, stock("sail")))}% выгоды`, stock("sail") > 0, "Усиливают торговлю и мореходов (до 3 парусов)")}
       ${row("Книги", "📖", stock("book"), 10, `+${Math.round(5 * Math.min(10, stock("book")))}% к науке`, stock("book") > 0, "Каждая книга ускоряет прирост знаний на +5% (до 10 шт.)")}
@@ -534,7 +571,9 @@ function openWarehouseModal(filter, search) {
         const r = RES[k];
         const isPinned = S.pinnedRes.includes(k);
         const pinFull = S.pinnedRes.length >= 8;
-        const rec = RECIPES.find((x) => x.o === k && recUnlocked(x));
+        const unlockedRecs = RECIPES.filter((x) => x.o === k && recUnlocked(x));
+        const rec = unlockedRecs.find((x) => canPay(x.in)) || unlockedRecs[0];
+        const recKey = rec ? (rec.id || rec.o) : k;
         const canCraft = rec && canPay(rec.in);
         const cap = typeof ITEM_CAPS !== "undefined" ? ITEM_CAPS[k] : null;
         const isMaxed = cap != null && stock(k) >= cap;
@@ -563,7 +602,7 @@ function openWarehouseModal(filter, search) {
           </div>
           <div class="wh-actions">
             <button class="btn btn-s ${isPinned ? "btn-p" : ""}" data-a="togglePin" data-id="${k}" ${!isPinned && pinFull ? "disabled" : ""} data-tip="${isPinned ? "Снять с верхней панели" : pinFull ? "Лимит 8/8 достигнут" : "Закрепить на верхней панели"}">${isPinned ? "📌 В шапке" : "📌 Закрепить"}</button>
-            ${rec ? (isMaxed ? `<button class="btn btn-s" disabled title="Достигнут предел бонуса">Предел (${cap})</button>` : `<button class="btn btn-s ${canCraft ? "btn-g" : ""}" data-a="craft" data-id="${k}" data-n="1" ${canCraft ? "" : "disabled"} data-tip="Создать 1 шт.">⚒️ Скрафтить</button>`) : ""}
+            ${rec ? (isMaxed ? `<button class="btn btn-s" disabled title="Достигнут предел бонуса">Предел (${cap})</button>` : `<button class="btn btn-s ${canCraft ? "btn-g" : ""}" data-a="craft" data-id="${recKey}" data-n="1" ${canCraft ? "" : "disabled"} data-tip="Создать 1 шт.">⚒️ Скрафтить</button>`) : ""}
           </div>
         </div>`;
       })

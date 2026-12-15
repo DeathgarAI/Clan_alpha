@@ -1007,8 +1007,23 @@ function autoWorldTick(newYear) {
     const maxR = typeof maxTradeRoutes === "function" ? maxTradeRoutes() : 99;
     for (const e of targets) {
       if (sent >= 2) break;
+      if (e.rel < 35) {
+        const cost =
+          typeof giftCostOf === "function" ? giftCostOf(e) : 10 + S.stage * 5;
+        const safeFood = Math.max(cost * 2, (S.trend.need || popTotal()) * 4);
+        if (foodUnits() < safeFood) break;
+        removeFood(cost);
+        e.rel = clamp(Math.min(35, e.rel + 8), -100, 100);
+        sent++;
+        log(
+          "world",
+          "🕊️",
+          `Послы укрепили отношения с народом <b>${esc(e.name)}</b> (${Math.round(e.rel)}).`,
+        );
+        D.world = 1;
+      }
       if (e.status === "scouted" && e.rel >= 10) {
-        const used = S.world.ents.filter((x) => x.status === "trade").length;
+        const used = S.world.ents.filter((z) => z.status === "trade").length;
         const tCost =
           typeof tradeCostOf === "function" ? tradeCostOf(e) : 12;
         const safeTradeFood = Math.max(
@@ -1026,20 +1041,6 @@ function autoWorldTick(newYear) {
           D.world = 1;
           D.map = 1;
         }
-      }
-      if (e.rel < 35) {
-        const cost = typeof giftCostOf === "function" ? giftCostOf(e) : 10 + S.stage * 5;
-        const safeFood = Math.max(cost * 2, (S.trend.need || popTotal()) * 4);
-        if (foodUnits() < safeFood) break;
-        removeFood(cost);
-        e.rel = clamp(Math.min(35, e.rel + 8), -100, 100);
-        sent++;
-        log(
-          "world",
-          "🕊️",
-          `Послы укрепили отношения с народом <b>${esc(e.name)}</b> (${Math.round(e.rel)}).`,
-        );
-        D.world = 1;
       }
     }
   }

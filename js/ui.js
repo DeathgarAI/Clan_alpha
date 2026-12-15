@@ -931,7 +931,25 @@ function jobEstimate(j, w) {
       typeof craftSupportStats === "function" ? craftSupportStats() : null;
     if (!cs || cs.count === 0)
       return "Нет мастеров: автокрафт Мастерской стоит, орудия без ухода";
-    return `⚒️ автокрафт ${cs.ops}/сез. · 🔨 орудия +${Math.round((cs.toolBoost - 1) * 100)}% · 🛡️ износ −${Math.round(cs.wearSave * 100)}% · 🔧 ремонт`;
+    const scTxt =
+      has("sewing") && typeof leatherScraperChance === "function"
+        ? ` · 🔪 ×2 кожи ${Math.round(leatherScraperChance() * 100)}%`
+        : "";
+    return `⚒️ автокрафт ${cs.ops}/сез. · 🔨 орудия +${Math.round((cs.toolBoost - 1) * 100)}% · 🛡️ износ −${Math.round(cs.wearSave * 100)}% · 🔧 ремонт${scTxt}`;
+  }
+  if (
+    j === "farmer" &&
+    has("farming") &&
+    typeof farmerFertilizerShare === "function" &&
+    stock("bonemeal") > 0
+  ) {
+    const fSh = farmerFertilizerShare();
+    const fReq =
+      typeof farmerFertilizerReq === "function"
+        ? farmerFertilizerReq(w.count, s)
+        : 0;
+    if (fSh > 0)
+      out += ` · 🪴 +${Math.round(25 * fSh)}% (−${fReq.toFixed(2)}/сез.)`;
   }
   return out || JOBS[j].note || "—";
 }
@@ -1152,6 +1170,7 @@ function viewCraft() {
       const un = recUnlocked(r),
         afford = canPay(r.in),
         out = RES[r.o],
+        recKey = typeof recId === "function" ? recId(r) : r.id || r.o,
         autoOk = r.auto && bcount(r.auto) > 0,
         t = r.t ? TECHS.find((x) => x[0] === r.t) : null,
         cap = typeof ITEM_CAPS !== "undefined" ? ITEM_CAPS[r.o] : null,
@@ -1176,8 +1195,8 @@ function viewCraft() {
         cap != null
           ? `<br><span class='dim'>Максимальный полезный запас: ${cap} шт.</span>`
           : "";
-      html += `<div class="rec-card ${un ? "" : "locked"}" data-tip="<b>${out[0]}</b><br>${r.d}<br><i>${out[5]}</i>${capTip}" data-wiki="resources:${r.o}"><div class="rec-head"><span class="ri">${out[1]}</span>${out[0]}${r.q > 1 ? ` <span class="tag">×${r.q}</span>` : ""}${stockBadge}</div>
-   <div class="chain">${resChips(r.in)}<span class="arr">→</span><span class="chip">${out[1]} ${r.q}</span></div>
+      html += `<div class="rec-card ${un ? "" : "locked"}" data-tip="<b>${out[0]}</b>${r.label ? ` (${r.label})` : ""}<br>${r.d}<br><i>${out[5]}</i>${capTip}" data-wiki="resources:${r.o}"><div class="rec-head"><span class="ri">${out[1]}</span>${out[0]}${r.label ? ` <span class="hint">(${r.label})</span>` : ""}${r.q > 1 ? ` <span class="tag">×${r.q}</span>` : ""}${stockBadge}</div>
+   <div class="chain">${resChips(r.in)}<span class="arr">→</span><span class="chip">${out[1]} ${r.q}</span>${r.o === "leather" && un && typeof leatherScraperChance === "function" ? (() => { const scP = Math.round(leatherScraperChance() * 100); return `<span class="chip ${scP > 0 ? "" : "dim"}" style="${scP > 0 ? "border-color:rgba(111,214,111,.45);color:var(--ok)" : ""}" data-tip="Скребки (до 1 на ремесленника) дают шанс удвоить выход кожи">🔪 ${scP > 0 ? `+${scP}% ×2` : "нет 🔪"}</span>`; })() : ""}</div>
    ${(() => {
      if (!un)
        return `<div class="lockline">🔒 ${t ? t[1] : ""}${r.need && !bcount(r.need) ? " · " + BUILDINGS[r.need].n : ""}</div>`;
@@ -1196,11 +1215,11 @@ function viewCraft() {
        : 0;
      const maxRes =
        (afford || craftPlan) && typeof planMaxCraft === "function"
-         ? planMaxCraft(r.o)
+         ? planMaxCraft(recKey)
          : null;
      const maxPlan5 =
        maxRes && maxRes.batches >= 5 && directMax < 5 && typeof planMaxCraft === "function"
-         ? planMaxCraft(r.o, 5)
+         ? planMaxCraft(recKey, 5)
          : null;
      const n5 = Math.min(5, Math.ceil(remain / r.q));
      const n5Label = n5 < 5 ? `+${n5} (макс)` : "×5";
@@ -1208,7 +1227,7 @@ function viewCraft() {
        maxRes &&
        (maxRes.batches > 1 || (!afford && maxRes.batches === 1)) &&
        !(afford && maxRes.batches <= 5 && directMax === maxRes.batches);
-     return `<div class="rec-actions"><button class="btn btn-s ${afford ? "btn-p" : ""}" data-a="craft" data-id="${r.o}" data-n="1" ${afford ? "" : "disabled"}>Создать</button>${n5 > 1 ? `<button class="btn btn-s" data-a="craft" data-id="${r.o}" data-n="${n5}" ${afford ? "" : "disabled"}>${n5Label}</button>` : ""}${craftPlan ? `<button class="btn btn-s btn-g" data-a="quickCraftCost" data-kind="rec" data-id="${r.o}" data-tip="Создать недостающие компоненты на 1 шт.: ${esc(craftSpendStr(craftPlan.netSpent))}">⚒️ Докрафтить</button>` : ""}${maxPlan5 ? `<button class="btn btn-s btn-g" data-a="quickCraftMax" data-id="${r.o}" data-n="5" data-tip="Скрафтить +${maxPlan5.out} шт. с докрафтом деталей из: ${esc(craftSpendStr(maxPlan5.plan.netSpent))}">⚒️ ×5</button>` : ""}${showMaxBtn ? `<button class="btn btn-s btn-g" data-a="quickCraftMax" data-id="${r.o}" data-tip="Скрафтить максимум (+${maxRes.out} шт.) с докрафтом деталей из: ${esc(craftSpendStr(maxRes.plan.netSpent))}">⚒️ Макс (+${maxRes.out})</button>` : ""}
+     return `<div class="rec-actions"><button class="btn btn-s ${afford ? "btn-p" : ""}" data-a="craft" data-id="${recKey}" data-n="1" ${afford ? "" : "disabled"}>Создать</button>${n5 > 1 ? `<button class="btn btn-s" data-a="craft" data-id="${recKey}" data-n="${n5}" ${afford ? "" : "disabled"}>${n5Label}</button>` : ""}${craftPlan ? `<button class="btn btn-s btn-g" data-a="quickCraftCost" data-kind="rec" data-id="${recKey}" data-tip="Создать недостающие компоненты на 1 шт.: ${esc(craftSpendStr(craftPlan.netSpent))}">⚒️ Докрафтить</button>` : ""}${maxPlan5 ? `<button class="btn btn-s btn-g" data-a="quickCraftMax" data-id="${recKey}" data-n="5" data-tip="Скрафтить +${maxPlan5.out} шт. с докрафтом деталей из: ${esc(craftSpendStr(maxPlan5.plan.netSpent))}">⚒️ ×5</button>` : ""}${showMaxBtn ? `<button class="btn btn-s btn-g" data-a="quickCraftMax" data-id="${recKey}" data-tip="Скрафтить максимум (+${maxRes.out} шт.) с докрафтом деталей из: ${esc(craftSpendStr(maxRes.plan.netSpent))}">⚒️ Макс (+${maxRes.out})</button>` : ""}
    ${r.auto ? `<label class="auto-t"><input type="checkbox" data-ch="auto" data-id="${r.o}" ${S.auto[r.o] ? "checked" : ""} ${autoOk ? "" : "disabled"}> авто${typeof isAutoOn === "function" && isAutoOn("craftLimits") ? ` (до ${getAutoLimit(r.o)})` : ""}</label>` : ""}</div>`;
    })()}</div>`;
     });
@@ -1584,4 +1603,4 @@ document.addEventListener("keydown", (e) => {
     return;
   }
   dismissTipOnScroll();
-});
+})

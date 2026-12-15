@@ -23,8 +23,8 @@ function assimilationCost(e) {
 }
 
 function entScout(e, r, fail) {
-  if (e.status !== "wild")
-    return fail("Этот народ уже разведан");
+  if (e.status !== "wild" && e.status !== "scouted")
+    return fail("Сначала прекратите войну или текущие договоры");
   const c = scoutCost();
   if (foodUnits() < c) return fail(`Разведчикам требуется ${c} ед. пищи`);
   removeFood(c);
@@ -495,8 +495,8 @@ function entMarry(e, r, fail) {
 }
 
 function entLead(e, r, fail) {
-  if (e.status !== "war")
-    return fail("Возглавить поход можно только во время войны");
+  if (["wild", "conquered", "assimilated", "vassal", "union"].includes(e.status))
+    return fail("Возглавить поход можно только в войне с противником");
   if (!r || !r.alive) return fail("Нет правителя, чтобы возглавить поход");
   if (age(r) < 16) {
     const regent = S.regentId != null ? byId(S.regentId) : null;
@@ -723,8 +723,12 @@ function vassalReq(e) {
     e && e.personality && e.personality.ambition != null
       ? e.personality.ambition
       : 0.5;
-  const myPop = typeof realmPop === "function" ? Math.max(10, realmPop()) : 10;
-  const myMil = typeof militaryPower === "function" ? Math.max(1, militaryPower()) : 1;
+  const myPop =
+    S && typeof realmPop === "function" ? Math.max(10, realmPop()) : 10;
+  const myMil =
+    S && typeof militaryPower === "function"
+      ? Math.max(1, militaryPower())
+      : 1;
 
   // Базовый престиж от строя и амбиций
   const baseStage = (e.stage + 1) * 20 + amb * 15;

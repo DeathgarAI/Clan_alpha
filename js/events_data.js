@@ -1512,7 +1512,7 @@ const EVENTS = [
     text: () => "Запасы полны, а осень выдалась на редкость щедрой.",
     ch: [
       {
-        fx: (v) => {
+        t: (v) => {
           const minFood =
             v.minFood != null ? v.minFood : Math.max(15, Math.round(popTotal() * 2));
           const cost =

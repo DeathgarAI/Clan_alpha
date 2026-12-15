@@ -1104,7 +1104,10 @@ document.addEventListener("click", (e) => {
         SFX.error();
         break;
       }
-      const r = RECIPES.find((x) => x.o === el.dataset.id);
+      const r =
+        typeof findRecipe === "function"
+          ? findRecipe(el.dataset.id)
+          : RECIPES.find((x) => (x.id || x.o) === el.dataset.id);
       if (!r || !recUnlocked(r)) break;
       const cap = typeof ITEM_CAPS !== "undefined" ? ITEM_CAPS[r.o] : null;
       const curStock = stock(r.o);
@@ -1127,6 +1130,14 @@ document.addEventListener("click", (e) => {
         addRes(r.o, r.q);
         made += r.q;
         S.stats.crafts[r.o] = (S.stats.crafts[r.o] || 0) + r.q;
+        if (r.o === "leather" && typeof craftLeatherBatch === "function") {
+          const extraL = craftLeatherBatch(1);
+          if (extraL > 0) {
+            addRes("leather", extraL);
+            made += extraL;
+            S.stats.crafts.leather = (S.stats.crafts.leather || 0) + extraL;
+          }
+        }
         const job =
           typeof jobForRecipe === "function" ? jobForRecipe(r) : "craft";
         const p =
@@ -1163,7 +1174,10 @@ document.addEventListener("click", (e) => {
       const cost =
         el.dataset.kind === "bld"
           ? BUILDINGS[el.dataset.id] && BUILDINGS[el.dataset.id].cost
-          : (RECIPES.find((x) => x.o === el.dataset.id) || {}).in;
+          : ((typeof findRecipe === "function"
+              ? findRecipe(el.dataset.id)
+              : RECIPES.find((x) => (x.id || x.o) === el.dataset.id)) || {})
+              .in;
       const plan =
         cost && typeof planCostCraft === "function"
           ? planCostCraft(cost)
@@ -1192,6 +1206,11 @@ document.addEventListener("click", (e) => {
         break;
       }
       const id = el.dataset.id;
+      const rRef =
+        typeof findRecipe === "function"
+          ? findRecipe(id)
+          : RECIPES.find((x) => (x.id || x.o) === id);
+      const outId = rRef ? rRef.o : id;
       const limit = Number(el.dataset.n || 0);
       const res =
         typeof planMaxCraft === "function"
@@ -1201,13 +1220,13 @@ document.addEventListener("click", (e) => {
         res && res.plan && typeof execCraftPlan === "function"
           ? execCraftPlan(res.plan)
           : null;
-      if (made && made[id]) {
+      if (made && made[outId]) {
         const msg = Object.entries(made)
           .map(([k, v]) => `<b>${RES[k][0]}</b> ×${v}`)
           .join(", ");
-        floaty(el, "+" + made[id] + " " + RES[id][1]);
+        floaty(el, "+" + made[outId] + " " + RES[outId][1]);
         SFX.craft();
-        log("people", RES[id][1], `Создано: ${msg}.`);
+        log("people", RES[outId][1], `Создано: ${msg}.`);
         checkObjectives();
         markAll();
         renderAll();

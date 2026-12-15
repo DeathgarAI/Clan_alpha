@@ -184,6 +184,9 @@ function jobReady(j) {
     return { ok: false, why: "🚫 нет водоёма" };
   return { ok: true, why: "" };
 }
+const recId = (r) => (r ? r.id || r.o : "");
+const findRecipe = (idOrOut) =>
+  RECIPES.find((x) => (x.id || x.o) === idOrOut);
 const recUnlocked = (r) =>
   (!r.t || has(r.t)) && (!r.need || bcount(r.need) > 0);
 const namedWorkers = (j) =>
@@ -361,6 +364,8 @@ function toolDemand(id) {
       return Math.min(3, Math.max(sailors > 0 ? 1 : 0, sailors));
     case "clothes":
       return Math.ceil(pop * 0.3);
+    case "scraper":
+      return Math.max(has("sewing") ? 1 : 0, workersOf("craft").count);
     case "bronzesword":
     case "steelsword":
     case "musket":
@@ -634,6 +639,8 @@ if (typeof module !== "undefined" && module.exports) {
     skillMult,
     jobUnlocked,
     jobReady,
+    recId,
+    findRecipe,
     recUnlocked,
     namedWorkers,
     workersOf,
@@ -701,7 +708,8 @@ if (typeof module !== "undefined" && module.exports) {
     has,
     skillMult,
     jobUnlocked,
-    jobReady,
+    recId,
+    findRecipe,
     recUnlocked,
     namedWorkers,
     workersOf,

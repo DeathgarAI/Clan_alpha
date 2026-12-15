@@ -16,6 +16,54 @@ function craftSupportStats() {
   return { count: w.count, ops, wearSave, toolBoost };
 }
 
+function leatherScraperChance() {
+  if (!S || stock("scraper") < 1) return 0;
+  const craftCnt = Math.max(1, workersOf("craft").count);
+  const ratio = Math.min(1, stock("scraper") / craftCnt);
+  const cs = craftSupportStats();
+  const baseFull = 0.5 * cs.toolBoost + Math.max(0, (cs.toolBoost - 1) * 0.2);
+  return clamp(baseFull * ratio, 0, 0.85);
+}
+
+function craftLeatherBatch(batches = 1) {
+  if (!S || batches <= 0) return 0;
+  let bonus = 0;
+  const before = stock("scraper");
+  const cs = craftSupportStats();
+  const wearMult = 1 - cs.wearSave;
+  const craftCnt = Math.max(1, cs.count);
+  for (let i = 0; i < batches; i++) {
+    if (stock("scraper") < 1) break;
+    if (chance(leatherScraperChance())) bonus++;
+    const ratio = Math.min(1, stock("scraper") / craftCnt);
+    const wearProb = clamp(0.055 * ratio * wearMult, 0, 0.9);
+    if (chance(wearProb)) addRes("scraper", -1);
+  }
+  if (before >= 1 && stock("scraper") < 1 && typeof log === "function") {
+    log(
+      "people",
+      "🔪",
+      "Последний скребок затупился и сломался при выделке шкур.",
+    );
+  }
+  return bonus;
+}
+
+
+
+function farmerFertilizerReq(count, s = S ? S.tick % 4 : 0) {
+  if (count <= 0) return 0;
+  return count * (s === 3 ? 0.125 : 0.25);
+}
+
+function farmerFertilizerShare(s = S ? S.tick % 4 : 0) {
+  if (!S || !has("farming") || stock("bonemeal") <= 0) return 0;
+  const fc = workersOf("farmer").count;
+  if (fc <= 0) return stock("bonemeal") >= 0.25 ? 1 : 0;
+  const req = farmerFertilizerReq(fc, s);
+  return req > 0 ? clamp(stock("bonemeal") / req, 0, 1) : 0;
+}
+
 function toolMult(job) {
   const w = Math.max(1, workersOf(job).count);
   const axes = stock("axe") + stock("bronzetool") * 2;
@@ -31,6 +79,7 @@ function toolMult(job) {
   if (job === "farmer") {
     m *= 1 + 0.25 * Math.min(3, effBcount("field"));
     m *= 1 + 0.3 * Math.min(3, stock("plow")) * tb;
+    m *= 1 + 0.25 * farmerFertilizerShare();
     if (has("aqueduct")) m *= 1.1;
   }
   if (job === "herder" || job === "rancher")
@@ -240,6 +289,11 @@ function produce(s) {
         const amt = y[r] * power;
         addRes(r, amt);
         if (RES[r][2] === "food") foodIn += amt * RES[r][4];
+      }
+      if (j === "farmer" && has("farming") && stock("bonemeal") > 0) {
+        const req = farmerFertilizerReq(w.count, s);
+        const spent = Math.min(stock("bonemeal"), req);
+        if (spent > 0) addRes("bonemeal", -spent);
       }
     }
     if (def.kn) {
@@ -596,6 +650,17 @@ function autoToolTarget(id) {
     return Math.max(1, workersOf("hunt").count + workersOf("warrior").count);
   if (id === "net") return T && T.water ? workersOf("fish").count * 4 : 0;
   if (id === "clothes") return Math.ceil(popTotal() * 0.35);
+  if (id === "scraper") return has("sewing") ? toolDemand("scraper") : 0;
+  if (id === "bonemeal")
+    return Math.min(
+      getAutoLimit("bonemeal"),
+      Math.max(4, workersOf("farmer").count * 2),
+    );
+  if (id === "leather")
+    return Math.min(
+      getAutoLimit("leather"),
+      Math.max(4, Math.ceil(popTotal() * 0.25)),
+    );
   return getAutoLimit(id);
 }
 
@@ -608,6 +673,13 @@ function runAutoRecipe(r, targetLim, rawMin, runsCap, job) {
     if (!canPayWithReserve(r.in, rawMin)) break;
     pay(r.in);
     addRes(r.o, r.q);
+    if (r.o === "leather") {
+      const extraL = craftLeatherBatch(1);
+      if (extraL > 0) {
+        addRes("leather", extraL);
+        S.stats.crafts.leather = (S.stats.crafts.leather || 0) + extraL;
+      }
+    }
     done++;
     S.stats.crafts[r.o] = (S.stats.crafts[r.o] || 0) + r.q;
     namedWorkers(job).forEach((p) => {
@@ -705,17 +777,24 @@ function autoCraftTick() {
       for (const id of [
         "sharp",
         "cord",
+        "scraper",
         "basket",
         "pot",
         "trap",
         "net",
+        "net_bone",
         "axe",
         "spear",
+        "leather",
         "clothes",
+        "clothes_bone",
       ]) {
         if (opsLeft <= 0) break;
-        const r = RECIPES.find((x) => x.o === id);
-        const target = autoToolTarget(id);
+        const r =
+          typeof findRecipe === "function"
+            ? findRecipe(id)
+            : RECIPES.find((x) => (x.id || x.o) === id);
+        const target = autoToolTarget(r ? r.o : id);
         if (target > 0) {
           opsLeft -= runAutoRecipe(
             r,
@@ -725,6 +804,35 @@ function autoCraftTick() {
             "craft",
           );
         }
+      }
+    }
+
+    // 3.5. Авто-помол костяной муки (оставляем минимум 2 кости на шитьё и ремонт)
+    if (
+      opsLeft > 0 &&
+      has("farming") &&
+      workersOf("farmer").count > 0 &&
+      (isAutoOn("autoFoodCraft") || isAutoOn("autoToolsCraft"))
+    ) {
+      const bmRec =
+        typeof findRecipe === "function"
+          ? findRecipe("bonemeal")
+          : RECIPES.find((x) => x.o === "bonemeal");
+      const bmTarget = autoToolTarget("bonemeal");
+      let bmRuns = Math.min(3, opsLeft);
+      while (
+        bmRuns-- > 0 &&
+        opsLeft > 0 &&
+        bmRec &&
+        recUnlocked(bmRec) &&
+        stock("bonemeal") < bmTarget &&
+        stock("bone") >= 3
+      ) {
+        addRes("bone", -1);
+        addRes("bonemeal", bmRec.q);
+        S.stats.crafts.bonemeal = (S.stats.crafts.bonemeal || 0) + bmRec.q;
+        giveCraftXp();
+        opsLeft--;
       }
     }
 
@@ -1514,43 +1622,57 @@ function autoHousingTick() {
   }
 }
 
-function planCostCraft(cost) {
+function planCostCraft(cost, preferRec = null) {
   if (!S || !cost) return null;
   const sim = {};
   const getSim = (k) => (sim[k] != null ? sim[k] : (sim[k] = stock(k)));
   const steps = [];
-  const recMap = new Map();
+  const recListMap = new Map();
   RECIPES.forEach((r) => {
-    if (recUnlocked(r) && !recMap.has(r.o)) recMap.set(r.o, r);
+    if (!recUnlocked(r)) return;
+    if (!recListMap.has(r.o)) recListMap.set(r.o, []);
+    recListMap.get(r.o).push(r);
   });
   const craftNeed = (id, amt, visiting) => {
-    const r = recMap.get(id);
-    if (!r || visiting.has(id)) return false;
+    const cands =
+      preferRec && preferRec.o === id ? [preferRec] : recListMap.get(id);
+    if (!cands || !cands.length || visiting.has(id)) return false;
     visiting.add(id);
-    const batches = Math.ceil((amt - 1e-6) / r.q);
-    if (batches <= 0) {
-      visiting.delete(id);
-      return true;
-    }
-    for (const inKey in r.in) {
-      const req = r.in[inKey] * batches;
-      const have = getSim(inKey);
-      if (have + 1e-6 < req) {
-        if (!craftNeed(inKey, req - have, visiting)) {
-          visiting.delete(id);
-          return false;
-        }
-        if (getSim(inKey) + 1e-6 < req) {
-          visiting.delete(id);
-          return false;
-        }
+    for (const r of cands) {
+      const batches = Math.ceil((amt - 1e-6) / r.q);
+      if (batches <= 0) {
+        visiting.delete(id);
+        return true;
       }
-      sim[inKey] = getSim(inKey) - req;
+      const simSnap = Object.assign({}, sim);
+      const stepsLen = steps.length;
+      let ok = true;
+      for (const inKey in r.in) {
+        const req = r.in[inKey] * batches;
+        const have = getSim(inKey);
+        if (have + 1e-6 < req) {
+          if (
+            !craftNeed(inKey, req - have, visiting) ||
+            getSim(inKey) + 1e-6 < req
+          ) {
+            ok = false;
+            break;
+          }
+        }
+        sim[inKey] = getSim(inKey) - req;
+      }
+      if (ok) {
+        sim[id] = getSim(id) + batches * r.q;
+        steps.push({ r, batches });
+        visiting.delete(id);
+        return true;
+      }
+      for (const k in sim) delete sim[k];
+      Object.assign(sim, simSnap);
+      steps.length = stepsLen;
     }
-    sim[id] = getSim(id) + batches * r.q;
-    steps.push({ r, batches });
     visiting.delete(id);
-    return true;
+    return false;
   };
   let neededAny = false;
   for (const k in cost) {
@@ -1579,11 +1701,14 @@ function planCraft(resId, needAmt) {
 }
 function planMaxCraft(resId, maxBatches = Infinity) {
   if (!S || !resId || maxBatches <= 0) return null;
-  const r = RECIPES.find((x) => x.o === resId && recUnlocked(x));
+  const r = RECIPES.find(
+    (x) => (x.id || x.o) === resId && recUnlocked(x),
+  );
   if (!r) return null;
-  const cap = typeof ITEM_CAPS !== "undefined" ? ITEM_CAPS[resId] : null;
+  const outId = r.o;
+  const cap = typeof ITEM_CAPS !== "undefined" ? ITEM_CAPS[outId] : null;
   if (cap != null) {
-    const room = cap - stock(resId);
+    const room = cap - stock(outId);
     if (room <= 0) return null;
     maxBatches = Math.min(maxBatches, Math.ceil(room / r.q));
   }
@@ -1591,7 +1716,7 @@ function planMaxCraft(resId, maxBatches = Infinity) {
   if (hardCap <= 0) return null;
 
   const tryBatches = (b) =>
-    b > 0 ? planCostCraft({ [resId]: stock(resId) + b * r.q }) : null;
+    b > 0 ? planCostCraft({ [outId]: stock(outId) + b * r.q }, r) : null;
 
   let loPlan = tryBatches(1);
   if (!loPlan) return null;
@@ -1646,6 +1771,14 @@ function execCraftPlan(plan) {
     addRes(r.o, totalOut);
     made[r.o] = (made[r.o] || 0) + totalOut;
     S.stats.crafts[r.o] = (S.stats.crafts[r.o] || 0) + totalOut;
+    if (r.o === "leather") {
+      const extraL = craftLeatherBatch(st.batches);
+      if (extraL > 0) {
+        addRes("leather", extraL);
+        made.leather = (made.leather || 0) + extraL;
+        S.stats.crafts.leather = (S.stats.crafts.leather || 0) + extraL;
+      }
+    }
     if (p) {
       let sk = JOBS[job].sk;
       while (SKILLS[sk] && SKILLS[sk][2] && p.sk[SKILLS[sk][2]] != null)
@@ -1834,6 +1967,10 @@ if (typeof module !== "undefined" && module.exports) {
     execCraftPlan,
     jobForRecipe,
     craftSupportStats,
+    leatherScraperChance,
+    craftLeatherBatch,
+    farmerFertilizerReq,
+    farmerFertilizerShare,
     enforceJobLocks,
   });
   module.exports = {
@@ -1862,6 +1999,10 @@ if (typeof module !== "undefined" && module.exports) {
     execCraftPlan,
     jobForRecipe,
     craftSupportStats,
+    leatherScraperChance,
+    craftLeatherBatch,
+    farmerFertilizerReq,
+    farmerFertilizerShare,
     enforceJobLocks,
   };
 }
