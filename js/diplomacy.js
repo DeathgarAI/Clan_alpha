@@ -212,6 +212,7 @@ function entRaid(e, r, fail) {
     return fail("Для похода требуется 5 ед. пищи на припасы отряду");
 
   removeFood(5);
+  if (typeof spendBattlePowder === "function") spendBattlePowder();
   e.lastRaidTick = S.tick;
   e.rel = clamp(e.rel - 25, -100, 100);
   S.flags.lastCombat = S.tick;

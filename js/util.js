@@ -369,10 +369,12 @@ function toolDemand(id) {
       return Math.ceil(pop * 0.3);
     case "scraper":
       return Math.max(has("sewing") ? 1 : 0, workersOf("craft").count);
-    case "bronzesword":
-    case "steelsword":
     case "musket":
       return wc;
+    case "steelsword":
+      return Math.max(0, wc - stock("musket"));
+    case "bronzesword":
+      return Math.max(0, wc - stock("musket") - stock("steelsword"));
     case "armor":
       return Math.min(10, Math.max(wc > 0 ? 1 : 0, wc));
     case "trap":
@@ -457,6 +459,9 @@ function stabilityState(v = S ? S.stability : 60) {
 }
 
 function militaryPower() {
+  if (typeof calculateMilitaryPower === "function") {
+    return calculateMilitaryPower();
+  }
   const w = workersOf("warrior");
   if (w.count === 0) return 0;
   let p = w.count * skillMult(w.avg);
@@ -481,9 +486,11 @@ function militaryPower() {
   if (r && r.traits.includes("wrath")) p *= 1.1;
   if (S.hunger > 0) p *= S.hunger > 1 ? 0.45 : 0.65;
   if (S.flags && S.flags.armyUnpaid) p *= 0.75;
-  S.world.ents.forEach((e) => {
-    if (e.status === "vassal") p += e.mil * 0.25;
-  });
+  if (S.world && Array.isArray(S.world.ents)) {
+    S.world.ents.forEach((e) => {
+      if (e.status === "vassal") p += (e.mil || 0) * 0.25;
+    });
+  }
   return p;
 }
 const defensePower = () => {

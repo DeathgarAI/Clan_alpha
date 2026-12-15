@@ -182,9 +182,18 @@ function renderStatus() {
      S.world && Array.isArray(S.world.ents)
        ? S.world.ents.find((e) => e.status === "war")
        : null;
+   const eqNow =
+     typeof armyEquipmentBreakdown === "function"
+       ? armyEquipmentBreakdown(workersOf("warrior").count)
+       : null;
+   const eqStr = eqNow && eqNow.count > 0 ? `<br>Строй: ${eqNow.summary}` : "";
+   const pwWarn =
+     eqNow && eqNow.powderReq > 0 && eqNow.powderRatio < 1
+       ? `<br><span class='warn'>⚠️ Порох: ${Math.round(eqNow.powderRatio * 100)}% (штыковой бой)</span>`
+       : "";
    const wTip = aw
-     ? `<b>⚔️ Идёт война: ${esc(aw.name)}</b> (счёт ${Math.round((S.warScore && S.warScore[aw.id]) || 0)}/100)<br>Ваша мощь ${militaryPower().toFixed(1)} vs враг ${aw.mil.toFixed(1)}.<br><span class='dim'>клик — перейти к управлению войной</span>`
-     : "<b>Военная мощь / оборона</b><br>Определяет исход войн и защиту от набегов.<br><span class='dim'>клик — нанять воинов во вкладке «Народ»</span>";
+     ? `<b>⚔️ Идёт война: ${esc(aw.name)}</b> (счёт ${Math.round((S.warScore && S.warScore[aw.id]) || 0)}/100)<br>Ваша мощь ${militaryPower().toFixed(1)} vs враг ${aw.mil.toFixed(1)}.${eqStr}${pwWarn}<br><span class='dim'>клик — перейти к управлению войной</span>`
+     : `<b>Военная мощь / оборона</b><br>Определяет исход войн и защиту от набегов.${eqStr}${pwWarn}<br><span class='dim'>клик — нанять воинов во вкладке «Народ»</span>`;
    const wAttr = aw
      ? `data-a="openEntDip" data-id="${aw.id}"`
      : `data-a="tab" data-id="people"`;
@@ -723,6 +732,28 @@ function warBannerHtml() {
       const avgD =
         ((our - their) / (our + their + 1)) * 10 + (e.leads ? 3 + braveB : 0);
       const canLead = r && r.alive && (age(r) >= 16 || (reg && reg.alive));
+
+      const eqWar =
+        typeof armyEquipmentBreakdown === "function"
+          ? armyEquipmentBreakdown(wc)
+          : null;
+      let pwWarNote = "";
+      if (eqWar && eqWar.powderReq > 0) {
+        if (eqWar.powderRatio < 1) {
+          const curP = stock("powder").toFixed(1);
+          const reqP = eqWar.powderReq.toFixed(1);
+          pwWarNote =
+            ' · <span class="warn">💥 нет пороха (' +
+            curP +
+            "/" +
+            reqP +
+            "): штыковая</span>";
+        } else {
+          pwWarNote = " · 💥 −" + eqWar.powderReq.toFixed(1) + " пороха/сез.";
+        }
+      }
+      const eqSummary = eqWar ? " · " + eqWar.summaryShort : "";
+
       return `<div class="card" style="${multi && idx < wars.length - 1 ? "margin-bottom:8px;" : ""}border-color:var(--bad);background:linear-gradient(135deg,rgba(255,92,92,.12),var(--bg1))">
         <div class="rec-head" style="margin-bottom:4px">
           <span class="ri">⚔️</span><b>Война: ${esc(e.name)}</b>
@@ -730,7 +761,7 @@ function warBannerHtml() {
           ${!multi ? `<button class="btn btn-s" data-a="toggleWarBanner" title="Свернуть карточку войны">▲</button>` : ""}
         </div>
         <div class="hint" style="margin-bottom:6px">
-          Ваша мощь: <b>${our.toFixed(1)}</b> (воинов: ${wc}) vs Враг: <b>${their.toFixed(1)}</b> · прогноз: <b class="${avgD >= 0 ? "ok" : "bad"}">${fmt1(avgD)}/сез.</b> · автобой каждый сезон (победа +100, разгром −100)
+          Ваша мощь: <b>${our.toFixed(1)}</b> (воинов: ${wc}${eqSummary}${pwWarNote}) vs Враг: <b>${their.toFixed(1)}</b> · прогноз: <b class="${avgD >= 0 ? "ok" : "bad"}">${fmt1(avgD)}/сез.</b> · автобой каждый сезон (победа +100, разгром −100)
         </div>
         <div class="meter ${sc >= 0 ? "m-ok" : "m-bad"}" style="margin-bottom:8px"><i style="width:${clamp(((sc + 100) / 200) * 100, 0, 100)}%"></i></div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -743,7 +774,6 @@ function warBannerHtml() {
       </div>`;
     })
     .join("");
-
   if (multi) {
     return `<div class="card" style="padding:10px;border-color:var(--bad);background:rgba(255,92,92,.06)">
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">

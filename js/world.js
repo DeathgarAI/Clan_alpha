@@ -877,6 +877,10 @@ function aiDefensePower(e) {
   return e.mil + fort;
 }
 function warsTick() {
+  const atWar = S.world.ents.some((e) => e.status === "war");
+  if (atWar && typeof spendBattlePowder === "function") {
+    spendBattlePowder();
+  }
   S.world.ents.forEach((e) => {
     if (e.status !== "war") return;
     S.flags.lastCombat = S.tick;

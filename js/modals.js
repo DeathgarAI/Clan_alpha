@@ -387,21 +387,18 @@ function openBonusesModal() {
   const clothed = stock("clothes") >= clothesNeeded;
 
   // Оружие
-  let weaponText = "Без оружия (база)";
-  let weaponBonus = "+0%";
-  if (stock("musket") > 0) {
-    weaponText = `Мушкеты (${stock("musket")} шт.)`;
-    weaponBonus = `+${Math.round(220 * Math.min(1, stock("musket") / Math.max(1, wc)))}%`;
-  } else if (stock("steelsword") > 0) {
-    weaponText = `Стальные мечи (${stock("steelsword")} шт.)`;
-    weaponBonus = `+${Math.round(140 * Math.min(1, stock("steelsword") / Math.max(1, wc)))}%`;
-  } else if (stock("bronzesword") > 0) {
-    weaponText = `Бронзовые мечи (${stock("bronzesword")} шт.)`;
-    weaponBonus = `+${Math.round(70 * Math.min(1, stock("bronzesword") / Math.max(1, wc)))}%`;
-  } else if (stock("spear") > 0) {
-    weaponText = `Копья (${stock("spear")} шт.)`;
-    weaponBonus = `+${Math.round(25 * Math.min(1, stock("spear") / Math.max(1, wc)))}%`;
-  }
+  const eqBreak =
+    typeof armyEquipmentBreakdown === "function"
+      ? armyEquipmentBreakdown(wc)
+      : null;
+  const weaponText = eqBreak ? eqBreak.summary : "Без оружия (база)";
+  const weaponBonus = eqBreak
+    ? `+${Math.round((eqBreak.weaponMult - 1) * 100)}%`
+    : "+0%";
+  const weaponNote =
+    eqBreak && eqBreak.powderReq > 0 && eqBreak.powderRatio < 1
+      ? `⚠️ Нехватка пороха (${stock("powder").toFixed(1)}/${eqBreak.powderReq.toFixed(1)}): мушкеты бьют в штыковую (+70%)`
+      : "Воины разбирают лучшее доступное оружие со склада (мушкеты → сталь → бронза → копья)";
 
   const row = (name, icon, have, max, effect, active, note = "") => `
     <div class="bon-row ${active ? "active" : ""}">
@@ -486,7 +483,7 @@ function openBonusesModal() {
       )}
       ${row("Книги", "📖", stock("book"), 10, `+${Math.round(5 * Math.min(10, stock("book")))}% к науке`, stock("book") > 0, "Каждая книга ускоряет прирост знаний на +5% (до 10 шт.)")}
       ${row("Доспехи", "🛡️", stock("armor"), 10, `+${Math.min(10, stock("armor")) * 4} к обороне`, stock("armor") > 0, "По +4 к обороне поселения за комплект (до 10 шт.)")}
-      ${row("Оружие воинов", "🗡️", null, null, `${weaponText} → ${weaponBonus}`, stock("musket") + stock("steelsword") + stock("bronzesword") + stock("spear") > 0 && wc > 0, "Воины берут лучшее доступное оружие со склада")}
+      ${row("Оружие воинов", "🗡️", null, null, `${weaponText} → ${weaponBonus}`, (stock("musket") + stock("steelsword") + stock("bronzesword") + stock("spear") > 0 || (eqBreak && eqBreak.count > 0)) && wc > 0, weaponNote)}
     </div>
 
     <div class="sect">🦠 Защита припасов от порчи: <b>${totalSpoilProtection}%</b> (макс. 85%)</div>

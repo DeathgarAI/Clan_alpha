@@ -530,10 +530,21 @@ function toolWearTick(s, heat) {
   }
   if (heat > 1 && workersOf("warrior").count > 0) {
     const wc = workersOf("warrior").count;
-    for (const wId of ["musket", "steelsword", "bronzesword", "spear"]) {
-      if (stock(wId) >= 1) {
-        wear(wId, 0.03 * Math.min(wc, stock(wId)));
-        break;
+    const eq =
+      typeof armyEquipmentBreakdown === "function"
+        ? armyEquipmentBreakdown(wc)
+        : null;
+    if (eq) {
+      if (eq.musket > 0) wear("musket", 0.03 * eq.musket);
+      if (eq.steelsword > 0) wear("steelsword", 0.03 * eq.steelsword);
+      if (eq.bronzesword > 0) wear("bronzesword", 0.03 * eq.bronzesword);
+      if (eq.spear > 0) wear("spear", 0.03 * eq.spear);
+    } else {
+      for (const wId of ["musket", "steelsword", "bronzesword", "spear"]) {
+        if (stock(wId) >= 1) {
+          wear(wId, 0.03 * Math.min(wc, stock(wId)));
+          break;
+        }
       }
     }
     wear("armor", 0.02 * Math.min(wc, stock("armor")));
@@ -1970,9 +1981,17 @@ function upkeepTick(s, newYear) {
   );
   let armyWage = 0;
   if (has("coin") && wc > 0) {
-    if (stock("musket") > 0) armyWage = Math.min(wc, stock("musket")) * 0.4;
-    else if (stock("steelsword") > 0)
-      armyWage = Math.min(wc, stock("steelsword")) * 0.25;
+    const eq =
+      typeof armyEquipmentBreakdown === "function"
+        ? armyEquipmentBreakdown(wc)
+        : {
+            musket: Math.min(wc, stock("musket")),
+            steelsword: Math.min(
+              Math.max(0, wc - stock("musket")),
+              stock("steelsword"),
+            ),
+          };
+    armyWage = eq.musket * 0.4 + eq.steelsword * 0.25;
     if (atWar) armyWage *= 1.5;
   }
   if (armyWage > 0) {
