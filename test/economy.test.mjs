@@ -421,53 +421,53 @@ describe("queueTech / researchTick / updateEra / autoCraftTick (потолок �
   });
 });
 
-  it("planNeedJobs / autoWorkersTick (balanced) адаптивно реагируют на зиму, голод, сытость и пустую стройку", () => {
-    S.demo.a = 20;
-    S.tech = {
-      fire: 1,
-      knapping: 1,
-      weaving: 1,
-      traps: 1,
-      construction: 1,
-      writing: 1,
-    };
-    S.unlockedJobs = {
-      gather: true,
-      hunt: true,
-      wood: true,
-      knap: true,
-      craft: true,
-      keeper: true,
-      healer: true,
-      warrior: true,
-      fish: true,
-      builder: true,
-      scientist: true,
-    };
-    S.autoCfg.master = true;
-    S.autoCfg.idleAssign = "balanced";
-    S.map.tiles.forEach((t) => {
-      t.owned = true;
-      t.water = true;
-      t.fish = { carp: 300 };
-      t.fishCap = { carp: 300 };
-      t.trees = 200;
-      t.treesMax = 200;
-      t.berryCap = 10;
-    });
-    rebuildTerritory();
-
-    // 1. Зима + голод + пустая очередь стройки -> упор в зимнюю рыбалку, 0 строителей
-    S.res = { berries: 2 };
-    S.queue = [];
-    autoWorkersTick(3);
-    expect(S.jobs.fish).toBeGreaterThan(0);
-    expect(S.jobs.builder || 0).toBe(0);
-
-    // 2. Сытость + заложенная стройка -> появляются строители и учёные
-    S.res = { berries: 5000 };
-    S.queue = [{ id: "hut", left: 6 }];
-    autoWorkersTick(1);
-    expect(S.jobs.builder).toBeGreaterThan(0);
-    expect(S.jobs.scientist).toBeGreaterThan(0);
+it("planNeedJobs / autoWorkersTick (balanced) адаптивно реагируют на зиму, голод, сытость и пустую стройку", () => {
+  S.demo.a = 20;
+  S.tech = {
+    fire: 1,
+    knapping: 1,
+    weaving: 1,
+    traps: 1,
+    construction: 1,
+    writing: 1,
+  };
+  S.unlockedJobs = {
+    gather: true,
+    hunt: true,
+    wood: true,
+    knap: true,
+    craft: true,
+    keeper: true,
+    healer: true,
+    warrior: true,
+    fish: true,
+    builder: true,
+    scientist: true,
+  };
+  S.autoCfg.master = true;
+  S.autoCfg.idleAssign = "balanced";
+  S.map.tiles.forEach((t) => {
+    t.owned = true;
+    t.water = true;
+    t.fish = { carp: 300 };
+    t.fishCap = { carp: 300 };
+    t.trees = 200;
+    t.treesMax = 200;
+    t.berryCap = 10;
   });
+  rebuildTerritory();
+
+  // 1. Зима + голод + пустая очередь стройки -> упор в зимнюю рыбалку, 0 строителей
+  S.res = { berries: 2 };
+  S.queue = [];
+  autoWorkersTick(3);
+  expect(S.jobs.fish).toBeGreaterThan(0);
+  expect(S.jobs.builder || 0).toBe(0);
+
+  // 2. Сытость + заложенная стройка -> появляются строители и учёные
+  S.res = { berries: 5000 };
+  S.queue = [{ id: "hut", left: 6 }];
+  autoWorkersTick(1);
+  expect(S.jobs.builder).toBeGreaterThan(0);
+  expect(S.jobs.scientist).toBeGreaterThan(0);
+});

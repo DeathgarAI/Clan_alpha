@@ -241,7 +241,9 @@ const WIKI = {
           ${RECIPES.filter((rc) => rc.o === k)
             .map(
               (rc) =>
-                `<p><b>Рецепт${rc.label ? ` (${rc.label})` : ""}:</b> ${Object.entries(rc.in)
+                `<p><b>Рецепт${rc.label ? ` (${rc.label})` : ""}:</b> ${Object.entries(
+                  rc.in,
+                )
                   .map(([kk, v]) => `${v} ${RES[kk][1]}`)
                   .join(
                     " + ",
@@ -342,9 +344,7 @@ const WIKI = {
           .map(([rk, v]) => `${v} ${RES[rk][1]} ${RES[rk][0]}`)
           .join(" + ");
       const fmtAlt = (arr) =>
-        arr
-          .map(([rk, v]) => `${v} ${RES[rk][1]} ${RES[rk][0]}`)
-          .join(" или ");
+        arr.map(([rk, v]) => `${v} ${RES[rk][1]} ${RES[rk][0]}`).join(" или ");
       Object.entries(BUILDINGS).forEach(([k, b]) => {
         const u = b.upkeep;
         const upkParts = [];
@@ -353,11 +353,10 @@ const WIKI = {
           if (u.seasonAlt) upkParts.push(`сезонно: ${fmtAlt(u.seasonAlt)}`);
           if (u.winterAlt) upkParts.push(`зимой: ${fmtAlt(u.winterAlt)}`);
           if (u.year) upkParts.push(`годовой ремонт: ${fmtList(u.year)}`);
-          if (u.yearEra2) upkParts.push(`со 2-й эпохи ремонт: ${fmtList(u.yearEra2)}`);
+          if (u.yearEra2)
+            upkParts.push(`со 2-й эпохи ремонт: ${fmtList(u.yearEra2)}`);
           if (u.yearRoads)
-            upkParts.push(
-              `с Дорогами/Бетоном ремонт: ${fmtList(u.yearRoads)}`,
-            );
+            upkParts.push(`с Дорогами/Бетоном ремонт: ${fmtList(u.yearRoads)}`);
           if (u.yearPrinting)
             upkParts.push(
               `с Печатным станком ремонт: ${fmtList(u.yearPrinting)}`,
@@ -450,7 +449,8 @@ const WIKI = {
   mechanics: {
     title: "Механики",
     icon: "⚙️",
-    blurb: "Как устроен мир: инвентарь, содержание, профессии, наследие, дипломатия, автоматизация",
+    blurb:
+      "Как устроен мир: инвентарь, содержание, профессии, наследие, дипломатия, автоматизация",
     articles: {
       inventory: {
         title: "Общественный инвентарь",

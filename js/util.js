@@ -116,8 +116,7 @@ const age = (p) => Math.floor((S.tick - p.birth) / 4);
 // Удобно для кулдаунов и таймеров при постепенном переносе систем на под-тики.
 function nowTick() {
   if (!S) return 0;
-  const sub =
-    typeof SUB_TICKS === "number" && SUB_TICKS > 1 ? SUB_TICKS : 1;
+  const sub = typeof SUB_TICKS === "number" && SUB_TICKS > 1 ? SUB_TICKS : 1;
   return (S.tick || 0) + (S.sub || 0) / sub;
 }
 const lvl = (p, sk) => Math.floor((p.sk[sk] || 0) / 12);
@@ -155,8 +154,7 @@ const isBldPaused = (id) => !!(S && S.bldPaused && S.bldPaused[id]);
 function effBcount(id) {
   const c = bcount(id);
   if (!c || isBldPaused(id)) return 0;
-  const act =
-    S && S.bldActive && S.bldActive[id] != null ? S.bldActive[id] : 1;
+  const act = S && S.bldActive && S.bldActive[id] != null ? S.bldActive[id] : 1;
   return c * act;
 }
 const has = (id) => !!S.tech[id];
@@ -185,8 +183,7 @@ function jobReady(j) {
   return { ok: true, why: "" };
 }
 const recId = (r) => (r ? r.id || r.o : "");
-const findRecipe = (idOrOut) =>
-  RECIPES.find((x) => (x.id || x.o) === idOrOut);
+const findRecipe = (idOrOut) => RECIPES.find((x) => (x.id || x.o) === idOrOut);
 const recUnlocked = (r) =>
   (!r.t || has(r.t)) && (!r.need || bcount(r.need) > 0);
 const namedWorkers = (j) =>
@@ -309,8 +306,7 @@ const submitted = () =>
   S.world.ents.filter((e) =>
     ["conquered", "assimilated", "vassal", "union"].includes(e.status),
   );
-const knMult = () =>
-  1 + Math.min(4.5, Math.log10(1 + realmPop() / 35) * 1.85);
+const knMult = () => 1 + Math.min(4.5, Math.log10(1 + realmPop() / 35) * 1.85);
 const stageBasePop = (s) =>
   s <= 0 ? 2 : Math.round(25 * Math.pow(3.1, s - 1));
 function warHeat() {

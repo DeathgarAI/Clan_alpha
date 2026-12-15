@@ -196,7 +196,9 @@ function aiTick(e, s, newYear) {
   if (newYear) {
     b.trees = Math.min(
       400,
-      b.trees * 1.015 + 1.5 + (e.techIdx > AI_PATH.indexOf("forestry_t") ? 40 : 0),
+      b.trees * 1.015 +
+        1.5 +
+        (e.techIdx > AI_PATH.indexOf("forestry_t") ? 40 : 0),
     );
     b.animals = Math.min(
       220,
@@ -254,8 +256,7 @@ function aiTick(e, s, newYear) {
       if (e.pop < 8) {
         if (chance(0.34)) e.pop++;
       } else {
-        const rate =
-          e.pop >= stageBasePop(e.stage + 1) * 0.8 ? 0.008 : 0.022;
+        const rate = e.pop >= stageBasePop(e.stage + 1) * 0.8 ? 0.008 : 0.022;
         e.pop = Math.min(
           aiPopCap,
           e.pop + Math.max(1, Math.round(e.pop * rate)),
@@ -1024,8 +1025,7 @@ function autoWorldTick(newYear) {
       }
       if (e.status === "scouted" && e.rel >= 10) {
         const used = S.world.ents.filter((z) => z.status === "trade").length;
-        const tCost =
-          typeof tradeCostOf === "function" ? tradeCostOf(e) : 12;
+        const tCost = typeof tradeCostOf === "function" ? tradeCostOf(e) : 12;
         const safeTradeFood = Math.max(
           tCost * 2,
           (S.trend.need || popTotal()) * 4,

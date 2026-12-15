@@ -25,8 +25,7 @@ const EVENTS_ERA4 = [
           return `−${sCost} 🗿, −${m[1]} ${RES[m[0]][1]} · +10 ⚖️, +15 реп. рода, +${kn} 📚`;
         },
         disabled: () =>
-          stock("stone") < 25 + S.stage * 10 ||
-          !eraMetalOffer(5 + S.stage * 2),
+          stock("stone") < 25 + S.stage * 10 || !eraMetalOffer(5 + S.stage * 2),
         fx: () => {
           const sCost = 25 + S.stage * 10;
           const m = eraMetalOffer(5 + S.stage * 2);
@@ -63,7 +62,11 @@ const EVENTS_ERA4 = [
           S.stability = clamp(S.stability + 4, 0, 100);
           const rd = rulingDyn();
           if (rd) rd.rep = clamp(rd.rep + 5, 0, 200);
-          log("rod", "🗿", "Скромный обелиск украсил площадь (+4 ⚖️, +5 реп.).");
+          log(
+            "rod",
+            "🗿",
+            "Скромный обелиск украсил площадь (+4 ⚖️, +5 реп.).",
+          );
           D.rod = 1;
         },
       },
@@ -114,7 +117,10 @@ const EVENTS_ERA4 = [
           S.world.ents.forEach((e) => {
             if (hasSubs && ["vassal", "conquered"].includes(e.status)) {
               e.rel = clamp(e.rel + 10, -100, 100);
-            } else if (!hasSubs && ["scouted", "trade", "ally"].includes(e.status)) {
+            } else if (
+              !hasSubs &&
+              ["scouted", "trade", "ally"].includes(e.status)
+            ) {
               e.rel = clamp(e.rel + 6, -100, 100);
             }
           });
@@ -175,11 +181,7 @@ const EVENTS_ERA4 = [
             )
             .forEach((p) => {
               let sk = JOBS[p.job].sk;
-              while (
-                SKILLS[sk] &&
-                SKILLS[sk][2] &&
-                p.sk[SKILLS[sk][2]] != null
-              )
+              while (SKILLS[sk] && SKILLS[sk][2] && p.sk[SKILLS[sk][2]] != null)
                 sk = SKILLS[sk][2];
               p.sk[sk] = (p.sk[sk] || 0) + 15;
             });

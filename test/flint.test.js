@@ -31,7 +31,15 @@ function makeTestState(overrides = {}) {
     trend: {},
     world: { region: 0, ents: [] },
     flags: {},
-    stats: { crafts: {}, births: 0, deaths: 0, warsWon: 0, generations: 1, raidsRepelled: 0, peakPop: 4 },
+    stats: {
+      crafts: {},
+      births: 0,
+      deaths: 0,
+      warsWon: 0,
+      generations: 1,
+      raidsRepelled: 0,
+      peakPop: 4,
+    },
     log: [],
     __testMode: true,
     ...overrides,
@@ -49,9 +57,21 @@ describe("Кремень (flint): щебень, дороги, мушкеты и 
     expect(getUpkeepYearRecipe("walls")).toEqual({ stone: 4, wood: 2 });
 
     S.tech.roads = 1;
-    expect(getUpkeepYearRecipe("walls")).toEqual({ stone: 3, wood: 2, flint: 3 });
-    expect(getUpkeepYearRecipe("house")).toEqual({ wood: 2, stone: 1, flint: 2 });
-    expect(getUpkeepYearRecipe("temple")).toEqual({ stone: 2, clay: 1, flint: 2 });
+    expect(getUpkeepYearRecipe("walls")).toEqual({
+      stone: 3,
+      wood: 2,
+      flint: 3,
+    });
+    expect(getUpkeepYearRecipe("house")).toEqual({
+      wood: 2,
+      stone: 1,
+      flint: 2,
+    });
+    expect(getUpkeepYearRecipe("temple")).toEqual({
+      stone: 2,
+      clay: 1,
+      flint: 2,
+    });
 
     delete S.tech.roads;
     S.tech.concrete = 1;

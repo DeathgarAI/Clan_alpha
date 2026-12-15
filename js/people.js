@@ -443,11 +443,15 @@ function marriageCandidatesFor(p) {
 }
 
 function marryWithLocal(p, cand) {
-  if (!p || !p.alive || !cand || !cand.alive) return { ok: false, why: "Житель не найден" };
+  if (!p || !p.alive || !cand || !cand.alive)
+    return { ok: false, why: "Житель не найден" };
   if (p.spouse != null) return { ok: false, why: `${p.name} уже в браке` };
-  if (cand.spouse != null) return { ok: false, why: `${cand.name} уже в браке` };
-  if (p.sex === cand.sex) return { ok: false, why: "Нужен партнёр противоположного пола" };
-  if (age(p) < 16 || age(cand) < 16) return { ok: false, why: "Для брака нужно достичь 16 лет" };
+  if (cand.spouse != null)
+    return { ok: false, why: `${cand.name} уже в браке` };
+  if (p.sex === cand.sex)
+    return { ok: false, why: "Нужен партнёр противоположного пола" };
+  if (age(p) < 16 || age(cand) < 16)
+    return { ok: false, why: "Для брака нужно достичь 16 лет" };
   if (isCloseKin(p, cand)) return { ok: false, why: "Слишком близкое родство" };
 
   p.spouse = cand.id;
@@ -485,10 +489,20 @@ function marryWithOutside(p) {
   if (age(p) < 16) return { ok: false, why: "Для брака нужно достичь 16 лет" };
   const cap = p.id === S.rulerId ? 28 : 26;
   if (alive().length >= cap)
-    return { ok: false, why: "В поселении слишком много именных — выберите пару среди своих" };
-  if (S.flags && S.flags.lastOutsideMarryTick != null && S.tick - S.flags.lastOutsideMarryTick < 4) {
+    return {
+      ok: false,
+      why: "В поселении слишком много именных — выберите пару среди своих",
+    };
+  if (
+    S.flags &&
+    S.flags.lastOutsideMarryTick != null &&
+    S.tick - S.flags.lastOutsideMarryTick < 4
+  ) {
     const left = 4 - (S.tick - S.flags.lastOutsideMarryTick);
-    return { ok: false, why: `Дальних сватов можно звать раз в год (через ${left} сез.)` };
+    return {
+      ok: false,
+      why: `Дальних сватов можно звать раз в год (через ${left} сез.)`,
+    };
   }
   const cost = 12 + S.stage * 5;
   if (foodUnits() + 1e-6 < cost)
@@ -618,7 +632,8 @@ function killPerson(p, cause) {
       }
     }
     if (got) {
-      const roleStr = h.id === apprenticeId ? "ученику" : "старшему подмастерью";
+      const roleStr =
+        h.id === apprenticeId ? "ученику" : "старшему подмастерью";
       log(
         "people",
         "🕯️",
@@ -688,12 +703,17 @@ function killPerson(p, cause) {
         `<b>${wasRulerKid ? "Дитя правителя" : "Наследник рода"} ${esc(p.name)}</b> ${cause} на ${a}-м году жизни.`,
       );
     } else {
-      log("people", "⚱️", `<b>${esc(p.name)}</b> ${cause} на ${a}-м году жизни.`);
+      log(
+        "people",
+        "⚱️",
+        `<b>${esc(p.name)}</b> ${cause} на ${a}-м году жизни.`,
+      );
     }
     if (a < 16) S.stability = clamp(S.stability - 2, 0, 100);
     SFX.death();
 
-    const pMode = typeof getPref === "function" ? getPref("pauseDeath") : "family";
+    const pMode =
+      typeof getPref === "function" ? getPref("pauseDeath") : "family";
     if (wasRulerSpouse || wasRulerKid || wasHeir || wasRegent) {
       const msg = wasRulerSpouse
         ? `умер(ла) супруг(а) правителя (${p.name})`
@@ -702,7 +722,8 @@ function killPerson(p, cause) {
           : wasRulerKid
             ? `умер(ла) ребёнок правителя (${p.name})`
             : `умер(ла) наследник рода (${p.name})`;
-      if (pMode === "off") toast(msg[0].toUpperCase() + msg.slice(1), "warn", "💔");
+      if (pMode === "off")
+        toast(msg[0].toUpperCase() + msg.slice(1), "warn", "💔");
       if (typeof maybeAutoPause === "function")
         maybeAutoPause("family", `Автопауза: ${msg}`);
     } else if (typeof maybeAutoPause === "function") {

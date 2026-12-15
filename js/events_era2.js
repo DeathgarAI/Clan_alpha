@@ -40,7 +40,7 @@ const EVENTS_ERA2 = [
           D.rod = 1;
         },
       },
-      
+
       {
         t: "Уступить часть мест соперникам",
         h: () => {
@@ -375,7 +375,8 @@ const EVENTS_ERA2 = [
           const kn = Math.round((16 + S.era * 6) * knMult());
           const hasH = stock("hides") >= cost;
           const hasC = stock("clay") >= cost;
-          if (!hasH && !hasC) return `Нужно ${cost} 🦌 шкур или ${cost} 🏺 глины`;
+          if (!hasH && !hasC)
+            return `Нужно ${cost} 🦌 шкур или ${cost} 🏺 глины`;
           return `−${cost} ${hasH ? "🦌" : "🏺"} · +${kn} 📚, +8 🍖`;
         },
         disabled: () => {
@@ -448,11 +449,7 @@ const EVENTS_ERA2 = [
             )
             .forEach((p) => {
               let sk = JOBS[p.job].sk;
-              while (
-                SKILLS[sk] &&
-                SKILLS[sk][2] &&
-                p.sk[SKILLS[sk][2]] != null
-              )
+              while (SKILLS[sk] && SKILLS[sk][2] && p.sk[SKILLS[sk][2]] != null)
                 sk = SKILLS[sk][2];
               p.sk[sk] = (p.sk[sk] || 0) + 12;
             });
@@ -490,16 +487,11 @@ const EVENTS_ERA2 = [
           alive()
             .filter(
               (p) =>
-                p.id !== S.rulerId &&
-                ["keeper", "scientist"].includes(p.job),
+                p.id !== S.rulerId && ["keeper", "scientist"].includes(p.job),
             )
             .forEach((p) => {
               let sk = JOBS[p.job].sk;
-              while (
-                SKILLS[sk] &&
-                SKILLS[sk][2] &&
-                p.sk[SKILLS[sk][2]] != null
-              )
+              while (SKILLS[sk] && SKILLS[sk][2] && p.sk[SKILLS[sk][2]] != null)
                 sk = SKILLS[sk][2];
               p.sk[sk] = (p.sk[sk] || 0) + 12;
             });
@@ -584,11 +576,7 @@ const EVENTS_ERA2 = [
             )
             .forEach((p) => {
               let sk = JOBS[p.job].sk;
-              while (
-                SKILLS[sk] &&
-                SKILLS[sk][2] &&
-                p.sk[SKILLS[sk][2]] != null
-              )
+              while (SKILLS[sk] && SKILLS[sk][2] && p.sk[SKILLS[sk][2]] != null)
                 sk = SKILLS[sk][2];
               p.sk[sk] = (p.sk[sk] || 0) + xp;
             });
@@ -707,16 +695,11 @@ const EVENTS_ERA2 = [
           alive()
             .filter(
               (p) =>
-                p.id !== S.rulerId &&
-                ["keeper", "scientist"].includes(p.job),
+                p.id !== S.rulerId && ["keeper", "scientist"].includes(p.job),
             )
             .forEach((p) => {
               let sk = JOBS[p.job].sk;
-              while (
-                SKILLS[sk] &&
-                SKILLS[sk][2] &&
-                p.sk[SKILLS[sk][2]] != null
-              )
+              while (SKILLS[sk] && SKILLS[sk][2] && p.sk[SKILLS[sk][2]] != null)
                 sk = SKILLS[sk][2];
               p.sk[sk] = (p.sk[sk] || 0) + xp;
             });
@@ -769,7 +752,11 @@ const EVENTS_ERA2 = [
         fx: () => {
           const kn = Math.round(6 * knMult());
           S.knowledge += kn;
-          log("tech", "🕯️", `Хранители повторили старинные сказания (+${kn} 📚).`);
+          log(
+            "tech",
+            "🕯️",
+            `Хранители повторили старинные сказания (+${kn} 📚).`,
+          );
         },
       },
     ],
@@ -789,8 +776,7 @@ const EVENTS_ERA2 = [
       {
         t: "Перекрыть заводь сетями",
         h: () => {
-          const canFish =
-            workersOf("fish").count > 0 || stock("net") >= 1;
+          const canFish = workersOf("fish").count > 0 || stock("net") >= 1;
           if (!canFish) return "Нужен хотя бы 1 рыбак или 🕸️ сеть";
           const catchAmt = eraScale(10);
           return `+${catchAmt} 🐟 рыбы, +опыт рыбакам (шанс износа сети/причала)`;
@@ -890,8 +876,7 @@ const EVENTS_ERA2 = [
     era: { min: 2, max: 4 },
     w: 4,
     cd: 40,
-    cond: () =>
-      has("domestication") || bcount("pen") > 0 || stock("bone") >= 5,
+    cond: () => has("domestication") || bcount("pen") > 0 || stock("bone") >= 5,
     title: "Ярмарка стад и резчиков",
     icon: "🦴",
     text: () =>
@@ -927,11 +912,7 @@ const EVENTS_ERA2 = [
             )
             .forEach((p) => {
               let sk = JOBS[p.job].sk;
-              while (
-                SKILLS[sk] &&
-                SKILLS[sk][2] &&
-                p.sk[SKILLS[sk][2]] != null
-              )
+              while (SKILLS[sk] && SKILLS[sk][2] && p.sk[SKILLS[sk][2]] != null)
                 sk = SKILLS[sk][2];
               p.sk[sk] = (p.sk[sk] || 0) + xp;
             });
@@ -1078,16 +1059,11 @@ const EVENTS_ERA2 = [
           const xp = eraXpGain(14);
           alive()
             .filter(
-              (p) =>
-                p.id !== S.rulerId && ["forester", "wood"].includes(p.job),
+              (p) => p.id !== S.rulerId && ["forester", "wood"].includes(p.job),
             )
             .forEach((p) => {
               let sk = JOBS[p.job].sk;
-              while (
-                SKILLS[sk] &&
-                SKILLS[sk][2] &&
-                p.sk[SKILLS[sk][2]] != null
-              )
+              while (SKILLS[sk] && SKILLS[sk][2] && p.sk[SKILLS[sk][2]] != null)
                 sk = SKILLS[sk][2];
               p.sk[sk] = (p.sk[sk] || 0) + xp;
             });
@@ -1178,7 +1154,8 @@ const EVENTS_ERA2 = [
         t: "Оковать повозки для каменоломен и строек",
         h: () => {
           const m = eraMetalOffer(eraScale(2));
-          if (!m) return `Нужен металл (${eraScale(2)} стали/железа/бронзы/меди)`;
+          if (!m)
+            return `Нужен металл (${eraScale(2)} стали/железа/бронзы/меди)`;
           const stGain = eraScale(6);
           return `−${m[1]} ${RES[m[0]][1]} · +${stGain} 🗿 камня${S.queue.length ? ", ускорит стройку" : ""}, опыт строителям`;
         },
@@ -1200,11 +1177,7 @@ const EVENTS_ERA2 = [
             )
             .forEach((p) => {
               let sk = JOBS[p.job].sk;
-              while (
-                SKILLS[sk] &&
-                SKILLS[sk][2] &&
-                p.sk[SKILLS[sk][2]] != null
-              )
+              while (SKILLS[sk] && SKILLS[sk][2] && p.sk[SKILLS[sk][2]] != null)
                 sk = SKILLS[sk][2];
               p.sk[sk] = (p.sk[sk] || 0) + xp;
             });

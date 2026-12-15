@@ -1,6 +1,5 @@
 // Тест проверки системы автоматизации
 
-
 import { describe, it, expect, beforeEach } from "vitest";
 
 require("../js/data.js");

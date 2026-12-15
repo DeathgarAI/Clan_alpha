@@ -571,7 +571,11 @@ const EVENTS = [
           if (chance(0.5)) {
             wolfInflictInjury(shielded);
           } else {
-            const lost = wolfRaidStock(5 + S.stage * 3, 10 + S.stage * 5, shielded);
+            const lost = wolfRaidStock(
+              5 + S.stage * 3,
+              10 + S.stage * 5,
+              shielded,
+            );
             if (lost.length) {
               S.stability = clamp(S.stability - 2, 0, 100);
               log(
@@ -792,15 +796,23 @@ const EVENTS = [
       {
         t: "Записать и изучить знамение",
         h: (v) => {
-          const dp = v.duePaper != null ? v.duePaper : 1 + Math.floor(S.stage / 2);
-          const kn = v.knGain != null ? v.knGain : Math.round((6 + S.era * 4) * knMult());
+          const dp =
+            v.duePaper != null ? v.duePaper : 1 + Math.floor(S.stage / 2);
+          const kn =
+            v.knGain != null
+              ? v.knGain
+              : Math.round((6 + S.era * 4) * knMult());
           return has("paper_t") && stock("paper") >= dp
             ? `−${dp} 📜 бумага, −1 ⚖️ · +${kn} 📚`
             : `Суеверия волнуют людей (−3 ⚖️) · +${kn} 📚`;
         },
         fx: (v) => {
-          const dp = v.duePaper != null ? v.duePaper : 1 + Math.floor(S.stage / 2);
-          const kn = v.knGain != null ? v.knGain : Math.round((6 + S.era * 4) * knMult());
+          const dp =
+            v.duePaper != null ? v.duePaper : 1 + Math.floor(S.stage / 2);
+          const kn =
+            v.knGain != null
+              ? v.knGain
+              : Math.round((6 + S.era * 4) * knMult());
           S.knowledge += kn;
           if (has("paper_t") && stock("paper") >= dp) {
             addRes("paper", -dp);
@@ -818,24 +830,46 @@ const EVENTS = [
       {
         t: "Умилостивить небо",
         h: (v) => {
-          const mf = v.minFood != null ? v.minFood : Math.max(10, Math.round(popTotal() * 1.0) + S.stage * 5);
-          const cost = v.dueFood != null ? v.dueFood : Math.max(mf, Math.round(foodUnits() * 0.08));
+          const mf =
+            v.minFood != null
+              ? v.minFood
+              : Math.max(10, Math.round(popTotal() * 1.0) + S.stage * 5);
+          const cost =
+            v.dueFood != null
+              ? v.dueFood
+              : Math.max(mf, Math.round(foodUnits() * 0.08));
           return foodUnits() + 1e-6 >= cost
             ? `−${cost} ед. пищи (8%, мин. ${mf}) · +5 ⚖️ согласия`
             : `Не хватает пищи (нужно ${cost})`;
         },
         disabled: (v) => {
-          const mf = v.minFood != null ? v.minFood : Math.max(10, Math.round(popTotal() * 1.0) + S.stage * 5);
-          const cost = v.dueFood != null ? v.dueFood : Math.max(mf, Math.round(foodUnits() * 0.08));
+          const mf =
+            v.minFood != null
+              ? v.minFood
+              : Math.max(10, Math.round(popTotal() * 1.0) + S.stage * 5);
+          const cost =
+            v.dueFood != null
+              ? v.dueFood
+              : Math.max(mf, Math.round(foodUnits() * 0.08));
           return foodUnits() + 1e-6 < cost;
         },
         fx: (v) => {
-          const mf = v.minFood != null ? v.minFood : Math.max(10, Math.round(popTotal() * 1.0) + S.stage * 5);
-          const cost = v.dueFood != null ? v.dueFood : Math.max(mf, Math.round(foodUnits() * 0.08));
+          const mf =
+            v.minFood != null
+              ? v.minFood
+              : Math.max(10, Math.round(popTotal() * 1.0) + S.stage * 5);
+          const cost =
+            v.dueFood != null
+              ? v.dueFood
+              : Math.max(mf, Math.round(foodUnits() * 0.08));
           if (foodUnits() + 1e-6 < cost) return;
           removeFood(cost);
           S.stability = clamp(S.stability + 5, 0, 100);
-          log("rod", "☄️", `Обряд и общая трапеза успокоили народ (−${cost} ед. пищи).`);
+          log(
+            "rod",
+            "☄️",
+            `Обряд и общая трапеза успокоили народ (−${cost} ед. пищи).`,
+          );
         },
       },
       {
@@ -1297,8 +1331,10 @@ const EVENTS = [
         },
         h: (v) => {
           const df = v.dueFoodBig != null ? v.dueFoodBig : 15 + S.stage * 8;
-          const og = v.oreGain != null ? v.oreGain : 6 + S.stage * 4 + S.era * 2;
-          const kn = v.knBig != null ? v.knBig : Math.round((4 + S.era * 3) * knMult());
+          const og =
+            v.oreGain != null ? v.oreGain : 6 + S.stage * 4 + S.era * 2;
+          const kn =
+            v.knBig != null ? v.knBig : Math.round((4 + S.era * 3) * knMult());
           return foodUnits() + 1e-6 >= df
             ? `−${df} ед. пищи · +${og} ${S.era >= 3 ? "🌑 железной руды" : "⚪ олова"}, +${kn} 📚`
             : `Не хватает пищи (нужно ${df})`;
@@ -1309,8 +1345,10 @@ const EVENTS = [
         },
         fx: (v) => {
           const df = v.dueFoodBig != null ? v.dueFoodBig : 15 + S.stage * 8;
-          const og = v.oreGain != null ? v.oreGain : 6 + S.stage * 4 + S.era * 2;
-          const kn = v.knBig != null ? v.knBig : Math.round((4 + S.era * 3) * knMult());
+          const og =
+            v.oreGain != null ? v.oreGain : 6 + S.stage * 4 + S.era * 2;
+          const kn =
+            v.knBig != null ? v.knBig : Math.round((4 + S.era * 3) * knMult());
           if (foodUnits() + 1e-6 < df) return;
           removeFood(df);
           addRes(S.era >= 3 ? "ironOre" : "tinOre", og);
@@ -1329,7 +1367,10 @@ const EVENTS = [
         },
         h: (v) => {
           const df = v.dueFoodSmall != null ? v.dueFoodSmall : 5 + S.stage * 3;
-          const kn = v.knSmall != null ? v.knSmall : Math.round((3 + S.era * 2) * knMult());
+          const kn =
+            v.knSmall != null
+              ? v.knSmall
+              : Math.round((3 + S.era * 2) * knMult());
           return foodUnits() + 1e-6 >= df
             ? `−${df} ед. пищи · купец откроет одного соседа (разведка) и пути (+${kn} 📚)`
             : `Не хватает пищи (нужно ${df})`;
@@ -1340,7 +1381,10 @@ const EVENTS = [
         },
         fx: (v) => {
           const df = v.dueFoodSmall != null ? v.dueFoodSmall : 5 + S.stage * 3;
-          const kn = v.knSmall != null ? v.knSmall : Math.round((3 + S.era * 2) * knMult());
+          const kn =
+            v.knSmall != null
+              ? v.knSmall
+              : Math.round((3 + S.era * 2) * knMult());
           if (foodUnits() + 1e-6 < df) return;
           removeFood(df);
           S.knowledge += kn;
@@ -1366,11 +1410,13 @@ const EVENTS = [
       {
         t: "Отпустить без сделки",
         h: (v) => {
-          const kn = v.knTiny != null ? v.knTiny : Math.max(1, Math.round(1 * knMult()));
+          const kn =
+            v.knTiny != null ? v.knTiny : Math.max(1, Math.round(1 * knMult()));
           return `Без затрат · пара дорожных слухов (+${kn} 📚)`;
         },
         fx: (v) => {
-          const kn = v.knTiny != null ? v.knTiny : Math.max(1, Math.round(1 * knMult()));
+          const kn =
+            v.knTiny != null ? v.knTiny : Math.max(1, Math.round(1 * knMult()));
           S.knowledge += kn;
           log(
             "world",
@@ -1514,7 +1560,9 @@ const EVENTS = [
       {
         t: (v) => {
           const minFood =
-            v.minFood != null ? v.minFood : Math.max(15, Math.round(popTotal() * 2));
+            v.minFood != null
+              ? v.minFood
+              : Math.max(15, Math.round(popTotal() * 2));
           const cost =
             v.dueFood != null
               ? v.dueFood
@@ -1523,7 +1571,9 @@ const EVENTS = [
         },
         h: (v) => {
           const minFood =
-            v.minFood != null ? v.minFood : Math.max(15, Math.round(popTotal() * 2));
+            v.minFood != null
+              ? v.minFood
+              : Math.max(15, Math.round(popTotal() * 2));
           const cost =
             v.dueFood != null
               ? v.dueFood
@@ -1534,7 +1584,9 @@ const EVENTS = [
         },
         disabled: (v) => {
           const minFood =
-            v.minFood != null ? v.minFood : Math.max(15, Math.round(popTotal() * 2));
+            v.minFood != null
+              ? v.minFood
+              : Math.max(15, Math.round(popTotal() * 2));
           const cost =
             v.dueFood != null
               ? v.dueFood
@@ -1543,7 +1595,9 @@ const EVENTS = [
         },
         fx: (v) => {
           const minFood =
-            v.minFood != null ? v.minFood : Math.max(15, Math.round(popTotal() * 2));
+            v.minFood != null
+              ? v.minFood
+              : Math.max(15, Math.round(popTotal() * 2));
           const cost =
             v.dueFood != null
               ? v.dueFood
@@ -1553,7 +1607,11 @@ const EVENTS = [
           S.stability = clamp(S.stability + 10, 0, 100);
           const rd = rulingDyn();
           if (rd) rd.rep = clamp(rd.rep + 5, 0, 200);
-          log("rod", "🎉", `Пир гремел до самого рассвета (−${cost} ед. пищи).`);
+          log(
+            "rod",
+            "🎉",
+            `Пир гремел до самого рассвета (−${cost} ед. пищи).`,
+          );
         },
       },
       {
@@ -2064,9 +2122,16 @@ const EVENTS = [
           S.world.ents.forEach((e) => {
             if (e.race !== "люди") e.rel = clamp(e.rel + 35, -100, 100);
           });
-          const kn = (v && v.knGain) != null ? v.knGain : Math.round((40 + S.era * 15) * knMult());
+          const kn =
+            (v && v.knGain) != null
+              ? v.knGain
+              : Math.round((40 + S.era * 15) * knMult());
           S.knowledge += kn;
-          log("world", "👽", `Заключён первый договор между расами (+${kn} 📚).`);
+          log(
+            "world",
+            "👽",
+            `Заключён первый договор между расами (+${kn} 📚).`,
+          );
         },
       },
       {
@@ -2098,9 +2163,13 @@ const EVENTS = [
       {
         t: "Записать открытие",
         h: (v) => {
-          const dp = v.duePaper != null ? v.duePaper : 1 + Math.floor(S.stage / 2);
+          const dp =
+            v.duePaper != null ? v.duePaper : 1 + Math.floor(S.stage / 2);
           const df = v.dueFlint != null ? v.dueFlint : 2 + S.stage * 2;
-          const kn = v.knGain != null ? v.knGain : Math.round((5 + S.era * 4) * knMult());
+          const kn =
+            v.knGain != null
+              ? v.knGain
+              : Math.round((5 + S.era * 4) * knMult());
           return has("paper_t")
             ? stock("paper") >= dp
               ? `−${dp} 📜 бумага · +${kn} 📚 (без опыта)`
@@ -2110,12 +2179,14 @@ const EVENTS = [
               : `Нужен кремень (${df} 🔸)`;
         },
         disabled: (v) => {
-          const dp = v.duePaper != null ? v.duePaper : 1 + Math.floor(S.stage / 2);
+          const dp =
+            v.duePaper != null ? v.duePaper : 1 + Math.floor(S.stage / 2);
           const df = v.dueFlint != null ? v.dueFlint : 2 + S.stage * 2;
           return has("paper_t") ? stock("paper") < dp : stock("flint") < df;
         },
         fx: (v) => {
-          const dp = v.duePaper != null ? v.duePaper : 1 + Math.floor(S.stage / 2);
+          const dp =
+            v.duePaper != null ? v.duePaper : 1 + Math.floor(S.stage / 2);
           const df = v.dueFlint != null ? v.dueFlint : 2 + S.stage * 2;
           if (has("paper_t")) {
             if (stock("paper") < dp) return;
@@ -2124,7 +2195,10 @@ const EVENTS = [
             if (stock("flint") < df) return;
             addRes("flint", -df);
           }
-          const kn = v.knGain != null ? v.knGain : Math.round((5 + S.era * 4) * knMult());
+          const kn =
+            v.knGain != null
+              ? v.knGain
+              : Math.round((5 + S.era * 4) * knMult());
           S.knowledge += kn;
           log("tech", "💡", `Догадку запечатлели на будущее (+${kn} 📚).`);
         },
@@ -2180,11 +2254,17 @@ const EVENTS = [
       {
         t: "Обсудить у костра",
         h: (v) => {
-          const kn = v.knSmall != null ? v.knSmall : Math.max(2, Math.round(2 * knMult()));
+          const kn =
+            v.knSmall != null
+              ? v.knSmall
+              : Math.max(2, Math.round(2 * knMult()));
           return `Без затрат · +${kn} 📚`;
         },
         fx: (v) => {
-          const kn = v.knSmall != null ? v.knSmall : Math.max(2, Math.round(2 * knMult()));
+          const kn =
+            v.knSmall != null
+              ? v.knSmall
+              : Math.max(2, Math.round(2 * knMult()));
           S.knowledge += kn;
           log(
             "tech",

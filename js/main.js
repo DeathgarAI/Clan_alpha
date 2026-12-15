@@ -600,7 +600,13 @@ function assignIdle() {
         S.jobs[j] = (S.jobs[j] || 0) + 1;
         ab--;
         // На собирательство не тратим весь пул сразу, даём шанс распределиться
-        if (j === "gather" && ab > 0 && ["fish", "herder", "farmer", "hunt"].some(x => canDo(x) && !jobAtCap(x))) {
+        if (
+          j === "gather" &&
+          ab > 0 &&
+          ["fish", "herder", "farmer", "hunt"].some(
+            (x) => canDo(x) && !jobAtCap(x),
+          )
+        ) {
           break;
         }
       }
@@ -632,8 +638,7 @@ function assignIdle() {
           "keeper",
         ]
   ).filter(
-    (j) =>
-      canDo(j) && !jobAtCap(j) && (j !== "builder" || S.queue.length > 0),
+    (j) => canDo(j) && !jobAtCap(j) && (j !== "builder" || S.queue.length > 0),
   );
 
   let i = 0;
@@ -1211,10 +1216,11 @@ document.addEventListener("click", (e) => {
       const cost =
         el.dataset.kind === "bld"
           ? BUILDINGS[el.dataset.id] && BUILDINGS[el.dataset.id].cost
-          : ((typeof findRecipe === "function"
-              ? findRecipe(el.dataset.id)
-              : RECIPES.find((x) => (x.id || x.o) === el.dataset.id)) || {})
-              .in;
+          : (
+              (typeof findRecipe === "function"
+                ? findRecipe(el.dataset.id)
+                : RECIPES.find((x) => (x.id || x.o) === el.dataset.id)) || {}
+            ).in;
       const plan =
         cost && typeof planCostCraft === "function"
           ? planCostCraft(cost)
@@ -1490,7 +1496,8 @@ document.addEventListener("click", (e) => {
         delete S.jobLocks[j];
         toast(`Замок снят: ${JOBS[j] ? JOBS[j].n : j}`, "info", "🔓");
       } else {
-        const inp = el.parentElement && el.parentElement.querySelector(".lock-in");
+        const inp =
+          el.parentElement && el.parentElement.querySelector(".lock-in");
         const rawVal = inp ? Math.floor(Number(inp.value) || 0) : 0;
         const val = rawVal > 0 ? rawVal : Math.max(1, S.jobs[j] || 0);
         S.jobLocks[j] = val;
@@ -1728,7 +1735,10 @@ document.addEventListener("change", (e) => {
     case "jobLockVal": {
       const j = el.dataset.id;
       if (!S.jobLocks) S.jobLocks = {};
-      const val = Math.max(0, Math.min(9999, Math.floor(Number(el.value) || 0)));
+      const val = Math.max(
+        0,
+        Math.min(9999, Math.floor(Number(el.value) || 0)),
+      );
       el.value = String(val);
       if (S.jobLocks[j] > 0) {
         if (val <= 0) {
@@ -1837,7 +1847,11 @@ document.addEventListener("change", (e) => {
   }
 });
 document.addEventListener("input", (e) => {
-  if (e.target && e.target.classList && e.target.classList.contains("lock-in")) {
+  if (
+    e.target &&
+    e.target.classList &&
+    e.target.classList.contains("lock-in")
+  ) {
     e.target.dataset.typing = String(Date.now());
   }
 });
@@ -2015,8 +2029,7 @@ function frame(now) {
             typeof SUB_TICKS === "number" && SUB_TICKS > 1 ? SUB_TICKS : 1;
           const bar = $("seasonBar").firstElementChild;
           if (bar)
-            bar.style.width =
-              clamp((S.sub || 0) / subMax, 0, 1) * 100 + "%";
+            bar.style.width = clamp((S.sub || 0) / subMax, 0, 1) * 100 + "%";
         }
       }
       if (!blocked && S.speed > 0) {

@@ -34,7 +34,8 @@ function autoEvolveTick() {
     }
 
     // Вторичные навыки без смены профессии (правитель rule→dip, целитель→med, воин→strat, металлург→chem, builder→mason→arch)
-    const node = p.job && typeof JOB_TREE !== "undefined" ? JOB_TREE[p.job] : null;
+    const node =
+      p.job && typeof JOB_TREE !== "undefined" ? JOB_TREE[p.job] : null;
     if (isRuler || (node && (!node.evolvesTo || node.evolvesTo.length === 0))) {
       for (const sk in p.sk) {
         if (isRuler && sk !== "rule") continue;

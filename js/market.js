@@ -64,9 +64,8 @@ function marketAnnualCap() {
   if (!S || !has("coin")) return 0;
   const routes =
     S.world && Array.isArray(S.world.ents)
-      ? S.world.ents.filter(
-          (e) => e.status === "trade" || e.status === "union",
-        ).length
+      ? S.world.ents.filter((e) => e.status === "trade" || e.status === "union")
+          .length
       : 0;
   return Math.round(
     80 +
@@ -83,7 +82,8 @@ function marketRemaining() {
 }
 
 function marketBuy(resId, qty) {
-  if (!marketUnlocked()) return { ok: false, why: "Требуется технология «Монета»" };
+  if (!marketUnlocked())
+    return { ok: false, why: "Требуется технология «Монета»" };
   const n = Math.floor(Number(qty) || 0);
   if (n <= 0) return { ok: false, why: "Некорректное количество" };
   const g = marketGoodsList().find((x) => x.id === resId);
@@ -111,13 +111,17 @@ function marketBuy(resId, qty) {
 }
 
 function marketSell(resId, qty) {
-  if (!marketUnlocked()) return { ok: false, why: "Требуется технология «Монета»" };
+  if (!marketUnlocked())
+    return { ok: false, why: "Требуется технология «Монета»" };
   const n = Math.floor(Number(qty) || 0);
   if (n <= 0) return { ok: false, why: "Некорректное количество" };
   const g = marketGoodsList().find((x) => x.id === resId);
   if (!g) return { ok: false, why: "Купцы не скупают этот товар" };
   if (stock(resId) + 1e-6 < n)
-    return { ok: false, why: `Недостаточно товара «${RES[resId][0]}» (нужно ${n})` };
+    return {
+      ok: false,
+      why: `Недостаточно товара «${RES[resId][0]}» (нужно ${n})`,
+    };
   const unit = marketPrice(resId, "sell");
   const gain = Math.round(unit * n * 100) / 100;
   if (marketRemaining() + 1e-6 < gain)

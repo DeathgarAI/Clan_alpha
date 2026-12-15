@@ -421,7 +421,15 @@ function openBonusesModal() {
       ${row("Одежда", "🧥", stock("clothes"), clothesNeeded, clothed ? "Зима: ×1.1 еды (комфорт)" : "Зима: ×1.3 еды (холод)", clothed, `Нужно одеть от 30% народа (${clothesNeeded} шт.)`)}
       ${(() => {
         const wBon = Math.round(toolMult("wood") * 100 - 100);
-        return row("Топоры / орудия", "🔨", stock("axe") + stock("bronzetool") * 2, woodAndStone * 2, `${wBon >= 0 ? "+" : "−"}${Math.abs(wBon)}% добычи`, stock("axe") + stock("bronzetool") > 0, "Ускоряют лесорубов и камнетёсов до +40%");
+        return row(
+          "Топоры / орудия",
+          "🔨",
+          stock("axe") + stock("bronzetool") * 2,
+          woodAndStone * 2,
+          `${wBon >= 0 ? "+" : "−"}${Math.abs(wBon)}% добычи`,
+          stock("axe") + stock("bronzetool") > 0,
+          "Ускоряют лесорубов и камнетёсов до +40%",
+        );
       })()}
       ${(() => {
         const scNeed = Math.max(1, workersOf("craft").count);
@@ -513,7 +521,14 @@ function openBonusesModal() {
         const stInfo =
           typeof stabilityState === "function"
             ? stabilityState()
-            : { tier: 2, name: "⚖️ Спокойствие", prod: 1, build: 1, kn: 1, birth: 1 };
+            : {
+                tier: 2,
+                name: "⚖️ Спокойствие",
+                prod: 1,
+                build: 1,
+                kn: 1,
+                birth: 1,
+              };
         const pStr = (m) => {
           const d = Math.round((m - 1) * 100);
           return (d >= 0 ? "+" : "−") + Math.abs(d) + "%";
@@ -522,7 +537,15 @@ function openBonusesModal() {
           stInfo.tier === 2
             ? "Норма (0%)"
             : `Добыча ${pStr(stInfo.prod)}, Стройка ${pStr(stInfo.build)}, Наука ${pStr(stInfo.kn)}, Рост ${pStr(stInfo.birth)}`;
-        return row("Согласие народа", "⚖️", Math.round(S.stability), 100, `${stInfo.name}: ${effStr}`, stInfo.tier >= 3, "85+ Воодушевление (+10%), 70+ Благоденствие (+5%), <45 Брожение, <30 Смута");
+        return row(
+          "Согласие народа",
+          "⚖️",
+          Math.round(S.stability),
+          100,
+          `${stInfo.name}: ${effStr}`,
+          stInfo.tier >= 3,
+          "85+ Воодушевление (+10%), 70+ Благоденствие (+5%), <45 Брожение, <30 Смута",
+        );
       })()}
       ${row("Правление и дипломатия", "👑", null, null, `+${((ruleLvl + dipLvl) * 0.4).toFixed(1)} к согласию`, ruleLvl + dipLvl > 0, `Правление ур. ${ruleLvl}, Дипломатия ур. ${dipLvl}`)}
       ${row("Дипломатия правителя", "🤝", null, null, `+${dipLvl * 2}% к торговле / дарам`, dipLvl > 0, "Снижает риск мятежей вассалов")}
@@ -585,7 +608,7 @@ function openWarehouseModal(filter, search) {
         const pinFull = S.pinnedRes.length >= 8;
         const unlockedRecs = RECIPES.filter((x) => x.o === k && recUnlocked(x));
         const rec = unlockedRecs.find((x) => canPay(x.in)) || unlockedRecs[0];
-        const recKey = rec ? (rec.id || rec.o) : k;
+        const recKey = rec ? rec.id || rec.o : k;
         const canCraft = rec && canPay(rec.in);
         const cap = typeof ITEM_CAPS !== "undefined" ? ITEM_CAPS[k] : null;
         const isMaxed = cap != null && stock(k) >= cap;
@@ -675,12 +698,15 @@ function openMarriageModal(pid) {
     S.flags && S.flags.lastOutsideMarryTick != null
       ? Math.max(0, 4 - (S.tick - S.flags.lastOutsideMarryTick))
       : 0;
-  const canOutside = !popFull && cdLeft === 0 && foodUnits() + 1e-6 >= marryCost;
+  const canOutside =
+    !popFull && cdLeft === 0 && foodUnits() + 1e-6 >= marryCost;
 
   const localsHtml = locals.length
     ? `<div class="heir-grid">${locals
         .map((c) => {
-          const top = Object.keys(c.sk || {}).sort((a, b) => c.sk[b] - c.sk[a])[0];
+          const top = Object.keys(c.sk || {}).sort(
+            (a, b) => c.sk[b] - c.sk[a],
+          )[0];
           const dyn = c.dyn != null ? S.dyn.find((d) => d.id === c.dyn) : null;
           const dynNote =
             p.dyn != null && c.dyn == null
@@ -756,7 +782,6 @@ function showHelp() {
  <div class="help-sec"><h4>🎮 Управление</h4><p>Пробел — пауза · 1–4 — скорость · M — звук. Карта: колесо — масштаб, перетаскивание — обзор, щелчок — сведения об участке.</p></div>
  <div style="text-align:center"><button class="btn btn-p" data-a="modalClose">Вернуться к костру</button></div>`);
 }
-
 
 /* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
 /* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */

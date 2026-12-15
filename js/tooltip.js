@@ -139,11 +139,7 @@ function showTipFor(el) {
   const r = el.getBoundingClientRect();
   const tipW = tip.offsetWidth || 290;
   let x = Math.round(
-    clamp(
-      r.left + r.width / 2 - tipW / 2,
-      8,
-      window.innerWidth - tipW - 12,
-    ),
+    clamp(r.left + r.width / 2 - tipW / 2, 8, window.innerWidth - tipW - 12),
   );
   let y = Math.round(r.bottom + 8);
   let pos = "below";
@@ -226,7 +222,8 @@ function syncTip() {
           (c.dataset.wiki || "") === tipMatchKey.wiki &&
           (c.dataset.a || "") === tipMatchKey.a &&
           (c.dataset.id || "") === tipMatchKey.did &&
-          ((c.textContent || "").trim().split(/\s+/)[0] || "") === tipMatchKey.head
+          ((c.textContent || "").trim().split(/\s+/)[0] || "") ===
+            tipMatchKey.head
         ) {
           nextEl = c;
           break;
@@ -273,7 +270,6 @@ function showTipAt(cx, cy, html) {
   tip.style.left = x + "px";
   tip.style.top = Math.max(8, y) + "px";
 }
-
 
 /* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
 /* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */

@@ -266,7 +266,9 @@ describe("js/main.js — игровой цикл, цели, провозглаш
     `);
     w.document.querySelector('[data-a="dipGuide"]').click();
     const panel = w.document.getElementById("panel");
-    expect(panel.textContent).toContain("В чём разница: Ассимиляция и Вассалитет");
+    expect(panel.textContent).toContain(
+      "В чём разница: Ассимиляция и Вассалитет",
+    );
     expect(panel.textContent).toContain("Вассалитет (Старшинство)");
     expect(panel.textContent).toContain("Ассимилированы");
 

@@ -42,8 +42,7 @@ function entScout(e, r, fail) {
 function entGift(e, r, fail) {
   if (e.status === "wild")
     return fail("Сначала необходимо разведать этот народ");
-  if (e.status === "war")
-    return fail("Нельзя отправлять дары во время войны");
+  if (e.status === "war") return fail("Нельзя отправлять дары во время войны");
   const cd = dipCdLeft(e, "gift");
   if (cd > 0) return fail(`Дары можно отправлять раз в год (через ${cd} сез.)`);
   const isSub = ["vassal", "conquered"].includes(e.status);
@@ -76,8 +75,7 @@ function entTrade(e, r, fail) {
     return fail("Торговлю можно открыть только с разведанным мирным соседом");
   const cd = dipCdLeft(e, "trade");
   if (cd > 0) return fail(`Торговый договор можно обновить через ${cd} сез.`);
-  if (e.rel < 10)
-    return fail("Для открытия торговли нужны отношения ≥ 10");
+  if (e.rel < 10) return fail("Для открытия торговли нужны отношения ≥ 10");
   const used = S.world.ents.filter((x) => x.status === "trade").length;
   const maxR = typeof maxTradeRoutes === "function" ? maxTradeRoutes() : 99;
   if (used >= maxR) {
@@ -100,8 +98,7 @@ function entTrade(e, r, fail) {
 }
 
 function entUntrade(e, r, fail) {
-  if (e.status !== "trade")
-    return fail("С этим народом не ведётся торговля");
+  if (e.status !== "trade") return fail("С этим народом не ведётся торговля");
   e.status = "scouted";
   setDipCd(e, "trade");
   return;
@@ -164,8 +161,7 @@ function entVassal(e, r, fail) {
 
   const vr = vassalReq(e);
   const curPres = Math.round(prestige());
-  const forceOk =
-    prestige() >= vr.minPresForForce && myMil >= vr.minMil;
+  const forceOk = prestige() >= vr.minPresForForce && myMil >= vr.minMil;
   if (prestige() < vr.need && !forceOk) {
     if (myMil >= vr.minMil) {
       return fail(
@@ -313,7 +309,9 @@ function entWar(e, r, fail) {
   if (["conquered", "assimilated", "vassal"].includes(e.status))
     return fail("Этот народ уже признал вашу власть");
   if (e.status === "union")
-    return fail("Нельзя объявить войну партнёру по унии — сначала расторгните унию");
+    return fail(
+      "Нельзя объявить войну партнёру по унии — сначала расторгните унию",
+    );
   if (e.status === "ally")
     return fail("Нельзя объявить войну союзнику — сначала расторгните союз");
   if (e.truceUntil && S.tick < e.truceUntil)
@@ -321,8 +319,7 @@ function entWar(e, r, fail) {
       "Действует перемирие (осталось " + (e.truceUntil - S.tick) + " сез.)",
     );
   const cd = dipCdLeft(e, "war");
-  if (cd > 0)
-    return fail(`Объявить войну этому народу можно через ${cd} сез.`);
+  if (cd > 0) return fail(`Объявить войну этому народу можно через ${cd} сез.`);
 
   e.status = "war";
   e.defeatWarned = false;
@@ -393,7 +390,8 @@ function entAssimilate(e, r, fail) {
   }
   if (e.rel < 60) return fail("Нужны отношения ≥ 60");
   const cd = dipCdLeft(e, "assimilate");
-  if (cd > 0) return fail(`Переговоры об объединении доступны через ${cd} сез.`);
+  if (cd > 0)
+    return fail(`Переговоры об объединении доступны через ${cd} сез.`);
 
   const ac = assimilationCost(e);
   if (S.knowledge >= ac.kn) S.knowledge -= ac.kn;
@@ -402,9 +400,7 @@ function entAssimilate(e, r, fail) {
   setDipCd(e, "assimilate");
   e.status = "assimilated";
   e.rel = 100;
-  const totalMigrants = e.joinedOnce
-    ? 0
-    : Math.max(1, Math.round(e.pop * 0.3));
+  const totalMigrants = e.joinedOnce ? 0 : Math.max(1, Math.round(e.pop * 0.3));
   e.joinedOnce = true;
   claimTerritory(e);
 
@@ -451,7 +447,9 @@ function entMarryForPerson(e, target, fail) {
   if (age(target) < 16) return fail("Для брака нужно достичь 16 лет");
   const cap = target.id === S.rulerId ? 28 : 26;
   if (alive().length >= cap)
-    return fail("В поселении слишком много именных — выберите пару среди своих");
+    return fail(
+      "В поселении слишком много именных — выберите пару среди своих",
+    );
   if (e.status === "wild")
     return fail("Сначала необходимо разведать этот народ");
   if (e.status === "war") return fail("Нельзя заключить брак во время войны");
@@ -495,7 +493,9 @@ function entMarry(e, r, fail) {
 }
 
 function entLead(e, r, fail) {
-  if (["wild", "conquered", "assimilated", "vassal", "union"].includes(e.status))
+  if (
+    ["wild", "conquered", "assimilated", "vassal", "union"].includes(e.status)
+  )
     return fail("Возглавить поход можно только в войне с противником");
   if (!r || !r.alive) return fail("Нет правителя, чтобы возглавить поход");
   if (age(r) < 16) {
@@ -568,8 +568,7 @@ function entUnion(e, r, fail) {
 }
 
 function entUnunion(e, r, fail) {
-  if (e.status !== "union")
-    return fail("Вы не состоите в унии с этим народом");
+  if (e.status !== "union") return fail("Вы не состоите в унии с этим народом");
   e.status = "ally";
   e.rel = clamp(e.rel - 30, -100, 100);
   S.stability = clamp(S.stability - 5, 0, 100);
@@ -593,10 +592,11 @@ function entSubvert(e, r, fail) {
   if (["conquered", "assimilated", "vassal", "union"].includes(e.status))
     return fail("Нельзя вести интриги против подчинённых и партнёров");
   if (e.status === "ally")
-    return fail("Нельзя вести интриги против союзника — сначала расторгните союз");
+    return fail(
+      "Нельзя вести интриги против союзника — сначала расторгните союз",
+    );
   const cd = dipCdLeft(e, "subvert");
-  if (cd > 0)
-    return fail(`Новую интригу можно подготовить через ${cd} сез.`);
+  if (cd > 0) return fail(`Новую интригу можно подготовить через ${cd} сез.`);
 
   const knCost = 20 + S.stage * 15;
   const fCost = 25 + S.stage * 15;
@@ -686,8 +686,7 @@ function entGiftCoin(e, r, fail) {
   if (!has("coin")) return fail("Требуется технология «Монета»");
   if (e.status === "wild")
     return fail("Сначала необходимо разведать этот народ");
-  if (e.status === "war")
-    return fail("Нельзя отправлять дары во время войны");
+  if (e.status === "war") return fail("Нельзя отправлять дары во время войны");
   const cd = dipCdLeft(e, "gift");
   if (cd > 0) return fail(`Дары можно отправлять раз в год (через ${cd} сез.)`);
   const isSub = ["vassal", "conquered"].includes(e.status);
@@ -700,7 +699,8 @@ function entGiftCoin(e, r, fail) {
     );
   }
   const c = giftCoinCostOf(e);
-  if (stock("coins") + 1e-6 < c) return fail(`Для дара требуется ${c} 🪙 монет`);
+  if (stock("coins") + 1e-6 < c)
+    return fail(`Для дара требуется ${c} 🪙 монет`);
   addRes("coins", -c);
   setDipCd(e, "gift");
   e.lastPacifyTick = S.tick;
@@ -762,9 +762,7 @@ function vassalReq(e) {
   const myPop =
     S && typeof realmPop === "function" ? Math.max(10, realmPop()) : 10;
   const myMil =
-    S && typeof militaryPower === "function"
-      ? Math.max(1, militaryPower())
-      : 1;
+    S && typeof militaryPower === "function" ? Math.max(1, militaryPower()) : 1;
 
   // Базовый престиж от строя и амбиций
   const baseStage = (e.stage + 1) * 20 + amb * 15;
@@ -773,7 +771,9 @@ function vassalReq(e) {
   // Коэффициент военной угрозы
   const milRatio = Math.max(0.5, (e.mil || 1) / myMil);
 
-  const need = Math.round((baseStage + popRatio * 25 + milRatio * 20) * (0.8 + amb * 0.4));
+  const need = Math.round(
+    (baseStage + popRatio * 25 + milRatio * 20) * (0.8 + amb * 0.4),
+  );
   const cost = Math.max(6, Math.round(need * 0.3));
   const minMil = (e.mil || 1) * 1.25;
   const minPresForForce = Math.round(need * 0.6);

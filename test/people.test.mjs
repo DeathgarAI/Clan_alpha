@@ -522,4 +522,3 @@ describe("jobExp / rankJobsFor / bestJobFor / autoJobFor", () => {
     expect(autoJobFor(p2)).toBe(a);
   });
 });
-

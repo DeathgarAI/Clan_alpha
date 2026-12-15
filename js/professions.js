@@ -85,9 +85,7 @@ function jobUnlockHint(j) {
 
   const eligible =
     typeof alive === "function"
-      ? alive().filter(
-          (p) => p.id !== S.rulerId && age(p) >= 12 && age(p) < 70,
-        )
+      ? alive().filter((p) => p.id !== S.rulerId && age(p) >= 12 && age(p) < 70)
       : [];
   const onSrc = eligible
     .filter((p) => p.job === src)
@@ -404,7 +402,9 @@ function mentorPass() {
         const mLv = lvl(m, msk);
         const g = Math.min(
           mPool * 0.15,
-          5 + Math.round(mLv * 0.4) + (typeof irnd === "function" ? irnd(4) : Math.floor(rnd() * 4)),
+          5 +
+            Math.round(mLv * 0.4) +
+            (typeof irnd === "function" ? irnd(4) : Math.floor(rnd() * 4)),
         );
         target.sk[tsk] = (target.sk[tsk] || 0) + g;
         m.apprenticeName = target.name;

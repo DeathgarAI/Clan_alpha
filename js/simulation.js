@@ -19,8 +19,7 @@ function subTickStep(dt) {
 
 function subTickSimulation() {
   if (!S || S.gameOver) return { seasonDone: false, ran: false };
-  const subMax =
-    typeof SUB_TICKS === "number" && SUB_TICKS > 1 ? SUB_TICKS : 1;
+  const subMax = typeof SUB_TICKS === "number" && SUB_TICKS > 1 ? SUB_TICKS : 1;
   if (!subTickStep(1 / subMax)) return { seasonDone: false, ran: false };
   S.sub = (S.sub || 0) + 1;
   if (S.sub < subMax) return { seasonDone: false, ran: true };
@@ -127,8 +126,7 @@ function calcStabilityTarget() {
 }
 function tickSimulation(fromSubTick) {
   if (!S || S.gameOver) return false;
-  const subMax =
-    typeof SUB_TICKS === "number" && SUB_TICKS > 1 ? SUB_TICKS : 1;
+  const subMax = typeof SUB_TICKS === "number" && SUB_TICKS > 1 ? SUB_TICKS : 1;
   if (!fromSubTick) {
     const rem = Math.max(0, subMax - (S.sub || 0));
     for (let i = 0; i < rem; i++) {
@@ -575,8 +573,8 @@ function distribute() {
     FOOD_JOBS.forEach((j) => {
       if (canDo(j)) foodEst += workersOf(j).count * 3.5;
     });
-    for (const j of ["fish", "herder", "farmer", "gather", "hunt"].filter(
-      (x) => canDo(x),
+    for (const j of ["fish", "herder", "farmer", "gather", "hunt"].filter((x) =>
+      canDo(x),
     )) {
       while (foodEst < targetFood && ab > 0 && !jobAtCap(j)) {
         S.jobs[j] = (S.jobs[j] || 0) + 1;

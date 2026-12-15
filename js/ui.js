@@ -39,7 +39,9 @@ function rebuildLog() {
   if (!l) return;
   l.innerHTML = "";
   const arr = S.log
-    .filter((e) => typeof isLogCatVisible !== "function" || isLogCatVisible(e.cat))
+    .filter(
+      (e) => typeof isLogCatVisible !== "function" || isLogCatVisible(e.cat),
+    )
     .slice(-120);
   if (!arr.length) {
     l.innerHTML = `<div class="hint" style="text-align:center;padding:32px 10px;color:var(--muted)">Все записи скрыты текущими фильтрами.<br><button class="btn btn-s" data-a="logFilter" data-id="all" style="margin-top:10px">✨ Включить все</button></div>`;
@@ -109,7 +111,10 @@ function renderStatus() {
   const stCalcNow =
     typeof calcStabilityTarget === "function"
       ? calcStabilityTarget()
-      : { target: S.trend.stabTarget ?? 54, factors: S.trend.stabFactors || [] };
+      : {
+          target: S.trend.stabTarget ?? 54,
+          factors: S.trend.stabFactors || [],
+        };
   const pctStr = (m) => {
     const d = Math.round((m - 1) * 100);
     return (d >= 0 ? "+" : "−") + Math.abs(d) + "%";
@@ -390,9 +395,7 @@ function renderPanel(force) {
   if (
     !force &&
     (pointerHeld ||
-      (ae &&
-        (ae.tagName === "SELECT" || isTyping) &&
-        $("panel").contains(ae)))
+      (ae && (ae.tagName === "SELECT" || isTyping) && $("panel").contains(ae)))
   )
     return;
   D[key] = 0;
@@ -405,7 +408,11 @@ function renderPanel(force) {
     if (ms)
       ms.textContent = `${mapScaleLabel(S.map.stage)} · под контролем ${mapOwnedCount()}/${S.map.size * S.map.size}`;
     if (sub) sub.innerHTML = mapSubPanelHtml();
-    if (typeof tipSourceEl !== "undefined" && tipSourceEl && !tipSourceEl.isConnected)
+    if (
+      typeof tipSourceEl !== "undefined" &&
+      tipSourceEl &&
+      !tipSourceEl.isConnected
+    )
       hideTip();
     drawMap();
     return;
@@ -533,7 +540,9 @@ function bldUpkeepLine(id, b, cnt) {
   const cond = Math.round(bldCond(id));
   const paused = isBldPaused(id);
   const lack =
-    S.trend && Array.isArray(S.trend.upkeepLack) && S.trend.upkeepLack.includes(id);
+    S.trend &&
+    Array.isArray(S.trend.upkeepLack) &&
+    S.trend.upkeepLack.includes(id);
   const parts = [];
   if (u.season) {
     parts.push(
@@ -557,7 +566,10 @@ function bldUpkeepLine(id, b, cnt) {
           .join(" или "),
     );
   }
-  const yr = typeof getUpkeepYearRecipe === "function" ? getUpkeepYearRecipe(id) : u.year;
+  const yr =
+    typeof getUpkeepYearRecipe === "function"
+      ? getUpkeepYearRecipe(id)
+      : u.year;
   if (yr) {
     parts.push(
       Object.entries(yr)
@@ -1135,7 +1147,9 @@ function viewPeople() {
       }
       const sp = p.spouse != null ? pMap.get(p.spouse) : null;
       const pars = (p.parents || []).map((id) => pMap.get(id)).filter(Boolean);
-      const pKids = aliveList.filter((q) => q.parents && q.parents.includes(p.id));
+      const pKids = aliveList.filter(
+        (q) => q.parents && q.parents.includes(p.id),
+      );
       html += `<div class="person-card"><div class="p-head"><div class="p-ava">${esc(p.name[0])}</div><div><b>${isR ? "👑 " : p.sex === "m" ? "♂ " : "♀ "}${esc(p.name)}</b><div class="hint">${a} лет ${a >= 70 ? "· наставник" : a < 12 ? "· ребёнок" : ""} ${dyn ? `· <span style="color:${dyn.color}">${dyn.name}</span>` : ""}</div></div></div>
   ${p.inheritShare != null && a < 16 ? `<div class="hint">🧬 задаток ${Math.round(p.inheritShare * 100)}% ${a < 6 ? "(с 6 лет)" : "(раскрывается до 16)"}</div>` : ""}
   ${pars.length ? `<div class="hint">👪 от ${pars.map((x) => esc(x.name) + (x.alive ? "" : " †")).join(" и ")}</div>` : ""}
@@ -1202,7 +1216,14 @@ function viewCraft() {
           ? `<br><span class='dim'>Максимальный полезный запас: ${cap} шт.</span>`
           : "";
       html += `<div class="rec-card ${un ? "" : "locked"}" data-tip="<b>${out[0]}</b>${r.label ? ` (${r.label})` : ""}<br>${r.d}<br><i>${out[5]}</i>${capTip}" data-wiki="resources:${r.o}"><div class="rec-head"><span class="ri">${out[1]}</span>${out[0]}${r.label ? ` <span class="hint">(${r.label})</span>` : ""}${r.q > 1 ? ` <span class="tag">×${r.q}</span>` : ""}${stockBadge}</div>
-   <div class="chain">${resChips(r.in)}<span class="arr">→</span><span class="chip">${out[1]} ${r.q}</span>${r.o === "leather" && un && typeof leatherScraperChance === "function" ? (() => { const scP = Math.round(leatherScraperChance() * 100); return `<span class="chip ${scP > 0 ? "" : "dim"}" style="${scP > 0 ? "border-color:rgba(111,214,111,.45);color:var(--ok)" : ""}" data-tip="Скребки (до 1 на ремесленника) дают шанс удвоить выход кожи">🔪 ${scP > 0 ? `+${scP}% ×2` : "нет 🔪"}</span>`; })() : ""}</div>
+   <div class="chain">${resChips(r.in)}<span class="arr">→</span><span class="chip">${out[1]} ${r.q}</span>${
+     r.o === "leather" && un && typeof leatherScraperChance === "function"
+       ? (() => {
+           const scP = Math.round(leatherScraperChance() * 100);
+           return `<span class="chip ${scP > 0 ? "" : "dim"}" style="${scP > 0 ? "border-color:rgba(111,214,111,.45);color:var(--ok)" : ""}" data-tip="Скребки (до 1 на ремесленника) дают шанс удвоить выход кожи">🔪 ${scP > 0 ? `+${scP}% ×2` : "нет 🔪"}</span>`;
+         })()
+       : ""
+   }</div>
    ${(() => {
      if (!un)
        return `<div class="lockline">🔒 ${t ? t[1] : ""}${r.need && !bcount(r.need) ? " · " + BUILDINGS[r.need].n : ""}</div>`;
@@ -1224,7 +1245,10 @@ function viewCraft() {
          ? planMaxCraft(recKey)
          : null;
      const maxPlan5 =
-       maxRes && maxRes.batches >= 5 && directMax < 5 && typeof planMaxCraft === "function"
+       maxRes &&
+       maxRes.batches >= 5 &&
+       directMax < 5 &&
+       typeof planMaxCraft === "function"
          ? planMaxCraft(recKey, 5)
          : null;
      const n5 = Math.min(5, Math.ceil(remain / r.q));
@@ -1386,16 +1410,25 @@ function dynInspectorHtml(d, isRuling) {
     }
   });
   const profChips = [];
-  if (jobCounts._ruler) profChips.push(`<span class="chip">👑 Правитель ×${jobCounts._ruler}</span>`);
+  if (jobCounts._ruler)
+    profChips.push(
+      `<span class="chip">👑 Правитель ×${jobCounts._ruler}</span>`,
+    );
   Object.keys(jobCounts)
     .filter((k) => k !== "_ruler" && k !== "_elder" && JOBS[k])
     .sort((a, b) => jobCounts[b] - jobCounts[a])
     .forEach((j) =>
-      profChips.push(`<span class="chip">${JOBS[j].i} ${JOBS[j].n} ×${jobCounts[j]}</span>`),
+      profChips.push(
+        `<span class="chip">${JOBS[j].i} ${JOBS[j].n} ×${jobCounts[j]}</span>`,
+      ),
     );
-  if (idleCnt) profChips.push(`<span class="chip warn">💤 Без дела ×${idleCnt}</span>`);
+  if (idleCnt)
+    profChips.push(`<span class="chip warn">💤 Без дела ×${idleCnt}</span>`);
   if (kidsCnt) profChips.push(`<span class="chip">👶 Дети ×${kidsCnt}</span>`);
-  if (jobCounts._elder) profChips.push(`<span class="chip">🕯️ Наставники ×${jobCounts._elder}</span>`);
+  if (jobCounts._elder)
+    profChips.push(
+      `<span class="chip">🕯️ Наставники ×${jobCounts._elder}</span>`,
+    );
 
   const membersHtml = mem.length
     ? `<div class="grid-cards">${mem
@@ -1407,11 +1440,14 @@ function dynInspectorHtml(d, isRuling) {
             .sort((x, y) => p.sk[y] - p.sk[x])[0];
           const sp = spouseOf(p);
           const pars = (p.parents || []).map(byId).filter(Boolean);
-          const pKids = alive().filter((q) => q.parents && q.parents.includes(p.id));
+          const pKids = alive().filter(
+            (q) => q.parents && q.parents.includes(p.id),
+          );
           const role = isR
             ? "👑 Правит державой"
             : a < 12
-              ? "👶 Ребёнок" + (p.mentorName ? ` (уч. ${esc(p.mentorName)})` : "")
+              ? "👶 Ребёнок" +
+                (p.mentorName ? ` (уч. ${esc(p.mentorName)})` : "")
               : p.job && JOBS[p.job]
                 ? `${JOBS[p.job].i} ${JOBS[p.job].n}`
                 : a >= 70
@@ -1457,7 +1493,11 @@ function viewRod() {
     rd = rulingDyn();
   const sortedDyns = S.dyn
     .slice()
-    .sort((a, b) => (rd && b.id === rd.id ? 1 : 0) - (rd && a.id === rd.id ? 1 : 0) || b.rep - a.rep);
+    .sort(
+      (a, b) =>
+        (rd && b.id === rd.id ? 1 : 0) - (rd && a.id === rd.id ? 1 : 0) ||
+        b.rep - a.rep,
+    );
   let selDyn =
     S.ui && S.ui.selDyn != null
       ? S.dyn.find((x) => x.id === S.ui.selDyn)
@@ -1609,4 +1649,4 @@ document.addEventListener("keydown", (e) => {
     return;
   }
   dismissTipOnScroll();
-})
+});

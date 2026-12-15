@@ -1099,73 +1099,73 @@ const JOB_TREE = {
     sunsetEra: null,
   },
 
-// const JOB_TREE = {
-//   gather: {
-//     id: "gather",
-//     evolvesTo: [
-//       { job: "farmer", reqSkill: "gather", reqLvl: 250, reqTech: "farming" },
-//     ],
-//     sunsetEra: 2, // Бронзовый век
-//     sunsetBehavior: "migrate",
-//     sunsetMigrateTo: "farmer",
-//   },
-//   knap: {
-//     id: "knap",
-//     evolvesTo: [
-//       { job: "builder", reqSkill: "knap", reqLvl: 250, reqTech: "construction" },
-//       { job: "miner", reqSkill: "knap", reqLvl: 250, reqTech: "mining" },
-//     ],
-//     sunsetEra: null, // Не устаревает
-//   },
-//   hunt: {
-//     id: "hunt",
-//     evolvesTo: [
-//       { job: "herder", reqSkill: "hunt", reqLvl: 250, reqTech: "domestication" },
-//       {
-//         job: "rancher",
-//         reqSkill: "hunt",
-//         reqLvl: 250,
-//         reqTech: "domestication",
-//       },
-//     ],
-//     sunsetEra: 11, // До космической эпохи
-//     sunsetBehavior: "migrate",
-//     sunsetMigrateTo: "rancher",
-//   },
-//   fish: {
-//     id: "fish",
-//     evolvesTo: [
-//       {
-//         job: "fishfarmer",
-//         reqSkill: "fish",
-//         reqLvl: 250,
-//         reqTech: "fishfarm_t",
-//       },
-//       { job: "sailor", reqSkill: "fish", reqLvl: 250, reqTech: "sail_t" },
-//     ],
-//     sunsetEra: null,
-//   },
-//   wood: {
-//     id: "wood",
-//     evolvesTo: [
-//       { job: "forester", reqSkill: "wood", reqLvl: 250, reqTech: "forestry_t" },
-//     ],
-//     sunsetEra: null,
-//   },
-//   craft: {
-//     id: "craft",
-//     evolvesTo: [
-//       { job: "engineer", reqSkill: "craft", reqLvl: 250, reqTech: "steam_t" },
-//     ],
-//     sunsetEra: null,
-//   },
-//   keeper: {
-//     id: "keeper",
-//     evolvesTo: [
-//       { job: "scientist", reqSkill: "lore", reqLvl: 250, reqTech: "writing" },
-//     ],
-//     sunsetEra: null,
-//   },
+  // const JOB_TREE = {
+  //   gather: {
+  //     id: "gather",
+  //     evolvesTo: [
+  //       { job: "farmer", reqSkill: "gather", reqLvl: 250, reqTech: "farming" },
+  //     ],
+  //     sunsetEra: 2, // Бронзовый век
+  //     sunsetBehavior: "migrate",
+  //     sunsetMigrateTo: "farmer",
+  //   },
+  //   knap: {
+  //     id: "knap",
+  //     evolvesTo: [
+  //       { job: "builder", reqSkill: "knap", reqLvl: 250, reqTech: "construction" },
+  //       { job: "miner", reqSkill: "knap", reqLvl: 250, reqTech: "mining" },
+  //     ],
+  //     sunsetEra: null, // Не устаревает
+  //   },
+  //   hunt: {
+  //     id: "hunt",
+  //     evolvesTo: [
+  //       { job: "herder", reqSkill: "hunt", reqLvl: 250, reqTech: "domestication" },
+  //       {
+  //         job: "rancher",
+  //         reqSkill: "hunt",
+  //         reqLvl: 250,
+  //         reqTech: "domestication",
+  //       },
+  //     ],
+  //     sunsetEra: 11, // До космической эпохи
+  //     sunsetBehavior: "migrate",
+  //     sunsetMigrateTo: "rancher",
+  //   },
+  //   fish: {
+  //     id: "fish",
+  //     evolvesTo: [
+  //       {
+  //         job: "fishfarmer",
+  //         reqSkill: "fish",
+  //         reqLvl: 250,
+  //         reqTech: "fishfarm_t",
+  //       },
+  //       { job: "sailor", reqSkill: "fish", reqLvl: 250, reqTech: "sail_t" },
+  //     ],
+  //     sunsetEra: null,
+  //   },
+  //   wood: {
+  //     id: "wood",
+  //     evolvesTo: [
+  //       { job: "forester", reqSkill: "wood", reqLvl: 250, reqTech: "forestry_t" },
+  //     ],
+  //     sunsetEra: null,
+  //   },
+  //   craft: {
+  //     id: "craft",
+  //     evolvesTo: [
+  //       { job: "engineer", reqSkill: "craft", reqLvl: 250, reqTech: "steam_t" },
+  //     ],
+  //     sunsetEra: null,
+  //   },
+  //   keeper: {
+  //     id: "keeper",
+  //     evolvesTo: [
+  //       { job: "scientist", reqSkill: "lore", reqLvl: 250, reqTech: "writing" },
+  //     ],
+  //     sunsetEra: null,
+  //   },
   healer: { id: "healer", evolvesTo: [], sunsetEra: null },
   warrior: { id: "warrior", evolvesTo: [], sunsetEra: null },
   farmer: { id: "farmer", evolvesTo: [], sunsetEra: null },

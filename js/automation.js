@@ -172,45 +172,59 @@ function applyAutoPreset(mode) {
     ambassadors: S.autoCfg.ambassadors.slice(),
   };
   if (mode === "manual") {
-    Object.assign(S.autoCfg, AUTO_DEFAULTS, {
-      master: false,
-      craftLimits: false,
-    }, keep);
+    Object.assign(
+      S.autoCfg,
+      AUTO_DEFAULTS,
+      {
+        master: false,
+        craftLimits: false,
+      },
+      keep,
+    );
   } else if (mode === "balanced") {
-    Object.assign(S.autoCfg, AUTO_DEFAULTS, {
-      master: true,
-      idleAssign: "food",
-      builderReserve: true,
-      winterFood: true,
-      ecoGuard: true,
-      craftLimits: true,
-      autoFoodCraft: true,
-      autoPourKn: true,
-      autoChildJob: true,
-      autoHousing: true,
-    }, keep);
+    Object.assign(
+      S.autoCfg,
+      AUTO_DEFAULTS,
+      {
+        master: true,
+        idleAssign: "food",
+        builderReserve: true,
+        winterFood: true,
+        ecoGuard: true,
+        craftLimits: true,
+        autoFoodCraft: true,
+        autoPourKn: true,
+        autoChildJob: true,
+        autoHousing: true,
+      },
+      keep,
+    );
   } else if (mode === "full") {
-    Object.assign(S.autoCfg, AUTO_DEFAULTS, {
-      master: true,
-      idleAssign: "balanced",
-      builderReserve: true,
-      winterFood: true,
-      ecoGuard: true,
-      craftLimits: true,
-      autoFoodCraft: true,
-      autoToolsCraft: true,
-      autoPourKn: true,
-      autoChildJob: true,
-      autoHousing: true,
-      autoEvolve: true,
-      autoWarReinforce: true,
-      autoScout: true,
-      autoDiplomacy: true,
-      autoPacify: true,
-    }, keep);
+    Object.assign(
+      S.autoCfg,
+      AUTO_DEFAULTS,
+      {
+        master: true,
+        idleAssign: "balanced",
+        builderReserve: true,
+        winterFood: true,
+        ecoGuard: true,
+        craftLimits: true,
+        autoFoodCraft: true,
+        autoToolsCraft: true,
+        autoPourKn: true,
+        autoChildJob: true,
+        autoHousing: true,
+        autoEvolve: true,
+        autoWarReinforce: true,
+        autoScout: true,
+        autoDiplomacy: true,
+        autoPacify: true,
+      },
+      keep,
+    );
   }
 }
-
 
 /* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
 /* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */

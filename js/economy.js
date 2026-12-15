@@ -6,7 +6,9 @@ function craftSupportStats() {
   if (w.count <= 0) return { count: 0, ops: 0, wearSave: 0, toolBoost: 1 };
   const eff = w.count * skillMult(w.avg);
   const ws =
-    typeof effBcount === "function" ? effBcount("workshop") : bcount("workshop");
+    typeof effBcount === "function"
+      ? effBcount("workshop")
+      : bcount("workshop");
   const ops = Math.max(
     1,
     Math.min(16, Math.round(eff * 1.5 + ws * 1.5) * (has("conveyor") ? 2 : 1)),
@@ -48,8 +50,6 @@ function craftLeatherBatch(batches = 1) {
   }
   return bonus;
 }
-
-
 
 function farmerFertilizerReq(count, s = S ? S.tick % 4 : 0) {
   if (count <= 0) return 0;
@@ -159,8 +159,7 @@ function produce(s) {
     const power = w.count * sm * tm;
     if (j === "hunt") {
       const eco = typeof isAutoOn === "function" && isAutoOn("ecoGuard");
-      const spearDiv =
-        1 + Math.min(3, stock("spear") / Math.max(1, w.count));
+      const spearDiv = 1 + Math.min(3, stock("spear") / Math.max(1, w.count));
       const runHunter = (lvlVal, person) => {
         const x = 0.5 + 0.05 * Math.max(0, lvlVal);
         const n = Math.floor(x) + 1;
@@ -351,7 +350,10 @@ function produce(s) {
   if (heat === 1) S.flags.heatLogged = false;
   addRes("meat", Math.min(6, stock("trap")) * 0.4);
   foodIn += Math.min(6, stock("trap")) * 0.4;
-  knIn += effBcount("hearth") * 0.5 + effBcount("library") * 1.5 + effBcount("uni") * 4;
+  knIn +=
+    effBcount("hearth") * 0.5 +
+    effBcount("library") * 1.5 +
+    effBcount("uni") * 4;
   const r = ruler();
   const regent =
     S.flags && S.flags.regent && S.regentId != null ? byId(S.regentId) : null;
@@ -437,8 +439,7 @@ function produce(s) {
   tributeCoins = Math.min(60, tributeCoins);
   for (const k in specGain) addRes(k, Math.min(6, specGain[k]));
   if (tributeCoins > 0) addRes("coins", tributeCoins);
-  const coinOut =
-    (S.trend && S.trend.upkeep && S.trend.upkeep.coins) || 0;
+  const coinOut = (S.trend && S.trend.upkeep && S.trend.upkeep.coins) || 0;
   S.trend.coins = tributeCoins - coinOut;
   foodIn += tributeFood;
   knIn += tributeKn;
@@ -490,11 +491,7 @@ function toolWearTick(s, heat) {
   const wearMult = 1 - cs.wearSave;
   let fieldFixes = cs.count;
   const wear = (id, prob) => {
-    if (
-      stock(id) >= 1 &&
-      prob > 0 &&
-      chance(Math.min(0.9, prob * wearMult))
-    ) {
+    if (stock(id) >= 1 && prob > 0 && chance(Math.min(0.9, prob * wearMult))) {
       if (fieldFixes > 0 && (stock("bone") >= 1 || stock("sticks") >= 2)) {
         fieldFixes--;
         addRes(stock("bone") >= 1 ? "bone" : "sticks", -1);
@@ -1016,9 +1013,7 @@ function planNeedJobs(poolCount, opts = {}) {
     Array.isArray(S.world.ents) &&
     S.world.ents.some(
       (e) =>
-        e.status === "scouted" &&
-        e.rel < -25 &&
-        e.mil > defensePower() * 0.7,
+        e.status === "scouted" && e.rel < -25 && e.mil > defensePower() * 0.7,
     );
   const warShare = atWar ? 0.22 : threat ? 0.14 : pool <= 4 ? 0 : 0.08;
   const warTarget = canDo("warrior")
@@ -1026,10 +1021,7 @@ function planNeedJobs(poolCount, opts = {}) {
     : 0;
 
   // 3. Адаптивный бюджет еды с учётом сезона и текущего запаса
-  const need = Math.max(
-    1,
-    S.trend && S.trend.need ? S.trend.need : popTotal(),
-  );
+  const need = Math.max(1, S.trend && S.trend.need ? S.trend.need : popTotal());
   const foodSeasons = foodUnits() / need;
   const winterSoon = s === 2;
   const foodMult =
@@ -1064,8 +1056,9 @@ function planNeedJobs(poolCount, opts = {}) {
     foodAssigned += out[j] || 0;
   });
 
-  const foodRanked = FOOD_JOBS.filter((j) => roomFor(j) > 0 && estFoodYield(j) > 0)
-    .sort((a, b) => estFoodYield(b) - estFoodYield(a));
+  const foodRanked = FOOD_JOBS.filter(
+    (j) => roomFor(j) > 0 && estFoodYield(j) > 0,
+  ).sort((a, b) => estFoodYield(b) - estFoodYield(a));
 
   const maxFoodPool =
     foodSeasons < 3
@@ -1094,7 +1087,11 @@ function planNeedJobs(poolCount, opts = {}) {
   if (rem > 0 && roomFor("healer") > 0) {
     addJob("healer", roomFor("healer"));
   }
-  if (rem > 0 && warTarget > totalIn("warrior") && !(foodSeasons < 2 && !atWar)) {
+  if (
+    rem > 0 &&
+    warTarget > totalIn("warrior") &&
+    !(foodSeasons < 2 && !atWar)
+  ) {
     addJob("warrior", warTarget - totalIn("warrior"));
   }
   if (rem > 0 && roomFor("forester") > 0 && totalIn("wood") > 0) {
@@ -1643,7 +1640,10 @@ function autoHousingTick() {
   if (preferHouse && canPay(BUILDINGS.house.cost)) {
     targetType = "house";
     bldDef = BUILDINGS.house;
-  } else if (!canPay(BUILDINGS.hut.cost) && typeof planCostCraft === "function") {
+  } else if (
+    !canPay(BUILDINGS.hut.cost) &&
+    typeof planCostCraft === "function"
+  ) {
     const plan = planCostCraft(BUILDINGS.hut.cost);
     if (plan && typeof execCraftPlan === "function") execCraftPlan(plan);
   }
@@ -1739,9 +1739,7 @@ function planCraft(resId, needAmt) {
 }
 function planMaxCraft(resId, maxBatches = Infinity) {
   if (!S || !resId || maxBatches <= 0) return null;
-  const r = RECIPES.find(
-    (x) => (x.id || x.o) === resId && recUnlocked(x),
-  );
+  const r = RECIPES.find((x) => (x.id || x.o) === resId && recUnlocked(x));
   if (!r) return null;
   const outId = r.o;
   const cap = typeof ITEM_CAPS !== "undefined" ? ITEM_CAPS[outId] : null;

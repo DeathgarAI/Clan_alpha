@@ -146,8 +146,7 @@ function migrateSave(d) {
     d.world = { region: 0, ents: [] };
   if (!Array.isArray(d.world.ents)) d.world.ents = [];
   if (!d.demo || typeof d.demo !== "object") d.demo = { a: 0, c: 0, e: 0 };
-  const subMax =
-    typeof SUB_TICKS === "number" && SUB_TICKS > 1 ? SUB_TICKS : 1;
+  const subMax = typeof SUB_TICKS === "number" && SUB_TICKS > 1 ? SUB_TICKS : 1;
   if (!Number.isFinite(d.sub) || d.sub < 0 || d.sub >= subMax) d.sub = 0;
   else d.sub = Math.floor(d.sub);
   d.unrest = clamp(Number(d.unrest) || 0, 0, 3);
@@ -162,8 +161,7 @@ function migrateSave(d) {
   if (!Number.isFinite(d.knowledge) || d.knowledge < 0) d.knowledge = 0;
   if (!Number.isFinite(d.prestigeSpent) || d.prestigeSpent < 0)
     d.prestigeSpent = 0;
-  if (!Number.isFinite(d.marketUsed) || d.marketUsed < 0)
-    d.marketUsed = 0;
+  if (!Number.isFinite(d.marketUsed) || d.marketUsed < 0) d.marketUsed = 0;
   if (!d.resProg || typeof d.resProg !== "object") d.resProg = {};
   if (!d.tech || typeof d.tech !== "object")
     d.tech = { fire: 1, knapping: 1, weaving: 1 };
@@ -175,7 +173,11 @@ function migrateSave(d) {
     else if (!Number.isFinite(d.jobs[k]) || d.jobs[k] < 0) d.jobs[k] = 0;
     else d.jobs[k] = Math.floor(d.jobs[k]);
   }
-  if (!d.jobLocks || typeof d.jobLocks !== "object" || Array.isArray(d.jobLocks))
+  if (
+    !d.jobLocks ||
+    typeof d.jobLocks !== "object" ||
+    Array.isArray(d.jobLocks)
+  )
     d.jobLocks = {};
   for (const k in d.jobLocks) {
     if (typeof JOBS !== "undefined" && !JOBS[k]) delete d.jobLocks[k];
@@ -343,7 +345,8 @@ function migrateSave(d) {
     d.ui.overlay = "diplomacy";
   }
   if (!VALID_OVERLAYS.includes(d.ui.overlay)) d.ui.overlay = "own";
-  if (!d.ui.logHidden || typeof d.ui.logHidden !== "object") d.ui.logHidden = {};
+  if (!d.ui.logHidden || typeof d.ui.logHidden !== "object")
+    d.ui.logHidden = {};
   if (!d.ui.mv || typeof d.ui.mv !== "object") d.ui.mv = { z: 1, ox: 0, oy: 0 };
   d.ui.unread = 0;
   ensureAutoCfg(d);
