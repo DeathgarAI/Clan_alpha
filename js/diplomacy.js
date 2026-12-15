@@ -91,17 +91,38 @@ function entVassal(e, r, fail) {
   if (e.rel < 20) return fail("Нужны отношения ≥ 20");
   const cd = dipCdLeft(e, "vassal");
   if (cd > 0) return fail(`Требовать старшинство можно через ${cd} сез.`);
+
+  // 1. Проверка строя (титула)
+  if (e.stage > S.stage) {
+    return fail(
+      `Их строй (${STAGES[Math.min(e.stage, 10)][0]}) выше вашего (${STAGES[Math.min(S.stage, 10)][0]}) — они не признают старшинство низшего правителя!`,
+    );
+  }
+
+  // 2. Проверка масштаба населения
+  const rPop = realmPop();
+  if (e.pop > rPop * 1.3) {
+    return fail(
+      `Их народ (${fmt(e.pop)}) значительно превосходит всю вашу державу (${fmt(rPop)}) — великий народ не станет вассалом малого!`,
+    );
+  }
+
+  // 3. Проверка соотношения армий
+  const myMil = militaryPower();
+  if (myMil < e.mil * 0.65) {
+    return fail(
+      `У соседа войско значительно сильнее вашего (${e.mil.toFixed(1)} vs ${myMil.toFixed(1)}) — они просто смеются над требованием старшинства!`,
+    );
+  }
+
   const vr = vassalReq(e);
   const forceOk =
-    prestige() >= vr.minPresForForce && militaryPower() >= vr.minMil;
-  if (prestige() < vr.need && !forceOk)
+    prestige() >= vr.minPresForForce && myMil >= vr.minMil;
+  if (prestige() < vr.need && !forceOk) {
     return fail(
-      `Недостаточно престижа (${Math.round(prestige())} из ${vr.need}) или военной мощи (${militaryPower().toFixed(1)} из ${vr.minMil.toFixed(1)})`,
+      `Недостаточно престижа (${Math.round(prestige())} из ${vr.need}) или военной мощи (${myMil.toFixed(1)} из ${vr.minMil.toFixed(1)})`,
     );
-  if (militaryPower() < e.mil * 0.5 && prestige() < vr.need * 1.2)
-    return fail(
-      `Сосед не признает власть беззащитного: нужна мощь ≥ ${(e.mil * 0.5).toFixed(1)} (у вас ${militaryPower().toFixed(1)}) или престиж ≥ ${Math.round(vr.need * 1.2)} (у вас ${Math.round(prestige())})`,
-    );
+  }
   S.prestigeSpent = (S.prestigeSpent || 0) + vr.cost;
   setDipCd(e, "vassal");
   e.status = "vassal";
@@ -295,20 +316,38 @@ function entAssimilate(e, r, fail) {
   setDipCd(e, "assimilate");
   e.status = "assimilated";
   e.rel = 100;
-  const migrants = e.joinedOnce ? 0 : Math.max(1, Math.round(e.pop * 0.3));
-  if (migrants > 0) {
-    e.pop = Math.max(1, e.pop - migrants);
-    const migKids = migrants >= 4 ? Math.floor(migrants * 0.25) : 0;
-    S.demo.a += migrants - migKids;
-    S.demo.c += migKids;
-  }
+  const totalMigrants = e.joinedOnce
+    ? 0
+    : Math.max(1, Math.round(e.pop * 0.3));
   e.joinedOnce = true;
   claimTerritory(e);
-  log(
-    "world",
-    "🤝",
-    `Народ <b>${esc(e.name)}</b> вливается в вашу державу${migrants > 0 ? ` (переселенцев: ${migrants})` : ""}.`,
-  );
+
+  if (totalMigrants > 0) {
+    e.pop = Math.max(1, e.pop - totalMigrants);
+    const freeRooms = Math.max(0, housingCap() - popTotal());
+    // Сразу заселяем только тех, кому есть свободное жилье (не более 8 за раз)
+    const immediate = Math.min(totalMigrants, Math.min(freeRooms, 8));
+    const queued = totalMigrants - immediate;
+    e.migrantsQueue = (e.migrantsQueue || 0) + queued;
+
+    if (immediate > 0) {
+      const migKids = immediate >= 4 ? Math.floor(immediate * 0.25) : 0;
+      S.demo.a += immediate - migKids;
+      S.demo.c += migKids;
+      // Мягкий логарифмический шок интеграции
+      const shock = Math.max(1, Math.round(Math.log2(1 + immediate)));
+      S.stability = clamp(S.stability - shock, 0, 100);
+    }
+
+    let msg = `Народ <b>${esc(e.name)}</b> вливается в вашу державу.`;
+    if (immediate > 0) {
+      msg += ` В готовое жильё прибыло ${immediate} переселенцев (−${Math.max(1, Math.round(Math.log2(1 + immediate)))} ⚖️ адаптация).`;
+    }
+    if (queued > 0) {
+      msg += ` Ещё <b>${queued}</b> чел. ждут постройки домов на своих землях.`;
+    }
+    log("world", "🤝", msg);
+  }
   toast(`Соседи (${e.name}) присоединились`, "ok", "🤝");
   SFX.win();
   return;
@@ -419,13 +458,20 @@ function vassalReq(e) {
     e && e.personality && e.personality.ambition != null
       ? e.personality.ambition
       : 0.5;
-  const need =
-    e.stage * 25 +
-    Math.round(Math.log10(Math.max(10, e.pop)) * 8) +
-    Math.round(Math.log10(1 + Math.max(0, e.mil)) * 12 + amb * 6);
-  const cost = Math.max(4, Math.round(need * 0.25));
-  const minMil = e.mil * 1.25;
-  const minPresForForce = e.stage * 22;
+  const myPop = typeof realmPop === "function" ? Math.max(10, realmPop()) : 10;
+  const myMil = typeof militaryPower === "function" ? Math.max(1, militaryPower()) : 1;
+
+  // Базовый престиж от строя и амбиций
+  const baseStage = (e.stage + 1) * 20 + amb * 15;
+  // Коэффициент размера: если сосед многочисленнее нас, престижа нужно в разы больше
+  const popRatio = Math.max(0.5, (e.pop || 10) / myPop);
+  // Коэффициент военной угрозы
+  const milRatio = Math.max(0.5, (e.mil || 1) / myMil);
+
+  const need = Math.round((baseStage + popRatio * 25 + milRatio * 20) * (0.8 + amb * 0.4));
+  const cost = Math.max(6, Math.round(need * 0.3));
+  const minMil = (e.mil || 1) * 1.25;
+  const minPresForForce = Math.round(need * 0.6);
   return { need, cost, minMil, minPresForForce };
 }
 

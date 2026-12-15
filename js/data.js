@@ -1245,6 +1245,19 @@ const BUILDINGS = {
       graceFreeCount: 1,
     },
   },
+  house: {
+    n: "Дом",
+    i: "🏡",
+    cost: { wood: 65, stone: 40, clay: 15, cord: 4 },
+    time: 9,
+    t: "construction",
+    max: 999,
+    d: "+8 жилых мест",
+    upkeep: {
+      year: { wood: 2.5, stone: 1.5, clay: 1 },
+      graceYears: 3,
+    },
+  },
   store: {
     n: "Хранилище",
     i: "📦",

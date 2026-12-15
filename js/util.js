@@ -273,7 +273,8 @@ function assigned() {
   });
   return { abstractFree, namedIdle };
 }
-const housingCap = () => 2 + bcount("hut") * 4 + S.stage * 10;
+const housingCap = () =>
+  2 + bcount("hut") * 4 + bcount("house") * 8 + S.stage * 10;
 const buildQueueMax = () => 3 + (S ? S.stage || 0 : 0);
 const scoutCost = () =>
   Math.round((5 + S.stage * 4) * (has("ocean") ? 0.6 : 1));

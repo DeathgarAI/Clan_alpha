@@ -744,33 +744,38 @@ function resolveWarVictory(e) {
   S.stability = clamp(S.stability + 5, 0, 100);
   const rd = rulingDyn();
   if (rd) rd.rep = clamp(rd.rep + 10, 0, 200);
-  if (e.rel > 20) {
-    e.status = "assimilated";
-    const mig = e.joinedOnce ? 0 : Math.round(e.pop * 0.1);
-    if (mig > 0) {
-      e.pop = Math.max(1, e.pop - mig);
-      const migKids = mig >= 4 ? Math.floor(mig * 0.25) : 0;
-      S.demo.a += mig - migKids;
+  const handleVictoryMigration = (ratio) => {
+    const totalMig = e.joinedOnce ? 0 : Math.round(e.pop * ratio);
+    if (totalMig <= 0) return 0;
+    e.pop = Math.max(1, e.pop - totalMig);
+    const freeRooms = Math.max(0, housingCap() - popTotal());
+    const immediate = Math.min(totalMig, Math.min(freeRooms, 8));
+    const queued = totalMig - immediate;
+    e.migrantsQueue = (e.migrantsQueue || 0) + queued;
+
+    if (immediate > 0) {
+      const migKids = immediate >= 4 ? Math.floor(immediate * 0.25) : 0;
+      S.demo.a += immediate - migKids;
       S.demo.c += migKids;
     }
+    return immediate;
+  };
+
+  if (e.rel > 20) {
+    e.status = "assimilated";
+    const mig = handleVictoryMigration(0.1);
     log(
       "war",
       "🤝",
-      `Народ <b>${esc(e.name)}</b> принимает вашу власть${mig > 0 ? ` (переселенцев: ${fmt(mig)})` : ""}.`,
+      `Народ <b>${esc(e.name)}</b> принимает вашу власть${mig > 0 ? ` (заселено: ${fmt(mig)} чел.)` : ""}.`,
     );
   } else {
     e.status = "conquered";
-    const mig = e.joinedOnce ? 0 : Math.round(e.pop * 0.15);
-    if (mig > 0) {
-      e.pop = Math.max(1, e.pop - mig);
-      const migKids = mig >= 4 ? Math.floor(mig * 0.25) : 0;
-      S.demo.a += mig - migKids;
-      S.demo.c += migKids;
-    }
+    const mig = handleVictoryMigration(0.15);
     log(
       "war",
       "🏆",
-      `<b class="gold">Победа!</b> Земля <b>${esc(e.name)}</b> признаёт вашу власть.`,
+      `<b class="gold">Победа!</b> Земля <b>${esc(e.name)}</b> признаёт вашу власть${mig > 0 ? ` (заселено: ${fmt(mig)} чел.)` : ""}.`,
     );
   }
   if (e.status === "conquered") {

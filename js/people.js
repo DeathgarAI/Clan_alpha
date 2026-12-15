@@ -789,6 +789,38 @@ function stepAbstractDemographics(prevC, prevA, prevE) {
   capJobsToAdults();
 }
 
+function processMigrantQueues() {
+  if (!S || !S.world || !Array.isArray(S.world.ents)) return;
+  const freeRooms = Math.max(0, housingCap() - popTotal());
+  if (freeRooms <= 0) return;
+
+  let roomLeft = freeRooms;
+  S.world.ents.forEach((e) => {
+    if (roomLeft <= 0 || !e.migrantsQueue || e.migrantsQueue <= 0) return;
+    const waveCap = Math.min(roomLeft, 6 + S.stage * 2);
+    const batch = Math.min(e.migrantsQueue, waveCap);
+    if (batch <= 0) return;
+
+    e.migrantsQueue -= batch;
+    roomLeft -= batch;
+
+    const migKids = batch >= 4 ? Math.floor(batch * 0.25) : 0;
+    S.demo.a += batch - migKids;
+    S.demo.c += migKids;
+
+    const shock = Math.max(1, Math.round(Math.log2(1 + batch)));
+    S.stability = clamp(S.stability - shock, 0, 100);
+
+    log(
+      "people",
+      "👣",
+      `В новые дома прибыл караван переселенцев из земель <b>${esc(e.name)}</b> (+${batch} чел., −${shock} ⚖️ адаптация).${e.migrantsQueue > 0 ? ` Ждут жилья ещё ${e.migrantsQueue} чел.` : " Все переселенцы устроены."}`,
+    );
+    D.people = 1;
+    D.status = 1;
+  });
+}
+
 function yearlyPeople() {
   tickNamedMortality();
   growChildAptitude();
@@ -798,6 +830,7 @@ function yearlyPeople() {
   birthRoll();
   familyYear();
   stepAbstractDemographics(prevC, prevA, prevE);
+  processMigrantQueues();
 }
 
 function findBestRegent(child) {
@@ -950,6 +983,7 @@ if (typeof module !== "undefined" && module.exports) {
     marriageCandidatesFor,
     marryWithLocal,
     marryWithOutside,
+    processMigrantQueues,
   });
   module.exports = {
     newPerson,
@@ -967,5 +1001,6 @@ if (typeof module !== "undefined" && module.exports) {
     marriageCandidatesFor,
     marryWithLocal,
     marryWithOutside,
+    processMigrantQueues,
   };
 }

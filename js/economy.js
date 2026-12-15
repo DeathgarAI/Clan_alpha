@@ -1480,23 +1480,33 @@ function moveBuildQueue(idx, dir) {
 
 function autoHousingTick() {
   if (typeof isAutoOn !== "function" || !isAutoOn("autoHousing")) return;
-  const hut = BUILDINGS.hut;
-  if (!hut) return;
   const qMax = typeof buildQueueMax === "function" ? buildQueueMax() : 3;
+  if (S.queue.length >= qMax) return;
+
   const queuedHuts = S.queue.filter((q) => q.id === "hut").length;
-  const projectedCap = housingCap() + queuedHuts * 4;
+  const queuedHouses = S.queue.filter((q) => q.id === "house").length;
+  const projectedCap = housingCap() + queuedHuts * 4 + queuedHouses * 8;
   if (popTotal() < projectedCap) return;
-  if (S.queue.length >= qMax || bcount("hut") + queuedHuts >= hut.max) return;
-  if (!canPay(hut.cost) && typeof planCostCraft === "function") {
-    const plan = planCostCraft(hut.cost);
+
+  // Предпочитаем каменный Дом (+8 мест), если изучено Строительство и хватает ресурсов
+  const preferHouse = has("construction") && BUILDINGS.house;
+  let targetType = "hut";
+  let bldDef = BUILDINGS.hut;
+
+  if (preferHouse && canPay(BUILDINGS.house.cost)) {
+    targetType = "house";
+    bldDef = BUILDINGS.house;
+  } else if (!canPay(BUILDINGS.hut.cost) && typeof planCostCraft === "function") {
+    const plan = planCostCraft(BUILDINGS.hut.cost);
     if (plan && typeof execCraftPlan === "function") execCraftPlan(plan);
   }
-  if (pay(hut.cost)) {
-    S.queue.push({ id: "hut", left: hut.time });
+
+  if (pay(bldDef.cost)) {
+    S.queue.push({ id: targetType, left: bldDef.time });
     log(
       "people",
-      "🏠",
-      `Авто-жильё: заложена новая хижина (мест: ${housingCap()}, жителей: ${popTotal()}).`,
+      bldDef.i,
+      `Авто-жильё: заложен ${bldDef.n.toLowerCase()} (мест: ${housingCap()}, жителей: ${popTotal()}).`,
     );
     D.settle = 1;
     D.build = 1;
