@@ -41,6 +41,7 @@ function newGame() {
     },
     knowledge: 0,
     prestigeSpent: 0,
+    marketUsed: 0,
     research: null,
     resQueue: [],
     resProg: {},
@@ -858,6 +859,42 @@ document.addEventListener("click", (e) => {
     case "openWarehouse":
       if (typeof openWarehouseModal === "function") openWarehouseModal();
       break;
+    case "openMarket":
+      if (typeof openMarketModal === "function") openMarketModal();
+      break;
+    case "marketFilter":
+      if (typeof openMarketModal === "function") openMarketModal(el.dataset.id);
+      break;
+    case "marketBuy": {
+      if (typeof marketBuy !== "function") break;
+      const res = marketBuy(el.dataset.id, +el.dataset.n);
+      if (res.ok) {
+        SFX.craft();
+        markAll();
+        renderAll();
+        openMarketModal();
+        save(true);
+      } else {
+        toast(res.why, "warn", "🪙");
+        SFX.error();
+      }
+      break;
+    }
+    case "marketSell": {
+      if (typeof marketSell !== "function") break;
+      const res = marketSell(el.dataset.id, +el.dataset.n);
+      if (res.ok) {
+        SFX.craft();
+        markAll();
+        renderAll();
+        openMarketModal();
+        save(true);
+      } else {
+        toast(res.why, "warn", "🪙");
+        SFX.error();
+      }
+      break;
+    }
     case "whFilter":
       if (typeof openWarehouseModal === "function")
         openWarehouseModal(el.dataset.id);
@@ -1354,6 +1391,38 @@ document.addEventListener("click", (e) => {
         SFX.error();
         toast("Не хватает материалов для ремонта", "warn", "⚠️");
       }
+      break;
+    }
+    case "hireGuild": {
+      if (!S || !S.queue || !S.queue.length || !has("coin")) break;
+      if (S.pendingDecision) {
+        toast("Сначала примите решение по текущему событию!", "warn", "⏸");
+        SFX.error();
+        break;
+      }
+      const gCost = 12 + S.stage * 6;
+      if (stock("coins") + 1e-6 < gCost) {
+        toast(`Не хватает монет (нужно ${gCost} 🪙)`, "warn", "🪙");
+        SFX.error();
+        break;
+      }
+      addRes("coins", -gCost);
+      const q0 = S.queue[0];
+      const b0 = BUILDINGS[q0.id];
+      q0.left -= 2.5;
+      log(
+        "people",
+        "🪙",
+        `Нанята строительная артель для «${b0 ? b0.n : q0.id}» (−${gCost} 🪙, −2.5 сез.).`,
+      );
+      if (q0.left <= 0 && typeof completeBuildHead === "function") {
+        completeBuildHead();
+      } else {
+        SFX.craft();
+      }
+      markAll();
+      renderAll();
+      save(true);
       break;
     }
     case "cancelBuild": {

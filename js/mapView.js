@@ -225,7 +225,8 @@ function diplomacyCardHtml() {
       }
       const acts = [];
       const A = (d, l, t, dis, c) => {
-        const cd = typeof dipCdLeft === "function" ? dipCdLeft(e, d) : 0;
+        const cdKey = d === "giftCoin" ? "gift" : d;
+        const cd = typeof dipCdLeft === "function" ? dipCdLeft(e, cdKey) : 0;
         const lbl = cd > 0 ? `${l} (${cd})` : l;
         const tip =
           cd > 0
@@ -237,6 +238,10 @@ function diplomacyCardHtml() {
       };
       const gCost =
         typeof giftCostOf === "function" ? giftCostOf(e) : 10 + S.stage * 5;
+      const gCoinCost =
+        typeof giftCoinCostOf === "function"
+          ? giftCoinCostOf(e)
+          : Math.max(8, Math.round(gCost * 0.8));
       const marryCost = 12 + S.stage * 5;
       const freeKid =
         r && r.alive
@@ -271,6 +276,16 @@ function diplomacyCardHtml() {
               : `−${gCost} пищи · +8 к отн. (до +35)`,
             e.rel >= 35 || foodUnits() < gCost,
           );
+          if (has("coin")) {
+            A(
+              "giftCoin",
+              "🪙 Дар золотом",
+              e.rel >= 35
+                ? "Дарами нельзя поднять отношения выше +35"
+                : `−${gCoinCost} 🪙 · +8 к отн. (до +35)`,
+              e.rel >= 35 || stock("coins") + 1e-6 < gCoinCost,
+            );
+          }
           if (e.status === "trade")
             A("untrade", "🚫 Разорвать", "Остановить обмен (освободит торговый путь)", false);
           else {
@@ -405,13 +420,22 @@ function diplomacyCardHtml() {
         html += `<div class="hint ok" style="margin-top:6px">Их земли теперь часть вашей зоны добычи.</div>`;
         if (e.status !== "assimilated" && e.rel < 25)
           html += `<div class="hint warn" style="margin-top:4px">⚠ Низкая лояльность (${Math.round(e.rel)}) — возможен мятеж! Укрепляйте отношения дарами или держите сильное войско.</div>`;
-        if (e.rel < 75)
+        if (e.rel < 75) {
           A(
             "gift",
             "🎁 Умиротворить",
             `−${gCost} пищи · +8 к отношениям (до 75)`,
             foodUnits() < gCost,
           );
+          if (has("coin")) {
+            A(
+              "giftCoin",
+              "🪙 Дар золотом",
+              `−${gCoinCost} 🪙 · +8 к отношениям (до 75)`,
+              stock("coins") + 1e-6 < gCoinCost,
+            );
+          }
+        }
         if (canMarry)
           A(
             "marry",

@@ -221,6 +221,13 @@ const WIKI = {
           extra = `<p>Добывается на <a class="wlink" data-wl="jobs:hunt">охоте</a> и у <a class="wlink" data-wl="jobs:rancher">животноводов</a>. Из кости можно шить меховую <a class="wlink" data-wl="resources:clothes">одежду</a> и плести <a class="wlink" data-wl="resources:net">сети</a>, а после изучения <a class="wlink" data-wl="techs:farming">Земледелия</a> — молоть в <a class="wlink" data-wl="resources:bonemeal">костяную муку</a> для удобрения полей.</p>`;
         if (k === "bonemeal")
           extra = `<p>Расходное удобрение эпох Неолита–Античности. Пока на складе есть запас, <a class="wlink" data-wl="jobs:farmer">земледельцы</a> получают <b>+25% к урожаю</b> (расход: <code>0.25</code> на работника в сезон, зимой <code>0.125</code>).</p>`;
+        if (k === "flint")
+          extra = `<p>На старте используется для <a class="wlink" data-wl="resources:sharp">острий</a>, топоров, копий и <a class="wlink" data-wl="resources:scraper">скребков</a>. С открытием <a class="wlink" data-wl="techs:roads">Дорог</a> и <a class="wlink" data-wl="techs:concrete">Бетона</a> кремень как щебень входит в годовой ремонт укреплений, храмов и домов, а в <a class="wlink" data-wl="eras:6">Возрождении</a> — в кремнёвые замки <a class="wlink" data-wl="resources:musket">мушкетов</a>. Добывается <a class="wlink" data-wl="jobs:knap">камнетёсами</a> и попутно <a class="wlink" data-wl="jobs:miner">шахтёрами</a>.</p>`;
+        if (k === "spyglass")
+          extra = `<p>Инструмент склада (до <b>3 шт.</b>): каждая труба даёт <b>+2% к науке</b>, <b>+8% к выгоде торговли</b> и снижает <b>стоимость разведки на 8%</b>. Постепенно изнашивается при работе учёных, моряков и активной торговле.</p>`;
+        if (k === "coins")
+          extra = `<p>Государственная валюта, открываемая технологией <a class="wlink" data-wl="techs:coin">Монета</a>. Чеканится в Кузнице из меди или бронзы с углём, а также поступает в виде пошлин с торговых путей и дани с подчинённых народов (при открытом Праве или Феодализме).</p>
+          <p><b>Куда тратятся монеты:</b> в <b>Купеческой лавке</b> (обмен сырья и еды в пределах годового оборота), на золотые дары в дипломатии, ускорение стройки («Нанять артель»), а также на <b>содержание</b> <a class="wlink" data-wl="buildings:palace">Дворца</a>, <a class="wlink" data-wl="buildings:uni">Университета</a>, учёных, инженеров и воинов со сталью/мушкетами. До изучения Монеты Дворец и Университет работают вполсилы (50%).</p>`;
         if (k === "book")
           extra = `<p>Каждая книга даёт +5% к накоплению знаний (учитывается до 10 книг). Для создания требуются <a class="wlink" data-wl="techs:paper_t">бумага</a> и кожаный переплёт.</p>`;
         if (k === "armor")
@@ -347,6 +354,14 @@ const WIKI = {
           if (u.winterAlt) upkParts.push(`зимой: ${fmtAlt(u.winterAlt)}`);
           if (u.year) upkParts.push(`годовой ремонт: ${fmtList(u.year)}`);
           if (u.yearEra2) upkParts.push(`со 2-й эпохи ремонт: ${fmtList(u.yearEra2)}`);
+          if (u.yearRoads)
+            upkParts.push(
+              `с Дорогами/Бетоном ремонт: ${fmtList(u.yearRoads)}`,
+            );
+          if (u.yearPrinting)
+            upkParts.push(
+              `с Печатным станком ремонт: ${fmtList(u.yearPrinting)}`,
+            );
           if (u.toggleable) upkParts.push(`можно ставить на паузу`);
         }
         out[k] = {
@@ -462,6 +477,7 @@ const WIKI = {
               <li><a class="wlink" data-wl="resources:plow">Плуги</a> (до 3 шт.) — повышают урожай земледельцев на +30% за штуку (до +90%).</li>
               <li><a class="wlink" data-wl="resources:sail">Паруса</a> (до 3 шт.) — усиливают торговлю и мореходов на +20% за штуку (до +60%).</li>
               <li><a class="wlink" data-wl="resources:scraper">Скребки</a> (до 1 на ремесленника) — при выделке <a class="wlink" data-wl="resources:leather">кожи</a> дают 50–85% шанса удвоить выход и постепенно изнашиваются при работе.</li>
+              <li><a class="wlink" data-wl="resources:spyglass">Подзорные трубы</a> (до 3 шт.) — +2% к науке, +8% к торговле и −8% к стоимости разведки за штуку.</li>
             </ul>
           </li>
           <li><b>Вооружение армии:</b>

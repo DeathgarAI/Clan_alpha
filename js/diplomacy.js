@@ -680,9 +680,45 @@ function entSubvert(e, r, fail) {
   return;
 }
 
+const giftCoinCostOf = (e) => Math.max(8, Math.round(giftCostOf(e) * 0.8));
+
+function entGiftCoin(e, r, fail) {
+  if (!has("coin")) return fail("Требуется технология «Монета»");
+  if (e.status === "wild")
+    return fail("Сначала необходимо разведать этот народ");
+  if (e.status === "war")
+    return fail("Нельзя отправлять дары во время войны");
+  const cd = dipCdLeft(e, "gift");
+  if (cd > 0) return fail(`Дары можно отправлять раз в год (через ${cd} сез.)`);
+  const isSub = ["vassal", "conquered"].includes(e.status);
+  const relCap = isSub ? 75 : 35;
+  if (e.rel >= relCap) {
+    return fail(
+      isSub
+        ? "Лояльность подчинённого уже высока (≥ 75)"
+        : "Дарами нельзя поднять отношения выше +35 — дальше сближайтесь торговлей и браком",
+    );
+  }
+  const c = giftCoinCostOf(e);
+  if (stock("coins") + 1e-6 < c) return fail(`Для дара требуется ${c} 🪙 монет`);
+  addRes("coins", -c);
+  setDipCd(e, "gift");
+  e.lastPacifyTick = S.tick;
+  const dipB = r && r.alive ? Math.round(lvl(r, "dip") * 0.35) : 0;
+  const charmB = r && r.alive && r.traits.includes("charming") ? 3 : 0;
+  e.rel = clamp(Math.min(relCap, e.rel + 8 + dipB + charmB), -100, 100);
+  log(
+    "world",
+    "🪙",
+    `Золотые дары отправлены соседям (${esc(e.name)}, −${c} 🪙, отн.: ${Math.round(e.rel)}).`,
+  );
+  return;
+}
+
 const ENT_ACTION_HANDLERS = {
   scout: entScout,
   gift: entGift,
+  giftCoin: entGiftCoin,
   trade: entTrade,
   untrade: entUntrade,
   ally: entAlly,
@@ -771,6 +807,8 @@ if (typeof module !== "undefined" && module.exports) {
     toggleAmbassador,
     entScout,
     entGift,
+    giftCoinCostOf,
+    entGiftCoin,
     entTrade,
     entUntrade,
     entAlly,
@@ -799,6 +837,8 @@ if (typeof module !== "undefined" && module.exports) {
     toggleAmbassador,
     entScout,
     entGift,
+    giftCoinCostOf,
+    entGiftCoin,
     entTrade,
     entUntrade,
     entAlly,

@@ -282,7 +282,14 @@ const housingCap = () =>
   2 + bcount("hut") * 4 + bcount("house") * 8 + S.stage * 10;
 const buildQueueMax = () => 3 + (S ? S.stage || 0 : 0);
 const scoutCost = () =>
-  Math.round((5 + S.stage * 4) * (has("ocean") ? 0.6 : 1));
+  Math.max(
+    1,
+    Math.round(
+      (5 + S.stage * 4) *
+        (has("ocean") ? 0.6 : 1) *
+        (1 - 0.08 * Math.min(3, stock("spyglass"))),
+    ),
+  );
 const giftCostOf = (e) =>
   10 + S.stage * 5 + Math.round(((e && e.pop) || 0) * 0.15);
 const tradeCostOf = (e) =>
@@ -477,6 +484,7 @@ function militaryPower() {
   const r = ruler();
   if (r && r.traits.includes("wrath")) p *= 1.1;
   if (S.hunger > 0) p *= S.hunger > 1 ? 0.45 : 0.65;
+  if (S.flags && S.flags.armyUnpaid) p *= 0.75;
   S.world.ents.forEach((e) => {
     if (e.status === "vassal") p += e.mil * 0.25;
   });

@@ -186,6 +186,7 @@ function renderStatus() {
    return `<span class="stat ${aw ? "stat-alert" : ""}" ${wAttr} style="cursor:pointer" data-tip="${wTip}" data-wiki="mechanics:war">⚔️ <b>${militaryPower().toFixed(1)}/${defensePower().toFixed(1)}</b>${warHeat() > 1 ? " 🔥" : ""}</span>`;
  })()}
  <span class="stat" data-a="bonusesMenu" style="cursor:pointer" data-tip="<b>Престиж державы</b>: ${Math.round(prestige())} (${fmt1(pShow)} за сезон)${pSpentTip}<br>Нужен для вассализации («Старшинство») и удержания вассалов от бунта.<br><span class='dim'>Строй, прежние земли, дворцы, храмы, техи, репутация рода</span>" data-wiki="mechanics:prestige">⚜️ <b>${Math.round(prestige())}</b><span class="${pShow >= 0 ? "trend-up" : "trend-down"}" style="${pShow === 0 ? "color:var(--dim)" : ""}">${fmt1(pShow)}</span></span>
+ ${has("coin") || stock("coins") > 0 ? `<span class="stat ${S.flags && (S.flags.armyUnpaid || S.flags.sciUnpaid) ? "stat-alert" : ""}" data-a="openMarket" style="cursor:pointer" data-tip="<b>Казна державы</b>: ${fmt(stock("coins"))} 🪙 (${fmt1((S.trend && S.trend.coins) || 0)}/сез. чистого дохода)${S.flags && S.flags.armyUnpaid ? "<br><span class='bad'>⚠️ Не хватает монет на жалование войску (−25% мощи, −3 ⚖️)</span>" : ""}${S.flags && S.flags.sciUnpaid ? "<br><span class='warn'>⚠️ Не хватает монет учёным/инженерам (−35% выработки)</span>" : ""}<br><span class='dim'>клик — открыть Купеческую лавку</span>" data-wiki="resources:coins">🪙 <b>${fmt(stock("coins"))}</b><span class="${((S.trend && S.trend.coins) || 0) >= 0 ? "trend-up" : "trend-down"}">${fmt1((S.trend && S.trend.coins) || 0)}</span></span>` : ""}
  <span class="stat ${S.tick >= 2 && idleSum > 0 ? "stat-alert" : ""}" data-a="tab" data-id="people" style="cursor:pointer" data-tip="Праздные руки — свободные работники без дела. Нажмите, чтобы назначить">💤 <b>${idleSum}</b></span>${pinnedHtml}`;
 }
 function renderRuler() {
@@ -613,7 +614,12 @@ function viewBuild() {
         const stalled = speed <= 0;
         const fullRef = q.left >= b.time;
         const eta = speed > 0.05 ? Math.ceil(q.left / speed) : null;
-        return `<div class="queue-item"><span class="tq-num">${i + 1}</span>${b.i} <b>${b.n}</b><span class="meter"><i style="width:${pct}%"></i></span><span class="mono hint">${stalled ? '<span class="warn">⏸ нужен строитель</span>' : `${Math.max(0, q.left).toFixed(1)} сез.${eta ? ` (≈${eta} сез.)` : ""}`}</span><span class="tq-btns"><button class="tq-btn" data-a="moveBuild" data-i="${i}" data-dir="-1" ${i > 0 ? "" : "disabled"} title="Выше в очереди">▲</button><button class="tq-btn" data-a="moveBuild" data-i="${i}" data-dir="1" ${i < S.queue.length - 1 ? "" : "disabled"} title="Ниже в очереди">▼</button><button class="tq-btn" data-a="cancelBuild" data-i="${i}" title="${fullRef ? "Убрать из очереди (возврат 100%)" : "Отменить стройку (возврат 50%)"}">✕</button></span></div>`;
+        const gCost = 12 + S.stage * 6;
+        const guildBtn =
+          i === 0 && has("coin")
+            ? `<button class="btn btn-s" data-a="hireGuild" ${stock("coins") + 1e-6 < gCost ? "disabled" : ""} data-tip="Нанять строительную артель за ${gCost} 🪙 (−2.5 сез. труда)">🪙 Артель (−${gCost})</button>`
+            : "";
+        return `<div class="queue-item"><span class="tq-num">${i + 1}</span>${b.i} <b>${b.n}</b><span class="meter"><i style="width:${pct}%"></i></span><span class="mono hint">${stalled ? '<span class="warn">⏸ нужен строитель</span>' : `${Math.max(0, q.left).toFixed(1)} сез.${eta ? ` (≈${eta} сез.)` : ""}`}</span>${guildBtn}<span class="tq-btns"><button class="tq-btn" data-a="moveBuild" data-i="${i}" data-dir="-1" ${i > 0 ? "" : "disabled"} title="Выше в очереди">▲</button><button class="tq-btn" data-a="moveBuild" data-i="${i}" data-dir="1" ${i < S.queue.length - 1 ? "" : "disabled"} title="Ниже в очереди">▼</button><button class="tq-btn" data-a="cancelBuild" data-i="${i}" title="${fullRef ? "Убрать из очереди (возврат 100%)" : "Отменить стройку (возврат 50%)"}">✕</button></span></div>`;
       })
       .join("");
   } else {
@@ -784,7 +790,7 @@ function viewSettle() {
    if (!sStr && !yStr) return "";
    return `<div class="hint" style="margin:6px 0">🛠️ Содержание построек: ${sStr ? `<b>${sStr}</b>/сез.` : "нет сезонных трат"}${yStr ? ` · ремонт: <b>${yStr}</b>/год` : ""}</div>`;
  })()}
- <div class="sect"><span>📦 Запасы на складе</span> <button class="btn btn-s" data-a="openWarehouse" style="margin-left:auto">📦 Открыть склад</button></div><div class="grid-res">`;
+ <div class="sect"><span>📦 Запасы на складе</span> <span style="margin-left:auto;display:flex;gap:6px">${has("coin") ? `<button class="btn btn-s btn-p" data-a="openMarket">🪙 Рынок купцов</button>` : ""}<button class="btn btn-s" data-a="openWarehouse">📦 Открыть склад</button></span></div><div class="grid-res">`;
   Object.keys(S.seen)
     .filter((k) => RES[k])
     .sort(
@@ -1156,7 +1162,7 @@ function viewCraft() {
     "Машины",
     "Космос",
   ];
-  let html = `<div class="sect" style="margin-top:0">⚒️ Мастерская <button class="wiki-q" data-wl="resources:cat_tool" title="Об инструментах и ремёслах">?</button></div><p class="hint">Каждый предмет собирается из отдельных компонентов. Автоматическое производство работает при наличии нужной постройки.</p>`;
+  let html = `<div class="sect" style="margin-top:0">⚒️ Мастерская <button class="wiki-q" data-wl="resources:cat_tool" title="Об инструментах и ремёслах">?</button>${has("coin") ? `<button class="btn btn-s btn-p" data-a="openMarket" style="margin-left:auto">🪙 Рынок купцов</button>` : ""}</div><p class="hint">Каждый предмет собирается из отдельных компонентов. Автоматическое производство работает при наличии нужной постройки.</p>`;
   cats.forEach((cat) => {
     const rs = RECIPES.filter((r) => {
       if (r.cat !== cat) return false;
@@ -1228,7 +1234,7 @@ function viewCraft() {
        (maxRes.batches > 1 || (!afford && maxRes.batches === 1)) &&
        !(afford && maxRes.batches <= 5 && directMax === maxRes.batches);
      return `<div class="rec-actions"><button class="btn btn-s ${afford ? "btn-p" : ""}" data-a="craft" data-id="${recKey}" data-n="1" ${afford ? "" : "disabled"}>Создать</button>${n5 > 1 ? `<button class="btn btn-s" data-a="craft" data-id="${recKey}" data-n="${n5}" ${afford ? "" : "disabled"}>${n5Label}</button>` : ""}${craftPlan ? `<button class="btn btn-s btn-g" data-a="quickCraftCost" data-kind="rec" data-id="${recKey}" data-tip="Создать недостающие компоненты на 1 шт.: ${esc(craftSpendStr(craftPlan.netSpent))}">⚒️ Докрафтить</button>` : ""}${maxPlan5 ? `<button class="btn btn-s btn-g" data-a="quickCraftMax" data-id="${recKey}" data-n="5" data-tip="Скрафтить +${maxPlan5.out} шт. с докрафтом деталей из: ${esc(craftSpendStr(maxPlan5.plan.netSpent))}">⚒️ ×5</button>` : ""}${showMaxBtn ? `<button class="btn btn-s btn-g" data-a="quickCraftMax" data-id="${recKey}" data-tip="Скрафтить максимум (+${maxRes.out} шт.) с докрафтом деталей из: ${esc(craftSpendStr(maxRes.plan.netSpent))}">⚒️ Макс (+${maxRes.out})</button>` : ""}
-   ${r.auto ? `<label class="auto-t"><input type="checkbox" data-ch="auto" data-id="${r.o}" ${S.auto[r.o] ? "checked" : ""} ${autoOk ? "" : "disabled"}> авто${typeof isAutoOn === "function" && isAutoOn("craftLimits") ? ` (до ${getAutoLimit(r.o)})` : ""}</label>` : ""}</div>`;
+   ${r.auto ? `<label class="auto-t"><input type="checkbox" data-ch="auto" data-id="${recKey}" ${S.auto[recKey] ? "checked" : ""} ${autoOk ? "" : "disabled"}> авто${typeof isAutoOn === "function" && isAutoOn("craftLimits") ? ` (до ${getAutoLimit(r.o)})` : ""}</label>` : ""}</div>`;
    })()}</div>`;
     });
     html += `</div>`;

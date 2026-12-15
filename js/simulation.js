@@ -119,6 +119,10 @@ function calcStabilityTarget() {
     target -= v;
     factors.push(`−${v} война`);
   }
+  if (S.flags && S.flags.armyUnpaid) {
+    target -= 3;
+    factors.push("−3 долг войску");
+  }
   return { target: clamp(target, 0, 100), factors };
 }
 function tickSimulation(fromSubTick) {
@@ -139,6 +143,7 @@ function tickSimulation(fromSubTick) {
   const prevPrestige = prestige();
 
   if (newYear) {
+    S.marketUsed = 0;
     const r = ruler();
     if (r && r.alive) {
       if (S.flags.regent && age(r) >= 16) {

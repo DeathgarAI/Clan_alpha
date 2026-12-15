@@ -150,7 +150,9 @@ function isAutoOn(key) {
 function getAutoLimit(resId) {
   if (!S || !S.autoCfg) return AUTO_DEFAULTS.craftLimitDef;
   const v = S.autoLim && S.autoLim[resId];
-  return typeof v === "number" && v >= 0 ? v : S.autoCfg.craftLimitDef;
+  if (typeof v === "number" && v >= 0) return v;
+  if (resId === "coins") return Math.max(100, S.autoCfg.craftLimitDef * 5);
+  return S.autoCfg.craftLimitDef;
 }
 
 function setAutoLimit(resId, val) {

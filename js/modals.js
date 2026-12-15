@@ -240,12 +240,13 @@ function openAutoModal() {
     ? `<div class="grid-cards" style="margin-top:8px">${craftRecs
         .map((r) => {
           const out = RES[r.o];
+          const rk = typeof recId === "function" ? recId(r) : r.id || r.o;
           const lim = getAutoLimit(r.o);
           const isToggle = !!r.auto;
           return `<div class="card" style="padding:8px 10px;display:flex;align-items:center;gap:8px;justify-content:space-between">
-            <span>${out[1]} <b>${out[0]}</b> <span class="hint mono">(есть ${fmt(stock(r.o))})</span></span>
+            <span>${out[1]} <b>${out[0]}</b>${r.label ? ` <span class="hint">(${r.label})</span>` : ""} <span class="hint mono">(есть ${fmt(stock(r.o))})</span></span>
             <span style="display:flex;align-items:center;gap:6px">
-              ${isToggle ? `<input type="checkbox" data-ch="auto" data-id="${r.o}" ${S.auto[r.o] ? "checked" : ""} ${masterOff ? "disabled" : ""} title="Включить авто-производство">` : ""}
+              ${isToggle ? `<input type="checkbox" data-ch="auto" data-id="${rk}" ${S.auto[rk] ? "checked" : ""} ${masterOff ? "disabled" : ""} title="Включить авто-производство">` : ""}
               <input type="number" min="0" max="9999" value="${lim}" data-ch="autoLim" data-id="${r.o}" ${masterOff || !c.craftLimits ? "disabled" : ""} style="width:68px;padding:3px 6px" title="Держать до N шт.">
             </span>
           </div>`;
@@ -464,6 +465,17 @@ function openBonusesModal() {
       })()}
       ${row("Колёса", "☸️", stock("wheel"), 3, `+${Math.round(15 * Math.min(3, stock("wheel")))}% скорости`, stock("wheel") > 0, "Ускоряют стройку до +45% (по +15% за колесо)")}
       ${row("Паруса", "⛵", stock("sail"), 3, `+${Math.round(20 * Math.min(3, stock("sail")))}% выгоды`, stock("sail") > 0, "Усиливают торговлю и мореходов (до 3 парусов)")}
+      ${row(
+        "Подзорные трубы",
+        "🔍",
+        stock("spyglass"),
+        3,
+        stock("spyglass") > 0
+          ? `+${Math.min(3, stock("spyglass")) * 2}% 📚 · +${Math.min(3, stock("spyglass")) * 8}% торг. · −${Math.min(3, stock("spyglass")) * 8}% развед.`
+          : "Нет эффекта",
+        stock("spyglass") > 0,
+        "До 3 шт.: ускоряют науку, торговлю и удешевляют разведку",
+      )}
       ${row("Книги", "📖", stock("book"), 10, `+${Math.round(5 * Math.min(10, stock("book")))}% к науке`, stock("book") > 0, "Каждая книга ускоряет прирост знаний на +5% (до 10 шт.)")}
       ${row("Доспехи", "🛡️", stock("armor"), 10, `+${Math.min(10, stock("armor")) * 4} к обороне`, stock("armor") > 0, "По +4 к обороне поселения за комплект (до 10 шт.)")}
       ${row("Оружие воинов", "🗡️", null, null, `${weaponText} → ${weaponBonus}`, stock("musket") + stock("steelsword") + stock("bronzesword") + stock("spear") > 0 && wc > 0, "Воины берут лучшее доступное оружие со склада")}
@@ -626,9 +638,10 @@ function openWarehouseModal(filter, search) {
     </div>
     <div class="ch-filters" style="margin-bottom:12px">${catBtns}</div>
     <div class="wh-grid" id="whGrid">${whListHtml()}</div>
-    <div style="display:flex;gap:10px;justify-content:center;margin-top:16px">
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px">
+      ${has("coin") ? `<button class="btn btn-p" data-a="openMarket">🪙 Рынок купцов</button>` : ""}
       <button class="btn" data-a="bonusesMenu">⚡ Эффекты утвари</button>
-      <button class="btn btn-p" data-a="modalClose">Закрыть</button>
+      <button class="btn" data-a="modalClose">Закрыть</button>
     </div>`);
 
   const si = $("whSearchIn");

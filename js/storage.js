@@ -162,6 +162,8 @@ function migrateSave(d) {
   if (!Number.isFinite(d.knowledge) || d.knowledge < 0) d.knowledge = 0;
   if (!Number.isFinite(d.prestigeSpent) || d.prestigeSpent < 0)
     d.prestigeSpent = 0;
+  if (!Number.isFinite(d.marketUsed) || d.marketUsed < 0)
+    d.marketUsed = 0;
   if (!d.resProg || typeof d.resProg !== "object") d.resProg = {};
   if (!d.tech || typeof d.tech !== "object")
     d.tech = { fire: 1, knapping: 1, weaving: 1 };

@@ -115,13 +115,14 @@ function constructCoeff() {
     });
   let c = 1 + knap * 0.02 + mason * 0.05 + arch * 0.08;
   if (has("construction")) c *= 1.25;
+  if (has("roads")) c *= 1.2;
   if (has("concrete")) c *= 1.4;
   if (has("gothic")) c *= 1.15;
   if (has("railway")) c *= 1.4;
   return Math.min(6, c);
 }
 function minerYields() {
-  const y = { stone: 0.5, sand: 1 };
+  const y = { stone: 0.5, sand: 1, flint: 0.4 };
   if (has("mining")) {
     y.copperOre = 1.2;
     y.tinOre = 0.7;
@@ -311,6 +312,13 @@ function produce(s) {
           typeof effBcount === "function" ? effBcount("uni") : bcount("uni");
         k *= 1 + 0.2 * Math.min(3, libC) + 0.3 * Math.min(3, uniC);
       }
+      if (
+        (j === "scientist" || j === "engineer") &&
+        S.flags &&
+        S.flags.sciUnpaid
+      ) {
+        k *= 0.65;
+      }
       knIn += k;
     }
     w.named.forEach((p) => {
@@ -366,12 +374,14 @@ function produce(s) {
   knIn *= knMult() * DIFF[S.diff].kn;
   if (r && r.alive && r.traits.includes("farsight")) knIn *= 1.15;
   knIn *= 1 + 0.05 * Math.min(10, stock("book"));
+  knIn *= 1 + 0.02 * Math.min(3, stock("spyglass"));
   if (has("math")) knIn *= 1.15;
   if (has("printing")) knIn *= 1.2;
   if (has("internet")) knIn *= 1.3;
   if (typeof stabilityState === "function") knIn *= stabilityState().kn;
   let tributeFood = 0,
-    tributeKn = 0;
+    tributeKn = 0,
+    tributeCoins = 0;
   const leaderDip = effLeader && effLeader.alive ? lvl(effLeader, "dip") : 0;
   let tradeMult =
     1 +
@@ -382,8 +392,9 @@ function produce(s) {
     (has("ocean") ? 0.3 : 0) +
     (has("roads") ? 0.1 : 0) +
     0.2 * Math.min(3, stock("sail")) +
+    0.08 * Math.min(3, stock("spyglass")) +
     0.5 * Math.min(2, effBcount("port"));
-    if (typeof stabilityState === "function") tradeMult *= stabilityState().trade;
+  if (typeof stabilityState === "function") tradeMult *= stabilityState().trade;
   let tradeN = 0,
     subN = 0,
     holdN = 0;
@@ -397,6 +408,7 @@ function produce(s) {
       addSpec(e.spec, 0.5 * tradeMult * dim);
       tributeFood += 0.4 * tradeMult * dim;
       tributeKn += 0.15 * dim;
+      if (has("coin")) tributeCoins += 1.5 * tradeMult * dim;
       if (e.rel < 65) e.rel = clamp(Math.min(65, e.rel + 0.3), -100, 100);
     }
     if (["vassal", "conquered", "assimilated"].includes(e.status)) {
@@ -408,6 +420,8 @@ function produce(s) {
       tributeFood += (e.stage + 1) * 0.6 * m * dim;
       addSpec(e.spec, 0.35 * m * dim);
       tributeKn += (e.stage + 1) * 0.12 * m * dim;
+      if (has("law") || has("feudalism"))
+        tributeCoins += (e.stage + 1) * 0.8 * m * dim;
     }
   });
   S.holdings.forEach((h) => {
@@ -415,10 +429,17 @@ function produce(s) {
     tributeFood += (h.stage + 1) * 0.5 * dim;
     tributeKn += (h.stage + 1) * 0.1 * dim;
     addSpec(h.spec, 0.3 * dim);
+    if (has("law") || has("feudalism"))
+      tributeCoins += (h.stage + 1) * 0.6 * dim;
   });
   tributeFood = Math.min(50, tributeFood);
   tributeKn = Math.min(12, tributeKn);
+  tributeCoins = Math.min(60, tributeCoins);
   for (const k in specGain) addRes(k, Math.min(6, specGain[k]));
+  if (tributeCoins > 0) addRes("coins", tributeCoins);
+  const coinOut =
+    (S.trend && S.trend.upkeep && S.trend.upkeep.coins) || 0;
+  S.trend.coins = tributeCoins - coinOut;
   foodIn += tributeFood;
   knIn += tributeKn;
   if (tributeFood > 0) {
@@ -495,6 +516,16 @@ function toolWearTick(s, heat) {
   if (farmers > 0) wear("plow", 0.015 * Math.min(farmers, stock("plow")));
   const sailors = workersOf("sailor").count;
   if (sailors > 0) wear("sail", 0.015 * Math.min(sailors, stock("sail")));
+  const spyUsers =
+    workersOf("scientist").count +
+    sailors +
+    (S.world && Array.isArray(S.world.ents)
+      ? S.world.ents.filter((e) => e.status === "trade" || e.status === "union")
+          .length
+      : 0);
+  if (spyUsers > 0 && stock("spyglass") >= 1) {
+    wear("spyglass", 0.012 * Math.min(3, stock("spyglass")));
+  }
   if (stock("trap") >= 1) wear("trap", 0.02 * Math.min(6, stock("trap")));
   if (foodUnits() > 0) {
     wear("basket", 0.008 * Math.min(4, stock("basket")));
@@ -721,9 +752,10 @@ function autoCraftTick() {
       effBcount("workshop") + effBcount("forge") + effBcount("factory"),
     );
 
-  // 1. Обычные авто-рецепты Кузницы и Фабрики (S.auto[r.o])
+  // 1. Обычные авто-рецепты Кузницы и Фабрики (S.auto[recKey])
   RECIPES.forEach((r) => {
-    if (!r.auto || !S.auto[r.o] || !recUnlocked(r) || effBcount(r.auto) <= 0)
+    const rk = typeof recId === "function" ? recId(r) : r.id || r.o;
+    if (!r.auto || !S.auto[rk] || !recUnlocked(r) || effBcount(r.auto) <= 0)
       return;
     const runs = Math.min(8, cap * (has("conveyor") ? 2 : 1));
     const job = jobForRecipe(r);
@@ -1553,24 +1585,30 @@ function buildTick() {
   const q = S.queue[0];
   q.left -= speed;
   S.trend.buildSpeed = speed;
-  if (q.left <= 0) {
-    S.bld[q.id] = (S.bld[q.id] || 0) + 1;
-    S.queue.shift();
-    const def = BUILDINGS[q.id];
-    log("people", def.i, `Построено: <b>${def.n}</b>. ${def.d}.`);
-    toast(`Построено: ${def.n}`, "ok", def.i);
-    SFX.craft();
-    D.settle = 1;
-    D.build = 1;
-    if (typeof maybeAutoPause === "function") {
-      maybeAutoPause("buildEach", `Автопауза: построено «${def.n}»`);
-      if (S.queue.length === 0)
-        maybeAutoPause(
-          "buildChain",
-          `Автопауза: очередь стройки завершена (${def.n})`,
-        );
-    }
+  if (q.left <= 0) completeBuildHead();
+}
+
+function completeBuildHead() {
+  if (!S || !Array.isArray(S.queue) || !S.queue.length) return false;
+  const q = S.queue[0];
+  if (!q || q.left > 0) return false;
+  S.bld[q.id] = (S.bld[q.id] || 0) + 1;
+  S.queue.shift();
+  const def = BUILDINGS[q.id];
+  log("people", def.i, `Построено: <b>${def.n}</b>. ${def.d}.`);
+  toast(`Построено: ${def.n}`, "ok", def.i);
+  SFX.craft();
+  D.settle = 1;
+  D.build = 1;
+  if (typeof maybeAutoPause === "function") {
+    maybeAutoPause("buildEach", `Автопауза: построено «${def.n}»`);
+    if (S.queue.length === 0)
+      maybeAutoPause(
+        "buildChain",
+        `Автопауза: очередь стройки завершена (${def.n})`,
+      );
   }
+  return true;
 }
 
 function moveBuildQueue(idx, dir) {
@@ -1792,6 +1830,8 @@ function getUpkeepYearRecipe(id) {
   const b = BUILDINGS[id];
   const u = b && b.upkeep;
   if (!u) return null;
+  if (u.yearPrinting && has("printing")) return u.yearPrinting;
+  if (u.yearRoads && (has("roads") || has("concrete"))) return u.yearRoads;
   if (u.yearEra2 && S.era >= 2) return u.yearEra2;
   return u.year || null;
 }
@@ -1907,6 +1947,49 @@ function upkeepTick(s, newYear) {
     S.bldActive[id] = (seasonOk ? 1 : failMult) * (cond / 100);
   }
 
+  // 3. Обязательное жалование монетами (при изученной технологии Монета)
+  if (!S.flags) S.flags = {};
+  const sciCnt = workersOf("scientist").count + workersOf("engineer").count;
+  const sciWage = has("coin") && sciCnt > 0 ? sciCnt * 0.3 : 0;
+  if (sciWage > 0) {
+    if (stock("coins") + 1e-6 >= sciWage) {
+      addRes("coins", -sciWage);
+      sUpk.coins = (sUpk.coins || 0) + sciWage;
+      S.flags.sciUnpaid = false;
+    } else {
+      S.flags.sciUnpaid = true;
+      if (!lack.includes("sciWage")) lack.push("sciWage");
+    }
+  } else {
+    S.flags.sciUnpaid = false;
+  }
+
+  const wc = workersOf("warrior").count;
+  const atWar = !!(
+    S.world &&
+    Array.isArray(S.world.ents) &&
+    S.world.ents.some((e) => e.status === "war")
+  );
+  let armyWage = 0;
+  if (has("coin") && wc > 0) {
+    if (stock("musket") > 0) armyWage = Math.min(wc, stock("musket")) * 0.4;
+    else if (stock("steelsword") > 0)
+      armyWage = Math.min(wc, stock("steelsword")) * 0.25;
+    if (atWar) armyWage *= 1.5;
+  }
+  if (armyWage > 0) {
+    if (stock("coins") + 1e-6 >= armyWage) {
+      addRes("coins", -armyWage);
+      sUpk.coins = (sUpk.coins || 0) + armyWage;
+      S.flags.armyUnpaid = false;
+    } else {
+      S.flags.armyUnpaid = true;
+      if (!lack.includes("army")) lack.push("army");
+    }
+  } else {
+    S.flags.armyUnpaid = false;
+  }
+
   S.trend.upkeep = sUpk;
   S.trend.upkeepYear = yUpk;
   S.trend.upkeepLack = lack;
@@ -1953,6 +2036,7 @@ if (typeof module !== "undefined" && module.exports) {
     consume,
     autoCraftTick,
     buildTick,
+    completeBuildHead,
     moveBuildQueue,
     RAW_RESERVE_KEYS,
     canPayWithReserve,
@@ -1985,6 +2069,7 @@ if (typeof module !== "undefined" && module.exports) {
     consume,
     autoCraftTick,
     buildTick,
+    completeBuildHead,
     moveBuildQueue,
     RAW_RESERVE_KEYS,
     canPayWithReserve,
