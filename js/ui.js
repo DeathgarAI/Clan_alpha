@@ -1085,32 +1085,33 @@ function viewPeople() {
       }
     </div>`;
   }
-  html += `<div class="sect">👥 Именованные жители</div><div class="grid-cards">`;
-  aliveList
-    .slice()
-    .sort((a, b) => (b.id === S.rulerId ? 1 : 0) - (a.id === S.rulerId ? 1 : 0))
-    .forEach((p) => {
-      const a = age(p),
-        isR = p.id === S.rulerId;
-      const top = Object.keys(p.sk)
-        .filter((k) => p.sk[k] >= 12)
-        .sort((x, y) => p.sk[y] - p.sk[x])
-        .slice(0, 3);
-      let activeSk = p.job && JOBS[p.job] ? JOBS[p.job].sk : null;
-      while (
-        activeSk &&
-        SKILLS[activeSk] &&
-        SKILLS[activeSk][2] &&
-        p.sk[SKILLS[activeSk][2]] != null
-      )
-        activeSk = SKILLS[activeSk][2];
-      if (activeSk && p.sk[activeSk] != null && !top.includes(activeSk))
-        top.push(activeSk);
-      for (const sk in SKILLS) {
-        const ev = SKILLS[sk][2];
-        if (ev && p.sk[ev] != null && !top.includes(ev)) top.push(ev);
-      }
-      const dyn = p.dyn != null ? dynMap.get(p.dyn) : null;
+  const renderPersonCard = (p, controlled) => {
+    const a = age(p),
+      isR = p.id === S.rulerId;
+    const top = Object.keys(p.sk)
+      .filter((k) => p.sk[k] >= 12)
+      .sort((x, y) => p.sk[y] - p.sk[x])
+      .slice(0, 3);
+    let activeSk = p.job && JOBS[p.job] ? JOBS[p.job].sk : null;
+    while (
+      activeSk &&
+      SKILLS[activeSk] &&
+      SKILLS[activeSk][2] &&
+      p.sk[SKILLS[activeSk][2]] != null
+    )
+      activeSk = SKILLS[activeSk][2];
+    if (activeSk && p.sk[activeSk] != null && !top.includes(activeSk))
+      top.push(activeSk);
+    for (const sk in SKILLS) {
+      const ev = SKILLS[sk][2];
+      if (ev && p.sk[ev] != null && !top.includes(ev)) top.push(ev);
+    }
+    const dyn = p.dyn != null ? dynMap.get(p.dyn) : null;
+    let jobCtrlHtml = "";
+    let evo = "";
+    if (isR) {
+      jobCtrlHtml = `<div class="hint gold" style="margin-top:7px">Правит родом</div>`;
+    } else if (controlled && a >= 12 && a < 70) {
       const jobOpts = unlockedJobs
         .map((j) => {
           const r = jobReadyMap.get(j);
@@ -1135,7 +1136,7 @@ function viewPeople() {
           return `<option value="${j}" ${p.job === j ? "selected" : ""} ${canTake || p.job === j ? "" : "disabled"}>${JOBS[j].n}${disReason ? " (" + disReason + ")" : ""}</option>`;
         })
         .join("");
-      let evo = "";
+      jobCtrlHtml = `<select data-ch="job" data-id="${p.id}" style="margin-top:7px"><option value="">— без дела —</option>${jobOpts}</select>`;
       if (typeof getAvailableEvolutions === "function") {
         const avBranches = getAvailableEvolutions(p);
         if (avBranches.length === 1) {
@@ -1145,15 +1146,18 @@ function viewPeople() {
           evo = `<button class="btn btn-g btn-s" data-a="evolve" data-id="${p.id}" style="margin-top:7px">🧬 Выбрать стезю (${avBranches.length})</button>`;
         }
       }
-      const sp = p.spouse != null ? pMap.get(p.spouse) : null;
-      const pars = (p.parents || []).map((id) => pMap.get(id)).filter(Boolean);
-      const pKids = aliveList.filter(
-        (q) => q.parents && q.parents.includes(p.id),
-      );
-      html += `<div class="person-card"><div class="p-head"><div class="p-ava">${esc(p.name[0])}</div><div><b>${isR ? "👑 " : p.sex === "m" ? "♂ " : "♀ "}${esc(p.name)}</b><div class="hint">${a} лет ${a >= 70 ? "· наставник" : a < 12 ? "· ребёнок" : ""} ${dyn ? `· <span style="color:${dyn.color}">${dyn.name}</span>` : ""}</div></div></div>
+    } else if (!controlled && a >= 12 && a < 70) {
+      jobCtrlHtml = `<div class="hint" style="margin-top:7px">${p.job && JOBS[p.job] ? `${JOBS[p.job].i} ${JOBS[p.job].n}` : "💤 без дела"} · <span class="dim">только наблюдение</span></div>`;
+    }
+    const sp = p.spouse != null ? pMap.get(p.spouse) : null;
+    const pars = (p.parents || []).map((id) => pMap.get(id)).filter(Boolean);
+    const pKids = aliveList.filter(
+      (q) => q.parents && q.parents.includes(p.id),
+    );
+    return `<div class="person-card"><div class="p-head"><div class="p-ava">${esc(p.name[0])}</div><div><b>${isR ? "👑 " : p.sex === "m" ? "♂ " : "♀ "}${esc(p.name)}</b><div class="hint">${a} лет ${a >= 70 ? "· наставник" : a < 12 ? "· ребёнок" : ""} ${dyn ? `· <span style="color:${dyn.color}">${dyn.name}</span>` : ""}</div></div></div>
   ${p.inheritShare != null && a < 16 ? `<div class="hint">🧬 задаток ${Math.round(p.inheritShare * 100)}% ${a < 6 ? "(с 6 лет)" : "(раскрывается до 16)"}</div>` : ""}
   ${pars.length ? `<div class="hint">👪 от ${pars.map((x) => esc(x.name) + (x.alive ? "" : " †")).join(" и ")}</div>` : ""}
-  ${sp && sp.alive ? `<div class="hint">💞 ${esc(sp.name)}</div>` : a >= 16 ? `<div class="hint" style="margin-top:4px"><button class="btn btn-s" data-a="openMarry" data-id="${p.id}" style="padding:2px 8px;font-size:11px">💞 Найти пару</button></div>` : ""}
+  ${sp && sp.alive ? `<div class="hint">💞 ${esc(sp.name)}</div>` : controlled && a >= 16 ? `<div class="hint" style="margin-top:4px"><button class="btn btn-s" data-a="openMarry" data-id="${p.id}" style="padding:2px 8px;font-size:11px">💞 Найти пару</button></div>` : ""}
   ${pKids.length ? `<div class="hint">👶 ${pKids.map((k) => `${esc(k.name)} (${age(k)})`).join(", ")}</div>` : ""}
   ${top.map((sk) => `<div class="skillbar"><span data-tip="Опыт ${Math.round(p.sk[sk])} · +${lvl(p, sk) * 5}% к добыче" data-wiki="skills:${sk}">${SKILLS[sk][1]} ${SKILLS[sk][0]}</span><span class="meter"><i style="width:${clamp((lvl(p, sk) / EVOLVE_LVL) * 100, 0, 100)}%"></i></span><b>${lvl(p, sk)}</b>${evoChip(p, sk)}</div>`).join("") || `<div class="hint">Навыки ещё спят</div>`}
   <div class="traits">${p.traits.map((t) => `<span class="chip" data-tip="${TRAITS[t][1]}" data-wiki="traits:${t}">${TRAITS[t][0]}</span>`).join("")}
@@ -1161,10 +1165,34 @@ function viewPeople() {
   ${p.childApprentice != null ? `<span class="chip warn" data-tip="Учитель копит опыт на 25% медленнее, обучая ученика">🧒 ученик</span>` : ""}
   ${a >= 70 && p.job ? `<span class="chip ok" data-tip="Ежегодно передаёт до 15% своего навыка молодому работнику той же профессии">🕯️ наставник</span>` : ""}
   ${p.leftRod ? `<span class="chip">🌿 свой род</span>` : ""}</div>
-  ${isR ? `<div class="hint gold" style="margin-top:7px">Правит родом</div>` : a >= 12 && a < 70 ? `<select data-ch="job" data-id="${p.id}" style="margin-top:7px"><option value="">— без дела —</option>${jobOpts}</select>` : ""}
-  ${evo}${p.health < 50 ? `<div class="hint bad" style="margin-top:5px">❤️ ${Math.round(p.health)} — ${p.sex === "f" ? "слаба" : "слаб"}</div>` : ""}</div>`;
-    });
+  ${jobCtrlHtml}${evo}${p.health < 50 ? `<div class="hint bad" style="margin-top:5px">❤️ ${Math.round(p.health)} — ${p.sex === "f" ? "слаба" : "слаб"}</div>` : ""}</div>`;
+  };
+  const ownNamed = aliveList
+    .filter(
+      (p) => typeof isPlayerControlled !== "function" || isPlayerControlled(p),
+    )
+    .sort(
+      (a, b) => (b.id === S.rulerId ? 1 : 0) - (a.id === S.rulerId ? 1 : 0),
+    );
+  const foreignNamed = aliveList.filter(
+    (p) => typeof isPlayerControlled === "function" && !isPlayerControlled(p),
+  );
+  html += `<div class="sect">👑 Именные вашего рода (${ownNamed.length})</div><div class="grid-cards">`;
+  ownNamed.forEach((p) => {
+    html += renderPersonCard(p, true);
+  });
   html += `</div>`;
+  if (foreignNamed.length) {
+    html += `<div class="sect">🏛️ Именные других родов (${foreignNamed.length}) <span class="hint">(только наблюдение)</span></div>`;
+    if (foreignNamed.length > 24) {
+      html += `<p class="hint" style="margin-bottom:8px">Показаны первые 24 из ${foreignNamed.length}. Полный состав по каждому роду — во вкладке <button class="btn btn-s" data-a="tab" data-id="rod">🏛️ Род</button>.</p>`;
+    }
+    html += `<div class="grid-cards">`;
+    foreignNamed.slice(0, 24).forEach((p) => {
+      html += renderPersonCard(p, false);
+    });
+    html += `</div>`;
+  }
   return html;
 }
 function viewCraft() {
@@ -1360,7 +1388,7 @@ function dynCard(d, isSel) {
     : `border-color:${d.color}44;opacity:.88`;
   return `<button type="button" class="dyn-card" data-a="selDyn" data-id="${d.id}" style="text-align:left;width:100%;cursor:pointer;${selStyle}">
  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px">
-  <b style="color:${d.color}">${esc(d.name)}</b>${rd && rd.id === d.id ? " 👑" : ""}${d.cadet ? ` <span class="tag" style="white-space:nowrap">отделившийся</span>` : ""}
+  <b style="color:${d.color}">${esc(d.name)}</b>${rd && rd.id === d.id ? " 👑" : ""}${d.alive === false ? ` <span class="tag bad" style="white-space:nowrap">🕯️ угас</span>` : d.cadet ? ` <span class="tag" style="white-space:nowrap">отделившийся</span>` : ""}
   ${isSel ? `<span class="tag" style="margin-left:auto;white-space:nowrap;color:${d.color};border-color:${d.color}">✓ Выбран</span>` : ""}
  </div>
  <div class="hint">${esc(d.motto)}</div>
@@ -1495,6 +1523,7 @@ function viewRod() {
     .slice()
     .sort(
       (a, b) =>
+        (b.alive !== false ? 1 : 0) - (a.alive !== false ? 1 : 0) ||
         (rd && b.id === rd.id ? 1 : 0) - (rd && a.id === rd.id ? 1 : 0) ||
         b.rep - a.rep,
     );

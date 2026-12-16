@@ -692,8 +692,12 @@ function openMarriageModal(pid) {
     .filter((e) => e.status !== "wild" && e.status !== "war")
     .sort((a, b) => b.rel - a.rel);
 
-  const cap = p.id === S.rulerId ? 28 : 26;
-  const popFull = alive().length >= cap;
+  const pDyn = p.dyn != null ? p.dyn : null;
+  const cap = 26 + (p.id === S.rulerId ? 2 : 0);
+  const popFull =
+    typeof canAddNamedToDyn === "function"
+      ? !canAddNamedToDyn(pDyn, p.id === S.rulerId ? 2 : 0)
+      : alive().length >= cap;
   const cdLeft =
     S.flags && S.flags.lastOutsideMarryTick != null
       ? Math.max(0, 4 - (S.tick - S.flags.lastOutsideMarryTick))
@@ -756,7 +760,7 @@ function openMarriageModal(pid) {
     ${localsHtml}
 
     <div class="sect">🌍 Династический брак с соседями</div>
-    ${popFull ? `<p class="hint warn">Достигнут лимит именных жителей (${cap}) — возможен только брак внутри поселения.</p>` : nbHtml}
+    ${popFull ? `<p class="hint warn">Достигнут лимит именных в роду (${cap}) — возможен только брак внутри поселения.</p>` : nbHtml}
 
     <div class="sect">👣 Пригласить путника со стороны</div>
     <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">

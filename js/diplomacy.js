@@ -445,10 +445,14 @@ function entMarryForPerson(e, target, fail) {
     );
   }
   if (age(target) < 16) return fail("Для брака нужно достичь 16 лет");
-  const cap = target.id === S.rulerId ? 28 : 26;
-  if (alive().length >= cap)
+  const tDyn = target.dyn != null ? target.dyn : null;
+  const canNamed =
+    typeof canAddNamedToDyn === "function"
+      ? canAddNamedToDyn(tDyn, target.id === S.rulerId ? 2 : 0)
+      : alive().length < (target.id === S.rulerId ? 28 : 26);
+  if (!canNamed)
     return fail(
-      "В поселении слишком много именных — выберите пару среди своих",
+      "В роду достигнут предел именных (26) — выберите пару среди своих",
     );
   if (e.status === "wild")
     return fail("Сначала необходимо разведать этот народ");

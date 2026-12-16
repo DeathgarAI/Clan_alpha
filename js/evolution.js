@@ -2,24 +2,41 @@
 
 /* ============================ ЭВОЛЮЦИЯ НАВЫКОВ (перенесено из economy.js) ============================ */
 function autoEvolveTick() {
-  if (typeof isAutoOn !== "function" || !isAutoOn("autoEvolve")) return;
+  const playerAuto = typeof isAutoOn === "function" && isAutoOn("autoEvolve");
   alive().forEach((p) => {
     const isRuler = p.id === S.rulerId;
+    const controlled =
+      isRuler ||
+      typeof isPlayerControlled !== "function" ||
+      isPlayerControlled(p);
+    if (controlled && !playerAuto) return;
     if (!isRuler && (age(p) < 12 || age(p) >= 70 || !p.job)) return;
 
     if (!isRuler) {
-      if (p.evolveDeclinedJob && p.evolveDeclinedJob === p.job) return;
+      if (controlled && p.evolveDeclinedJob && p.evolveDeclinedJob === p.job)
+        return;
       const branches =
         typeof getAvailableEvolutions === "function"
           ? getAvailableEvolutions(p)
           : [];
-      if (branches.length === 1) {
+      if (branches.length === 1 || (!controlled && branches.length > 1)) {
+        let picked = branches[0];
+        if (!controlled && branches.length > 1 && p.dyn != null) {
+          const d =
+            typeof dynById === "function"
+              ? dynById(p.dyn)
+              : S.dyn.find((x) => x.id === p.dyn);
+          if (d && d.spec) {
+            const pref = branches.find((b) => b.job === d.spec);
+            if (pref) picked = pref;
+          }
+        }
         if (typeof evolvePersonJob === "function") {
-          evolvePersonJob(p, branches[0].job);
+          evolvePersonJob(p, picked.job);
         }
         return;
       }
-      if (branches.length > 1) {
+      if (controlled && branches.length > 1) {
         if (typeof enqueueDecision === "function") {
           enqueueDecision("evolveChoice", {
             pid: p.id,

@@ -1249,7 +1249,23 @@ function enforceJobLocks(allowReassign = false) {
 }
 
 function autoWorkersTick(s) {
-  if (!S || !S.autoCfg || !S.autoCfg.master) return;
+  if (!S) return;
+  alive().forEach((p) => {
+    if (
+      p.id === S.rulerId ||
+      age(p) < 12 ||
+      age(p) >= 70 ||
+      p.job ||
+      (typeof isPlayerControlled === "function" && isPlayerControlled(p))
+    )
+      return;
+    p.pendingJobPick = false;
+    p.job =
+      typeof autoJobFor === "function"
+        ? autoJobFor(p)
+        : pickBestFoodJob(false, s);
+  });
+  if (!S.autoCfg || !S.autoCfg.master) return;
   if (!S.autoMem) S.autoMem = {};
   const eco = isAutoOn("ecoGuard");
 
@@ -1266,7 +1282,8 @@ function autoWorkersTick(s) {
         age(p) < 12 ||
         age(p) >= 70 ||
         p.job ||
-        p.pendingJobPick
+        p.pendingJobPick ||
+        (typeof isPlayerControlled === "function" && !isPlayerControlled(p))
       )
         return;
       p.job =
@@ -1538,14 +1555,15 @@ function autoWorkersTick(s) {
       }
     }
 
-    // Именованные свободные взрослые (кроме правителя)
+    // Именованные свободные взрослые правящего рода (кроме правителя)
     alive().forEach((p) => {
       if (
         p.id === S.rulerId ||
         age(p) < 12 ||
         age(p) >= 70 ||
         p.job ||
-        p.pendingJobPick
+        p.pendingJobPick ||
+        (typeof isPlayerControlled === "function" && !isPlayerControlled(p))
       )
         return;
       if (mode === "food") p.job = pickBestFoodJob(eco, s);

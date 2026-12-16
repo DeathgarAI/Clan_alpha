@@ -192,8 +192,13 @@ function maybeEvent() {
   )
     return;
 
-  // Опрос детей, ожидающих выбора профессии
-  const pendingKids = alive().filter((p) => p.pendingJobPick && !p.job);
+  // Опрос детей правящего рода, ожидающих выбора профессии
+  const pendingKids = alive().filter(
+    (p) =>
+      p.pendingJobPick &&
+      !p.job &&
+      (typeof isPlayerControlled !== "function" || isPlayerControlled(p)),
+  );
   if (pendingKids.length > 0) {
     pendingKids.forEach((k) => {
       k.pendingJobPick = false;

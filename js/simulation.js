@@ -533,7 +533,13 @@ function proclaim() {
 function distribute() {
   S.jobs = {};
   alive().forEach((p) => {
-    if (p.id !== S.rulerId && age(p) >= 12 && age(p) < 70 && !p.job)
+    if (
+      p.id !== S.rulerId &&
+      age(p) >= 12 &&
+      age(p) < 70 &&
+      !p.job &&
+      (typeof isPlayerControlled !== "function" || isPlayerControlled(p))
+    )
       p.job = autoJobFor(p);
   });
   if (typeof planNeedJobs === "function") {

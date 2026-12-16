@@ -86,6 +86,8 @@ function growChildAptitude() {
   });
 }
 function foundDynasty(p, sk) {
+  if (typeof livingDynasties === "function" && livingDynasties().length >= 40)
+    return;
   let epi = EPITHETS[sk] || "Мастеров";
   if (S.dyn.some((d) => d.epi === epi)) epi = epi + " " + p.name;
   const base = Object.keys(SKILLS).find((k) => SKILLS[k][2] === sk) || sk;
@@ -133,8 +135,12 @@ function foundDynasty(p, sk) {
   D.people = 1;
 }
 function foundCadet(p) {
+  if (typeof livingDynasties === "function" && livingDynasties().length >= 40)
+    return;
   const parent = S.dyn.find((d) => d.id === p.dyn);
   if (!parent) return;
+  if (typeof namedByDyn === "function" && namedByDyn(parent.id).length < 6)
+    return;
   const best =
     Object.keys(p.sk).sort((a, b) => p.sk[b] - p.sk[a])[0] ||
     parent.sk ||
@@ -291,7 +297,12 @@ function birthRoll() {
   if (chance(p)) {
     const sex = chance(0.5) ? "m" : "f",
       nm = pick(sex === "m" ? NAMES_M : NAMES_F);
-    if (alive().length < 26 || kidsOf(r.id).length < 3) {
+    const rDynId = r.dyn != null ? r.dyn : null;
+    const canNamed =
+      typeof canAddNamedToDyn === "function"
+        ? canAddNamedToDyn(rDynId, kidsOf(r.id).length < 3 ? 2 : 0)
+        : alive().length < 26 || kidsOf(r.id).length < 3;
+    if (canNamed) {
       const c = newPerson({
         name: nm,
         sex,
@@ -333,8 +344,18 @@ function cadetBirths() {
       if (popTotal() >= housingCap()) return;
       const f = spouseOf(m);
       if (!f || !f.alive || f.id === S.rulerId) return;
-      if (foodUnits() < popTotal() * 1.5 || !chance(0.16)) return;
-      if (alive().length >= 26) {
+      const dynId = m.dyn != null ? m.dyn : f.dyn != null ? f.dyn : null;
+      const smallDyn =
+        dynId != null &&
+        typeof namedByDyn === "function" &&
+        namedByDyn(dynId).length < 4;
+      const bChance = smallDyn ? 0.28 : 0.16;
+      if (foodUnits() < popTotal() * 1.5 || !chance(bChance)) return;
+      const canNamed =
+        typeof canAddNamedToDyn === "function"
+          ? canAddNamedToDyn(dynId)
+          : alive().length < 26;
+      if (!canNamed) {
         S.demo.c++;
         S.stats.births++;
         return;
@@ -395,7 +416,7 @@ function tryFormAdultMarriages(heirId) {
     .forEach((p) => {
       if (p.id === S.rulerId || p.spouse != null) return;
       const a = age(p);
-      if (a < 20 || a > 27 || !chance(0.5)) return;
+      if (a < 20 || a > 32 || !chance(0.55)) return;
       let sp = alive().find(
         (q) =>
           q.sex !== p.sex &&
@@ -408,7 +429,12 @@ function tryFormAdultMarriages(heirId) {
       );
       let origin = null;
       if (!sp) {
-        if (alive().length >= 26) return;
+        const dynId = p.dyn != null ? p.dyn : null;
+        const canNamed =
+          typeof canAddNamedToDyn === "function"
+            ? canAddNamedToDyn(dynId)
+            : alive().length < 26;
+        if (!canNamed) return;
         const nbPool =
           S.world && Array.isArray(S.world.ents)
             ? S.world.ents.filter(
@@ -437,10 +463,13 @@ function tryFormAdultMarriages(heirId) {
         "💞",
         `<b>${esc(p.name)}</b> и <b>${esc(sp.name)}</b>${origin ? ` (из земель «${esc(origin.name)}»)` : ""} создали семью.`,
       );
+      const dynCount =
+        typeof namedByDyn === "function" ? namedByDyn(p.dyn).length : 0;
       if (
         p.id !== heirId &&
         p.dyn != null &&
-        chance(p.traits.includes("ambitious") ? 0.55 : 0.35)
+        dynCount >= 6 &&
+        chance(p.traits.includes("ambitious") ? 0.35 : 0.15)
       )
         foundCadet(p);
     });
@@ -506,11 +535,15 @@ function marryWithOutside(p) {
   if (!p || !p.alive) return { ok: false, why: "Житель не найден" };
   if (p.spouse != null) return { ok: false, why: `${p.name} уже в браке` };
   if (age(p) < 16) return { ok: false, why: "Для брака нужно достичь 16 лет" };
-  const cap = p.id === S.rulerId ? 28 : 26;
-  if (alive().length >= cap)
+  const pDyn = p.dyn != null ? p.dyn : null;
+  const canNamed =
+    typeof canAddNamedToDyn === "function"
+      ? canAddNamedToDyn(pDyn, p.id === S.rulerId ? 2 : 0)
+      : alive().length < (p.id === S.rulerId ? 28 : 26);
+  if (!canNamed)
     return {
       ok: false,
-      why: "В поселении слишком много именных — выберите пару среди своих",
+      why: "В роду достигнут предел именных (26) — выберите пару среди своих",
     };
   if (
     S.flags &&
@@ -559,7 +592,20 @@ function assignMissingJobs() {
         ? canPersonTakeJob(p, p.job)
         : jobReady(p.job).ok);
     if (!p.job) {
-      if (age(p) < 16 && !p.jobAsked) {
+      if (typeof isPlayerControlled === "function" && !isPlayerControlled(p)) {
+        const best = bestJobFor(p);
+        p.job = best;
+        p.jobAsked = true;
+        p.mentorName = null;
+        if (age(p) < 16) {
+          const d = p.dyn != null ? S.dyn.find((x) => x.id === p.dyn) : null;
+          log(
+            "people",
+            JOBS[best].i,
+            `<b>${esc(p.name)}</b>${d ? ` (${esc(d.name)})` : ""} выбирает дело: <b>${JOBS[best].n}</b>.`,
+          );
+        }
+      } else if (age(p) < 16 && !p.jobAsked) {
         p.jobAsked = true;
         if (typeof isAutoOn === "function" && isAutoOn("autoChildJob")) {
           const best = bestJobFor(p);
@@ -862,6 +908,28 @@ function processMigrantQueues() {
   });
 }
 
+function cleanupExtinctDynasties() {
+  if (!S || !Array.isArray(S.dyn)) return;
+  S.dyn.forEach((d) => {
+    if (!d || d.alive === false) return;
+    const mem =
+      typeof namedByDyn === "function"
+        ? namedByDyn(d.id)
+        : alive().filter((p) => p.dyn === d.id);
+    const dm = d.demo || { a: 0, c: 0, e: 0 };
+    if (mem.length === 0 && (dm.a || 0) + (dm.c || 0) + (dm.e || 0) === 0) {
+      d.alive = false;
+      if (S.ui && S.ui.selDyn === d.id) S.ui.selDyn = null;
+      log(
+        "rod",
+        "🕯️",
+        `<b style="color:${d.color}">${esc(d.name)}</b> угас — не осталось ни одного живого представителя.`,
+      );
+      D.rod = 1;
+    }
+  });
+}
+
 function yearlyPeople() {
   tickNamedMortality();
   growChildAptitude();
@@ -870,6 +938,7 @@ function yearlyPeople() {
     prevE = S.demo.e;
   birthRoll();
   familyYear();
+  cleanupExtinctDynasties();
   stepAbstractDemographics(prevC, prevA, prevE);
   processMigrantQueues();
 }
@@ -1026,6 +1095,7 @@ if (typeof module !== "undefined" && module.exports) {
     marryWithLocal,
     marryWithOutside,
     processMigrantQueues,
+    cleanupExtinctDynasties,
   });
   module.exports = {
     newPerson,
@@ -1044,5 +1114,6 @@ if (typeof module !== "undefined" && module.exports) {
     marryWithLocal,
     marryWithOutside,
     processMigrantQueues,
+    cleanupExtinctDynasties,
   };
 }

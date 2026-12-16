@@ -270,7 +270,13 @@ function assigned() {
   );
   let namedIdle = 0;
   alive().forEach((p) => {
-    if (p.id !== S.rulerId && age(p) >= 12 && age(p) < 70 && !p.job)
+    if (
+      p.id !== S.rulerId &&
+      age(p) >= 12 &&
+      age(p) < 70 &&
+      !p.job &&
+      isPlayerControlled(p)
+    )
       namedIdle++;
   });
   return { abstractFree, namedIdle };
@@ -402,6 +408,21 @@ function totalDemo() {
 function rulingDyn() {
   const r = ruler();
   return r && r.dyn != null ? dynById(r.dyn) : null;
+}
+const livingDynasties = () =>
+  S && Array.isArray(S.dyn) ? S.dyn.filter((d) => d && d.alive !== false) : [];
+function isPlayerControlled(p) {
+  if (!S || !p || !p.alive) return false;
+  const r = ruler();
+  const rDyn = r && r.dyn != null ? r.dyn : null;
+  if (rDyn == null) return p.dyn == null;
+  return p.dyn === rDyn || p.dyn == null;
+}
+function canAddNamedToDyn(dynId, extraSlots = 0) {
+  if (!S) return false;
+  if (alive().length >= 1000) return false;
+  const cap = 26 + extraSlots;
+  return namedByDyn(dynId != null ? dynId : null).length < cap;
 }
 const submitted = () =>
   S.world.ents.filter((e) =>
@@ -778,6 +799,9 @@ if (typeof module !== "undefined" && module.exports) {
     aliveByDyn,
     namedByDyn,
     totalDemo,
+    livingDynasties,
+    isPlayerControlled,
+    canAddNamedToDyn,
   });
   module.exports = {
     $,
@@ -851,6 +875,9 @@ if (typeof module !== "undefined" && module.exports) {
     aliveByDyn,
     namedByDyn,
     totalDemo,
+    livingDynasties,
+    isPlayerControlled,
+    canAddNamedToDyn,
     get S() {
       return S;
     },

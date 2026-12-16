@@ -569,7 +569,13 @@ function tick() {
 
 function assignIdle() {
   alive().forEach((p) => {
-    if (p.id !== S.rulerId && age(p) >= 12 && age(p) < 70 && !p.job)
+    if (
+      p.id !== S.rulerId &&
+      age(p) >= 12 &&
+      age(p) < 70 &&
+      !p.job &&
+      (typeof isPlayerControlled !== "function" || isPlayerControlled(p))
+    )
       p.job = autoJobFor(p);
   });
   if (typeof enforceJobLocks === "function") enforceJobLocks(false);
@@ -1761,6 +1767,15 @@ document.addEventListener("change", (e) => {
     case "job": {
       const p = byId(+el.dataset.id);
       if (p) {
+        if (
+          typeof isPlayerControlled === "function" &&
+          !isPlayerControlled(p)
+        ) {
+          toast("Нельзя управлять именными других родов", "warn");
+          SFX.error();
+          el.value = p.job || "";
+          break;
+        }
         if (el.value) {
           const canTake =
             typeof canPersonTakeJob === "function"
