@@ -147,18 +147,26 @@ function foundDynasty(p, sk) {
   D.rod = 1;
   D.people = 1;
 }
-function foundCadet(p) {
-  if (typeof livingDynasties === "function" && livingDynasties().length >= 40)
-    return;
+function foundCadet(p, forcedSk = null) {
+  const livingCnt =
+    typeof livingDynasties === "function"
+      ? livingDynasties().length
+      : S.dyn.length;
+  if (livingCnt >= 40) return;
   const parent = S.dyn.find((d) => d.id === p.dyn);
   if (!parent) return;
-  if (typeof namedByDyn === "function" && namedByDyn(parent.id).length < 6)
+  const minSize = livingCnt < 4 ? 4 : 6;
+  if (
+    typeof namedByDyn === "function" &&
+    namedByDyn(parent.id).length < minSize
+  )
     return;
   const best =
+    forcedSk ||
     Object.keys(p.sk).sort((a, b) => p.sk[b] - p.sk[a])[0] ||
     parent.sk ||
     "gather";
-  const spec = jobForSkill(best);
+  const spec = p.job && JOBS[p.job] && !forcedSk ? p.job : jobForSkill(best);
   const d = {
     id: S.nextDyn++,
     name: "Род " + p.name + "а",
@@ -502,11 +510,18 @@ function tryFormAdultMarriages(heirId) {
       );
       const dynCount =
         typeof namedByDyn === "function" ? namedByDyn(p.dyn).length : 0;
+      const livingCnt =
+        typeof livingDynasties === "function"
+          ? livingDynasties().length
+          : S.dyn.length;
+      const minSize = livingCnt < 4 ? 4 : 6;
+      const baseSplit = livingCnt < 4 ? 0.45 : 0.18;
+      const ambSplit = livingCnt < 4 ? 0.65 : 0.35;
       if (
         p.id !== heirId &&
         p.dyn != null &&
-        dynCount >= 6 &&
-        chance(p.traits.includes("ambitious") ? 0.35 : 0.15)
+        dynCount >= minSize &&
+        chance(p.traits.includes("ambitious") ? ambSplit : baseSplit)
       )
         foundCadet(p);
     });
@@ -1411,11 +1426,44 @@ function dynastyPoliticsYear() {
   }
 }
 
+function tryRiseUnnamedMaster() {
+  if (!S || !rulingDyn()) return;
+  if (alive().length >= 950) return;
+  const livingCnt =
+    typeof livingDynasties === "function"
+      ? livingDynasties().length
+      : S.dyn.length;
+  const softCap = Math.min(40, 2 + Math.floor(popTotal() / 8));
+  if (livingCnt >= softCap) return;
+  if (!S.demo || (S.demo.a || 0) < 8 || !chance(0.08)) return;
+
+  const activeJobs = Object.keys(S.jobs || {}).filter(
+    (j) => (S.jobs[j] || 0) > 0 && JOBS[j] && j !== "warrior",
+  );
+  const pickedJob = activeJobs.length ? pick(activeJobs) : "gather";
+  const sk = JOBS[pickedJob].sk;
+  const sex = chance(0.5) ? "m" : "f";
+  S.demo.a--;
+  if ((S.jobs[pickedJob] || 0) > 0) S.jobs[pickedJob]--;
+  const m = newPerson({
+    name: pick(sex === "m" ? NAMES_M : NAMES_F),
+    sex,
+    age: 20 + irnd(12),
+    sk: { [sk]: 120 },
+    job: pickedJob,
+    dyn: null,
+  });
+  m.mastered[sk] = 1;
+  foundDynasty(m, sk);
+  if (typeof capJobsToAdults === "function") capJobsToAdults();
+}
+
 function yearlyPeople() {
   tickNamedMortality();
   growChildAptitude();
   birthRoll();
   familyYear();
+  tryRiseUnnamedMaster();
   cleanupExtinctDynasties();
   evolveDynastySpecs();
   dynastyPoliticsYear();
@@ -1622,6 +1670,7 @@ if (typeof module !== "undefined" && module.exports) {
     cleanupExtinctDynasties,
     evolveDynastySpecs,
     dynastyPoliticsYear,
+    tryRiseUnnamedMaster,
     dynMaxLendable,
     dynBorrowEval,
     requestDynWorkers,
@@ -1649,6 +1698,7 @@ if (typeof module !== "undefined" && module.exports) {
     cleanupExtinctDynasties,
     evolveDynastySpecs,
     dynastyPoliticsYear,
+    tryRiseUnnamedMaster,
     dynMaxLendable,
     dynBorrowEval,
     requestDynWorkers,

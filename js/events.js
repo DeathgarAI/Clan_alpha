@@ -210,6 +210,7 @@ function maybeEvent() {
   S.eventCd--;
   if (S.eventCd > 0) return;
   S.eventCd = (S.diff === "soft" ? 10 : 7) + irnd(8);
+  if (!S.regenUsed || typeof S.regenUsed !== "object") S.regenUsed = {};
   const pool = EVENTS.filter(
     (e) =>
       e.w > 0 &&

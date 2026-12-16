@@ -201,6 +201,8 @@ function tickSimulation(fromSubTick) {
   if (typeof autoHousingTick === "function") autoHousingTick();
   researchTick();
   if (typeof autoEvolveTick === "function") autoEvolveTick();
+  const curHeirId =
+    typeof heirPresumptive === "function" ? heirPresumptive() : null;
   alive().forEach((p) => {
     if (age(p) < 12) return;
     for (const sk in p.sk) {
@@ -210,12 +212,32 @@ function tickSimulation(fromSubTick) {
         else {
           const d = S.dyn.find((x) => x.id === p.dyn);
           if (d) {
-            d.rep = clamp(d.rep + 5, 0, 200);
-            log(
-              "rod",
-              "🏛️",
-              `${esc(p.name)} прославляет ${d.name} мастерством «${SKILLS[sk][0]}».`,
-            );
+            const newSpec = p.job && JOBS[p.job] ? p.job : jobForSkill(sk);
+            const livingCnt =
+              typeof livingDynasties === "function"
+                ? livingDynasties().length
+                : S.dyn.length;
+            const dCnt =
+              typeof namedByDyn === "function" ? namedByDyn(d.id).length : 0;
+            const minSize = livingCnt < 4 ? 4 : 6;
+            const canBranch =
+              p.id !== S.rulerId &&
+              p.id !== curHeirId &&
+              age(p) >= 20 &&
+              newSpec !== d.spec &&
+              dCnt >= minSize &&
+              livingCnt < 40 &&
+              chance(p.traits && p.traits.includes("ambitious") ? 0.75 : 0.5);
+            if (canBranch) {
+              foundCadet(p, sk);
+            } else {
+              d.rep = clamp(d.rep + 5, 0, 200);
+              log(
+                "rod",
+                "🏛️",
+                `${esc(p.name)} прославляет ${d.name} мастерством «${SKILLS[sk][0]}».`,
+              );
+            }
           }
         }
       }
