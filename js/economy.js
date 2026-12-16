@@ -1108,14 +1108,15 @@ function planNeedJobs(poolCount, opts = {}) {
       return clamp(Math.ceil(Math.max(1, wounded) / 2), 1, 3);
     }
     if (j === "smelter") {
-      if (bcount("forge") === 0) return 0;
+      const fc = effBcount("forge");
+      if (fc <= 0) return 0;
       const hasRaw =
         (stock("copperOre") >= 2 ||
           stock("tinOre") >= 2 ||
           stock("ironOre") >= 2 ||
           stock("sand") >= 2) &&
         (stock("coal") >= 1 || stock("wood") >= 4);
-      return hasRaw ? Math.min(3, bcount("forge") + 1) : 0;
+      return hasRaw ? Math.min(3, Math.ceil(fc) + 1) : 0;
     }
     if (j === "forester") {
       if (trees >= Math.max(120, Math.round(treesMax * 0.85))) return 0;
@@ -1228,7 +1229,7 @@ function planNeedJobs(poolCount, opts = {}) {
   if (rem > 0 && roomFor("forester") > 0 && totalIn("wood") > 0) {
     const needF = Math.max(
       1,
-      Math.ceil((totalIn("wood") * 1.1) / (3 * (1 + bcount("nursery")))),
+      Math.ceil((totalIn("wood") * 1.1) / (3 * (1 + effBcount("nursery")))),
     );
     addJob("forester", Math.min(needF, roomFor("forester")));
   }

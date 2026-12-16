@@ -208,7 +208,7 @@ const TUTORIALS = {
         if (typeof renderTabs === "function") renderTabs();
         if (typeof renderPanel === "function") renderPanel(true);
       },
-      text: "Сложные здания требуют годового ремонта и сезонного снабжения (уголь, дерево, травы, бумага, топливо). Если здание временно не нужно — ставьте его на «⏸ Пауза», а обветшавшие чините кнопкой «🔧 Починить все».",
+      text: "Постройки требуют годового ремонта и сезонного снабжения (уголь, дерево, травы, бумага, топливо). Производственные и общественные здания (Поля, Мастерскую, Шахту, Кузницу и др.) можно временно ставить на «⏸ Пауза» прямо в их карточке во вкладке «Стройка», а обветшавшие чинить кнопкой «🔧 Починить все».",
     },
     {
       target: "#tabs",
@@ -651,14 +651,24 @@ const ADVISOR_TIPS = [
     tour: "upkeep",
     tab: "build",
     tabLabel: "🏗️ В «Стройку»",
-    cond: () =>
-      (S.trend &&
-        Array.isArray(S.trend.upkeepLack) &&
-        S.trend.upkeepLack.length > 0) ||
-      (S.bldCond &&
-        Object.keys(S.bldCond).some(
-          (id) => bcount(id) > 0 && S.bldCond[id] < 90,
-        )),
+    cond: () => {
+      const hasToggleable = Object.keys(BUILDINGS).some(
+        (id) =>
+          bcount(id) > 0 &&
+          BUILDINGS[id].upkeep &&
+          BUILDINGS[id].upkeep.toggleable,
+      );
+      if (!hasToggleable) return false;
+      return (
+        (S.trend &&
+          Array.isArray(S.trend.upkeepLack) &&
+          S.trend.upkeepLack.length > 0) ||
+        (S.bldCond &&
+          Object.keys(S.bldCond).some(
+            (id) => bcount(id) > 0 && S.bldCond[id] < 90,
+          ))
+      );
+    },
   },
   {
     id: "laborRecallRisk",

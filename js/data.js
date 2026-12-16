@@ -1454,6 +1454,7 @@ const BUILDINGS = {
     d: "Лесничий сажает вдвое больше деревьев",
     upkeep: {
       year: { wood: 2, fiber: 1 },
+      toggleable: true,
     },
   },
   fishpond: {
@@ -1466,6 +1467,7 @@ const BUILDINGS = {
     d: "Рыбовод зарыбляет водоёмы вдвое быстрее",
     upkeep: {
       year: { clay: 2, stone: 1 },
+      toggleable: true,
     },
   },
   workshop: {
@@ -1508,6 +1510,7 @@ const BUILDINGS = {
     d: "+25% земледельцам (до 3 полей)",
     upkeep: {
       year: { sticks: 2, clay: 1 },
+      toggleable: true,
     },
   },
   mine: {
