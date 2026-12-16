@@ -1026,6 +1026,9 @@ function cleanupExtinctDynasties() {
       }
       if ((dm.a || 0) + (dm.c || 0) + (dm.e || 0) === 0) {
         d.alive = false;
+        if (d.lent) d.lent.ruler = 0;
+        if (typeof reconcileJobsBySource === "function")
+          reconcileJobsBySource();
         if (S.ui && S.ui.selDyn === d.id) S.ui.selDyn = null;
         log(
           "rod",
@@ -1034,6 +1037,247 @@ function cleanupExtinctDynasties() {
         );
         D.rod = 1;
       }
+    }
+  });
+}
+
+function dynMaxLendable(d) {
+  if (!d || d.alive === false || !d.demo) return 0;
+  const maxCap = Math.floor((d.demo.a || 0) * 0.5);
+  const curLent = Math.max(0, Math.floor((d.lent && d.lent.ruler) || 0));
+  return Math.max(0, maxCap - curLent);
+}
+
+function dynBorrowEval(d) {
+  const rd = rulingDyn();
+  const maxLend = dynMaxLendable(d);
+  if (!rd || !d || d.id === rd.id || d.alive === false) {
+    return {
+      maxLend: 0,
+      canGrant: 0,
+      blockedWhy: "Недоступно",
+      costFood: 0,
+      costCoins: 0,
+    };
+  }
+  const myRep = Math.max(1, rd.rep || 1);
+  const theirRep = Math.max(1, d.rep || 1);
+  const rel = d.relToRuler || 0;
+  const curLent = Math.max(0, Math.floor((d.lent && d.lent.ruler) || 0));
+  const maxCap = Math.floor((d.demo.a || 0) * 0.5);
+
+  const hasMarriage = alive().some(
+    (p) =>
+      p.dyn === d.id &&
+      p.spouse != null &&
+      byId(p.spouse) &&
+      byId(p.spouse).dyn === rd.id,
+  );
+  const repRatio = Math.log2((myRep + 10) / (theirRep + 10));
+  const noise = d._laborRoll != null ? d._laborRoll : 1;
+  const rawScore =
+    (0.45 + repRatio * 0.35 + rel * 0.005 + (hasMarriage ? 0.25 : 0)) * noise;
+  const acceptShare = clamp(rawScore, 0, 1);
+
+  let willingTotal = 0;
+  let blockedWhy = "";
+  if (rel < -25) {
+    blockedWhy = "Враждебные отношения (< −25)";
+  } else if (myRep < theirRep * 0.65 && rel < 20) {
+    blockedWhy = "Репутация правящего рода слишком низка";
+  } else {
+    willingTotal = Math.min(maxCap, Math.floor(maxCap * acceptShare));
+  }
+  const canGrant = Math.max(0, willingTotal - curLent);
+  const costFood = 5 + (S.stage || 0) * 2;
+  const costCoins = 3 + (S.stage || 0);
+  return {
+    maxLend,
+    maxCap,
+    curLent,
+    canGrant,
+    blockedWhy,
+    costFood,
+    costCoins,
+    acceptShare,
+  };
+}
+
+function requestDynWorkers(dynId, count, paySweetener = false) {
+  if (!S) return { ok: false, why: "Нет игры" };
+  const rd = rulingDyn();
+  if (!rd) return { ok: false, why: "Правящий род ещё не основан" };
+  const d =
+    typeof dynById === "function"
+      ? dynById(dynId)
+      : S.dyn.find((x) => x.id === dynId);
+  if (!d || d.alive === false || d.id === rd.id)
+    return { ok: false, why: "Род недоступен" };
+  const n = Math.floor(Number(count) || 0);
+  if (n <= 0) return { ok: false, why: "Укажите количество ≥ 1" };
+
+  const ev = dynBorrowEval(d);
+  if (n > ev.maxLend) {
+    return {
+      ok: false,
+      why: `Лимит предоставления — до 50% взрослых (${ev.maxLend} доступно)`,
+    };
+  }
+  if (n > ev.canGrant) {
+    if (!paySweetener) {
+      return {
+        ok: false,
+        why:
+          ev.blockedWhy ||
+          `Без уступки род готов выделить не более ${ev.canGrant} чел.`,
+      };
+    }
+    if ((d.relToRuler || 0) < -25) {
+      return {
+        ok: false,
+        why: "Род отказывается от сделок при вражде (< −25)",
+      };
+    }
+    const extra = n - ev.canGrant;
+    const useCoins =
+      has("coin") && stock("coins") + 1e-6 >= extra * ev.costCoins;
+    const coinNeed = extra * ev.costCoins;
+    const foodNeed = extra * ev.costFood;
+    if (useCoins) {
+      addRes("coins", -coinNeed);
+    } else if (foodUnits() + 1e-6 >= foodNeed) {
+      removeFood(foodNeed);
+    } else {
+      return {
+        ok: false,
+        why: `Нужно ${foodNeed} 🍖 пищи${has("coin") ? ` или ${coinNeed} 🪙 монет` : ""} за наём сверх доверия`,
+      };
+    }
+    d.relToRuler = clamp(
+      (d.relToRuler || 0) + Math.min(10, 2 + extra),
+      -100,
+      100,
+    );
+  }
+
+  if (!d.lent) d.lent = { ruler: 0 };
+  d.lent.ruler = (d.lent.ruler || 0) + n;
+  d.recallWarn = false;
+  if (typeof reconcileJobsBySource === "function") reconcileJobsBySource();
+  log(
+    "rod",
+    "👷",
+    `<b style="color:${d.color}">${esc(d.name)}</b> выделил <b>${n}</b> работников в распоряжение правителя (всего от рода: ${d.lent.ruler}).`,
+  );
+  D.people = 1;
+  D.rod = 1;
+  D.status = 1;
+  return { ok: true, count: n };
+}
+
+function releaseDynWorkers(dynId, count) {
+  if (!S) return { ok: false, why: "Нет игры" };
+  const d =
+    typeof dynById === "function"
+      ? dynById(dynId)
+      : S.dyn.find((x) => x.id === dynId);
+  if (!d || !d.lent || (d.lent.ruler || 0) <= 0)
+    return { ok: false, why: "У этого рода нет заёмных работников" };
+  const n = Math.min(d.lent.ruler, Math.max(1, Math.floor(Number(count) || 0)));
+  d.lent.ruler -= n;
+  if (typeof trimSourceToCap === "function")
+    trimSourceToCap("dyn_" + d.id, d.lent.ruler);
+  if (typeof reconcileJobsBySource === "function") reconcileJobsBySource();
+  log(
+    "rod",
+    "↩️",
+    `Правитель вернул <b>${n}</b> работников роду <b style="color:${d.color}">${esc(d.name)}</b>.`,
+  );
+  D.people = 1;
+  D.rod = 1;
+  D.status = 1;
+  return { ok: true, count: n };
+}
+
+function revokeDynWorkers(d, count, reason) {
+  if (!S || !d || !d.lent || (d.lent.ruler || 0) <= 0) return 0;
+  const take = Math.min(d.lent.ruler, Math.max(1, Math.floor(count || 0)));
+  d.lent.ruler -= take;
+  if (typeof trimSourceToCap === "function")
+    trimSourceToCap("dyn_" + d.id, d.lent.ruler);
+  if (typeof reconcileJobsBySource === "function") reconcileJobsBySource();
+  log(
+    "rod",
+    "↩️",
+    `<b class="warn">Отзыв работников!</b> <b style="color:${d.color}">${esc(d.name)}</b> отзывает ${take} чел. (${reason}).`,
+  );
+  toast(`${d.name} отозвал ${take} работников`, "warn", "↩️");
+  D.people = 1;
+  D.rod = 1;
+  D.status = 1;
+  return take;
+}
+
+function yearlyDynLaborCheck() {
+  if (!S || !Array.isArray(S.dyn)) return;
+  const rd = rulingDyn();
+  const rdId = rd ? rd.id : null;
+  const myRep = rd ? rd.rep || 1 : 1;
+
+  S.dyn.forEach((d) => {
+    if (!d || d.alive === false || d.id === rdId) return;
+    d._laborRoll = 0.8 + rnd() * 0.4;
+    const lent = (d.lent && d.lent.ruler) || 0;
+    if (lent <= 0) {
+      d.recallWarn = false;
+      return;
+    }
+
+    const maxCap = Math.floor(((d.demo && d.demo.a) || 0) * 0.5);
+    if (lent > maxCap) {
+      revokeDynWorkers(d, lent - maxCap, "численность рода сократилась");
+      if ((d.lent.ruler || 0) <= 0) return;
+    }
+
+    const rel = d.relToRuler || 0;
+    const theirRep = Math.max(1, d.rep || 1);
+    const lowStatus = myRep < theirRep * 0.65 && rel < 25;
+    const crisis = S.hunger > 1 || rel < -15 || lowStatus;
+
+    if (S.hunger > 2 || rel < -35) {
+      revokeDynWorkers(
+        d,
+        d.lent.ruler,
+        rel < -35 ? "разрыв отношений" : "тяжёлый голод в роду",
+      );
+      d.recallWarn = false;
+      return;
+    }
+
+    if (crisis) {
+      if (d.recallWarn) {
+        const take = Math.max(1, Math.ceil(d.lent.ruler * 0.5));
+        revokeDynWorkers(
+          d,
+          take,
+          rel < -15
+            ? "охлаждение отношений"
+            : S.hunger > 1
+              ? "нехватка рук из-за голода"
+              : "падение авторитета правителя",
+        );
+        d.recallWarn = (d.lent.ruler || 0) > 0;
+      } else {
+        d.recallWarn = true;
+        log(
+          "rod",
+          "⚠️",
+          `<b class="warn">Угроза отзыва:</b> <b style="color:${d.color}">${esc(d.name)}</b> недоволен — через год часть работников (${d.lent.ruler} чел.) может быть отозвана.`,
+        );
+        D.rod = 1;
+      }
+    } else {
+      d.recallWarn = false;
     }
   });
 }
@@ -1174,6 +1418,7 @@ function yearlyPeople() {
   cleanupExtinctDynasties();
   evolveDynastySpecs();
   dynastyPoliticsYear();
+  yearlyDynLaborCheck();
   stepAbstractDemographics();
   processMigrantQueues();
 }
@@ -1232,6 +1477,23 @@ function crown(p, fromDyn) {
   p.mentorName = null;
   if (typeof invalidateDynIndex === "function") invalidateDynIndex();
   if (typeof syncRulerDemo === "function") syncRulerDemo();
+  const newRd = rulingDyn();
+  if (newRd && newRd.lent && newRd.lent.ruler > 0) {
+    newRd.lent.ruler = 0;
+  }
+  if (bypassed && Array.isArray(S.dyn)) {
+    S.dyn.forEach((d) => {
+      if (
+        d &&
+        d.alive !== false &&
+        (!newRd || d.id !== newRd.id) &&
+        d.lent &&
+        d.lent.ruler > 0
+      ) {
+        revokeDynWorkers(d, Math.ceil(d.lent.ruler * 0.5), "смута престола");
+      }
+    });
+  }
   if (typeof capJobsToAdults === "function") capJobsToAdults();
   if (p.childApprentice != null) {
     const ch = byId(p.childApprentice);
@@ -1342,6 +1604,12 @@ if (typeof module !== "undefined" && module.exports) {
     cleanupExtinctDynasties,
     evolveDynastySpecs,
     dynastyPoliticsYear,
+    dynMaxLendable,
+    dynBorrowEval,
+    requestDynWorkers,
+    releaseDynWorkers,
+    revokeDynWorkers,
+    yearlyDynLaborCheck,
   });
   module.exports = {
     newPerson,
@@ -1363,5 +1631,11 @@ if (typeof module !== "undefined" && module.exports) {
     cleanupExtinctDynasties,
     evolveDynastySpecs,
     dynastyPoliticsYear,
+    dynMaxLendable,
+    dynBorrowEval,
+    requestDynWorkers,
+    releaseDynWorkers,
+    revokeDynWorkers,
+    yearlyDynLaborCheck,
   };
 }

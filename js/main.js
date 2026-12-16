@@ -664,6 +664,7 @@ function assignIdle() {
     ab--;
     i++;
   }
+  if (typeof reconcileJobsBySource === "function") reconcileJobsBySource();
 }
 function runQuickCraft(resId, needAmt, anchorEl) {
   if (!S) return;
@@ -1474,6 +1475,8 @@ document.addEventListener("click", (e) => {
         typeof jobAssignable === "function" ? jobAssignable(j) : jobReady(j).ok;
       if (add > 0 && ok) {
         S.jobs[j] = (S.jobs[j] || 0) + add;
+        if (typeof reconcileJobsBySource === "function")
+          reconcileJobsBySource();
         SFX.click();
         markAll();
         renderAll();
@@ -1488,6 +1491,8 @@ document.addEventListener("click", (e) => {
       const sub = Math.min(step, Math.max(0, cur - lk));
       if (sub > 0) {
         S.jobs[j] = cur - sub;
+        if (typeof reconcileJobsBySource === "function")
+          reconcileJobsBySource();
         SFX.click();
         markAll();
         renderAll();
@@ -1551,6 +1556,7 @@ document.addEventListener("click", (e) => {
         if (lk > 0 && S.jobs[j] > 0) kept[j] = Math.min(S.jobs[j], lk);
       }
       S.jobs = kept;
+      if (typeof reconcileJobsBySource === "function") reconcileJobsBySource();
       const hasKept = Object.values(kept).some((v) => v > 0);
       toast(
         hasKept
@@ -1641,6 +1647,68 @@ document.addEventListener("click", (e) => {
       if (typeof openMarriageModal === "function")
         openMarriageModal(+el.dataset.id);
       break;
+    case "openBorrow":
+      if (typeof openBorrowModal === "function")
+        openBorrowModal(+el.dataset.id);
+      break;
+    case "borrowWorkers": {
+      if (typeof requestDynWorkers !== "function") break;
+      const res = requestDynWorkers(
+        +el.dataset.id,
+        +el.dataset.n,
+        el.dataset.pay === "1",
+      );
+      if (res.ok) {
+        SFX.click();
+        markAll();
+        renderAll();
+        if (typeof openBorrowModal === "function")
+          openBorrowModal(+el.dataset.id);
+        save(true);
+      } else {
+        toast(res.why, "warn");
+        SFX.error();
+      }
+      break;
+    }
+    case "borrowCustom": {
+      if (typeof requestDynWorkers !== "function") break;
+      const inp = $("borrowQtyIn");
+      const qty = inp ? Math.floor(Number(inp.value) || 0) : 0;
+      const res = requestDynWorkers(
+        +el.dataset.id,
+        qty,
+        el.dataset.pay === "1",
+      );
+      if (res.ok) {
+        SFX.click();
+        markAll();
+        renderAll();
+        if (typeof openBorrowModal === "function")
+          openBorrowModal(+el.dataset.id);
+        save(true);
+      } else {
+        toast(res.why, "warn");
+        SFX.error();
+      }
+      break;
+    }
+    case "releaseWorkers": {
+      if (typeof releaseDynWorkers !== "function") break;
+      const res = releaseDynWorkers(+el.dataset.id, +el.dataset.n);
+      if (res.ok) {
+        SFX.click();
+        markAll();
+        renderAll();
+        if (typeof openBorrowModal === "function")
+          openBorrowModal(+el.dataset.id);
+        save(true);
+      } else {
+        toast(res.why, "warn");
+        SFX.error();
+      }
+      break;
+    }
     case "marryLocal": {
       const p = byId(+el.dataset.pid);
       const c = byId(+el.dataset.cid);

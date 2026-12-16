@@ -544,7 +544,11 @@ function distribute() {
   });
   if (typeof planNeedJobs === "function") {
     const eco = typeof isAutoOn === "function" && isAutoOn("ecoGuard");
-    S.jobs = planNeedJobs(S.demo.a, { season: S.tick % 4, eco });
+    S.jobs = planNeedJobs(
+      typeof playerDemoAdults === "function" ? playerDemoAdults() : S.demo.a,
+      { season: S.tick % 4, eco },
+    );
+    if (typeof reconcileJobsBySource === "function") reconcileJobsBySource();
     return;
   }
 
@@ -567,7 +571,8 @@ function distribute() {
     return false;
   };
 
-  let ab = S.demo.a;
+  let ab =
+    typeof playerDemoAdults === "function" ? playerDemoAdults() : S.demo.a;
 
   const canDo = (j) =>
     typeof jobAssignable === "function" ? jobAssignable(j) : jobReady(j).ok;
@@ -661,6 +666,7 @@ function distribute() {
     ab--;
     i++;
   }
+  if (typeof reconcileJobsBySource === "function") reconcileJobsBySource();
 }
 
 /* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */

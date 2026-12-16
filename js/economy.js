@@ -252,6 +252,7 @@ function syncForeignDynJobs(s) {
 }
 
 function produce(s) {
+  if (typeof reconcileJobsBySource === "function") reconcileJobsBySource();
   syncForeignDynJobs(s);
   let foodIn = 0,
     knIn = 0;
@@ -1405,7 +1406,11 @@ function autoWorkersTick(s) {
     S.autoMem.borrowedBuildersList = [];
     S.autoMem.winterShifts = [];
     S.autoMem.warRecruited = 0;
-    S.jobs = planNeedJobs(S.demo.a, { season: s, eco });
+    S.jobs = planNeedJobs(
+      typeof playerDemoAdults === "function" ? playerDemoAdults() : S.demo.a,
+      { season: s, eco },
+    );
+    if (typeof reconcileJobsBySource === "function") reconcileJobsBySource();
     alive().forEach((p) => {
       if (
         p.id === S.rulerId ||
@@ -1532,7 +1537,11 @@ function autoWorkersTick(s) {
     ) {
       const foodJob = pickBestFoodJob(eco, s);
       if (foodJob) {
-        let shiftNeed = Math.max(1, Math.ceil(S.demo.a * 0.25));
+        const poolA =
+          typeof playerDemoAdults === "function"
+            ? playerDemoAdults()
+            : S.demo.a;
+        let shiftNeed = Math.max(1, Math.ceil(poolA * 0.25));
         const shifts = [];
         for (const d of ["wood", "knap", "craft", "miner", "keeper"]) {
           if (shiftNeed <= 0) break;
@@ -1711,6 +1720,7 @@ function autoWorkersTick(s) {
         p.job = mode;
     });
   }
+  if (typeof reconcileJobsBySource === "function") reconcileJobsBySource();
 }
 function buildTick() {
   if (!S.queue.length) {

@@ -1043,7 +1043,29 @@ function viewPeople() {
       ${badge}
       <span class="job-out">${isObsolete ? "<span class='bad'>Устарело в этой эпохе</span>" : !isUnlocked ? `<span class='warn'>${unlockMsg}</span>` : jobEstimate(j, w)}</span>
       ${w.named.length ? `<span class="hint" data-tip="${w.named.map((p) => esc(p.name) + " (ур. " + jlvl(p, j) + ")").join(", ")}">👤${w.named.length}</span>` : ""}
-      ${w.foreignAb ? `<span class="hint" data-tip="Безымянные работники других родов (${w.foreignAb} чел.)">🏛️${w.foreignAb}</span>` : ""}
+      ${w.foreignAb ? `<span class="hint" data-tip="Своя работа чужих родов (${w.foreignAb} чел.)">🏛️${w.foreignAb}</span>` : ""}
+      ${(() => {
+        if (!S.jobsBySource) return "";
+        let bCnt = 0,
+          bWarn = false;
+        const bParts = [];
+        for (const src in S.jobsBySource) {
+          if (!src.startsWith("dyn_")) continue;
+          const c = (S.jobsBySource[src] && S.jobsBySource[src][j]) || 0;
+          if (c > 0) {
+            bCnt += c;
+            const sd =
+              typeof dynById === "function" ? dynById(+src.slice(4)) : null;
+            if (sd && sd.recallWarn) bWarn = true;
+            bParts.push(
+              `${sd ? esc(sd.name) : src}: ${c}${sd && sd.recallWarn ? " ⚠️" : ""}`,
+            );
+          }
+        }
+        return bCnt > 0
+          ? `<span class="chip ${bWarn ? "warn" : "inf"}" style="padding:1px 7px;font-size:11px" data-tip="<b>Заёмные работники в этой профессии (${bCnt})</b><br>${bParts.join("<br>")}${bWarn ? "<br><span class='warn'>⚠️ Возможен отзыв через год!</span>" : ""}">🤝${bCnt}${bWarn ? "⚠" : ""}</span>`
+          : "";
+      })()}
       ${mentors ? `<span class="hint ok" data-tip="Наставники старше 70 лет отдают 50% опыта">🕯️${mentors}</span>` : ""}
       ${(() => {
         const cur = S.jobs[j] || 0;
@@ -1063,6 +1085,7 @@ function viewPeople() {
     </div>`;
   }
   const ownDemoTot = S.demo.a + S.demo.c + S.demo.e;
+  const lentIn = typeof totalLentAdults === "function" ? totalLentAdults() : 0;
   const allDemoTot =
     typeof totalDemo === "function"
       ? totalDemo()
@@ -1071,17 +1094,29 @@ function viewPeople() {
     0,
     allDemoTot.a + allDemoTot.c + allDemoTot.e - ownDemoTot,
   );
-  if (ownDemoTot > 0 || otherDemoTot > 0) {
+  if (ownDemoTot > 0 || otherDemoTot > 0 || lentIn > 0) {
     const activeJobs = Object.keys(S.jobs)
       .filter((j) => S.jobs[j] > 0 && JOBS[j])
       .sort((a, b) => S.jobs[b] - S.jobs[a]);
+    const lockSum = S.jobLocks
+      ? Object.values(S.jobLocks).reduce((s, v) => s + (Number(v) || 0), 0)
+      : 0;
+    const lentChips = (Array.isArray(S.dyn) ? S.dyn : [])
+      .filter((d) => d && d.alive !== false && d.lent && d.lent.ruler > 0)
+      .map(
+        (d) =>
+          `<button class="chip ${d.recallWarn ? "warn" : "inf"}" data-a="openBorrow" data-id="${d.id}" style="cursor:pointer" data-tip="Нажмите, чтобы договориться или вернуть работников">🤝 ${esc(d.name)}: ${d.lent.ruler}${d.recallWarn ? " ⚠️" : ""}</button>`,
+      )
+      .join("");
     html += `<div class="card demo-card">
-      <div class="rec-head"><span class="ri">👥</span>Ваши безымянные · ${fmt(ownDemoTot)} душ${otherDemoTot > 0 ? ` <span class="hint">(+ ${fmt(otherDemoTot)} в других родах)</span>` : ""} <span class="tag" style="margin-left:auto">навык эпохи: ур. ${eraAvg()} (+${eraAvg() * 5}%)</span></div>
+      <div class="rec-head"><span class="ri">👥</span>Ваши безымянные · ${fmt(ownDemoTot)} душ${lentIn > 0 ? ` <span class="inf">(+ ${fmt(lentIn)} заёмных)</span>` : ""}${otherDemoTot > 0 ? ` <span class="hint">· ${fmt(otherDemoTot)} в чужих родах</span>` : ""} <span class="tag" style="margin-left:auto">навык эпохи: ур. ${eraAvg()} (+${eraAvg() * 5}%)</span></div>
       <div class="tile-grid" style="margin-top:6px">
-        <div class="res-chip"><span class="ri">👷</span>Взрослые (занято/своб.)<b>${fmt(assignedAb)}/${fmt(idle.abstractFree)}</b></div>
+        <div class="res-chip"><span class="ri">👷</span>Рабочий пул (своих+заёмн.)<b>${fmt(S.demo.a)}${lentIn > 0 ? `+${fmt(lentIn)}` : ""} (${fmt(assignedAb)}/${fmt(idle.abstractFree)})</b></div>
         <div class="res-chip"><span class="ri">👶</span>Дети<b>${fmt(S.demo.c)}</b></div>
         <div class="res-chip"><span class="ri">🕯️</span>Старейшины<b>${fmt(S.demo.e)}</b></div>
       </div>
+      ${lentChips ? `<div class="chain" style="margin-top:8px;margin-bottom:0">${lentChips}</div>` : ""}
+      ${lockSum > S.demo.a ? `<div class="hint warn" style="margin-top:6px">⚠️ Замки (🔒 ${lockSum}) превышают число ваших собственных взрослых (${S.demo.a}) и опираются на заёмных!</div>` : ""}
       ${
         activeJobs.length
           ? `<div class="chain" style="margin-top:9px;margin-bottom:0">${activeJobs
@@ -1551,11 +1586,27 @@ function dynInspectorHtml(d, isRuling) {
             .sort((a, b) => d.skillPool[b] - d.skillPool[a])
             .slice(0, 4)
         : [];
+      const borrowedMap =
+        (S.jobsBySource && S.jobsBySource["dyn_" + d.id]) || {};
+      const borrowedChips = Object.keys(borrowedMap)
+        .filter((j) => borrowedMap[j] > 0 && JOBS[j])
+        .map(
+          (j) =>
+            `<span class="chip inf">${JOBS[j].i} ${JOBS[j].n} ×${borrowedMap[j]}</span>`,
+        )
+        .join("");
+      const canBorrowUi =
+        !isRuling &&
+        d.alive !== false &&
+        rulingDyn() &&
+        ((dm.a || 0) >= 2 || lentOut > 0);
       return `<div class="tile-grid" style="margin-top:4px">
-        <div class="res-chip"><span class="ri">👷</span>Взрослые<b>${fmt(dm.a || 0)}${lentOut > 0 ? ` <span class="inf">(−${lentOut} в найме)</span>` : ""}</b></div>
+        <div class="res-chip"><span class="ri">👷</span>Взрослые<b>${fmt(dm.a || 0)}${lentOut > 0 ? ` <span class="inf">(−${lentOut} у вас)</span>` : ""}</b></div>
         <div class="res-chip"><span class="ri">👶</span>Дети<b>${fmt(dm.c || 0)}</b></div>
         <div class="res-chip"><span class="ri">🕯️</span>Старейшины<b>${fmt(dm.e || 0)}</b></div>
       </div>
+      ${canBorrowUi ? `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn btn-s btn-p" data-a="openBorrow" data-id="${d.id}">👷 ${lentOut > 0 ? `Заёмные работники (${lentOut})` : "Запросить работников"}</button>${d.recallWarn ? `<span class="tag warn">⚠️ Риск отзыва!</span>` : ""}</div>` : ""}
+      ${borrowedChips ? `<div class="hint" style="margin-top:5px">Работают у вас: ${borrowedChips}</div>` : ""}
       ${dj.length ? `<div class="chain" style="margin-top:6px;margin-bottom:2px">${dj.map((j) => `<span class="chip">${JOBS[j].i} ${JOBS[j].n} ×${fmt(d.jobs[j])}</span>`).join("")}</div>` : ""}
       ${skTop.length ? `<div class="hint" style="margin-top:5px">🎯 Накопленное мастерство безымянных: ${skTop.map((j) => `${JOBS[j].i} ${JOBS[j].n} (+${Math.floor(d.skillPool[j] / 12)} ур.)`).join(", ")}</div>` : ""}`;
     })()}

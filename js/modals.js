@@ -773,6 +773,103 @@ function openMarriageModal(pid) {
     </div>`);
 }
 
+function openBorrowModal(dynId) {
+  if (!S) return;
+  const rd = rulingDyn();
+  const d =
+    typeof dynById === "function"
+      ? dynById(dynId)
+      : S.dyn.find((x) => x.id === dynId);
+  if (!rd || !d || d.alive === false || d.id === rd.id) return;
+
+  const ev =
+    typeof dynBorrowEval === "function"
+      ? dynBorrowEval(d)
+      : {
+          maxLend: 0,
+          maxCap: 0,
+          curLent: 0,
+          canGrant: 0,
+          blockedWhy: "",
+          costFood: 5,
+          costCoins: 3,
+        };
+  const rel = Math.round(d.relToRuler || 0);
+  const srcKey = "dyn_" + d.id;
+  const srcMap = (S.jobsBySource && S.jobsBySource[srcKey]) || {};
+  const busyChips = Object.keys(srcMap)
+    .filter((j) => srcMap[j] > 0 && JOBS[j])
+    .map(
+      (j) =>
+        `<span class="chip">${JOBS[j].i} ${JOBS[j].n} ×${srcMap[j]}</span>`,
+    )
+    .join("");
+
+  const freeBtns =
+    ev.canGrant > 0
+      ? [1, 5, ev.canGrant]
+          .filter((v, i, a) => v > 0 && v <= ev.canGrant && a.indexOf(v) === i)
+          .map(
+            (n) =>
+              `<button class="btn btn-s btn-g" data-a="borrowWorkers" data-id="${d.id}" data-n="${n}" data-pay="0">+${n}${n === ev.canGrant && n > 1 ? " (макс)" : ""}</button>`,
+          )
+          .join("")
+      : `<span class="hint warn">${ev.blockedWhy || "Без дополнительной платы род сейчас не выделит новых работников."}</span>`;
+
+  const paidAvail = Math.max(0, ev.maxLend - ev.canGrant);
+  const canDeal = rel >= -25 && paidAvail > 0;
+  const paidNote = has("coin")
+    ? `${ev.costCoins} 🪙 или ${ev.costFood} 🍖 за 1 чел.`
+    : `${ev.costFood} 🍖 за 1 чел.`;
+
+  openModal(`<h2 style="color:${d.color}">👷 Работники рода: ${esc(d.name)}</h2>
+    <p class="lede">Временное привлечение безымянных работников под управление правителя. Люди остаются подданными своего рода и при потере доверия могут быть отозваны.</p>
+    <div class="statgrid" style="margin-bottom:12px">
+      <div class="statbox"><b>${Math.round(rd.rep)} vs ${Math.round(d.rep)}</b><span>репутация (ваша / рода)</span></div>
+      <div class="statbox"><b class="${rel >= 15 ? "ok" : rel < 0 ? "bad" : ""}">${rel}</b><span>отношения с родом</span></div>
+      <div class="statbox"><b>${ev.curLent} / ${ev.maxCap}</b><span>занято вами (лимит 50%)</span></div>
+      <div class="statbox"><b class="ok">${ev.canGrant}</b><span>готовы дать по доверию</span></div>
+    </div>
+    ${d.recallWarn ? `<div class="heir-warn" style="margin-bottom:12px">⚠️ <b>Угроза отзыва!</b> Род недоволен (отношения, голод или падение авторитета) и в следующем году может отозвать половину или всех работников.</div>` : ""}
+
+    <div class="sect" style="margin-top:0">🤝 Запрос по авторитету и доверию</div>
+    <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+      <span class="hint">Бесплатно, пока хватает репутации и отношений.</span>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">${freeBtns}</div>
+    </div>
+
+    ${
+      ev.maxLend > 0
+        ? `<div class="sect">⚖️ Наём и уступки (до ${ev.maxLend} чел.)</div>
+           <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+             <div class="hint">Сверх лимита доверия: <b>${paidNote}</b> (укрепляет отношения).${rel < -25 ? " <span class='bad'>Отклонено: отношения &lt; −25.</span>" : ""}</div>
+             <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+               <input id="borrowQtyIn" type="number" min="1" max="${ev.maxLend}" value="${Math.min(5, ev.maxLend)}" style="width:68px;padding:4px 6px" ${rel < -25 ? "disabled" : ""}>
+               <button class="btn btn-s btn-p" data-a="borrowCustom" data-id="${d.id}" data-pay="1" ${!canDeal && ev.canGrant === 0 ? "disabled" : ""}>Нанять</button>
+             </div>
+           </div>`
+        : ""
+    }
+
+    ${
+      ev.curLent > 0
+        ? `<div class="sect">↩️ В вашем распоряжении (${ev.curLent} чел.)</div>
+           <div class="card">
+             <div class="chain" style="margin-bottom:8px">${busyChips || '<span class="hint">Сейчас в свободном резерве (💤)</span>'}</div>
+             <div style="display:flex;gap:6px;flex-wrap:wrap">
+               <button class="btn btn-s" data-a="releaseWorkers" data-id="${d.id}" data-n="1">Вернуть 1</button>
+               ${ev.curLent >= 5 ? `<button class="btn btn-s" data-a="releaseWorkers" data-id="${d.id}" data-n="5">Вернуть 5</button>` : ""}
+               <button class="btn btn-s btn-d" data-a="releaseWorkers" data-id="${d.id}" data-n="${ev.curLent}">Вернуть всех (${ev.curLent})</button>
+             </div>
+           </div>`
+        : ""
+    }
+
+    <div style="text-align:center;margin-top:16px">
+      <button class="btn" data-a="modalClose">Закрыть</button>
+    </div>`);
+}
+
 function showHelp() {
   // Кодекс мира — теперь это полноценная вики. См. js/wiki.js → openWiki().
   if (typeof openWiki === "function") {
@@ -806,6 +903,7 @@ if (typeof module !== "undefined" && module.exports) {
     openWarehouseModal,
     showHelp,
     openMarriageModal,
+    openBorrowModal,
   });
   module.exports = {
     modalDismissable,
@@ -823,5 +921,6 @@ if (typeof module !== "undefined" && module.exports) {
     openWarehouseModal,
     showHelp,
     openMarriageModal,
+    openBorrowModal,
   };
 }

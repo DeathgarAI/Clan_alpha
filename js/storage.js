@@ -259,6 +259,7 @@ function migrateSave(d) {
     !d.flags.dynWorkforceV1
   ) {
     d.jobsBySource = { own: Object.assign({}, d.jobs) };
+    d.flags.dynWorkforceV1 = true;
   }
   const rObj =
     d.rulerId != null ? d.people.find((p) => p && p.id === d.rulerId) : null;

@@ -208,7 +208,25 @@ function workersOf(j) {
   let sum = 0;
   nw.forEach((p) => (sum += jlvl(p, j)));
   const ownLvl = rd ? dynSkillLevel(rd, j) : eraAvg();
-  sum += ab * ownLvl;
+  if (ab > 0 && S.jobsBySource && S.flags && S.flags.dynWorkforceV1) {
+    let accounted = 0;
+    for (const src in S.jobsBySource) {
+      const cnt = (S.jobsBySource[src] && S.jobsBySource[src][j]) || 0;
+      if (cnt <= 0) continue;
+      accounted += cnt;
+      if (src === "own") {
+        sum += cnt * ownLvl;
+      } else if (src.startsWith("dyn_")) {
+        const srcDyn = dynById(+src.slice(4));
+        sum += cnt * (srcDyn ? dynSkillLevel(srcDyn, j) : ownLvl);
+      } else {
+        sum += cnt * ownLvl;
+      }
+    }
+    if (ab > accounted) sum += (ab - accounted) * ownLvl;
+  } else {
+    sum += ab * ownLvl;
+  }
 
   let foreignAb = 0;
   if (S && Array.isArray(S.dyn)) {
@@ -232,12 +250,161 @@ function workersOf(j) {
   };
 }
 
-function capJobsToAdults() {
+function totalLentAdults() {
+  if (!S || !Array.isArray(S.dyn)) return 0;
+  const rd = rulingDyn();
+  const rdId = rd ? rd.id : null;
+  let sum = 0;
+  for (let i = 0; i < S.dyn.length; i++) {
+    const d = S.dyn[i];
+    if (!d || d.alive === false || d.id === rdId) continue;
+    sum += Math.max(0, Math.floor((d.lent && d.lent.ruler) || 0));
+  }
+  return sum;
+}
+function playerDemoAdults() {
+  return (
+    Math.max(0, Math.floor((S && S.demo && S.demo.a) || 0)) + totalLentAdults()
+  );
+}
+
+function trimSourceToCap(srcKey, cap) {
+  if (!S || !S.jobsBySource || !S.jobsBySource[srcKey]) return;
+  const bucket = S.jobsBySource[srcKey];
+  const keys = Object.keys(bucket).filter((j) => (bucket[j] || 0) > 0);
+  let curSum = keys.reduce((s, j) => s + bucket[j], 0);
+  const target = Math.max(0, Math.floor(cap || 0));
+  if (curSum <= target) return;
+  let excess = curSum - target;
+  // Сначала снимаем с непищевых профессий, чтобы отзыв не обрушил еду в первую очередь
+  keys.sort(
+    (a, b) =>
+      (FOOD_JOBS.includes(a) ? 1 : 0) - (FOOD_JOBS.includes(b) ? 1 : 0) ||
+      bucket[b] - bucket[a],
+  );
+  for (let i = 0; i < keys.length && excess > 0; i++) {
+    const j = keys[i];
+    const have = bucket[j] || 0;
+    const take = Math.min(have, excess);
+    if (take > 0) {
+      bucket[j] = have - take;
+      if (bucket[j] <= 0) delete bucket[j];
+      if (S.jobs) S.jobs[j] = Math.max(0, (S.jobs[j] || 0) - take);
+      excess -= take;
+    }
+  }
+  if (target <= 0 && srcKey !== "own") delete S.jobsBySource[srcKey];
+}
+
+function reconcileJobsBySource() {
+  if (!S || !S.jobs) return;
+  if (
+    !S.jobsBySource ||
+    typeof S.jobsBySource !== "object" ||
+    Array.isArray(S.jobsBySource)
+  ) {
+    S.jobsBySource = { own: Object.assign({}, S.jobs) };
+  }
+  if (!S.jobsBySource.own || typeof S.jobsBySource.own !== "object") {
+    S.jobsBySource.own = {};
+  }
+  if (!S.flags) S.flags = {};
+  S.flags.dynWorkforceV1 = true;
+
+  const rd = rulingDyn();
+  const rdId = rd ? rd.id : null;
+  const caps = { own: Math.max(0, Math.floor((S.demo && S.demo.a) || 0)) };
+  const dynRel = { own: 999 };
+
+  if (Array.isArray(S.dyn)) {
+    for (let i = 0; i < S.dyn.length; i++) {
+      const d = S.dyn[i];
+      if (!d || d.alive === false || d.id === rdId) continue;
+      const lent = Math.max(0, Math.floor((d.lent && d.lent.ruler) || 0));
+      if (lent > 0) {
+        const k = "dyn_" + d.id;
+        caps[k] = lent;
+        dynRel[k] = d.relToRuler || 0;
+      }
+    }
+  }
+
+  Object.keys(S.jobsBySource).forEach((k) => {
+    trimSourceToCap(k, caps[k] || 0);
+  });
+
+  const totalCap = Object.values(caps).reduce((s, v) => s + v, 0);
+  const totalJobs = Object.values(S.jobs).reduce((s, v) => s + (v || 0), 0);
+  if (totalJobs > totalCap) capJobsToAdults(true);
+
+  const srcKeys = Object.keys(caps);
+  const usedBySrc = {};
+  srcKeys.forEach((k) => {
+    const b = S.jobsBySource[k] || (S.jobsBySource[k] = {});
+    usedBySrc[k] = Object.values(b).reduce((s, v) => s + (v || 0), 0);
+  });
+
+  const allJobs = new Set(Object.keys(S.jobs));
+  srcKeys.forEach((k) =>
+    Object.keys(S.jobsBySource[k]).forEach((j) => allJobs.add(j)),
+  );
+
+  allJobs.forEach((j) => {
+    const want = Math.max(0, Math.floor(S.jobs[j] || 0));
+    let have = 0;
+    srcKeys.forEach((k) => (have += S.jobsBySource[k][j] || 0));
+
+    if (have > want) {
+      let drop = have - want;
+      // При снятии сначала освобождаем заёмные (сначала самых нелояльных), затем своих
+      const dropOrder = srcKeys
+        .slice()
+        .sort((a, b) =>
+          a === "own" ? 1 : b === "own" ? -1 : dynRel[a] - dynRel[b],
+        );
+      for (let i = 0; i < dropOrder.length && drop > 0; i++) {
+        const k = dropOrder[i];
+        const cur = S.jobsBySource[k][j] || 0;
+        const take = Math.min(cur, drop);
+        if (take > 0) {
+          S.jobsBySource[k][j] = cur - take;
+          if (S.jobsBySource[k][j] <= 0) delete S.jobsBySource[k][j];
+          usedBySrc[k] -= take;
+          drop -= take;
+        }
+      }
+    } else if (have < want) {
+      let add = want - have;
+      // При назначении сначала ставим своих, затем заёмных (сначала самых надёжных)
+      const addOrder = srcKeys
+        .slice()
+        .sort((a, b) =>
+          a === "own" ? -1 : b === "own" ? 1 : dynRel[b] - dynRel[a],
+        );
+      for (let i = 0; i < addOrder.length && add > 0; i++) {
+        const k = addOrder[i];
+        const free = Math.max(0, caps[k] - usedBySrc[k]);
+        const put = Math.min(free, add);
+        if (put > 0) {
+          S.jobsBySource[k][j] = (S.jobsBySource[k][j] || 0) + put;
+          usedBySrc[k] += put;
+          add -= put;
+        }
+      }
+    }
+  });
+}
+
+function capJobsToAdults(skipReconcile = false) {
   if (!S || !S.jobs || !S.demo) return;
-  const target = Math.max(0, Math.floor(Number(S.demo.a) || 0));
+  const target = playerDemoAdults();
   const keys = Object.keys(S.jobs).filter((j) => (S.jobs[j] || 0) > 0);
   const total = keys.reduce((s, j) => s + S.jobs[j], 0);
-  if (total <= target) return;
+  if (total <= target) {
+    if (!skipReconcile && typeof reconcileJobsBySource === "function")
+      reconcileJobsBySource();
+    return;
+  }
   if (target === 0) {
     keys.forEach((j) => (S.jobs[j] = 0));
     return;
@@ -291,11 +458,13 @@ function capJobsToAdults() {
       S.jobs[j] = scaledLocks[j] || 0;
     });
   }
+  if (!skipReconcile && typeof reconcileJobsBySource === "function")
+    reconcileJobsBySource();
 }
 function assigned() {
   const abstractFree = Math.max(
     0,
-    S.demo.a - Object.values(S.jobs).reduce((s, v) => s + v, 0),
+    playerDemoAdults() - Object.values(S.jobs).reduce((s, v) => s + v, 0),
   );
   let namedIdle = 0;
   alive().forEach((p) => {
@@ -862,6 +1031,10 @@ if (typeof module !== "undefined" && module.exports) {
     syncRulerDemo,
     ownDemo,
     dynSkillLevel,
+    totalLentAdults,
+    playerDemoAdults,
+    trimSourceToCap,
+    reconcileJobsBySource,
   });
   module.exports = {
     $,
@@ -941,6 +1114,10 @@ if (typeof module !== "undefined" && module.exports) {
     syncRulerDemo,
     ownDemo,
     dynSkillLevel,
+    totalLentAdults,
+    playerDemoAdults,
+    trimSourceToCap,
+    reconcileJobsBySource,
     get S() {
       return S;
     },
