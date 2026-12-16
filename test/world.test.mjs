@@ -160,6 +160,8 @@ describe("entAction — дипломатия, вассалитет, брак, н
     entAction(e.id, "gift");
     expect(e.rel).toBe(8);
 
+    // торговля требует rel>=10
+    e.rel = 15;
     entAction(e.id, "trade");
     expect(e.status).toBe("trade");
 
@@ -167,6 +169,9 @@ describe("entAction — дипломатия, вассалитет, брак, н
     entAction(e.id, "ally");
     expect(e.status).toBe("ally");
 
+    // ассимиляция требует e.stage<=S.stage, prestige>=(e.stage+1)*20 и знания
+    S.stage = 1;
+    S.knowledge = 20;
     e.rel = 65;
     const popBefore = S.demo.a;
     entAction(e.id, "assimilate");
@@ -179,7 +184,7 @@ describe("entAction — дипломатия, вассалитет, брак, н
     S.lands = [{}, {}, {}, {}, {}, {}];
     S.bld.palace = 1;
     S.bld.temple = 2;
-    S.demo.a = 5000;
+    S.demo.a = 6000; // realmPop 6002, *1.3=7803 > e.pop 7157 — иначе гард населения режет заявку
     const e = S.world.ents[0];
     e.status = "scouted";
     e.stage = 6;

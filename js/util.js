@@ -828,7 +828,7 @@ function militaryPower() {
   if (has("chariot")) p *= 1.2;
   if (has("siege")) p *= 1.2;
   if (has("aviation")) p *= 1.3;
-  p *= 0.7 + (S.stability / 100) * 0.5;
+  p *= 0.7 + ((S.stability || 0) / 100) * 0.5;
   const r = ruler();
   if (r && r.traits.includes("wrath")) p *= 1.1;
   if (S.hunger > 0) p *= S.hunger > 1 ? 0.45 : 0.65;

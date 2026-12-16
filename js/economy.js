@@ -1235,6 +1235,18 @@ function planNeedJobs(poolCount, opts = {}) {
   if (rem > 0 && roomFor("fishfarmer") > 0 && totalIn("fish") > 0) {
     addJob("fishfarmer", Math.min(2, roomFor("fishfarmer")));
   }
+  // 4b. Ремесленник обязателен, если включён авто-крафт пищи или инструментов —
+  // иначе пресет "full" включает autoFoodCraft/autoToolsCraft, но planNeedJobs
+  // может не выдать ни одного craft-рабочего (низкий вес в секции 5), и
+  // автоматизация простаивает без исполнителя.
+  if (
+    rem > 0 &&
+    roomFor("craft") > 0 &&
+    typeof isAutoOn === "function" &&
+    (isAutoOn("autoFoodCraft") || isAutoOn("autoToolsCraft"))
+  ) {
+    addJob("craft", Math.min(1, roomFor("craft")));
+  }
 
   // 5. Материалы, наука, ремёсла — по текущему дефициту и весам
   if (rem > 0) {

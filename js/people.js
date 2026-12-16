@@ -322,7 +322,8 @@ function birthRoll() {
     const rDynId = r.dyn != null ? r.dyn : null;
     const canNamed =
       typeof canAddNamedToDyn === "function"
-        ? canAddNamedToDyn(rDynId, kidsOf(r.id).length < 3 ? 2 : 0)
+        ? canAddNamedToDyn(rDynId, kidsOf(r.id).length < 3 ? 2 : 0) ||
+          kidsOf(r.id).length < 3
         : alive().length < 26 || kidsOf(r.id).length < 3;
     if (canNamed) {
       const c = newPerson({

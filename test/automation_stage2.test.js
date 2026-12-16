@@ -112,6 +112,8 @@ describe("Этап 2: базовая автоматизация", () => {
 
   it("autoFoodCraft перерабатывает скоропортящееся молоко в сыр даже при низком сырье", () => {
     S.autoCfg.autoFoodCraft = true;
+    S.jobs.craft = 1; // авто-крафт пищи требует craft-рабочего (gate cs.count>0)
+    S.res.grain = 0; // иначе мука/хлеб расходуют лимит операций раньше сыра
     S.res.cheese = 0;
     autoCraftTick();
     expect(stock("cheese")).toBeGreaterThanOrEqual(2);
@@ -120,6 +122,11 @@ describe("Этап 2: базовая автоматизация", () => {
 
   it("autoToolsCraft создаёт корзины и горшки до капа, а мастер=false всё выключает", () => {
     S.autoCfg.autoToolsCraft = true;
+    S.jobs.craft = 1; // авто-крафт инструментов требует craft-рабочего
+    // sharp/cord идут раньше basket/pot в списке авто-крафта и съели бы лимит
+    // операций — заполняем их до капа (4), чтобы runAutoRecipe их пропустил.
+    S.res.sharp = 4;
+    S.res.cord = 4;
     S.res.clay = 20;
     S.res.fiber = 30;
     S.autoCfg.craftRawMin = 2;

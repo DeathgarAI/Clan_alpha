@@ -25,6 +25,7 @@
   },
   "devDependencies": {
     "@fast-check/vitest": "^0.6.2",
+    "@vitest/coverage-v8": "^5.1.2",
     "fast-check": "^4.11.0",
     "jsdom": "^31.0.1",
     "vite": "^8.4.2",

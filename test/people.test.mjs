@@ -93,25 +93,25 @@ describe("isCloseKin — близкое родство", () => {
 describe("inheritBirth — передача мастерства", () => {
   beforeEach(() => __setS({ tech: {} }));
 
-  it("без genetics: базовый share 0.75..0.85", () => {
+  it("без genetics: базовый share 0.48..0.60", () => {
     const child = makePerson({ sk: {} });
     const parent = makePerson({ sk: { gather: 60, craft: 30 } });
     const share = inheritBirth(child, [parent]);
-    expect(share).toBeGreaterThanOrEqual(0.75);
-    expect(share).toBeLessThanOrEqual(0.85);
-    // максимум навыка скопирован с коэффициентом
-    expect(child.sk.gather).toBeCloseTo(60 * share, 5);
-    expect(child.sk.craft).toBeCloseTo(30 * share, 5);
+    expect(share).toBeGreaterThanOrEqual(0.48);
+    expect(share).toBeLessThanOrEqual(0.6);
+    // максимум навыка копируется в задаток (apt) с коэффициентом; в sk растёт позже
+    expect(child.apt.gather).toBeCloseTo(60 * share, 5);
+    expect(child.apt.craft).toBeCloseTo(30 * share, 5);
   });
 
-  it("с genetics: базовый share 0.85..0.95", () => {
+  it("с genetics: базовый share 0.62..0.74", () => {
     globalThis.S.tech.genetics = 1;
     const child = makePerson({ sk: {} });
     const parent = makePerson({ sk: { gather: 100 } });
     const share = inheritBirth(child, [parent]);
-    expect(share).toBeGreaterThanOrEqual(0.85);
-    expect(share).toBeLessThanOrEqual(0.95);
-    expect(child.sk.gather).toBeCloseTo(100 * share, 5);
+    expect(share).toBeGreaterThanOrEqual(0.62);
+    expect(share).toBeLessThanOrEqual(0.74);
+    expect(child.apt.gather).toBeCloseTo(100 * share, 5);
   });
 
   it("двое родителей: берётся максимум навыка (не делится пополам)", () => {
@@ -119,15 +119,15 @@ describe("inheritBirth — передача мастерства", () => {
     const p1 = makePerson({ sk: { gather: 100 } });
     const p2 = makePerson({ sk: { gather: 50 } });
     const share = inheritBirth(child, [p1, p2]);
-    // берётся максимальный родительский навык (100 * share)
-    expect(child.sk.gather).toBeCloseTo(100 * share, 5);
+    // берётся максимальный родительский навык (100 * share) в задаток
+    expect(child.apt.gather).toBeCloseTo(100 * share, 5);
   });
 
   it("родитель = null — не падает, ничего не копирует", () => {
     const child = makePerson({ sk: {} });
     const share = inheritBirth(child, [null]);
-    expect(share).toBeGreaterThanOrEqual(0.75);
-    expect(share).toBeLessThanOrEqual(0.85);
+    expect(share).toBeGreaterThanOrEqual(0.48);
+    expect(share).toBeLessThanOrEqual(0.6);
     expect(child.sk).toEqual({});
   });
 
@@ -135,9 +135,9 @@ describe("inheritBirth — передача мастерства", () => {
     const child = makePerson({ sk: {} });
     const parent = makePerson({ sk: { gather: 60, craft: 30, hunt: 12 } });
     inheritBirth(child, [parent]);
-    expect(child.sk.gather).toBeGreaterThan(0);
-    expect(child.sk.craft).toBeGreaterThan(0);
-    expect(child.sk.hunt).toBeGreaterThan(0);
+    expect(child.apt.gather).toBeGreaterThan(0);
+    expect(child.apt.craft).toBeGreaterThan(0);
+    expect(child.apt.hunt).toBeGreaterThan(0);
   });
 
   it("child.inheritShare сохраняется", () => {
@@ -449,7 +449,10 @@ describe("killPerson / crown / findBestRegent / mentorPass", () => {
 
     expect(elder.sk.gather).toBe(120); // опыт наставника не уменьшается
     expect(young.sk.gather).toBeGreaterThan(12);
-    expect(young.mentorName).toBe(elder.name);
+    // mentorPass фиксирует связь со стороны наставника (apprenticeName),
+    // а не со стороны ученика — mentorName зарезервирован для формального
+    // ученичества через assignApprentices (наставники 16–70, не старцы 70+).
+    expect(elder.apprenticeName).toBe(young.name);
   });
 
   it("assignApprentices: в 16 лет ученик освобождается от наставника", () => {

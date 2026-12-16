@@ -7,13 +7,18 @@ import { describe, it, expect, beforeEach } from "vitest";
 const newGameForTests = globalThis.newGameForTests;
 
 describe("DIPLOMACY — vassalReq", () => {
+  beforeEach(() => newGameForTests({ seed: 0, diff: "normal" }));
   it("фиксированные значения для эталонной сущности", () => {
     const e = { stage: 2, pop: 100, mil: 50, personality: { ambition: 0.5 } };
+    // Формула перебалансирована: cost=max(6,round(need*0.3)),
+    // minPresForForce=round(need*0.6), need масштабируется от clamped-мощи
+    // игрока (myPop=max(10,realmPop)=10, myMil=max(1,militaryPower)=1 при
+    // свежей игре): need=round((67.5+250+1000)*1.0)=1318.
     expect(vassalReq(e)).toEqual({
-      need: 89,
-      cost: 22,
+      need: 1318,
+      cost: 395,
       minMil: 62.5,
-      minPresForForce: 44,
+      minPresForForce: 791,
     });
   });
 
@@ -77,12 +82,16 @@ describe("DIPLOMACY — entAction", () => {
     expect(e.rel).toBe(8);
   });
 
-  it("trade: нужен rel>=0 → status=trade, при <0 — отказ", () => {
+  it("trade: нужен rel>=10 → status=trade, при <10 — отказ", () => {
     e.rel = -1;
     entAction(e.id, "trade");
     expect(e.status).toBe("scouted");
 
     e.rel = 5;
+    entAction(e.id, "trade");
+    expect(e.status).toBe("scouted"); // rel < 10 — отказ
+
+    e.rel = 15;
     entAction(e.id, "trade");
     expect(e.status).toBe("trade");
   });
@@ -123,6 +132,11 @@ describe("DIPLOMACY — entAction", () => {
   });
 
   it("assimilate: rel>=60 + знания → status=assimilated, rel=100", () => {
+    // Ассимиляция требует e.stage<=S.stage, e.pop<=realmPop()*popMult и
+    // prestige()>=(e.stage+1)*20. Свежая игра (pop 2, prestige ~3.6) не проходит
+    // эти гарды — поднимаем державу.
+    S.stage = 1; // prestige ≥ 25 > minPres 20
+    S.demo.a = 100; // realmPop 102, *1.15=117 > e.pop 50
     e.rel = 80;
     const kn0 = S.knowledge;
     entAction(e.id, "assimilate");
@@ -151,6 +165,7 @@ describe("DIPLOMACY — entAction", () => {
 
   it("vassal: rel>=20 + достаточно мощи/престижа → status=vassal, rel-=30, prestigeSpent>0", () => {
     S.stage = 3;
+    S.demo.a = 100; // realmPop 102, *1.3=132.6 > e.pop 50 — иначе гард населения режет заявку
     S.jobs.warrior = 20;
     e.rel = 80;
     e.status = "scouted";

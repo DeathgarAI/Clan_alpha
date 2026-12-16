@@ -717,8 +717,9 @@ function plantTrees(n) {
   const cells = T.cells.filter((c) => c.treesMax > 0);
   if (!cells.length) return 0;
   let left = n;
+  const offset = irnd(cells.length);
   for (let i = 0; i < cells.length && left > 0; i++) {
-    const c = cells[(i + irnd(cells.length)) % cells.length];
+    const c = cells[(i + offset) % cells.length];
     const room = c.treesMax - c.trees;
     const put = Math.min(room, left);
     c.trees += put;

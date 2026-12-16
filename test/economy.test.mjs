@@ -269,12 +269,12 @@ describe("produce / consume / applySpoilage / toolWearTick", () => {
     teacher.childApprentice = kid.id;
     kid.apprenticeOf = teacher.id;
 
-    // g = 3.5 + 0.5 * 1.0 = 4.0; mentor lvl 0 -> mult 0.25 -> kid +1.0, teacher +2.8
+    // g = 5.2 + 0.5 * 1.2 = 5.8; mentor lvl 0 -> mult 0.2 -> kid +1.16, teacher +4.35 (g*0.75)
     setRng(() => 0.5);
     produce(0);
 
-    expect(kid.sk.knap).toBeCloseTo(1.0, 5);
-    expect(teacher.sk.knap).toBeCloseTo(2.8, 5);
+    expect(kid.sk.knap).toBeCloseTo(1.16, 5);
+    expect(teacher.sk.knap).toBeCloseTo(4.35, 5);
   });
 
   it("consume: зимой без одежды тратит ×1.3, с одеждой ×1.1, при голоде снижает здоровье", () => {

@@ -568,23 +568,26 @@ describe("eraAvg / knMult", () => {
     globalThis.S.era = 11;
     expect(eraAvg()).toBe(24);
   });
-  it("knMult: 1 + min(2, pop*0.008), с лимитом 3", () => {
+  it("knMult: 1 + min(4.5, log10(1+pop/35)*1.85), с лимитом 5.5", () => {
     globalThis.S.demo = { a: 0, c: 0, e: 0 };
     globalThis.S.people = [];
     globalThis.S.holdings = [];
     globalThis.S.world.ents = [];
-    // popTotal = 0 → knMult = 1 + min(2, 0) = 1
+    // popTotal = 0 → knMult = 1 + min(4.5, log10(1)*1.85) = 1 + 0 = 1
     expect(knMult()).toBe(1);
   });
-  it("knMult: растёт с населением, ограничен 3", () => {
+  it("knMult: растёт с населением по логарифму, ограничен 5.5", () => {
     globalThis.S.demo = { a: 100, c: 0, e: 0 };
     globalThis.S.people = [];
     globalThis.S.holdings = [];
     globalThis.S.world.ents = [];
-    // realmPop = 100 → 1 + min(2, 100*0.008) = 1 + 0.8 = 1.8
-    expect(knMult()).toBeCloseTo(1.8, 5);
-    globalThis.S.demo.a = 1000; // 1 + min(2, 8) = 3
-    expect(knMult()).toBe(3);
+    // realmPop = 100 → 1 + min(4.5, log10(1+100/35)*1.85) ≈ 2.0846
+    const kn100 = 1 + Math.min(4.5, Math.log10(1 + 100 / 35) * 1.85);
+    expect(knMult()).toBeCloseTo(kn100, 5);
+    globalThis.S.demo.a = 1000; // ≈ 3.72 (кап 5.5 ещё не достигнут)
+    const kn1000 = 1 + Math.min(4.5, Math.log10(1 + 1000 / 35) * 1.85);
+    expect(knMult()).toBeCloseTo(kn1000, 5);
+    expect(kn1000).toBeGreaterThan(kn100); // растёт с населением
   });
 });
 

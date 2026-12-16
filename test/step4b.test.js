@@ -66,6 +66,7 @@ function makeTestState(overrides = {}) {
     },
     holdings: [],
     flags: {},
+    stability: 100, // militaryPower() читает S.stability; без поля — NaN
     stats: {
       crafts: {},
       births: 0,
