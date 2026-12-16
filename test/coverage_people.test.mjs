@@ -76,6 +76,9 @@ describe("people.js — marriageCandidatesFor / marryWithLocal", () => {
         demo: { a: 0, c: 0, e: 0 },
       },
     ];
+    // Сватовство доступно только «своим».
+    const rul = newPerson({ name: "ПР", sex: "m", age: 40, dyn: 5 });
+    S.rulerId = rul.id;
     const dynP = newPerson({ name: "ДП", sex: "m", age: 25, dyn: 5 });
     const outsider = newPerson({ name: "О", sex: "f", age: 23, dyn: null });
     const r = marryWithLocal(dynP, outsider);

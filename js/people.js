@@ -545,6 +545,10 @@ function marriageCandidatesFor(p) {
 function marryWithLocal(p, cand) {
   if (!p || !p.alive || !cand || !cand.alive)
     return { ok: false, why: "Житель не найден" };
+  /* Сватать можно только «своих» (правящий род и безродные) — иначе
+   * игрок устраивает браки чужих людей за свой счёт. */
+  if (!isPlayerControlled(p))
+    return { ok: false, why: "Сватовство доступно только для своего рода" };
   if (p.spouse != null) return { ok: false, why: `${p.name} уже в браке` };
   if (cand.spouse != null)
     return { ok: false, why: `${cand.name} уже в браке` };
@@ -594,6 +598,8 @@ function marryWithLocal(p, cand) {
 
 function marryWithOutside(p) {
   if (!p || !p.alive) return { ok: false, why: "Житель не найден" };
+  if (!isPlayerControlled(p))
+    return { ok: false, why: "Сватовство доступно только для своего рода" };
   if (p.spouse != null) return { ok: false, why: `${p.name} уже в браке` };
   if (age(p) < 16) return { ok: false, why: "Для брака нужно достичь 16 лет" };
   const pDyn = p.dyn != null ? p.dyn : null;
@@ -1759,7 +1765,6 @@ if (typeof module !== "undefined" && module.exports) {
   });
   module.exports = {
     newPerson,
-    autoResolveSuccession,
     inheritBirth,
     isCloseKin,
     heirPresumptive,

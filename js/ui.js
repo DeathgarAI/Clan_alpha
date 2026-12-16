@@ -1556,7 +1556,7 @@ function dynInspectorHtml(d, isRuling) {
               </div>
             </div>
             ${top ? `<div class="hint">${SKILLS[top][1]} ${SKILLS[top][0]} — ур. ${lvl(p, top)}</div>` : ""}
-            ${sp && sp.alive ? `<div class="hint">💞 ${esc(sp.name)}</div>` : a >= 16 ? `<div class="hint" style="margin-top:4px"><button class="btn btn-s" data-a="openMarry" data-id="${p.id}" style="padding:2px 8px;font-size:11px">💞 Найти пару</button></div>` : ""}
+            ${sp && sp.alive ? `<div class="hint">💞 ${esc(sp.name)}</div>` : isRuling && a >= 16 ? `<div class="hint" style="margin-top:4px"><button class="btn btn-s" data-a="openMarry" data-id="${p.id}" style="padding:2px 8px;font-size:11px">💞 Найти пару</button></div>` : ""}
             ${pars.length ? `<div class="hint">👪 от ${pars.map((x) => esc(x.name) + (x.alive ? "" : " †")).join(" и ")}</div>` : ""}
             ${pKids.length ? `<div class="hint">👶 ${pKids.map((k) => `${esc(k.name)} (${age(k)})`).join(", ")}</div>` : ""}
             ${p.health < 65 ? `<div class="hint bad">❤️ ${Math.round(p.health)}/100</div>` : ""}
@@ -1734,7 +1734,7 @@ function viewRod() {
             const kMarry =
               kSp && kSp.alive
                 ? `<div class="hint">💞 ${esc(kSp.name)}</div>`
-                : age(k) >= 16
+                : isPlayerControlled(k) && age(k) >= 16
                   ? `<div style="margin-top:5px"><button class="btn btn-s" data-a="openMarry" data-id="${k.id}" style="padding:2px 8px;font-size:11px">💞 Устроить брак</button></div>`
                   : "";
             return `<div class="person-card"><b>${k.sex === "m" ? "👦" : "👧"} ${esc(k.name)}</b><div class="hint">${age(k)} лет · наследие ${k.inheritShare != null ? Math.round(k.inheritShare * 100) : "—"}%${top ? " · " + SKILLS[top][1] + " ур. " + lvl(k, top) : ""}</div>${kMarry}</div>`;

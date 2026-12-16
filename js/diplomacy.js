@@ -462,6 +462,9 @@ function entAssimilate(e, r, fail) {
 
 function entMarryForPerson(e, target, fail) {
   if (!target || !target.alive) return fail("Персонаж не найден");
+  /* Династический брак — только для своих. */
+  if (typeof isPlayerControlled === "function" && !isPlayerControlled(target))
+    return fail("Сватовство доступно только для своего рода");
   if (target.spouse != null) {
     return fail(
       target.id === S.rulerId

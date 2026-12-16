@@ -684,6 +684,15 @@ function openMarriageModal(pid) {
   const curSp = p.spouse != null ? byId(p.spouse) : null;
   if (curSp && curSp.alive) return;
   if (p.spouse != null) p.spouse = null;
+  /* Сватовство — только для СВОЕГО рода (правящий род и безродные).
+   * В UI кнопки для чужих родов скрыты, но действие блокируем и здесь:
+   * прямой вызов / клик по устаревшему DOM не должен находить пару
+   * чужим людям. */
+  if (typeof isPlayerControlled === "function" && !isPlayerControlled(p)) {
+    toast("Сватовство доступно только для своего рода", "warn", "💞");
+    SFX.error();
+    return;
+  }
 
   const locals =
     typeof marriageCandidatesFor === "function" ? marriageCandidatesFor(p) : [];
