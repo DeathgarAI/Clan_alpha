@@ -1017,6 +1017,9 @@ if (typeof module !== "undefined" && module.exports) {
     cellAnimalCap,
     mapSeason,
     mapWarnings,
+    fishTable,
+    mapSize,
+    mapScaleLabel,
   });
   module.exports = {
     mulberry,
@@ -1052,6 +1055,9 @@ if (typeof module !== "undefined" && module.exports) {
     cellAnimalCap,
     mapSeason,
     mapWarnings,
+    fishTable,
+    mapSize,
+    mapScaleLabel,
     get T() {
       return T;
     },

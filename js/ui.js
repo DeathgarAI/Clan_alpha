@@ -828,37 +828,56 @@ function evoChip(p, sk) {
     const branches = (treeNode.evolvesTo || []).filter(
       (b) => typeof isJobObsolete !== "function" || !isJobObsolete(b.job),
     );
-    if (!branches.length) return "";
-    const cur = lvl(p, sk);
-    const reqLvl = Math.min(...branches.map((b) => b.reqLvl || EVOLVE_LVL));
-    const readyBranches = branches.filter((b) => !b.reqTech || has(b.reqTech));
-    if (readyBranches.length) {
-      if (cur >= reqLvl) {
-        return `<span class="hint ok" data-tip="Готово к переходу в новую профессию">🧬 готово</span>`;
+    if (branches.length) {
+      const cur = lvl(p, sk);
+      const reqLvl = Math.min(...branches.map((b) => b.reqLvl || EVOLVE_LVL));
+      const readyBranches = branches.filter(
+        (b) => !b.reqTech || has(b.reqTech),
+      );
+      if (readyBranches.length) {
+        if (cur >= reqLvl) {
+          return `<span class="hint ok" data-tip="Готово к переходу в новую профессию">🧬 готово</span>`;
+        }
+        return `<span class="hint" data-tip="До эволюции профессии (${readyBranches.map((b) => JOBS[b.job].n).join(" / ")})">🧬 ${cur}/${reqLvl}</span>`;
       }
-      return `<span class="hint" data-tip="До эволюции профессии (${readyBranches.map((b) => JOBS[b.job].n).join(" / ")})">🧬 ${cur}/${reqLvl}</span>`;
+      const techNames = [
+        ...new Set(
+          branches
+            .map((b) => {
+              const t = b.reqTech && TECHS.find((x) => x[0] === b.reqTech);
+              return t ? t[1] : b.reqTech;
+            })
+            .filter(Boolean),
+        ),
+      ].join(" / ");
+      if (cur >= reqLvl) {
+        return `<span class="hint warn" data-tip="Уровень достаточен (${cur}/${reqLvl}), откройте технологию: ${esc(techNames)}">🔒 ${esc(techNames)}</span>`;
+      }
+      return `<span class="hint" data-tip="Эволюция на ${reqLvl}-м ур. после изучения: ${esc(techNames)}">🧬 ${cur}/${reqLvl} 🔒</span>`;
     }
-    const techNames = [
-      ...new Set(
-        branches
-          .map((b) => {
-            const t = b.reqTech && TECHS.find((x) => x[0] === b.reqTech);
-            return t ? t[1] : b.reqTech;
-          })
-          .filter(Boolean),
-      ),
-    ].join(" / ");
-    if (cur >= reqLvl) {
-      return `<span class="hint warn" data-tip="Уровень достаточен (${cur}/${reqLvl}), откройте технологию: ${esc(techNames)}">🔒 ${esc(techNames)}</span>`;
-    }
-    return `<span class="hint" data-tip="Эволюция на ${reqLvl}-м ур. после изучения: ${esc(techNames)}">🧬 ${cur}/${reqLvl} 🔒</span>`;
   }
 
-  // 2. Скрываем лишние замки на неактивных/уже сменённых ветках
-  if (sk === "rule" && p.id !== S.rulerId) return "";
-  if (p.job === "miner" && sk === "knap") return "";
+  // 2. Профессионные навыки из JOB_TREE не показывают фальшивый /250 на неактивных строках и у правителя
+  const treeSkills = new Set([
+    "gather",
+    "hunt",
+    "fish",
+    "knap",
+    "craft",
+    "wood",
+    "lore",
+  ]);
+  if (treeSkills.has(sk)) return "";
 
   // 3. Вторичные навыки без смены профессии (rule→dip, heal→med, war→strat, smelt→chem, mason→arch)
+  if (sk === "rule" && p.id !== S.rulerId) return "";
+  if (sk !== "rule") {
+    const activeSec =
+      p.job &&
+      JOBS[p.job] &&
+      (JOBS[p.job].sk === sk || (sk === "mason" && p.job === "builder"));
+    if (!activeSec) return "";
+  }
   const ev = SKILLS[sk] && SKILLS[sk][2];
   if (!ev) return "";
   const et = SKILLS[sk][3];
