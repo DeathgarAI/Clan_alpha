@@ -3,10 +3,12 @@
 const EVENTS_ERA2 = [
   {
     id: "clan_dispute",
-    era: { min: 2, max: 4 },
+    era: { min: 1, max: 6 },
     w: 5,
     cd: 36,
-    cond: () => Array.isArray(S.dyn) && S.dyn.length >= 2,
+    cond: () =>
+      Array.isArray(S.dyn) &&
+      S.dyn.filter((d) => d && d.alive !== false).length >= 2,
     title: "Распря знатных родов",
     icon: "🏛️",
     wiki: "mechanics:dynasty",
@@ -30,7 +32,10 @@ const EVENTS_ERA2 = [
             .filter((d) => d.id !== rd.id)
             .sort((a, b) => b.rep - a.rep)[0];
           rd.rep = clamp(rd.rep + 10, 0, 200);
-          if (other) other.rep = clamp(other.rep - 8, 0, 200);
+          if (other) {
+            other.rep = clamp(other.rep - 8, 0, 200);
+            other.relToRuler = clamp((other.relToRuler || 0) - 15, -100, 100);
+          }
           S.stability = clamp(S.stability - 4, 0, 100);
           log(
             "rod",
@@ -56,7 +61,10 @@ const EVENTS_ERA2 = [
             .filter((d) => d.id !== rd.id)
             .sort((a, b) => b.rep - a.rep)[0];
           rd.rep = Math.max(1, rd.rep - 6);
-          if (other) other.rep = clamp(other.rep + 10, 0, 200);
+          if (other) {
+            other.rep = clamp(other.rep + 10, 0, 200);
+            other.relToRuler = clamp((other.relToRuler || 0) + 15, -100, 100);
+          }
           S.stability = clamp(S.stability + 4, 0, 100);
           log(
             "rod",
@@ -92,7 +100,10 @@ const EVENTS_ERA2 = [
             .filter((d) => d.id !== rd.id)
             .sort((a, b) => b.rep - a.rep)[0];
           rd.rep = clamp(rd.rep + 5, 0, 200);
-          if (other) other.rep = clamp(other.rep + 5, 0, 200);
+          if (other) {
+            other.rep = clamp(other.rep + 5, 0, 200);
+            other.relToRuler = clamp((other.relToRuler || 0) + 12, -100, 100);
+          }
           S.stability = clamp(S.stability + 6, 0, 100);
           const kn = Math.round(12 * knMult());
           S.knowledge += kn;
@@ -1362,6 +1373,210 @@ const EVENTS_ERA2 = [
             );
             SFX.raid();
           }
+        },
+      },
+    ],
+  },
+  {
+    id: "dynasty_monopoly",
+    era: { min: 1, max: 6 },
+    w: 4,
+    cd: 42,
+    cond: () => {
+      if (!Array.isArray(S.dyn)) return false;
+      const cnt = {};
+      return S.dyn.some((d) => {
+        if (!d || d.alive === false || !d.spec) return false;
+        cnt[d.spec] = (cnt[d.spec] || 0) + 1;
+        return cnt[d.spec] >= 2;
+      });
+    },
+    title: "Тяжба цеховых родов",
+    icon: "⚖️",
+    wiki: "mechanics:dynasty",
+    text: () => {
+      const bySp = {};
+      S.dyn.forEach((d) => {
+        if (d && d.alive !== false && d.spec)
+          (bySp[d.spec] || (bySp[d.spec] = [])).push(d);
+      });
+      const pair = Object.values(bySp).find((a) => a.length >= 2);
+      if (!pair) return "Два рода спорят о первенстве в общем деле.";
+      pair.sort((a, b) => b.rep - a.rep);
+      const spName = JOBS[pair[0].spec] ? JOBS[pair[0].spec].n : pair[0].spec;
+      return `<b style="color:${pair[0].color}">${esc(pair[0].name)}</b> и <b style="color:${pair[1].color}">${esc(pair[1].name)}</b> делят одно ремесло («${spName}») и требуют у правителя закрепить за ними первенство в деле.`;
+    },
+    ch: [
+      {
+        t: "Признать первенство старшего рода",
+        h: "Сильнейший род +8 реп., соперник −6 реп., +2 ⚖️ согласия",
+        fx: () => {
+          const rd = rulingDyn();
+          const bySp = {};
+          S.dyn.forEach((d) => {
+            if (d && d.alive !== false && d.spec)
+              (bySp[d.spec] || (bySp[d.spec] = [])).push(d);
+          });
+          const pair = Object.values(bySp).find((a) => a.length >= 2);
+          if (!pair) return;
+          pair.sort((a, b) => b.rep - a.rep);
+          const [w, l] = pair;
+          w.rep = clamp(w.rep + 8, 0, 200);
+          l.rep = Math.max(1, l.rep - 6);
+          if (!rd || w.id !== rd.id)
+            w.relToRuler = clamp((w.relToRuler || 0) + 12, -100, 100);
+          if (!rd || l.id !== rd.id)
+            l.relToRuler = clamp((l.relToRuler || 0) - 14, -100, 100);
+          S.stability = clamp(S.stability + 2, 0, 100);
+          log(
+            "rod",
+            "🏛️",
+            `В споре цехов поддержан <b>${esc(w.name)}</b> (+8 реп.); <b>${esc(l.name)}</b> отступил недовольным.`,
+          );
+          D.rod = 1;
+        },
+      },
+      {
+        t: "Поддержать младший род против монополии",
+        h: "Младший род +8 реп. (+14 к отн.), старший −12 к отн.",
+        fx: () => {
+          const rd = rulingDyn();
+          const bySp = {};
+          S.dyn.forEach((d) => {
+            if (d && d.alive !== false && d.spec)
+              (bySp[d.spec] || (bySp[d.spec] = [])).push(d);
+          });
+          const pair = Object.values(bySp).find((a) => a.length >= 2);
+          if (!pair) return;
+          pair.sort((a, b) => b.rep - a.rep);
+          const [w, l] = pair;
+          l.rep = clamp(l.rep + 8, 0, 200);
+          if (!rd || l.id !== rd.id)
+            l.relToRuler = clamp((l.relToRuler || 0) + 14, -100, 100);
+          if (!rd || w.id !== rd.id)
+            w.relToRuler = clamp((w.relToRuler || 0) - 12, -100, 100);
+          log(
+            "rod",
+            "⚖️",
+            `Правитель ограничил монополию: <b>${esc(l.name)}</b> получил поддержку и защиту (+8 реп.).`,
+          );
+          D.rod = 1;
+        },
+      },
+      {
+        t: "Свести мастеров к обмену опытом",
+        h: () => {
+          const fCost = 10 + S.stage * 5;
+          const kn = Math.round((15 + S.era * 6) * knMult());
+          return foodUnits() + 1e-6 >= fCost
+            ? `−${fCost} пищи · оба рода +4 реп., +12 к мастерству, +${kn} 📚, +4 ⚖️`
+            : `Не хватает пищи (нужно ${fCost})`;
+        },
+        disabled: () => foodUnits() + 1e-6 < 10 + S.stage * 5,
+        fx: () => {
+          const fCost = 10 + S.stage * 5;
+          if (foodUnits() + 1e-6 < fCost) return;
+          removeFood(fCost);
+          const bySp = {};
+          S.dyn.forEach((d) => {
+            if (d && d.alive !== false && d.spec)
+              (bySp[d.spec] || (bySp[d.spec] = [])).push(d);
+          });
+          const pair = Object.values(bySp).find((a) => a.length >= 2);
+          if (pair) {
+            pair.slice(0, 2).forEach((x) => {
+              x.rep = clamp(x.rep + 4, 0, 200);
+              if (!x.skillPool) x.skillPool = {};
+              x.skillPool[x.spec] = Math.min(
+                360,
+                (x.skillPool[x.spec] || 0) + 12,
+              );
+              x.relToRuler = clamp((x.relToRuler || 0) + 8, -100, 100);
+            });
+          }
+          const kn = Math.round((15 + S.era * 6) * knMult());
+          S.knowledge += kn;
+          S.stability = clamp(S.stability + 4, 0, 100);
+          log(
+            "tech",
+            "🤝",
+            `Совет мастеров примирил соперничающие рода (+12 к цеховому опыту, +${kn} 📚, +4 ⚖️).`,
+          );
+          SFX.tech();
+          D.rod = 1;
+        },
+      },
+    ],
+  },
+  {
+    id: "dynasty_gift_council",
+    era: { min: 1, max: 6 },
+    w: 4,
+    cd: 38,
+    cond: () => {
+      const rd = rulingDyn();
+      return (
+        rd &&
+        Array.isArray(S.dyn) &&
+        S.dyn.some((d) => d && d.alive !== false && d.id !== rd.id)
+      );
+    },
+    title: "Просьба рода о покровительстве",
+    icon: "🕯️",
+    wiki: "mechanics:dynasty",
+    text: () => {
+      const rd = rulingDyn();
+      const other = S.dyn
+        .filter((d) => d && d.alive !== false && (!rd || d.id !== rd.id))
+        .sort((a, b) => (a.relToRuler || 0) - (b.relToRuler || 0))[0];
+      return `Старейшины <b style="color:${other.color}">${esc(other.name)}</b> (отношения ${Math.round(other.relToRuler || 0)}) ждут знака расположения от правящего очага.`;
+    },
+    ch: [
+      {
+        t: "Устроить приём и укрепить союз",
+        h: () => {
+          const fCost = 10 + S.stage * 5;
+          return foodUnits() + 1e-6 >= fCost
+            ? `−${fCost} пищи · +18 к отношениям с родом, +4 реп. роду, +3 ⚖️`
+            : `Не хватает пищи (нужно ${fCost})`;
+        },
+        disabled: () => foodUnits() + 1e-6 < 10 + S.stage * 5,
+        fx: () => {
+          const fCost = 10 + S.stage * 5;
+          const rd = rulingDyn();
+          const other = S.dyn
+            .filter((d) => d && d.alive !== false && (!rd || d.id !== rd.id))
+            .sort((a, b) => (a.relToRuler || 0) - (b.relToRuler || 0))[0];
+          if (!other || foodUnits() + 1e-6 < fCost) return;
+          removeFood(fCost);
+          other.relToRuler = clamp((other.relToRuler || 0) + 18, -100, 100);
+          other.rep = clamp(other.rep + 4, 0, 200);
+          S.stability = clamp(S.stability + 3, 0, 100);
+          log(
+            "rod",
+            "🤝",
+            `Тёплый приём укрепил союз с <b>${esc(other.name)}</b> (+18 к отношениям, +3 ⚖️).`,
+          );
+          D.rod = 1;
+        },
+      },
+      {
+        t: "Напомнить о первенстве правителя",
+        h: "Правящий род +4 реп., но проситель охладеет (−10 к отношениям)",
+        fx: () => {
+          const rd = rulingDyn();
+          const other = S.dyn
+            .filter((d) => d && d.alive !== false && (!rd || d.id !== rd.id))
+            .sort((a, b) => (a.relToRuler || 0) - (b.relToRuler || 0))[0];
+          if (rd) rd.rep = clamp(rd.rep + 4, 0, 200);
+          if (other)
+            other.relToRuler = clamp((other.relToRuler || 0) - 10, -100, 100);
+          log(
+            "rod",
+            "👑",
+            `Старейшин <b>${other ? esc(other.name) : "рода"}</b> отпустили с сухим напоминанием о старшинстве.`,
+          );
+          D.rod = 1;
         },
       },
     ],

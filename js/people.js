@@ -485,6 +485,15 @@ function tryFormAdultMarriages(heirId) {
       p.spouse = sp.id;
       sp.spouse = p.id;
       if (sp.dyn == null) sp.dyn = p.dyn;
+      const rdM = rulingDyn();
+      if (rdM && p.dyn != null && sp.dyn != null && p.dyn !== sp.dyn) {
+        const otherId =
+          p.dyn === rdM.id ? sp.dyn : sp.dyn === rdM.id ? p.dyn : null;
+        if (otherId != null) {
+          const od = S.dyn.find((x) => x.id === otherId);
+          if (od) od.relToRuler = clamp((od.relToRuler || 0) + 10, -100, 100);
+        }
+      }
       log(
         "rod",
         "💞",
@@ -546,7 +555,16 @@ function marryWithLocal(p, cand) {
     const d2 = S.dyn.find((x) => x.id === cand.dyn);
     if (d1) d1.rep = clamp(d1.rep + 3, 0, 200);
     if (d2) d2.rep = clamp(d2.rep + 3, 0, 200);
-    note = " (союз родов: +3 репутации)";
+    const rd = rulingDyn();
+    if (rd && (rd.id === p.dyn || rd.id === cand.dyn)) {
+      const other = rd.id === p.dyn ? d2 : d1;
+      if (other) {
+        other.relToRuler = clamp((other.relToRuler || 0) + 15, -100, 100);
+        note = " (союз родов: +3 репутации, +15 к отношениям)";
+      }
+    } else {
+      note = " (союз родов: +3 репутации)";
+    }
   }
 
   log(
@@ -1020,12 +1038,142 @@ function cleanupExtinctDynasties() {
   });
 }
 
+function evolveDynastySpecs() {
+  if (!S || !Array.isArray(S.dyn)) return;
+  const living = S.dyn.filter((d) => d && d.alive !== false);
+  const specCounts = {};
+  living.forEach((d) => {
+    if (d.spec) specCounts[d.spec] = (specCounts[d.spec] || 0) + 1;
+  });
+
+  const canUse = (j) =>
+    JOBS[j] &&
+    (typeof jobAssignable === "function" ? jobAssignable(j) : jobReady(j).ok) &&
+    (typeof isJobObsolete !== "function" || !isJobObsolete(j));
+
+  living.forEach((d) => {
+    if (!d.spec) return;
+    const oldSpec = d.spec;
+    let nextSpec = null;
+
+    if (typeof isJobObsolete === "function" && isJobObsolete(oldSpec)) {
+      const node = typeof JOB_TREE !== "undefined" ? JOB_TREE[oldSpec] : null;
+      const mig = node && node.sunsetMigrateTo;
+      if (mig && canUse(mig)) nextSpec = mig;
+    } else if (
+      oldSpec === "hunt" &&
+      T &&
+      T.animalTotal < 5 &&
+      canUse("rancher")
+    ) {
+      nextSpec = "rancher";
+    } else if (oldSpec === "wood" && T && T.trees < 15 && canUse("forester")) {
+      nextSpec = "forester";
+    } else if (
+      (specCounts[oldSpec] || 0) >= 3 &&
+      typeof JOB_TREE !== "undefined" &&
+      JOB_TREE[oldSpec] &&
+      Array.isArray(JOB_TREE[oldSpec].evolvesTo)
+    ) {
+      const alt = JOB_TREE[oldSpec].evolvesTo.find(
+        (b) => canUse(b.job) && (specCounts[b.job] || 0) < 2,
+      );
+      if (alt) nextSpec = alt.job;
+    }
+
+    if (nextSpec && nextSpec !== oldSpec) {
+      specCounts[oldSpec] = Math.max(0, (specCounts[oldSpec] || 1) - 1);
+      specCounts[nextSpec] = (specCounts[nextSpec] || 0) + 1;
+      d.spec = nextSpec;
+      if (!d.skillPool) d.skillPool = {};
+      if ((d.skillPool[oldSpec] || 0) > 0) {
+        d.skillPool[nextSpec] = Math.max(
+          d.skillPool[nextSpec] || 0,
+          Math.round(d.skillPool[oldSpec] * 0.4),
+        );
+      }
+      const rd = rulingDyn();
+      if (!rd || rd.id !== d.id) {
+        alive()
+          .filter(
+            (p) =>
+              p.dyn === d.id &&
+              p.job === oldSpec &&
+              age(p) >= 12 &&
+              age(p) < 70,
+          )
+          .forEach((p) => {
+            if (
+              typeof canPersonTakeJob !== "function" ||
+              canPersonTakeJob(p, nextSpec)
+            )
+              p.job = nextSpec;
+          });
+      }
+      log(
+        "rod",
+        JOBS[nextSpec] ? JOBS[nextSpec].i : "🧬",
+        `<b style="color:${d.color}">${esc(d.name)}</b> меняет уклад: вместо «${JOBS[oldSpec] ? JOBS[oldSpec].n : oldSpec}» главной стезею рода становится <b>«${JOBS[nextSpec] ? JOBS[nextSpec].n : nextSpec}»</b>.`,
+      );
+      D.rod = 1;
+    }
+  });
+}
+
+function dynastyPoliticsYear() {
+  if (!S || !Array.isArray(S.dyn)) return;
+  const rd = rulingDyn();
+  const rdId = rd ? rd.id : null;
+  const living = S.dyn.filter((d) => d && d.alive !== false);
+  const bySpec = {};
+  living.forEach((d) => {
+    if (d.spec) (bySpec[d.spec] || (bySpec[d.spec] = [])).push(d);
+  });
+
+  living.forEach((d) => {
+    const activeInSpec =
+      d.id === rdId
+        ? (S.jobs[d.spec] || 0) +
+          namedByDyn(d.id).filter((p) => p.job === d.spec).length
+        : ((d.jobs && d.jobs[d.spec]) || 0) +
+          namedByDyn(d.id).filter((p) => p.job === d.spec).length;
+    if (activeInSpec > 0 && S.hunger === 0) {
+      d.rep = clamp(d.rep + 0.6, 0, 200);
+    } else if (S.hunger > 1) {
+      d.rep = Math.max(1, d.rep - 0.8);
+    }
+
+    if (d.id !== rdId) {
+      let relD = 0;
+      if (S.hunger > 0) relD -= 2.5;
+      else if (S.stability >= 70) relD += 1.0;
+      else if (S.stability < 35) relD -= 2.0;
+
+      if (rd && rd.spec && d.spec === rd.spec) relD -= 1.5;
+      const targetRel = S.stability >= 55 ? 10 : -10;
+      relD += (targetRel - (d.relToRuler || 0)) * 0.04;
+      d.relToRuler = clamp((d.relToRuler || 0) + relD, -100, 100);
+    }
+  });
+
+  for (const sp in bySpec) {
+    const arr = bySpec[sp].filter((x) => x.id !== rdId);
+    if (arr.length >= 2) {
+      arr.sort((a, b) => b.rep - a.rep);
+      arr[0].rep = clamp(arr[0].rep + 0.4, 0, 200);
+      arr[arr.length - 1].rep = Math.max(1, arr[arr.length - 1].rep - 0.4);
+    }
+  }
+}
+
 function yearlyPeople() {
   tickNamedMortality();
   growChildAptitude();
   birthRoll();
   familyYear();
   cleanupExtinctDynasties();
+  evolveDynastySpecs();
+  dynastyPoliticsYear();
   stepAbstractDemographics();
   processMigrantQueues();
 }
@@ -1128,6 +1276,13 @@ function crown(p, fromDyn) {
     S.flags.usurpUntil = S.tick + 16;
     const rd = rulingDyn();
     if (rd) rd.rep = Math.max(0, rd.rep - repLoss);
+    if (Array.isArray(S.dyn)) {
+      S.dyn.forEach((d) => {
+        if (d && d.alive !== false && (!rd || d.id !== rd.id)) {
+          d.relToRuler = clamp((d.relToRuler || 0) - 15, -100, 100);
+        }
+      });
+    }
     if (rightful.traits && !rightful.traits.includes("wrath"))
       rightful.traits.push("wrath");
     if (S.world && Array.isArray(S.world.ents)) {
@@ -1185,6 +1340,8 @@ if (typeof module !== "undefined" && module.exports) {
     marryWithOutside,
     processMigrantQueues,
     cleanupExtinctDynasties,
+    evolveDynastySpecs,
+    dynastyPoliticsYear,
   });
   module.exports = {
     newPerson,
@@ -1204,5 +1361,7 @@ if (typeof module !== "undefined" && module.exports) {
     marryWithOutside,
     processMigrantQueues,
     cleanupExtinctDynasties,
+    evolveDynastySpecs,
+    dynastyPoliticsYear,
   };
 }

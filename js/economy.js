@@ -146,31 +146,72 @@ function syncForeignDynJobs(s) {
     JOBS[j] &&
     (typeof jobAssignable === "function" ? jobAssignable(j) : jobReady(j).ok);
   const needFood =
+    S.hunger > 0 ||
     (S.trend && (S.trend.food || 0) < 0) ||
     foodUnits() < ((S.trend && S.trend.need) || popTotal()) * 3;
+  const atWar =
+    S.world &&
+    Array.isArray(S.world.ents) &&
+    S.world.ents.some((e) => e.status === "war");
   const foodPick = pickBestFoodJob(true, s);
+  const trees = T ? T.trees : 0;
+  const anim = T ? T.animalTotal : 0;
+  const fish = T && T.water ? T.fishTotal : 0;
+
+  const jobCapForDyn = (j, dynAvail) => {
+    if (!canDo(j)) return 0;
+    if (j === "hunt")
+      return anim <= 10 ? 0 : Math.max(1, Math.floor(anim / 20));
+    if (j === "fish")
+      return fish <= 20 ? 0 : Math.max(1, Math.floor(fish / 35));
+    if (j === "wood")
+      return trees <= 20 ? 0 : Math.max(1, Math.floor(trees / 30));
+    if (j === "builder") return S.queue.length > 0 ? Math.min(3, dynAvail) : 0;
+    if (j === "forester")
+      return trees < 120 ? Math.max(1, Math.ceil(dynAvail * 0.25)) : 0;
+    if (j === "fishfarmer")
+      return T && T.water && fish < 180
+        ? Math.max(1, Math.ceil(dynAvail * 0.2))
+        : 0;
+    return dynAvail;
+  };
+
   const suppPool = [
+    "forester",
+    "fishfarmer",
+    "builder",
     "wood",
     "knap",
     "craft",
     "miner",
     "scientist",
     "keeper",
-    "builder",
-  ].filter((j) => canDo(j) && (j !== "builder" || S.queue.length > 0));
+    "healer",
+  ];
 
   for (let i = 0; i < S.dyn.length; i++) {
     const d = S.dyn[i];
     if (!d || d.alive === false || d.id === rdId) continue;
     if (typeof ensureDynFields === "function") ensureDynFields(d);
     const lentOut = (d.lent && d.lent.ruler) || 0;
-    let rem = Math.max(0, (d.demo.a || 0) - lentOut);
+    const avail = Math.max(0, (d.demo.a || 0) - lentOut);
+    let rem = avail;
     d.jobs = {};
-    if (rem <= 0) continue;
+    if (rem <= 0) {
+      d.strategy = "balanced";
+      continue;
+    }
+
+    if (needFood) d.strategy = "food";
+    else if (atWar && canDo("warrior")) d.strategy = "war";
+    else if (["keeper", "scientist", "engineer"].includes(d.spec))
+      d.strategy = "learn";
+    else d.strategy = "spec";
 
     const addJ = (j, n) => {
       if (!j || !canDo(j) || rem <= 0) return 0;
-      const take = Math.min(rem, Math.max(0, Math.floor(n)));
+      const cap = Math.max(0, jobCapForDyn(j, avail) - (d.jobs[j] || 0));
+      const take = Math.min(rem, cap, Math.max(0, Math.floor(n)));
       if (take > 0) {
         d.jobs[j] = (d.jobs[j] || 0) + take;
         rem -= take;
@@ -178,25 +219,34 @@ function syncForeignDynJobs(s) {
       return take;
     };
 
-    if (needFood && foodPick) {
-      addJ(foodPick, Math.max(1, Math.round(rem * 0.5)));
+    if (d.strategy === "food" && foodPick) {
+      addJ(foodPick, Math.max(1, Math.round(avail * 0.55)));
     }
-    const specJob = canDo(d.spec) ? d.spec : foodPick || "gather";
-    addJ(
-      specJob,
-      Math.max(1, Math.round((d.demo.a - lentOut) * (d.specWeight || 0.5))),
-    );
-    if (!needFood && foodPick && rem > 0) {
-      addJ(foodPick, Math.max(1, Math.round((d.demo.a - lentOut) * 0.2)));
+    if (atWar && canDo("warrior")) {
+      const wShare = d.spec === "warrior" ? d.specWeight || 0.5 : 0.15;
+      addJ("warrior", Math.max(1, Math.round(avail * wShare)));
     }
-    let idx = 0;
-    while (rem > 0 && suppPool.length) {
-      addJ(suppPool[idx % suppPool.length], 1);
+    const specTarget = canDo(d.spec) ? d.spec : foodPick || "gather";
+    addJ(specTarget, Math.max(1, Math.round(avail * (d.specWeight || 0.5))));
+    if (d.strategy !== "food" && foodPick && rem > 0) {
+      addJ(foodPick, Math.max(1, Math.round(avail * 0.2)));
+    }
+    let idx = 0,
+      guard = 0;
+    while (rem > 0 && guard++ < avail * 2) {
+      const j = suppPool[idx % suppPool.length];
+      addJ(j, 1);
       idx++;
     }
     if (rem > 0) {
-      const fb = foodPick || "gather";
-      if (canDo(fb)) d.jobs[fb] = (d.jobs[fb] || 0) + rem;
+      const fb = canDo("farmer")
+        ? "farmer"
+        : canDo("gather")
+          ? "gather"
+          : canDo("craft")
+            ? "craft"
+            : foodPick;
+      if (fb && canDo(fb)) d.jobs[fb] = (d.jobs[fb] || 0) + rem;
     }
   }
 }

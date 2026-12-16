@@ -1403,8 +1403,8 @@ function dynCard(d, isSel) {
  </div>
  <div class="hint">${esc(d.motto)}</div>
  <div class="hint">Основатель ${esc(d.founder)} · год ${d.born}${parent ? " · от " + esc(parent.name) : ""}</div>
- <div class="hint">Склонность: <b>${spec}</b> (${Math.round((d.specWeight || 0.5) * 100)}%) · добыча пищи ~20%</div>
- <div class="hint">Живых: ${mem.length}${
+ <div class="hint">Склонность: <b>${spec}</b> (${Math.round((d.specWeight || 0.5) * 100)}%)${!(rd && rd.id === d.id) && d.alive !== false ? ` · отн. <b class="${(d.relToRuler || 0) >= 15 ? "ok" : (d.relToRuler || 0) < 0 ? "bad" : ""}">${Math.round(d.relToRuler || 0)}</b>` : ""}</div>
+ <div class="hint">Живых именных: ${mem.length} · безымянных: ${d.demo ? (d.demo.a || 0) + (d.demo.c || 0) + (d.demo.e || 0) : 0}${
    mem.length
      ? " — " +
        mem
@@ -1517,7 +1517,25 @@ function dynInspectorHtml(d, isRuling) {
       <span class="tag" style="margin-left:auto;border-color:${d.color}66;color:${d.color}">${isRuling ? "👑 Правящий род" : "Сторонний род"}</span>
     </div>
     <div class="hint">${esc(d.motto)} · основатель ${esc(d.founder)} (год ${d.born})${parent ? ` · от ${esc(parent.name)}` : ""}${d.cadet ? " · отделившаяся ветвь" : ""}</div>
-    <div class="hint" style="margin-top:4px">Склонность: <b>${spec}</b> (${Math.round((d.specWeight || 0.5) * 100)}%) · живых: <b>${mem.length}</b></div>
+    ${(() => {
+      const rivals =
+        d.alive !== false && d.spec
+          ? S.dyn.filter(
+              (x) =>
+                x && x.alive !== false && x.id !== d.id && x.spec === d.spec,
+            ).length
+          : 0;
+      const dynStratNames = {
+        food: "🍖 Сытость",
+        war: "⚔️ Оборона",
+        learn: "📚 Знания",
+        spec: "⚒️ Профиль",
+        balanced: "⚖️ Баланс",
+      };
+      const rel = Math.round(d.relToRuler || 0);
+      return `<div class="hint" style="margin-top:4px">Склонность: <b>${spec}</b> (${Math.round((d.specWeight || 0.5) * 100)}%)${rivals > 0 ? ` <span class="warn">· ⚡ конкуренция (${rivals + 1} рода)</span>` : ""} · живых именных: <b>${mem.length}</b></div>
+      ${!isRuling && d.alive !== false ? `<div class="hint" style="margin-top:3px">Отношения с правящим родом: <b class="${rel >= 15 ? "ok" : rel < 0 ? "bad" : ""}">${rel}</b> · линия рода: ${dynStratNames[d.strategy] || "⚖️ Баланс"}</div>` : ""}`;
+    })()}
     <div class="dyn-rep"><span class="hint">Репутация</span><span class="meter"><i style="width:${clamp(d.rep, 0, 100)}%;background:${d.color}"></i></span><b class="mono">${Math.round(d.rep)}</b></div>
     <div class="sect" style="font-size:14px;margin:12px 0 6px">👷 Безымянные рода</div>
     ${(() => {
