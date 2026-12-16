@@ -1495,6 +1495,23 @@ function crown(p, fromDyn) {
       }
     });
   }
+  if (S.world && Array.isArray(S.world.ents)) {
+    let droppedSubs = 0;
+    S.world.ents.forEach((e) => {
+      if (e && ["vassal", "conquered"].includes(e.status)) {
+        e.rel = clamp(e.rel - 15, -100, 100);
+        droppedSubs++;
+      }
+    });
+    if (droppedSubs > 0) {
+      log(
+        "world",
+        "⚠️",
+        "Смена правителя всколыхнула подчинённые земли: лояльность вассалов и покорённых упала (−15 отн.).",
+      );
+      D.world = 1;
+    }
+  }
   if (typeof capJobsToAdults === "function") capJobsToAdults();
   if (p.childApprentice != null) {
     const ch = byId(p.childApprentice);

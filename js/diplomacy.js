@@ -153,9 +153,9 @@ function entVassal(e, r, fail) {
 
   // 3. Проверка соотношения армий
   const myMil = militaryPower();
-  if (myMil < e.mil * 0.65) {
+  if (myMil < e.mil * 0.9) {
     return fail(
-      `У соседа войско значительно сильнее вашего (${e.mil.toFixed(1)} vs ${myMil.toFixed(1)}) — они просто смеются над требованием старшинства!`,
+      `Для принуждения к старшинству нужна армия ≥ 90% их мощи (${(e.mil * 0.9).toFixed(1)}, у вас ${myMil.toFixed(1)})!`,
     );
   }
 
@@ -180,6 +180,7 @@ function entVassal(e, r, fail) {
   S.prestigeSpent = (S.prestigeSpent || 0) + vr.cost;
   setDipCd(e, "vassal");
   e.status = "vassal";
+  e.vassalSince = S.tick;
   e.rel = clamp(e.rel - 30, -100, 100);
   S.world.ents.forEach((o) => {
     if (o !== e && ["conquered", "vassal"].includes(o.status)) {
@@ -364,31 +365,53 @@ function entPeace(e, r, fail) {
 }
 
 function entAssimilate(e, r, fail) {
-  if (["assimilated", "conquered", "vassal", "union"].includes(e.status))
-    return fail("Этот народ уже вошёл в состав вашей державы или унии");
+  if (["assimilated", "conquered", "union"].includes(e.status))
+    return fail("Этот народ уже окончательно вошёл в державу или унию");
   if (e.status === "war")
     return fail("Нельзя ассимилировать врага во время войны");
   if (e.status === "wild")
     return fail("Сначала необходимо разведать этот народ");
-  if (e.stage > S.stage) {
+  if (S.stability < 45) {
     return fail(
-      `Их строй (${STAGES[Math.min(e.stage, 10)][0]}) выше вашего — нельзя ассимилировать более развитый народ!`,
+      `В вашей державе неспокойно (согласие ${Math.round(S.stability)}/45) — мирное слияние невозможно`,
     );
   }
-  const rPop = realmPop();
-  const popMult = S.era > e.era ? 1.4 : 1.15;
-  if (e.pop > rPop * popMult) {
-    return fail(
-      `Их народ (${fmt(e.pop)}) крупнее вашей державы (${fmt(rPop)}) — используйте «Унию» или ослабьте соседа!`,
-    );
+
+  const fromVassal = e.status === "vassal";
+  if (fromVassal) {
+    const heldTicks = S.tick - (e.vassalSince || 0);
+    if (heldTicks < 20) {
+      return fail(
+        `Для интеграции вассал должен пробыть под вашей рукой 5 лет (осталось ${20 - heldTicks} сез.)`,
+      );
+    }
+    if (e.rel < 70) {
+      return fail(
+        `Для интеграции вассала поднимите его лояльность до ≥ 70 (сейчас ${Math.round(e.rel)})`,
+      );
+    }
+  } else {
+    if (e.stage > S.stage) {
+      return fail(
+        `Их строй (${STAGES[Math.min(e.stage, 10)][0]}) выше вашего — нельзя ассимилировать более развитый народ!`,
+      );
+    }
+    const rPop = realmPop();
+    const popMult = S.era > e.era ? 1.45 : 1.2;
+    if (e.pop > rPop * popMult) {
+      return fail(
+        `Их народ (${fmt(e.pop)}) крупнее вашей державы (${fmt(rPop)}) — используйте «Унию» или ослабьте соседа!`,
+      );
+    }
+    const minPres = (e.stage + 1) * 18;
+    if (prestige() < minPres) {
+      return fail(
+        `Недостаточно престижа для ассимиляции (${Math.round(prestige())} из ${minPres})`,
+      );
+    }
+    if (e.rel < 48) return fail("Для мирной ассимиляции нужны отношения ≥ 48");
   }
-  const minPres = (e.stage + 1) * 20;
-  if (prestige() < minPres) {
-    return fail(
-      `Недостаточно престижа для ассимиляции (${Math.round(prestige())} из ${minPres})`,
-    );
-  }
-  if (e.rel < 60) return fail("Нужны отношения ≥ 60");
+
   const cd = dipCdLeft(e, "assimilate");
   if (cd > 0)
     return fail(`Переговоры об объединении доступны через ${cd} сез.`);
@@ -400,6 +423,8 @@ function entAssimilate(e, r, fail) {
   setDipCd(e, "assimilate");
   e.status = "assimilated";
   e.rel = 100;
+  const rd = rulingDyn();
+  if (rd) rd.rep = clamp(rd.rep + 4, 0, 200);
   const totalMigrants = e.joinedOnce ? 0 : Math.max(1, Math.round(e.pop * 0.3));
   e.joinedOnce = true;
   claimTerritory(e);

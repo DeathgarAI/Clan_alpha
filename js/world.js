@@ -380,7 +380,7 @@ function tickSubjectEntity(e, newYear, def) {
   }
 }
 
-function rebelSubject(e) {
+function rebelSubject(e, isChain = false) {
   e.status = "war";
   e.defeatWarned = false;
   S.warScore[e.id] = 0;
@@ -419,9 +419,27 @@ function rebelSubject(e) {
   );
   toast(`Восстание: ${e.name}!`, "bad", "🔥");
   SFX.war();
+  if (!isChain && S.world && Array.isArray(S.world.ents)) {
+    S.world.ents.forEach((other) => {
+      if (
+        other !== e &&
+        ["vassal", "conquered"].includes(other.status) &&
+        other.rel < 30 &&
+        (!other.truceUntil || S.tick >= other.truceUntil) &&
+        chance(0.45)
+      ) {
+        log(
+          "war",
+          "🔥",
+          `<b class="bad">Цепной мятеж!</b> Видя восстание, недовольный сосед <b>${esc(other.name)}</b> также берётся за оружие!`,
+        );
+        rebelSubject(other, true);
+      }
+    });
+  }
   D.world = 1;
   D.map = 1;
-  if (typeof maybeAutoPause === "function")
+  if (!isChain && typeof maybeAutoPause === "function")
     maybeAutoPause("war", `Автопауза: восстание в землях ${e.name}!`);
 }
 
@@ -678,6 +696,7 @@ function trySpawnFrontierNeighbor(newYear) {
 function worldTick(newYear) {
   const def = defensePower(),
     dead = [];
+  const vassalCnt = S.world.ents.filter((x) => x.status === "vassal").length;
   S.world.ents.forEach((e) => {
     if (e.status === "union") {
       const uCap = stageBasePop(e.stage + 1) * 1.4;
@@ -721,7 +740,8 @@ function worldTick(newYear) {
         e.rel +
           (e.status === "ally" ? 0.5 : 0) +
           (ruler() && ruler().traits.includes("kind") ? 0.3 : 0) -
-          (e.personality.aggr > 0.6 ? 0.5 : 0),
+          (e.personality.aggr > 0.6 ? 0.5 : 0) -
+          Math.min(1.5, vassalCnt * 0.35),
         -100,
         100,
       );

@@ -111,7 +111,7 @@ function diplomacyGuideHtml() {
       icon: "👑",
       name: "Вассалитет (Старшинство)",
       color: "#6fd66f",
-      req: "Отношения ≥ 20 + высокий престиж (тратится 25% от порога) либо перевес военной мощи ≥ 1.25× при базовом престиже. При слабой армии (< 0.5×) нужен повышенный престиж (1.2×). Отношения снижаются на −30 (и −10 у прочих подчинённых).",
+      req: "Отношения ≥ 20, войско ≥ 90% их армии и высокий престиж (расход −30% от порога) либо силовой перевес ≥ 1.25×. Отношения падают на −30 (−10 у прочих подчинённых), при каждой смене правителя −15, а вассалы охлаждают свободных соседей.",
       givesUs:
         "Земли переходят в вашу зону добычи (может открыть воду), регулярная дань ресурсами/пищей/знаниями, +25% от армии вассала к вашей военной мощи, зачёт в объединение региона.",
       givesThem:
@@ -150,7 +150,7 @@ function diplomacyGuideHtml() {
       icon: "🤝",
       name: "Ассимилированы",
       color: "#6fd66f",
-      req: "Отношения ≥ 60 + 15 ед. знаний или пища (30 + 10 × строй); либо победа в войне при тёплых отношениях (> 20).",
+      req: "Отношения ≥ 48 и согласие ≥ 45 (+ знания или пища); либо интеграция собственного вассала (5+ лет под властью, лояльность ≥ 70); либо победа в войне при отн. > 20.",
       givesUs:
         "Земли навсегда в вашей зоне добычи, переселение до ~30% населения в столицу, отношения сразу 100, стабильная дань, зачёт в объединение региона.",
       givesThem:
@@ -225,6 +225,28 @@ function diplomacyCardHtml() {
    <div class="hint">👑 ${esc(e.rulerName)}, ${e.rulerAge} · ⚖️ ${Math.round(e.stability)} · 🍖 ${fmt(e.food)} · ⚔️ ${e.mil.toFixed(1)} · координаты ${e.mx}:${e.my}</div>
    <div class="ai-mind"><span class="chip">${st[0]} ${st[1]}</span><span class="chip">🌲 ${fmt(e.biome.trees)}</span><span class="chip">🦌 ${fmt(e.biome.animals)}</span><span class="chip ${e.biome.water ? "" : "lack"}">🐟 ${e.biome.water ? fmt(e.biome.fish) : "нет воды"}</span></div>
    <div class="hint" style="margin-top:6px">Отношения: <b>${Math.round(e.rel)}</b></div><div class="relbar"><i style="left:${(e.rel + 100) / 2}%"></i></div>`;
+      if (!subSt && !isUnion && e.status !== "war" && e.stage <= S.stage) {
+        const freeK =
+          r && r.alive
+            ? kidsOf(r.id).some((k) => age(k) >= 16 && k.spouse == null)
+            : false;
+        const canM = r && r.alive && (r.spouse == null || freeK);
+        const marryHint =
+          canM && !e.marriedInto && e.rel >= 0 ? " · 💞 брак даст +20" : "";
+        const trHint =
+          e.status === "trade"
+            ? "идёт торговля +0.3/сез."
+            : e.rel >= 10
+              ? "можно открыть торговлю"
+              : "";
+        html += `<div class="hint" style="margin-bottom:4px">${
+          e.rel < 48
+            ? `🕊️ До мирной ассимиляции: отн. <b>${Math.round(e.rel)}/48</b>${trHint ? ` (${trHint})` : ""}${marryHint}`
+            : S.stability < 45
+              ? `⚠️ Для мирной ассимиляции нужно согласие ≥ 45 (сейчас ${Math.round(S.stability)})`
+              : `<span class="ok">✨ Народ созрел для мирной ассимиляции без спада лояльности!</span>`
+        }</div>`;
+      }
       if (e.status === "war") {
         const sc = (S.warScore && S.warScore[e.id]) || 0;
         const our = militaryPower(),
@@ -340,21 +362,22 @@ function diplomacyCardHtml() {
             A("unally", "🚫 Разорвать союз", "−20 к отношениям", false);
           else A("ally", "🕊️ Союз", "Отношения ≥ 50", e.rel < 50);
           const vr = vassalReq(e);
+          const vasMilOk = militaryPower() >= e.mil * 0.9;
           A(
             "vassal",
             "👑 Старшинство",
-            `+земли и дань · престиж ${Math.round(prestige())}/${vr.need} (расход −${vr.cost} ⚜️) либо мощь ${militaryPower().toFixed(1)}/${vr.minMil.toFixed(1)} при престиже ≥ ${vr.minPresForForce}`,
-            e.rel < 20,
-            "btn-g",
+            `Путь силы: армия ${militaryPower().toFixed(1)}/${(e.mil * 0.9).toFixed(1)}, отн. ≥ 20, престиж ${Math.round(prestige())}/${vr.need} (расход −${vr.cost} ⚜️) или мощь ≥ ${vr.minMil.toFixed(1)} · Риски: −30 к отн., кризис при смене правителя (−15) и трение с соседями`,
+            e.rel < 20 || !vasMilOk,
           );
           const ac =
             typeof assimilationCost === "function"
               ? assimilationCost(e)
               : { food: 30 + S.stage * 10, kn: 15 };
-          const popMult = S.era > e.era ? 1.4 : 1.15;
-          const minPresA = (e.stage + 1) * 20;
+          const popMult = S.era > e.era ? 1.45 : 1.2;
+          const minPresA = (e.stage + 1) * 18;
           const assimBlocked =
-            e.rel < 60 ||
+            e.rel < 48 ||
+            S.stability < 45 ||
             e.stage > S.stage ||
             e.pop > realmPop() * popMult ||
             prestige() < minPresA ||
@@ -362,7 +385,7 @@ function diplomacyCardHtml() {
           A(
             "assimilate",
             "🤝 Ассимилировать",
-            `+земли мирно · отн. ≥ 60, престиж ≥ ${minPresA}, народ ≤ ${fmt(Math.floor(realmPop() * popMult))}, ${ac.kn} 📚 или ${ac.food} 🍖`,
+            `Главный путь (+4 реп. рода, без мятежей): отн. ≥ 48, согласие ≥ 45, престиж ≥ ${minPresA}, народ ≤ ${fmt(Math.floor(realmPop() * popMult))}, ${ac.kn} 📚 или ${ac.food} 🍖`,
             assimBlocked,
             "btn-g",
           );
@@ -468,6 +491,25 @@ function diplomacyCardHtml() {
             );
           }
         }
+        if (e.status === "vassal") {
+          const acV =
+            typeof assimilationCost === "function"
+              ? assimilationCost(e)
+              : { food: 30 + S.stage * 10, kn: 15 };
+          const heldTicks = S.tick - (e.vassalSince || 0);
+          const intBlocked =
+            heldTicks < 20 ||
+            e.rel < 70 ||
+            S.stability < 45 ||
+            (S.knowledge < acV.kn && foodUnits() < acV.food);
+          A(
+            "assimilate",
+            "🤝 Интегрировать",
+            `Перевести вассала в единую державу (без риска мятежа, +4 реп. рода): срок ${Math.min(20, heldTicks)}/20 сез. (5 л.), лояльность ${Math.round(e.rel)}/70, согласие ≥ 45, ${acV.kn} 📚 или ${acV.food} 🍖`,
+            intBlocked,
+            "btn-g",
+          );
+        }
         if (canMarry)
           A(
             "marry",
@@ -563,9 +605,10 @@ function diplomacyCardHtml() {
             ? assimilationCost(x)
             : { food: 30 + S.stage * 10, kn: 15 };
         const canAssimPay = S.knowledge >= ac.kn || foodUnits() >= ac.food;
-        const popMult = S.era > x.era ? 1.4 : 1.15;
-        const minPresA = (x.stage + 1) * 20;
+        const popMult = S.era > x.era ? 1.45 : 1.2;
+        const minPresA = (x.stage + 1) * 18;
         const assimAllowed =
+          S.stability >= 45 &&
           x.stage <= S.stage &&
           x.pop <= realmPop() * popMult &&
           prestige() >= minPresA;
@@ -597,12 +640,15 @@ function diplomacyCardHtml() {
             : "";
         const quickVassal =
           !subSt && !isUnion && x.status !== "war"
-            ? `<button class="btn btn-s btn-g" data-a="ent" data-id="${x.id}" data-do="vassal" ${x.rel < 20 || cdV > 0 ? "disabled" : ""} data-tip="Старшинство — вассал (отн. ≥ 20, престиж ≥ ${vr.need} [расход −${vr.cost} ⚜️] либо мощь ≥ ${vr.minMil.toFixed(1)} при престиже ≥ ${vr.minPresForForce})${cdV > 0 ? ` · ⏳ ${cdV} сез.` : ""}">👑</button>`
+            ? `<button class="btn btn-s" data-a="ent" data-id="${x.id}" data-do="vassal" ${x.rel < 20 || militaryPower() < x.mil * 0.9 || cdV > 0 ? "disabled" : ""} data-tip="Старшинство (путь силы: армия ≥ 90%, отн. ≥ 20, престиж ≥ ${vr.need} [−${vr.cost} ⚜️]; вассал теряет лояльность при смене правителя)${cdV > 0 ? ` · ⏳ ${cdV} сез.` : ""}">👑</button>`
             : "";
+        const heldV = S.tick - (x.vassalSince || 0);
         const quickAssim =
           !subSt && !isUnion && x.status !== "war"
-            ? `<button class="btn btn-s btn-g" data-a="ent" data-id="${x.id}" data-do="assimilate" ${x.rel < 60 || !assimAllowed || !canAssimPay || cdAs > 0 ? "disabled" : ""} data-tip="Ассимилировать мирно (отн. ≥ 60, престиж ≥ ${minPresA}, ${ac.kn} 📚 или ${ac.food} 🍖)${cdAs > 0 ? ` · ⏳ ${cdAs} сез.` : ""}">🤝</button>`
-            : "";
+            ? `<button class="btn btn-s btn-g" data-a="ent" data-id="${x.id}" data-do="assimilate" ${x.rel < 48 || !assimAllowed || !canAssimPay || cdAs > 0 ? "disabled" : ""} data-tip="Ассимилировать мирно (отн. ≥ 48, согласие ≥ 45, престиж ≥ ${minPresA}, ${ac.kn} 📚 или ${ac.food} 🍖)${cdAs > 0 ? ` · ⏳ ${cdAs} сез.` : ""}">🤝</button>`
+            : x.status === "vassal"
+              ? `<button class="btn btn-s btn-g" data-a="ent" data-id="${x.id}" data-do="assimilate" ${heldV < 20 || x.rel < 70 || S.stability < 45 || !canAssimPay || cdAs > 0 ? "disabled" : ""} data-tip="Интегрировать вассала (${Math.min(20, heldV)}/20 сез., отн. ≥ 70, согласие ≥ 45, ${ac.kn} 📚 или ${ac.food} 🍖)">🤝</button>`
+              : "";
         const uFood = Math.round(ac.food * 0.5);
         const quickUnion =
           x.status === "ally"
