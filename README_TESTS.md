@@ -183,6 +183,8 @@ npm install
 npm test
 # или эквивалент:
 npx vitest run
+# для того чтобы видеть покрытие:
+npx vitest run --coverage
 ```
 
 Ожидаемый вывод:
