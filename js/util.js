@@ -133,7 +133,17 @@ const kidsOf = (id) =>
   alive().filter((p) => p.parents && p.parents.includes(id));
 const spouseOf = (p) =>
   p && p.alive && p.spouse != null ? byId(p.spouse) : null;
-const popTotal = () => S.demo.a + S.demo.c + S.demo.e + alive().length;
+function popTotal() {
+  const td =
+    typeof totalDemo === "function"
+      ? totalDemo()
+      : {
+          a: (S.demo && S.demo.a) || 0,
+          c: (S.demo && S.demo.c) || 0,
+          e: (S.demo && S.demo.e) || 0,
+        };
+  return td.a + td.c + td.e + alive().length;
+}
 function submittedPop() {
   return S.world.ents.reduce(
     (s, e) =>
@@ -192,14 +202,33 @@ const namedWorkers = (j) =>
   );
 function workersOf(j) {
   const nw = namedWorkers(j);
-  const ab = S.jobs[j] || 0;
+  const ab = (S.jobs && S.jobs[j]) || 0;
+  const rd = rulingDyn();
+  const rdId = rd ? rd.id : null;
   let sum = 0;
   nw.forEach((p) => (sum += jlvl(p, j)));
+  const ownLvl = rd ? dynSkillLevel(rd, j) : eraAvg();
+  sum += ab * ownLvl;
+
+  let foreignAb = 0;
+  if (S && Array.isArray(S.dyn)) {
+    for (let i = 0; i < S.dyn.length; i++) {
+      const d = S.dyn[i];
+      if (!d || d.alive === false || d.id === rdId || !d.jobs) continue;
+      const cnt = d.jobs[j] || 0;
+      if (cnt > 0) {
+        foreignAb += cnt;
+        sum += cnt * dynSkillLevel(d, j);
+      }
+    }
+  }
+  const total = nw.length + ab + foreignAb;
   return {
     named: nw,
     ab,
-    count: nw.length + ab,
-    avg: (sum + ab * eraAvg()) / Math.max(1, nw.length + ab),
+    foreignAb,
+    count: total,
+    avg: sum / Math.max(1, total),
   };
 }
 
@@ -388,22 +417,50 @@ const dynById = (id) =>
 const aliveByDyn = (dynId) =>
   getDynIndex().byDyn.get(dynId != null ? dynId : null) || [];
 const namedByDyn = (dynId) => aliveByDyn(dynId);
+function syncRulerDemo() {
+  if (!S) return;
+  const rd = rulingDyn();
+  if (rd) {
+    ensureDynFields(rd);
+    S.demo = rd.demo;
+  }
+}
+function ownDemo() {
+  if (!S) return { a: 0, c: 0, e: 0 };
+  const rd = rulingDyn();
+  if (rd) {
+    ensureDynFields(rd);
+    return rd.demo;
+  }
+  return S.demo || (S.demo = { a: 0, c: 0, e: 0 });
+}
+function dynSkillLevel(d, job) {
+  const base = eraAvg();
+  if (!d || !job) return base;
+  const poolLvl =
+    d.skillPool && Number.isFinite(d.skillPool[job])
+      ? Math.floor(d.skillPool[job] / 12)
+      : 0;
+  const specBonus = d.spec === job ? Math.round((d.specWeight || 0.5) * 4) : 0;
+  return base + poolLvl + specBonus;
+}
 function totalDemo() {
-  const res = {
-    a: (S && S.demo && S.demo.a) || 0,
-    c: (S && S.demo && S.demo.c) || 0,
-    e: (S && S.demo && S.demo.e) || 0,
-  };
+  const rd = rulingDyn();
+  const useDyn = !!(rd && S && S.flags && S.flags.dynDemoV1);
+  let a = useDyn ? 0 : (S && S.demo && S.demo.a) || 0;
+  let c = useDyn ? 0 : (S && S.demo && S.demo.c) || 0;
+  let e = useDyn ? 0 : (S && S.demo && S.demo.e) || 0;
   if (S && Array.isArray(S.dyn)) {
     for (let i = 0; i < S.dyn.length; i++) {
-      const dm = S.dyn[i] && S.dyn[i].demo;
-      if (!dm) continue;
-      res.a += dm.a || 0;
-      res.c += dm.c || 0;
-      res.e += dm.e || 0;
+      const d = S.dyn[i];
+      if (!d || d.alive === false || !d.demo) continue;
+      if (!useDyn && rd && d.id === rd.id) continue;
+      a += d.demo.a || 0;
+      c += d.demo.c || 0;
+      e += d.demo.e || 0;
     }
   }
-  return res;
+  return { a, c, e };
 }
 function rulingDyn() {
   const r = ruler();
@@ -802,6 +859,9 @@ if (typeof module !== "undefined" && module.exports) {
     livingDynasties,
     isPlayerControlled,
     canAddNamedToDyn,
+    syncRulerDemo,
+    ownDemo,
+    dynSkillLevel,
   });
   module.exports = {
     $,
@@ -878,6 +938,9 @@ if (typeof module !== "undefined" && module.exports) {
     livingDynasties,
     isPlayerControlled,
     canAddNamedToDyn,
+    syncRulerDemo,
+    ownDemo,
+    dynSkillLevel,
     get S() {
       return S;
     },

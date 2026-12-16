@@ -138,7 +138,71 @@ function minerYields() {
   if (has("atom_t")) y.uranium = 0.6;
   return y;
 }
+function syncForeignDynJobs(s) {
+  if (!S || !Array.isArray(S.dyn)) return;
+  const rd = rulingDyn();
+  const rdId = rd ? rd.id : null;
+  const canDo = (j) =>
+    JOBS[j] &&
+    (typeof jobAssignable === "function" ? jobAssignable(j) : jobReady(j).ok);
+  const needFood =
+    (S.trend && (S.trend.food || 0) < 0) ||
+    foodUnits() < ((S.trend && S.trend.need) || popTotal()) * 3;
+  const foodPick = pickBestFoodJob(true, s);
+  const suppPool = [
+    "wood",
+    "knap",
+    "craft",
+    "miner",
+    "scientist",
+    "keeper",
+    "builder",
+  ].filter((j) => canDo(j) && (j !== "builder" || S.queue.length > 0));
+
+  for (let i = 0; i < S.dyn.length; i++) {
+    const d = S.dyn[i];
+    if (!d || d.alive === false || d.id === rdId) continue;
+    if (typeof ensureDynFields === "function") ensureDynFields(d);
+    const lentOut = (d.lent && d.lent.ruler) || 0;
+    let rem = Math.max(0, (d.demo.a || 0) - lentOut);
+    d.jobs = {};
+    if (rem <= 0) continue;
+
+    const addJ = (j, n) => {
+      if (!j || !canDo(j) || rem <= 0) return 0;
+      const take = Math.min(rem, Math.max(0, Math.floor(n)));
+      if (take > 0) {
+        d.jobs[j] = (d.jobs[j] || 0) + take;
+        rem -= take;
+      }
+      return take;
+    };
+
+    if (needFood && foodPick) {
+      addJ(foodPick, Math.max(1, Math.round(rem * 0.5)));
+    }
+    const specJob = canDo(d.spec) ? d.spec : foodPick || "gather";
+    addJ(
+      specJob,
+      Math.max(1, Math.round((d.demo.a - lentOut) * (d.specWeight || 0.5))),
+    );
+    if (!needFood && foodPick && rem > 0) {
+      addJ(foodPick, Math.max(1, Math.round((d.demo.a - lentOut) * 0.2)));
+    }
+    let idx = 0;
+    while (rem > 0 && suppPool.length) {
+      addJ(suppPool[idx % suppPool.length], 1);
+      idx++;
+    }
+    if (rem > 0) {
+      const fb = foodPick || "gather";
+      if (canDo(fb)) d.jobs[fb] = (d.jobs[fb] || 0) + rem;
+    }
+  }
+}
+
 function produce(s) {
+  syncForeignDynJobs(s);
   let foodIn = 0,
     knIn = 0;
   const heat = warHeat();
@@ -216,7 +280,8 @@ function produce(s) {
       w.named.forEach((p) => {
         if (p.alive) runHunter(jlvl(p, "hunt"), p);
       });
-      for (let i = 0; i < w.ab; i++) {
+      const totalAbHunt = w.ab + (w.foreignAb || 0);
+      for (let i = 0; i < totalAbHunt; i++) {
         if (T.animalTotal < 1 || (eco && T.animalTotal <= 6)) break;
         runHunter(eraAvg(), null);
       }
@@ -342,6 +407,20 @@ function produce(s) {
       }
       p.sk[sk] = (p.sk[sk] || 0) + g;
     });
+    if (Array.isArray(S.dyn)) {
+      const rd = rulingDyn();
+      const rdId = rd ? rd.id : null;
+      S.dyn.forEach((d) => {
+        if (!d || d.alive === false) return;
+        const cnt = d.id === rdId ? S.jobs[j] || 0 : (d.jobs && d.jobs[j]) || 0;
+        if (cnt > 0) {
+          if (!d.skillPool) d.skillPool = {};
+          const gain =
+            (0.5 + (d.spec === j ? 0.35 : 0)) * Math.min(2, 1 + cnt * 0.05);
+          d.skillPool[j] = Math.min(360, (d.skillPool[j] || 0) + gain);
+        }
+      });
+    }
   }
   if (heat > 1 && !S.flags.heatLogged) {
     S.flags.heatLogged = true;
@@ -573,7 +652,8 @@ function consume(s) {
   S.demo.a = Math.max(0, Number(S.demo.a) || 0);
   S.demo.c = Math.max(0, Number(S.demo.c) || 0);
   S.demo.e = Math.max(0, Number(S.demo.e) || 0);
-  need += S.demo.a + S.demo.e + S.demo.c * 0.5;
+  const td = typeof totalDemo === "function" ? totalDemo() : S.demo;
+  need += td.a + td.e + td.c * 0.5;
   const clothed = stock("clothes") >= popTotal() * 0.3;
   const coldHearth = s === 3 && effBcount("hearth") === 0;
   if (s === 3) {
@@ -2072,6 +2152,7 @@ if (typeof module !== "undefined" && module.exports) {
     farmerFertilizerReq,
     farmerFertilizerShare,
     enforceJobLocks,
+    syncForeignDynJobs,
   });
   module.exports = {
     toolMult,
@@ -2105,5 +2186,6 @@ if (typeof module !== "undefined" && module.exports) {
     farmerFertilizerReq,
     farmerFertilizerShare,
     enforceJobLocks,
+    syncForeignDynJobs,
   };
 }

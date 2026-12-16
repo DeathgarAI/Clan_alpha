@@ -385,10 +385,24 @@ function mentorPass() {
       const mPool = m.sk[msk] || 0;
       if (mPool <= 0) return;
 
+      if (m.dyn != null && typeof dynById === "function") {
+        const md = dynById(m.dyn);
+        if (md && md.alive !== false) {
+          if (!md.skillPool) md.skillPool = {};
+          const mLvPool = lvl(m, msk);
+          md.skillPool[j] = Math.min(
+            360,
+            (md.skillPool[j] || 0) + Math.min(12, 2 + mLvPool * 0.2),
+          );
+        }
+      }
+
       let target = m.childApprentice != null ? byId(m.childApprentice) : null;
       if (!target || !target.alive) {
         target =
-          candidates.find((c) => !usedTargets.has(c.id)) || candidates[0];
+          candidates.find((c) => c.dyn === m.dyn && !usedTargets.has(c.id)) ||
+          candidates.find((c) => !usedTargets.has(c.id)) ||
+          candidates[0];
       }
       if (target && target.alive && age(target) >= 6) {
         usedTargets.add(target.id);

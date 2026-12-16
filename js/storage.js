@@ -260,6 +260,23 @@ function migrateSave(d) {
   ) {
     d.jobsBySource = { own: Object.assign({}, d.jobs) };
   }
+  const rObj =
+    d.rulerId != null ? d.people.find((p) => p && p.id === d.rulerId) : null;
+  const rdObj =
+    rObj && rObj.dyn != null ? d.dyn.find((x) => x && x.id === rObj.dyn) : null;
+  if (!d.flags.dynDemoV1) {
+    d.flags.dynDemoV1 = true;
+    if (rdObj) {
+      rdObj.demo = {
+        a: Math.max(0, (rdObj.demo.a || 0) + (d.demo.a || 0)),
+        c: Math.max(0, (rdObj.demo.c || 0) + (d.demo.c || 0)),
+        e: Math.max(0, (rdObj.demo.e || 0) + (d.demo.e || 0)),
+      };
+      d.demo = rdObj.demo;
+    }
+  } else if (rdObj) {
+    d.demo = rdObj.demo;
+  }
   if (typeof invalidateDynIndex === "function") invalidateDynIndex();
   if (!Number.isFinite(d.eventCd) || d.eventCd < 0) d.eventCd = 7;
   if (!d.regenUsed || typeof d.regenUsed !== "object") d.regenUsed = {};

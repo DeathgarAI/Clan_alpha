@@ -124,6 +124,19 @@ function foundDynasty(p, sk) {
   mark(p);
   const sp = spouseOf(p);
   if (sp && sp.alive) sp.dyn = d.id;
+  const rNow = ruler();
+  if (rNow && rNow.dyn === d.id) {
+    d.demo = {
+      a: (S.demo && S.demo.a) || 0,
+      c: (S.demo && S.demo.c) || 0,
+      e: (S.demo && S.demo.e) || 0,
+    };
+    S.demo = d.demo;
+  } else if (S.demo && S.demo.a >= 6) {
+    S.demo.a -= 2;
+    d.demo.a += 2;
+    if (typeof capJobsToAdults === "function") capJobsToAdults();
+  }
   log(
     "rod",
     "🏛️",
@@ -181,6 +194,15 @@ function foundCadet(p) {
   if (sp && sp.alive) {
     sp.dyn = d.id;
     sp.leftRod = true;
+  }
+  if (parent.demo && parent.demo.a >= 4) {
+    const takeA = Math.max(1, Math.floor(parent.demo.a * 0.15));
+    const takeC = Math.floor((parent.demo.c || 0) * 0.15);
+    parent.demo.a -= takeA;
+    parent.demo.c = Math.max(0, (parent.demo.c || 0) - takeC);
+    d.demo.a += takeA;
+    d.demo.c += takeC;
+    if (typeof capJobsToAdults === "function") capJobsToAdults();
   }
   log(
     "rod",
@@ -356,7 +378,12 @@ function cadetBirths() {
           ? canAddNamedToDyn(dynId)
           : alive().length < 26;
       if (!canNamed) {
-        S.demo.c++;
+        const tgtDyn =
+          dynId != null && typeof dynById === "function"
+            ? dynById(dynId)
+            : null;
+        if (tgtDyn && tgtDyn.demo) tgtDyn.demo.c++;
+        else S.demo.c++;
         S.stats.births++;
         return;
       }
@@ -843,31 +870,84 @@ function tickNamedMortality() {
   });
 }
 
-function stepAbstractDemographics(prevC, prevA, prevE) {
+function stepAbstractDemographics() {
+  const rd = rulingDyn();
+  const useDyn = !!(rd && S.flags && S.flags.dynDemoV1);
+  const pools = [];
+  if (!useDyn) {
+    pools.push({
+      pool: S.demo,
+      weight: Math.max(10, (rd ? rd.rep : 10) + 10),
+    });
+  }
+  if (Array.isArray(S.dyn)) {
+    S.dyn.forEach((d) => {
+      if (!d || d.alive === false) return;
+      if (!useDyn && rd && d.id === rd.id) return;
+      if (typeof ensureDynFields === "function") ensureDynFields(d);
+      pools.push({
+        pool: d.demo,
+        weight: Math.max(5, (d.rep || 10) + 10),
+      });
+    });
+  }
+  if (!pools.length) return;
+
+  const probRound = (x) => Math.floor(x) + (chance(x % 1) ? 1 : 0);
+  let totalElderDead = 0;
+  pools.forEach(({ pool }) => {
+    const prevC = Math.max(0, Math.floor(pool.c || 0));
+    const prevA = Math.max(0, Math.floor(pool.a || 0));
+    const prevE = Math.max(0, Math.floor(pool.e || 0));
+    const up = Math.min(prevC, probRound(prevC / 14));
+    const old = Math.min(prevA, probRound(prevA / 48));
+    const elderDead = Math.min(prevE, probRound(prevE / 13));
+    pool.c = Math.max(0, prevC - up);
+    pool.a = Math.max(0, prevA + up - old);
+    pool.e = Math.max(0, prevE + old - elderDead);
+    totalElderDead += elderDead;
+  });
+
   const secure = foodUnits() > popTotal() * 2;
   const stBirth =
     typeof stabilityState === "function" ? stabilityState().birth : 1;
   const growth =
     ((secure ? 0.036 : 0.006) + (has("colonies") ? 0.012 : 0)) * stBirth;
-  const probRound = (x) => Math.floor(x) + (chance(x % 1) ? 1 : 0);
-  const up = Math.min(prevC, probRound(prevC / 14));
-  const old = Math.min(prevA, probRound(prevA / 48));
-  const elderDead = Math.min(prevE, probRound(prevE / 13));
-  const freeRooms = Math.max(0, housingCap() - (popTotal() - elderDead));
-  const bornDemo = Math.min(freeRooms, probRound(prevA * growth));
-  if (bornDemo > 0) {
-    S.demo.c += bornDemo;
-    S.stats.births += bornDemo;
+  let freeRooms = Math.max(0, housingCap() - popTotal());
+
+  if (freeRooms > 0) {
+    const scoreSum = pools.reduce((s, x) => s + (x.pool.a || 0) * x.weight, 0);
+    pools.forEach(({ pool, weight }) => {
+      if (freeRooms <= 0 || (pool.a || 0) <= 0) return;
+      const shareCap =
+        scoreSum > 0
+          ? Math.max(1, Math.round((freeRooms * (pool.a * weight)) / scoreSum))
+          : freeRooms;
+      const born = Math.min(freeRooms, shareCap, probRound(pool.a * growth));
+      if (born > 0) {
+        pool.c += born;
+        freeRooms -= born;
+        S.stats.births += born;
+      }
+    });
   }
-  S.demo.c = Math.max(0, S.demo.c - up);
-  S.demo.a = Math.max(0, S.demo.a + up - old);
-  S.demo.e = Math.max(0, S.demo.e + old - elderDead);
+
   let starve = 0;
   if (S.hunger > 1) {
-    starve = Math.min(S.demo.a, 1 + irnd(2));
-    S.demo.a -= starve;
+    let want = 1 + irnd(2);
+    const byAdults = pools
+      .slice()
+      .sort((x, y) => (y.pool.a || 0) - (x.pool.a || 0));
+    for (let i = 0; i < byAdults.length && want > 0; i++) {
+      const take = Math.min(byAdults[i].pool.a || 0, want);
+      if (take > 0) {
+        byAdults[i].pool.a -= take;
+        starve += take;
+        want -= take;
+      }
+    }
   }
-  const dead = elderDead + starve;
+  const dead = totalElderDead + starve;
   if (dead > 0) {
     S.stats.deaths += dead;
     if (starve > 0)
@@ -917,15 +997,25 @@ function cleanupExtinctDynasties() {
         ? namedByDyn(d.id)
         : alive().filter((p) => p.dyn === d.id);
     const dm = d.demo || { a: 0, c: 0, e: 0 };
-    if (mem.length === 0 && (dm.a || 0) + (dm.c || 0) + (dm.e || 0) === 0) {
-      d.alive = false;
-      if (S.ui && S.ui.selDyn === d.id) S.ui.selDyn = null;
-      log(
-        "rod",
-        "🕯️",
-        `<b style="color:${d.color}">${esc(d.name)}</b> угас — не осталось ни одного живого представителя.`,
-      );
-      D.rod = 1;
+    const dmSum = (dm.a || 0) + (dm.c || 0) + (dm.e || 0);
+    if (mem.length === 0) {
+      const rd = rulingDyn();
+      if (dmSum > 0 && (!rd || rd.id !== d.id) && S.demo) {
+        S.demo.a += dm.a || 0;
+        S.demo.c += dm.c || 0;
+        S.demo.e += dm.e || 0;
+        dm.a = dm.c = dm.e = 0;
+      }
+      if ((dm.a || 0) + (dm.c || 0) + (dm.e || 0) === 0) {
+        d.alive = false;
+        if (S.ui && S.ui.selDyn === d.id) S.ui.selDyn = null;
+        log(
+          "rod",
+          "🕯️",
+          `<b style="color:${d.color}">${esc(d.name)}</b> угас — не осталось ни одного наследника.${dmSum > 0 ? ` Сторонники (${dmSum}) примкнули к правящему очагу.` : ""}`,
+        );
+        D.rod = 1;
+      }
     }
   });
 }
@@ -933,13 +1023,10 @@ function cleanupExtinctDynasties() {
 function yearlyPeople() {
   tickNamedMortality();
   growChildAptitude();
-  const prevC = S.demo.c,
-    prevA = S.demo.a,
-    prevE = S.demo.e;
   birthRoll();
   familyYear();
   cleanupExtinctDynasties();
-  stepAbstractDemographics(prevC, prevA, prevE);
+  stepAbstractDemographics();
   processMigrantQueues();
 }
 
@@ -996,6 +1083,8 @@ function crown(p, fromDyn) {
   p.job = null;
   p.mentorName = null;
   if (typeof invalidateDynIndex === "function") invalidateDynIndex();
+  if (typeof syncRulerDemo === "function") syncRulerDemo();
+  if (typeof capJobsToAdults === "function") capJobsToAdults();
   if (p.childApprentice != null) {
     const ch = byId(p.childApprentice);
     if (ch && ch.apprenticeOf === p.id) {

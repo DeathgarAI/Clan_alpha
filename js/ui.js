@@ -1043,6 +1043,7 @@ function viewPeople() {
       ${badge}
       <span class="job-out">${isObsolete ? "<span class='bad'>Устарело в этой эпохе</span>" : !isUnlocked ? `<span class='warn'>${unlockMsg}</span>` : jobEstimate(j, w)}</span>
       ${w.named.length ? `<span class="hint" data-tip="${w.named.map((p) => esc(p.name) + " (ур. " + jlvl(p, j) + ")").join(", ")}">👤${w.named.length}</span>` : ""}
+      ${w.foreignAb ? `<span class="hint" data-tip="Безымянные работники других родов (${w.foreignAb} чел.)">🏛️${w.foreignAb}</span>` : ""}
       ${mentors ? `<span class="hint ok" data-tip="Наставники старше 70 лет отдают 50% опыта">🕯️${mentors}</span>` : ""}
       ${(() => {
         const cur = S.jobs[j] || 0;
@@ -1061,13 +1062,21 @@ function viewPeople() {
       })()}
     </div>`;
   }
-  const unnamedTot = S.demo.a + S.demo.c + S.demo.e;
-  if (unnamedTot > 0) {
+  const ownDemoTot = S.demo.a + S.demo.c + S.demo.e;
+  const allDemoTot =
+    typeof totalDemo === "function"
+      ? totalDemo()
+      : { a: S.demo.a, c: S.demo.c, e: S.demo.e };
+  const otherDemoTot = Math.max(
+    0,
+    allDemoTot.a + allDemoTot.c + allDemoTot.e - ownDemoTot,
+  );
+  if (ownDemoTot > 0 || otherDemoTot > 0) {
     const activeJobs = Object.keys(S.jobs)
       .filter((j) => S.jobs[j] > 0 && JOBS[j])
       .sort((a, b) => S.jobs[b] - S.jobs[a]);
     html += `<div class="card demo-card">
-      <div class="rec-head"><span class="ri">👥</span>Безымянные жители · ${fmt(unnamedTot)} душ <span class="tag" style="margin-left:auto">навык эпохи: ур. ${eraAvg()} (+${eraAvg() * 5}%)</span></div>
+      <div class="rec-head"><span class="ri">👥</span>Ваши безымянные · ${fmt(ownDemoTot)} душ${otherDemoTot > 0 ? ` <span class="hint">(+ ${fmt(otherDemoTot)} в других родах)</span>` : ""} <span class="tag" style="margin-left:auto">навык эпохи: ур. ${eraAvg()} (+${eraAvg() * 5}%)</span></div>
       <div class="tile-grid" style="margin-top:6px">
         <div class="res-chip"><span class="ri">👷</span>Взрослые (занято/своб.)<b>${fmt(assignedAb)}/${fmt(idle.abstractFree)}</b></div>
         <div class="res-chip"><span class="ri">👶</span>Дети<b>${fmt(S.demo.c)}</b></div>
@@ -1301,7 +1310,8 @@ function viewTech() {
     const t = TECHS.find((x) => x[0] === S.research),
       prog = S.resProg[S.research] || 0,
       pct = clamp((prog / t[3]) * 100, 0, 100),
-      rate = Math.max(0.1, S.trend.kn || 0.1),
+      dMult = typeof dynTechBonus === "function" ? dynTechBonus(S.research) : 1,
+      rate = Math.max(0.1, (S.trend.kn || 0.1) * dMult),
       left = Math.max(0, (t[3] - prog) / rate);
     let totalNeed = Math.max(0, t[3] - prog);
     q.forEach((qid) => {
@@ -1312,7 +1322,7 @@ function viewTech() {
    <div style="display:flex;align-items:center;gap:8px"><b>${t[1]}</b> <span class="hint">${t[5]}</span><button class="btn btn-s" style="margin-left:auto" data-a="unqueueTech" data-id="${t[0]}" title="Отменить исследование">✕</button></div>
    <div class="meter" style="margin:8px 0"><i style="width:${pct}%"></i></div>
    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-    <span class="mono hint">${fmt(Math.round(prog))}/${fmt(t[3])} · ≈${Math.ceil(left)} сез.${q.length ? ` (цепочка ≈${Math.ceil(totalNeed / rate)} сез.)` : ""}</span>
+    <span class="mono hint">${fmt(Math.round(prog))}/${fmt(t[3])} · ≈${Math.ceil(left)} сез.${dMult > 1 ? ` <span class="ok">(🏛️ роды +${Math.round((dMult - 1) * 100)}%)</span>` : ""}${q.length ? ` (цепочка ≈${Math.ceil(totalNeed / rate)} сез.)` : ""}</span>
     <button class="btn btn-s" data-a="pour" ${S.knowledge < 1 ? "disabled" : ""}>⚡ Ускорить (${fmt(S.knowledge)} 📚)</button>
    </div>`;
     if (q.length) {
@@ -1509,9 +1519,31 @@ function dynInspectorHtml(d, isRuling) {
     <div class="hint">${esc(d.motto)} · основатель ${esc(d.founder)} (год ${d.born})${parent ? ` · от ${esc(parent.name)}` : ""}${d.cadet ? " · отделившаяся ветвь" : ""}</div>
     <div class="hint" style="margin-top:4px">Склонность: <b>${spec}</b> (${Math.round((d.specWeight || 0.5) * 100)}%) · живых: <b>${mem.length}</b></div>
     <div class="dyn-rep"><span class="hint">Репутация</span><span class="meter"><i style="width:${clamp(d.rep, 0, 100)}%;background:${d.color}"></i></span><b class="mono">${Math.round(d.rep)}</b></div>
-    <div class="sect" style="font-size:14px;margin:12px 0 6px">⚒️ Профессии рода</div>
+    <div class="sect" style="font-size:14px;margin:12px 0 6px">👷 Безымянные рода</div>
+    ${(() => {
+      const dm = d.demo || { a: 0, c: 0, e: 0 };
+      const lentOut = (d.lent && d.lent.ruler) || 0;
+      const dj =
+        !isRuling && d.jobs
+          ? Object.keys(d.jobs).filter((j) => d.jobs[j] > 0 && JOBS[j])
+          : [];
+      const skTop = d.skillPool
+        ? Object.keys(d.skillPool)
+            .filter((j) => JOBS[j] && d.skillPool[j] >= 12)
+            .sort((a, b) => d.skillPool[b] - d.skillPool[a])
+            .slice(0, 4)
+        : [];
+      return `<div class="tile-grid" style="margin-top:4px">
+        <div class="res-chip"><span class="ri">👷</span>Взрослые<b>${fmt(dm.a || 0)}${lentOut > 0 ? ` <span class="inf">(−${lentOut} в найме)</span>` : ""}</b></div>
+        <div class="res-chip"><span class="ri">👶</span>Дети<b>${fmt(dm.c || 0)}</b></div>
+        <div class="res-chip"><span class="ri">🕯️</span>Старейшины<b>${fmt(dm.e || 0)}</b></div>
+      </div>
+      ${dj.length ? `<div class="chain" style="margin-top:6px;margin-bottom:2px">${dj.map((j) => `<span class="chip">${JOBS[j].i} ${JOBS[j].n} ×${fmt(d.jobs[j])}</span>`).join("")}</div>` : ""}
+      ${skTop.length ? `<div class="hint" style="margin-top:5px">🎯 Накопленное мастерство безымянных: ${skTop.map((j) => `${JOBS[j].i} ${JOBS[j].n} (+${Math.floor(d.skillPool[j] / 12)} ур.)`).join(", ")}</div>` : ""}`;
+    })()}
+    <div class="sect" style="font-size:14px;margin:12px 0 6px">⚒️ Профессии именных</div>
     <div class="chain" style="margin-bottom:4px">${profChips.join("") || '<span class="hint">Нет работников</span>'}</div>
-    <div class="sect" style="font-size:14px;margin:12px 0 8px">👥 Состав рода (${mem.length})</div>
+    <div class="sect" style="font-size:14px;margin:12px 0 8px">👥 Именные рода (${mem.length}/26)</div>
     ${membersHtml}
   </div>`;
 }

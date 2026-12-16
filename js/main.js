@@ -140,7 +140,7 @@ function newGame() {
       overlay: "own",
       mv: { z: 1, ox: 0, oy: 0 },
     },
-    flags: { lastCombat: -99, heatLogged: false },
+    flags: { lastCombat: -99, heatLogged: false, dynDemoV1: true },
     rngSeed: (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0,
     __testMode: false,
   };

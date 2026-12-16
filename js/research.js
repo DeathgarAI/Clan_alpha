@@ -106,10 +106,151 @@ function clearTechQueue() {
   S.resQueue = [];
 }
 
+function techDomain(techId) {
+  if (!techId) return null;
+  if (
+    [
+      "drying",
+      "traps",
+      "dog",
+      "pottery",
+      "farming",
+      "domestication",
+      "fishfarm_t",
+      "aqueduct",
+      "genetics",
+    ].includes(techId)
+  )
+    return "food";
+  if (
+    [
+      "construction",
+      "forestry_t",
+      "loom",
+      "sewing",
+      "wheel_t",
+      "mining",
+      "copper_t",
+      "bronze_t",
+      "iron_t",
+      "steel_t",
+      "roads",
+      "glass_t",
+      "concrete",
+      "gothic",
+      "steam_t",
+      "factories",
+      "railway",
+      "petrochem",
+      "electricity",
+      "combustion",
+      "conveyor",
+      "plastics",
+      "robotics",
+    ].includes(techId)
+  )
+    return "craft";
+  if (
+    [
+      "writing",
+      "coin",
+      "math",
+      "philosophy",
+      "medicine",
+      "law",
+      "feudalism",
+      "paper_t",
+      "university",
+      "printing",
+      "scientific",
+      "banking",
+      "radio",
+      "atom_t",
+      "computing",
+      "microchip",
+      "internet",
+      "ai_t",
+      "fusion",
+    ].includes(techId)
+  )
+    return "lore";
+  if (
+    [
+      "sail_t",
+      "chariot",
+      "trireme",
+      "siege",
+      "gunpowder",
+      "ocean",
+      "musket_t",
+      "aviation",
+      "rockets",
+      "satellite_t",
+      "moon",
+      "colonies",
+      "ark_t",
+      "warp_t",
+    ].includes(techId)
+  )
+    return "war";
+  return null;
+}
+
+function jobDomain(j) {
+  if (
+    [
+      "gather",
+      "hunt",
+      "fish",
+      "farmer",
+      "herder",
+      "rancher",
+      "fishfarmer",
+    ].includes(j)
+  )
+    return "food";
+  if (
+    [
+      "wood",
+      "forester",
+      "knap",
+      "craft",
+      "builder",
+      "miner",
+      "smelter",
+      "engineer",
+    ].includes(j)
+  )
+    return "craft";
+  if (["keeper", "healer", "scientist"].includes(j)) return "lore";
+  if (["warrior", "sailor"].includes(j)) return "war";
+  return null;
+}
+
+function dynTechBonus(techId) {
+  if (!S || !Array.isArray(S.dyn) || !techId) return 1;
+  const dom = techDomain(techId);
+  if (!dom) return 1;
+  let helpers = 0;
+  for (let i = 0; i < S.dyn.length; i++) {
+    const d = S.dyn[i];
+    if (!d || d.alive === false || !d.spec) continue;
+    if (
+      jobDomain(d.spec) === dom &&
+      ((d.skillPool && d.skillPool[d.spec]) || 0) >= 24
+    ) {
+      helpers++;
+    }
+  }
+  if (helpers <= 0) return 1;
+  return Math.min(1.35, 1 + helpers * 0.12);
+}
+
 function researchTick() {
   if (!Number.isFinite(S.knowledge) || S.knowledge < 0) S.knowledge = 0;
   if (!S.resProg || typeof S.resProg !== "object") S.resProg = {};
-  const inc = Number.isFinite(S.trend && S.trend.kn) ? S.trend.kn : 0;
+  const baseInc = Number.isFinite(S.trend && S.trend.kn) ? S.trend.kn : 0;
+  const inc = S.research ? baseInc * dynTechBonus(S.research) : baseInc;
   if (S.research) {
     const hadQueue = Array.isArray(S.resQueue) && S.resQueue.length > 0;
     let overflow = inc,
@@ -222,6 +363,7 @@ if (typeof module !== "undefined" && module.exports) {
     clearTechQueue,
     researchTick,
     updateEra,
+    dynTechBonus,
   });
   module.exports = {
     techPrereqChain,
@@ -232,5 +374,6 @@ if (typeof module !== "undefined" && module.exports) {
     clearTechQueue,
     researchTick,
     updateEra,
+    dynTechBonus,
   };
 }
