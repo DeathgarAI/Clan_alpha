@@ -1036,14 +1036,43 @@ document.addEventListener("click", (e) => {
     case "tutorialMenu": {
       if (!S) break;
       $("menuDrop").classList.remove("on");
+      const meta =
+        typeof TUTORIAL_META !== "undefined"
+          ? TUTORIAL_META
+          : { start: { title: "Старт", icon: "🔥" } };
+      const advSt =
+        typeof loadAdvisorState === "function"
+          ? loadAdvisorState()
+          : { toursDone: {} };
+      const rows = Object.keys(meta)
+        .map((tid) => {
+          const m = meta[tid];
+          const len =
+            typeof TUTORIALS !== "undefined" && TUTORIALS[tid]
+              ? TUTORIALS[tid].length
+              : 0;
+          const done = !!(advSt.toursDone && advSt.toursDone[tid]);
+          return `<div class="dip-row">
+            <div class="dip-meta">
+              <b>${m.icon} ${m.title}</b> <span class="hint">(${len} ш.)</span>
+              ${done ? `<span class="tag ok" style="margin-left:6px">✓ пройдено</span>` : ""}
+            </div>
+            <button class="btn btn-s ${tid === "start" ? "btn-p" : ""}" data-a="tutorialStart" data-id="${tid}">▶ Показать</button>
+          </div>`;
+        })
+        .join("");
       openModal(
-        `<h2>🎓 Обучение</h2><p class="lede">Пройти обучение заново? На время показа игра будет поставлена на паузу.</p><div style="display:flex;gap:10px;justify-content:center"><button class="btn btn-p" data-a="tutorialMenuYes">Начать обучение</button><button class="btn" data-a="modalClose">Отмена</button></div>`,
+        `<h2>🎓 Обучение и мини-туры</h2><p class="lede">Выберите стартовый тур или разбор конкретной механики. На время показа игра ставится на паузу.</p><div class="dip-list" style="margin-bottom:14px">${rows}</div><div style="display:flex;gap:10px;justify-content:center"><button class="btn" data-a="modalClose">Закрыть</button></div>`,
       );
       break;
     }
+    case "tutorialStart":
+      closeModal();
+      startTutorial(el.dataset.id || "start");
+      break;
     case "tutorialMenuYes":
       closeModal();
-      startTutorial();
+      startTutorial("start");
       break;
     case "advisorMenu":
       if (typeof openAdvisorSettings === "function") openAdvisorSettings();
@@ -1072,7 +1101,11 @@ document.addEventListener("click", (e) => {
     case "tutorialNext": {
       if (!tutActive) break;
       tutIndex++;
-      if (tutIndex >= TUT_STEPS.length) {
+      const totalLen =
+        typeof activeTutSteps !== "undefined" && activeTutSteps
+          ? activeTutSteps.length
+          : TUT_STEPS.length;
+      if (tutIndex >= totalLen) {
         endTutorial(false);
       } else renderTutorialStep();
       break;

@@ -85,7 +85,10 @@ function canShowTipFor(el) {
   if (mode === "important" && !isImportantTip(el)) return false;
   const inTut = typeof tutActive !== "undefined" && tutActive;
   if (inTut) {
-    const step = typeof TUT_STEPS !== "undefined" && TUT_STEPS[tutIndex];
+    const step =
+      typeof currentTutStep === "function"
+        ? currentTutStep()
+        : typeof TUT_STEPS !== "undefined" && TUT_STEPS[tutIndex];
     const targ = step && step.target;
     if (!targ || !el.closest(targ)) return false;
   }
