@@ -238,6 +238,20 @@ function canPersonTakeJob(p, j) {
   return true;
 }
 
+/* Может ли персонаж ОСТАВАТЬСЯ на профессии j. В отличие от
+ * canPersonTakeJob, НЕ учитывает сезонную доступность ресурсов: лес,
+ * рыба и дичь могут временно кончиться — с работы за это не снимают
+ * (механика «вырублено — жди лесничего»). Проверяются только
+ * постоянные причины: уход эпохи и потеря разблокировки поселением. */
+function canPersonKeepJob(p, j) {
+  if (!p || !j || !JOBS[j]) return false;
+  if (p.id === S.rulerId) return false;
+  if (age(p) < 12 || age(p) >= 70) return false;
+  if (isJobObsolete(j)) return false;
+  if (!isJobUnlockedForSettlement(j)) return false;
+  return true;
+}
+
 function jobForSkill(sk) {
   return (
     Object.keys(JOBS).find((j) => JOBS[j].sk === sk) ||
@@ -443,6 +457,7 @@ if (typeof module !== "undefined" && module.exports) {
     jobAssignable,
     jobUnlockHint,
     canPersonTakeJob,
+    canPersonKeepJob,
     jobForSkill,
     jobExp,
     rankJobsFor,
@@ -463,6 +478,7 @@ if (typeof module !== "undefined" && module.exports) {
     jobAssignable,
     jobUnlockHint,
     canPersonTakeJob,
+    canPersonKeepJob,
     jobForSkill,
     jobExp,
     rankJobsFor,

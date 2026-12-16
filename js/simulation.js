@@ -12,8 +12,14 @@
  */
 function subTickStep(dt) {
   if (!S || S.gameOver) return false;
-  // Заготовка под будущие дробные пересчёты (craftTick, buildTick, researchTick, produce/consume с dt)
-  void dt;
+  /* Дробные механики (первая партия): стройка и исследование текут
+   * под-тиками (buildSubTick / researchSubTick), а buildTick и
+   * researchTick на границе сезона довносят остаток — итоги сезона
+   * не меняются, меняется только плавность накопления. */
+  if (dt > 0) {
+    if (typeof buildSubTick === "function") buildSubTick(dt);
+    if (typeof researchSubTick === "function") researchSubTick(dt);
+  }
   return true;
 }
 

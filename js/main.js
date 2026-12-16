@@ -556,9 +556,11 @@ function subTick() {
   const res = subTickSimulation();
   if (res.seasonDone && res.ran) {
     afterSeasonTick();
+  } else if (res.ran) {
+    // Под-тик: шапка (ход сезона, стройка, наука) оживает внутри сезона.
+    D.status = 1;
+    if (typeof renderStatus === "function") renderStatus();
   }
-  // Когда перенесём стройку/науку/крафт в subTickStep(), здесь можно будет
-  // обновлять D.status / D[tab] и вызывать renderAll() на каждом под-тике.
 }
 
 function tick() {

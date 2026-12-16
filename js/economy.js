@@ -1400,7 +1400,10 @@ function autoWorkersTick(s) {
       age(p) < 12 ||
       age(p) >= 70 ||
       p.job ||
-      (typeof isPlayerControlled === "function" && isPlayerControlled(p))
+      (typeof isPlayerControlled === "function" && isPlayerControlled(p)) ||
+      /* Дети семьи игрока 12-15 (в т.ч. из смешанных браков) ждут
+       * окна выбора дела. */
+      (typeof awaitsChildWindow === "function" && awaitsChildWindow(p))
     )
       return;
     p.pendingJobPick = false;
@@ -1408,8 +1411,15 @@ function autoWorkersTick(s) {
       typeof autoJobFor === "function"
         ? autoJobFor(p)
         : pickBestFoodJob(false, s);
+    const d = p.dyn != null ? S.dyn.find((x) => x.id === p.dyn) : null;
+    if (JOBS[p.job] && typeof log === "function")
+      log(
+        "people",
+        JOBS[p.job].i,
+        `<b>${esc(p.name)}</b>${d ? ` (${esc(d.name)})` : ""} — род направляет на дело: <b>${JOBS[p.job].n}</b>.`,
+      );
   });
-  /* --- Рефлекс выживания ---
+  /* --- Рефлекс выживания: голод поднимает свободные руки на добычу пищи ---
    * Если поселение ГОЛОДАЕТ, безымянные взрослые без работы не ждут
    * распоряжений игрока: голодные люди сами идут за едой.
    * Ставим их на «всегда productive» пищевые профессии (собирательство,
@@ -1776,23 +1786,52 @@ function autoWorkersTick(s) {
   }
   if (typeof reconcileJobsBySource === "function") reconcileJobsBySource();
 }
+function buildSpeedNow() {
+  const b = workersOf("builder");
+  const knapHelp = Math.min(4, workersOf("knap").count) * 0.08;
+  const base = b.count > 0 ? b.count * skillMult(b.avg) : 0.35 + knapHelp;
+  if (base <= 0) return 0;
+  let speed = base * constructCoeff();
+  speed *= 1 + 0.15 * Math.min(3, stock("wheel"));
+  if (typeof stabilityState === "function") speed *= stabilityState().build;
+  return speed;
+}
+
+/* Под-тик стройки: прогресс течёт ВНУТРИ сезона (вызывается из
+ * subTickStep). Сколько уже «предоплачено» под-тиками, помнит
+ * S.subAccBuild; buildTick на границе сезона довносит только остаток,
+ * поэтому итог сезона не меняется — меняется лишь плавность. */
+function buildSubTick(dt) {
+  if (!S || !Array.isArray(S.queue) || !S.queue.length) return;
+  /* Скорость считаем один раз на сезон (первый под-тик): buildTick на
+   * границе всё равно довносит разницу, итог сезона остаётся точным. */
+  if (S._subBSTick !== S.tick) {
+    S._subBS = buildSpeedNow();
+    S._subBSTick = S.tick;
+  }
+  const speed = S._subBS || 0;
+  if (!(speed > 0)) return;
+  const step = speed * dt;
+  S.queue[0].left -= step;
+  S.subAccBuild = (S.subAccBuild || 0) + step;
+}
+
 function buildTick() {
   if (!S.queue.length) {
     S.trend.buildSpeed = 0;
     return;
   }
-  const b = workersOf("builder");
-  const knapHelp = Math.min(4, workersOf("knap").count) * 0.08;
-  const base = b.count > 0 ? b.count * skillMult(b.avg) : 0.35 + knapHelp;
-  if (base <= 0) {
+  const speed = buildSpeedNow();
+  if (!(speed > 0)) {
     S.trend.buildSpeed = 0;
     return;
   }
-  let speed = base * constructCoeff();
-  speed *= 1 + 0.15 * Math.min(3, stock("wheel"));
-  if (typeof stabilityState === "function") speed *= stabilityState().build;
+  /* Под-тики уже продвинули стройку внутри сезона (buildSubTick) —
+   * довносим остаток, чтобы итог сезона совпадал с прежним. */
+  const acc = S.subAccBuild || 0;
+  S.subAccBuild = 0;
   const q = S.queue[0];
-  q.left -= speed;
+  q.left -= Math.max(0, speed - acc);
   S.trend.buildSpeed = speed;
   if (q.left <= 0) completeBuildHead();
 }
@@ -2246,6 +2285,8 @@ if (typeof module !== "undefined" && module.exports) {
     consume,
     autoCraftTick,
     buildTick,
+    buildSubTick,
+    buildSpeedNow,
     completeBuildHead,
     moveBuildQueue,
     RAW_RESERVE_KEYS,
@@ -2280,6 +2321,8 @@ if (typeof module !== "undefined" && module.exports) {
     consume,
     autoCraftTick,
     buildTick,
+    buildSubTick,
+    buildSpeedNow,
     completeBuildHead,
     moveBuildQueue,
     RAW_RESERVE_KEYS,

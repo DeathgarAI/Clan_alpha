@@ -246,11 +246,38 @@ function dynTechBonus(techId) {
   return Math.min(1.35, 1 + helpers * 0.12);
 }
 
+/* Под-тик науки: знание капает ВНУТРИ сезона (вызывается из
+ * subTickStep). researchTick на границе сезона довносит остаток
+ * (S.subAccKn), поэтому итоги сезона не меняются. */
+function researchSubTick(dt) {
+  if (!S || S.gameOver) return;
+  /* Темп считаем один раз на сезон (первый под-тик): researchTick на
+   * границе довносит разницу, итог сезона остаётся точным. */
+  if (S._subKnTick !== S.tick) {
+    const baseInc = Number.isFinite(S.trend && S.trend.kn) ? S.trend.kn : 0;
+    S._subKnRate = baseInc * (S.research ? dynTechBonus(S.research) : 1);
+    S._subKnTick = S.tick;
+  }
+  const step = (S._subKnRate || 0) * dt;
+  if (!(step > 0)) return;
+  if (S.research) {
+    if (!S.resProg || typeof S.resProg !== "object") S.resProg = {};
+    S.resProg[S.research] = (S.resProg[S.research] || 0) + step;
+  } else {
+    S.knowledge = (S.knowledge || 0) + step;
+  }
+  S.subAccKn = (S.subAccKn || 0) + step;
+}
+
 function researchTick() {
   if (!Number.isFinite(S.knowledge) || S.knowledge < 0) S.knowledge = 0;
   if (!S.resProg || typeof S.resProg !== "object") S.resProg = {};
   const baseInc = Number.isFinite(S.trend && S.trend.kn) ? S.trend.kn : 0;
-  const inc = S.research ? baseInc * dynTechBonus(S.research) : baseInc;
+  const fullInc = S.research ? baseInc * dynTechBonus(S.research) : baseInc;
+  /* Под-тики уже начислили часть знания внутри сезона (researchSubTick):
+   * довносим остаток, чтобы итог сезона не менялся. */
+  const inc = Math.max(0, fullInc - (S.subAccKn || 0));
+  S.subAccKn = 0;
   if (S.research) {
     const hadQueue = Array.isArray(S.resQueue) && S.resQueue.length > 0;
     let overflow = inc,
@@ -362,6 +389,7 @@ if (typeof module !== "undefined" && module.exports) {
     moveQueueTech,
     clearTechQueue,
     researchTick,
+    researchSubTick,
     updateEra,
     dynTechBonus,
   });
@@ -373,6 +401,7 @@ if (typeof module !== "undefined" && module.exports) {
     moveQueueTech,
     clearTechQueue,
     researchTick,
+    researchSubTick,
     updateEra,
     dynTechBonus,
   };

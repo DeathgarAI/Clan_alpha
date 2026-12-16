@@ -149,6 +149,9 @@ function migrateSave(d) {
   const subMax = typeof SUB_TICKS === "number" && SUB_TICKS > 1 ? SUB_TICKS : 1;
   if (!Number.isFinite(d.sub) || d.sub < 0 || d.sub >= subMax) d.sub = 0;
   else d.sub = Math.floor(d.sub);
+  // Суб-тик аккумуляторы (buildSubTick / researchSubTick)
+  if (!Number.isFinite(d.subAccBuild) || d.subAccBuild < 0) d.subAccBuild = 0;
+  if (!Number.isFinite(d.subAccKn) || d.subAccKn < 0) d.subAccKn = 0;
   d.unrest = clamp(Number(d.unrest) || 0, 0, 3);
   d.demo.a = Math.max(0, Math.floor(Number(d.demo.a) || 0));
   d.demo.c = Math.max(0, Math.floor(Number(d.demo.c) || 0));

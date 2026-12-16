@@ -2346,7 +2346,14 @@ const EVENTS = [
           const p = byId(v.pid);
           return !!(p && p.alive);
         },
-        h: "Назначить позже во вкладке «Народ»",
+        h: (v) => {
+          const p = byId(v.pid);
+          return p &&
+            typeof isPlayerControlled === "function" &&
+            !isPlayerControlled(p)
+            ? "Подросток другого рода: его род сам выберет дело позже"
+            : "Назначить позже во вкладке «Народ»";
+        },
         fx: (v) => {
           const p = byId(v.pid);
           if (!p || !p.alive) return;

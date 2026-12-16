@@ -650,38 +650,63 @@ function marryWithOutside(p) {
   return { ok: true };
 }
 
+/* Ждёт ли персонаж окна выбора дела «Время выбрать дело»:
+ * подросток 12-15 лет без профессии, которого ещё не спрашивали, и
+ * который «свой» по семье — из правящего рода/безродный, либо ребёнок
+ * смешанной семьи (хотя бы один родитель — из рода игрока).
+ * Чисто чужеродные подростки окном не заваливаем: их род решает сам
+ * (но с записью в летопись — см. autoWorkersTick / assignMissingJobs). */
+function awaitsChildWindow(p) {
+  if (!p || !p.alive || p.job || p.jobAsked) return false;
+  const a = age(p);
+  if (a < 12 || a >= 16) return false;
+  if (typeof isPlayerControlled === "function" && isPlayerControlled(p))
+    return true;
+  const rd = typeof rulingDyn === "function" ? rulingDyn() : null;
+  const rdId = rd ? rd.id : null;
+  return (p.parents || []).some((id) => {
+    const q = typeof byId === "function" ? byId(id) : null;
+    if (!q) return false;
+    const qd = q.dyn != null ? q.dyn : null;
+    return rdId == null ? qd == null : qd === rdId || qd == null;
+  });
+}
+
 function assignMissingJobs() {
   alive().forEach((p) => {
     if (p.id === S.rulerId || age(p) < 12 || age(p) >= 70) return;
+    /* Окно выбора дела (или автовыбор) получают подростки 12-15 лет
+     * СЕМЬИ игрока: свой род, безродные и дети смешанных браков
+     * (см. awaitsChildWindow). Раньше дети смешанных семей его не
+     * видели и молча получали случайную профессию — так игрок
+     * обнаруживал именных на никем не назначенных делах. Чисто
+     * чужими (и подростками, и взрослыми) распоряжается их род. */
+    const foreign =
+      typeof isPlayerControlled === "function" && !isPlayerControlled(p);
     const canKeepCur =
       p.job &&
-      (typeof canPersonTakeJob === "function"
-        ? canPersonTakeJob(p, p.job)
-        : jobReady(p.job).ok);
+      (typeof canPersonKeepJob === "function"
+        ? canPersonKeepJob(p, p.job)
+        : typeof canPersonTakeJob === "function"
+          ? canPersonTakeJob(p, p.job)
+          : jobReady(p.job).ok);
     if (!p.job) {
-      if (typeof isPlayerControlled === "function" && !isPlayerControlled(p)) {
-        const best = bestJobFor(p);
-        p.job = best;
-        p.jobAsked = true;
-        p.mentorName = null;
-        if (age(p) < 16) {
-          const d = p.dyn != null ? S.dyn.find((x) => x.id === p.dyn) : null;
-          log(
-            "people",
-            JOBS[best].i,
-            `<b>${esc(p.name)}</b>${d ? ` (${esc(d.name)})` : ""} выбирает дело: <b>${JOBS[best].n}</b>.`,
-          );
-        }
-      } else if (age(p) < 16 && !p.jobAsked) {
+      if (
+        (typeof awaitsChildWindow === "function"
+          ? awaitsChildWindow(p)
+          : age(p) < 16 && !p.jobAsked) &&
+        !p.jobAsked
+      ) {
         p.jobAsked = true;
         if (typeof isAutoOn === "function" && isAutoOn("autoChildJob")) {
           const best = bestJobFor(p);
           p.job = best;
           p.mentorName = null;
+          const d = p.dyn != null ? S.dyn.find((x) => x.id === p.dyn) : null;
           log(
             "people",
             JOBS[best].i,
-            `<b>${esc(p.name)}</b> ${p.sex === "f" ? "повзрослела" : "повзрослел"} и по склонностям ${p.sex === "f" ? "выбрала" : "выбрал"} дело: <b>${JOBS[best].n}</b>.`,
+            `<b>${esc(p.name)}</b>${d ? ` (${esc(d.name)})` : ""} ${p.sex === "f" ? "повзрослела" : "повзрослел"} и по склонностям ${p.sex === "f" ? "выбрала" : "выбрал"} дело: <b>${JOBS[best].n}</b>.`,
           );
         } else {
           p.pendingJobPick = false;
@@ -691,9 +716,37 @@ function assignMissingJobs() {
             p.pendingJobPick = true;
           }
         }
+      } else if (foreign) {
+        /* Чисто чужой род (не смешанная семья игрока): подростка и
+         взрослого направляет его род — молча больше не бывает. */
+        const best = bestJobFor(p);
+        p.job = best;
+        p.jobAsked = true;
+        p.mentorName = null;
+        const d = p.dyn != null ? S.dyn.find((x) => x.id === p.dyn) : null;
+        log(
+          "people",
+          JOBS[best].i,
+          `<b>${esc(p.name)}</b>${d ? ` (${esc(d.name)})` : ""} — род направляет на дело: <b>${JOBS[best].n}</b>.`,
+        );
       }
     } else if (!canKeepCur && p.job !== "warrior") {
-      p.job = bestJobFor(p);
+      /* Профессия закрылась НАВСЕГДА (уход эпохи, потеря разблокировки;
+       * временную нехватку леса/рыбы/дичи отсеял canPersonKeepJob).
+       * Раньше всех молча перекидывало на bestJobFor — теперь чужих
+       * перераспределяет их род, а свои получают сброс с уведомлением;
+       * подростку окно выбора покажут снова. */
+      if (foreign) {
+        p.job = bestJobFor(p);
+      } else {
+        log(
+          "people",
+          "💤",
+          `Дело «${JOBS[p.job].n}» закрыто: <b>${esc(p.name)}</b> ждёт нового назначения.`,
+        );
+        p.job = null;
+        if (age(p) < 16) p.jobAsked = false;
+      }
     }
   });
 }
@@ -1746,6 +1799,7 @@ if (typeof module !== "undefined" && module.exports) {
     tryRescueLonelyRuler,
     tryFormAdultMarriages,
     assignMissingJobs,
+    awaitsChildWindow,
     detachMentorshipOnDeath,
     growChildAptitude,
     marriageCandidatesFor,
@@ -1774,6 +1828,7 @@ if (typeof module !== "undefined" && module.exports) {
     tryRescueLonelyRuler,
     tryFormAdultMarriages,
     assignMissingJobs,
+    awaitsChildWindow,
     detachMentorshipOnDeath,
     growChildAptitude,
     marriageCandidatesFor,
