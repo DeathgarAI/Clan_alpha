@@ -344,9 +344,13 @@ function reconcileJobsBySource() {
     usedBySrc[k] = Object.values(b).reduce((s, v) => s + (v || 0), 0);
   });
 
-  const allJobs = new Set(Object.keys(S.jobs));
-  srcKeys.forEach((k) =>
-    Object.keys(S.jobsBySource[k]).forEach((j) => allJobs.add(j)),
+  const allJobs = Array.from(
+    new Set([
+      ...Object.keys(S.jobs),
+      ...srcKeys.flatMap((k) => Object.keys(S.jobsBySource[k])),
+    ]),
+  ).sort(
+    (a, b) => (FOOD_JOBS.includes(a) ? 0 : 1) - (FOOD_JOBS.includes(b) ? 0 : 1),
   );
 
   allJobs.forEach((j) => {

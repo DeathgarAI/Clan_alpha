@@ -456,6 +456,34 @@ const ADVISOR_TIPS = [
       return r && r.alive && age(r) >= 36 && heirCandidates().length === 0;
     },
   },
+  {
+    id: "foreignDynastyBorn",
+    icon: "🏛️",
+    title: "В поселении появился сторонний род",
+    text: "Помимо правящего рода, в державе возник самостоятельный род со своим ремеслом. Чужие именные сами выбирают дело, а у самого рода во вкладке «🏛️ Род» можно временно занять до 50% его безымянных работников по силе вашей репутации.",
+    wiki: "mechanics:dynasty",
+    tab: "rod",
+    tabLabel: "🏛️ К родам",
+    cond: () => {
+      const rd = rulingDyn();
+      return (
+        Array.isArray(S.dyn) &&
+        S.dyn.some((d) => d && d.alive !== false && (!rd || d.id !== rd.id))
+      );
+    },
+  },
+  {
+    id: "laborRecallRisk",
+    icon: "⚠️",
+    title: "Род грозит отозвать работников",
+    text: "Один из родов, давший вам безымянных работников, недоволен или терпит нужду. Укрепите отношения браком или уступкой, либо верните людей заранее, чтобы не потерять рабочие руки внезапно.",
+    wiki: "mechanics:dynasty",
+    tab: "rod",
+    tabLabel: "🏛️ Открыть «Род»",
+    cond: () =>
+      Array.isArray(S.dyn) &&
+      S.dyn.some((d) => d && d.alive !== false && d.recallWarn),
+  },
 ];
 
 let activeAdvisorId = null;

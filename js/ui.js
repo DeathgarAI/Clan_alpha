@@ -1628,19 +1628,73 @@ function viewRod() {
         (rd && b.id === rd.id ? 1 : 0) - (rd && a.id === rd.id ? 1 : 0) ||
         b.rep - a.rep,
     );
+  const fMode = (S.ui && S.ui.dynFilter) || "active";
+  const matchFilter = (d) => {
+    if (fMode === "all") return true;
+    if (fMode === "extinct") return d.alive === false;
+    if (d.alive === false) return false;
+    if (fMode === "allies")
+      return (
+        (rd && d.id === rd.id) ||
+        (d.relToRuler || 0) >= 15 ||
+        (d.lent && d.lent.ruler > 0)
+      );
+    if (fMode === "rivals")
+      return (
+        (!rd || d.id !== rd.id) &&
+        ((d.relToRuler || 0) < 0 ||
+          !!d.recallWarn ||
+          (rd && rd.spec && d.spec === rd.spec))
+      );
+    return true;
+  };
+  const filteredDyns = sortedDyns.filter(matchFilter);
   let selDyn =
     S.ui && S.ui.selDyn != null
       ? S.dyn.find((x) => x.id === S.ui.selDyn)
       : null;
-  if (!selDyn) selDyn = rd || sortedDyns[0] || null;
+  if (!selDyn) selDyn = filteredDyns[0] || rd || sortedDyns[0] || null;
 
-  let html = `<div class="sect" style="margin-top:0">🏛️ ${sortedDyns.length ? `Роды державы (${sortedDyns.length})` : "Род и память"} <button class="wiki-q" data-wl="mechanics:dynasty" title="О родах и престолонаследии">?</button></div>`;
+  const aliveCnt = sortedDyns.filter((d) => d.alive !== false).length;
+  const extCnt = sortedDyns.length - aliveCnt;
+  let html = `<div class="sect" style="margin-top:0">🏛️ ${sortedDyns.length ? `Роды державы (${aliveCnt}/40${extCnt ? ` · 🕯️${extCnt}` : ""})` : "Род и память"} <button class="wiki-q" data-wl="mechanics:dynasty" title="О родах и престолонаследии">?</button></div>`;
 
   if (sortedDyns.length) {
-    html += `<div class="grid-cards" style="margin-bottom:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))">${sortedDyns
-      .map((d) => dynCard(d, !!(selDyn && selDyn.id === d.id)))
-      .join("")}</div>`;
-    html += dynInspectorHtml(selDyn, !!(rd && rd.id === selDyn.id));
+    const fBtns = [
+      ["active", `Живые (${aliveCnt})`],
+      ["allies", "🤝 Дружественные"],
+      ["rivals", "⚡ Соперники"],
+      ...(extCnt ? [["extinct", `🕯️ Угасшие (${extCnt})`]] : []),
+      ["all", `Все (${sortedDyns.length})`],
+    ]
+      .map(
+        ([id, lbl]) =>
+          `<button class="fchip ${fMode === id ? "sel" : ""}" data-a="dynFilter" data-id="${id}">${lbl}</button>`,
+      )
+      .join("");
+    html += `<div class="ch-filters" style="margin-bottom:10px">${fBtns}</div>`;
+
+    const showAll = !!(S.ui && S.ui.dynShowAll);
+    let shownDyns = showAll ? filteredDyns : filteredDyns.slice(0, 9);
+    if (
+      selDyn &&
+      filteredDyns.includes(selDyn) &&
+      !shownDyns.includes(selDyn)
+    ) {
+      shownDyns = shownDyns.slice(0, 8).concat([selDyn]);
+    }
+
+    if (shownDyns.length) {
+      html += `<div class="grid-cards" style="margin-bottom:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))">${shownDyns
+        .map((d) => dynCard(d, !!(selDyn && selDyn.id === d.id)))
+        .join("")}</div>`;
+      if (filteredDyns.length > 9) {
+        html += `<div style="margin-bottom:12px"><button class="btn btn-s" data-a="toggleDynAll">${showAll ? "▲ Свернуть список" : `▼ Показать все (${filteredDyns.length})`}</button></div>`;
+      }
+    } else {
+      html += `<p class="hint" style="margin-bottom:12px">В этой категории сейчас нет родов.</p>`;
+    }
+    if (selDyn) html += dynInspectorHtml(selDyn, !!(rd && rd.id === selDyn.id));
   } else {
     html += `<div class="card"><b>Безымянный род</b><p class="hint">Род возникает, когда кто-либо из жителей достигает 10-го уровня мастерства. После основания первого рода здесь появятся карточки родов.</p></div>`;
   }

@@ -1635,6 +1635,19 @@ document.addEventListener("click", (e) => {
       if (el.dataset.top && $("panel")) $("panel").scrollTop = 0;
       SFX.click();
       break;
+    case "dynFilter":
+      S.ui.dynFilter = el.dataset.id;
+      S.ui.dynShowAll = false;
+      D.rod = 1;
+      renderPanel(true);
+      SFX.click();
+      break;
+    case "toggleDynAll":
+      S.ui.dynShowAll = !S.ui.dynShowAll;
+      D.rod = 1;
+      renderPanel(true);
+      SFX.click();
+      break;
     case "ent":
       if (S && S.pendingDecision) {
         toast("Сначала примите решение по текущему событию!", "warn", "⏸");
