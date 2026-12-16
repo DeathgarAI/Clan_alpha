@@ -178,6 +178,24 @@ function tickSimulation(fromSubTick) {
               : "скончался от болезни",
         );
     }
+    /* Престолонаследие без кровных наследников не может висеть вечно:
+     * в браузере время стоит, пока открыто окно (main.js блокирует цикл),
+     * но в headless-прогонах некому выбрать род. Если наследников крови
+     * нет, а живые роды есть — спустя ~4 года совет старейшин сам передаёт
+     * трон достойнейшему (autoResolveSuccession). Если кровный наследник
+     * есть — мир терпеливо ждёт игрока (смок-тесты полагаются на это). */
+    if (S.succession && !S.gameOver) {
+      const heirs =
+        typeof heirCandidates === "function" ? heirCandidates() : [];
+      if (!heirs.length) {
+        if (!S.flags) S.flags = {};
+        S.flags.succPending = (S.flags.succPending || 0) + 1;
+        if (S.flags.succPending >= 4) {
+          S.flags.succPending = 0;
+          autoResolveSuccession();
+        }
+      }
+    }
     if (S.succession || S.gameOver) return false;
     yearlyPeople();
     if (typeof mapWarnings === "function") mapWarnings();

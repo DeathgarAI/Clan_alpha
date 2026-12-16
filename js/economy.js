@@ -1409,6 +1409,47 @@ function autoWorkersTick(s) {
         ? autoJobFor(p)
         : pickBestFoodJob(false, s);
   });
+  /* --- Рефлекс выживания ---
+   * Если поселение ГОЛОДАЕТ, безымянные взрослые без работы не ждут
+   * распоряжений игрока: голодные люди сами идут за едой.
+   * Ставим их на «всегда productive» пищевые профессии (собирательство,
+   * при его устаревании — земледелие/скотоводство). Охоту и рыбалку
+   * рефлекторно НЕ назначаем: попытки ограничены конечной природой,
+   * а «бережный промысел» — осознанная политика игрока.
+   * jobLock здесь не мешает: замок защищает работника от снятия,
+   * а не запрет на назначение.
+   * Это НЕ автоматизация: рефлекс работает при любом autoCfg.master/
+   * idleAssign и трогает только СВОБОДНЫЕ руки. После голода назначение
+   * не откатывается — перекроить руки обратно игрок может сам. */
+  if (S.hunger > 0 && S.jobs && typeof assigned === "function") {
+    const idle = assigned().abstractFree;
+    const can = (j) =>
+      typeof jobAssignable === "function"
+        ? jobAssignable(j)
+        : typeof jobReady === "function"
+          ? jobReady(j).ok
+          : true;
+    const famineJobs = ["gather", "farmer", "herder", "rancher"].filter(can);
+    if (idle > 0 && famineJobs.length) {
+      const j = famineJobs[0];
+      S.jobs[j] = (S.jobs[j] || 0) + idle;
+      if (typeof reconcileJobsBySource === "function") reconcileJobsBySource();
+      if (S.flags && !S.flags.famineReliefLogged) {
+        S.flags.famineReliefLogged = true;
+        log(
+          "people",
+          "🍽️",
+          `Голод поднимает народ: <b>${idle}</b> свободных рук сами встали на «${JOBS[j].n}».`,
+        );
+      }
+      if (typeof D !== "undefined") {
+        D.people = 1;
+        D.status = 1;
+      }
+    }
+  } else if (S.hunger <= 0 && S.flags && S.flags.famineReliefLogged) {
+    S.flags.famineReliefLogged = false;
+  }
   if (!S.autoCfg || !S.autoCfg.master) return;
   if (!S.autoMem) S.autoMem = {};
   const eco = isAutoOn("ecoGuard");

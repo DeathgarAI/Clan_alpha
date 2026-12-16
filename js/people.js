@@ -813,6 +813,21 @@ function killPerson(p, cause) {
       `<b class="bad">${esc(p.name)}</b> ${cause}. Правление (${Math.floor(S.tick / 4) - S.reignStart + 1} г.) завершено.`,
     );
     SFX.death();
+    /* Престолонаследие без кандидатов — конец игры на уровне логики.
+     * Раньше это решение жило только в modals.js (openSuccession),
+     * и headless-прогоны (тесты, симуляции без UI) зависали в
+     * S.succession навсегда. Теперь: наследников и живых родов нет —
+     * игра завершается сразу же, как показал бы игроку модальный экран. */
+    const heirs = typeof heirCandidates === "function" ? heirCandidates() : [];
+    const dynHasAlive = Array.isArray(S.dyn)
+      ? S.dyn.some(
+          (d) => d && d.alive !== false && alive().some((q) => q.dyn === d.id),
+        )
+      : false;
+    if (!heirs.length && !dynHasAlive) {
+      gameOverFn("Род прервался, и никто не оказался достоин костра власти.");
+      return;
+    }
     S.succession = { cause };
     save(true);
     openSuccession(cause);
@@ -1435,7 +1450,21 @@ function tryRiseUnnamedMaster() {
       : S.dyn.length;
   const softCap = Math.min(40, 2 + Math.floor(popTotal() / 8));
   if (livingCnt >= softCap) return;
-  if (!S.demo || (S.demo.a || 0) < 8 || !chance(0.08)) return;
+  /* Порог взрослого штата масштабируется от размера народа:
+   * здоровое поселение требует 8 взрослых, но голодающее или малое
+   * (демографический минимум) не должно НАВСЕГДА блокировать
+   * образование новых родов — род выделяется уже от 3 взрослых. */
+  const minAdults = Math.max(3, Math.min(8, Math.floor(popTotal() / 3)));
+  if (!S.demo || (S.demo.a || 0) < minAdults) return;
+  /* Шанс возвышения растёт при застое: если новый род не основывался
+   * уже много лет, народ чаще выделяет мастеров (максимум 0.35/год). */
+  const yearNow = Math.floor(S.tick / 4);
+  const lastBorn = Array.isArray(S.dyn)
+    ? S.dyn.reduce((m, d) => Math.max(m, (d && d.born) || 0), 0)
+    : 0;
+  const stagnation = Math.max(0, yearNow - lastBorn);
+  const riseP = Math.min(0.35, 0.08 + 0.02 * stagnation);
+  if (!chance(riseP)) return;
 
   const activeJobs = Object.keys(S.jobs || {}).filter(
     (j) => (S.jobs[j] || 0) > 0 && JOBS[j] && j !== "warrior",
@@ -1511,6 +1540,55 @@ function heirCandidates() {
     return lvl(b, "rule") * 2 + age(b) - (lvl(a, "rule") * 2 + age(a));
   });
 }
+/* Автозавершение престолонаследия для headless-прогонов: повторяет
+ * логику выбора openSuccession (modals.js), но без участия игрока —
+ * законный наследник крови, иначе лучший член самого авторитетного
+ * живого рода, иначе конец игры. В браузере не вызывается: пока открыто
+ * окно наследования, игровой цикл остановлен (main.js). */
+function autoResolveSuccession() {
+  if (!S || !S.succession) return;
+  const heirs = typeof heirCandidates === "function" ? heirCandidates() : [];
+  if (heirs.length) {
+    const heir = heirs[0];
+    log(
+      "rod",
+      "👑",
+      `Совет старейшин возводит на трон законного преемника — <b>${esc(heir.name)}</b>${age(heir) < 16 ? " (регентство)" : ""}.`,
+    );
+    crown(heir, false);
+    return;
+  }
+  const dyns = Array.isArray(S.dyn)
+    ? S.dyn
+        .map((d) => ({
+          d,
+          mem: alive().filter((p) => p.dyn === d.id),
+        }))
+        .filter((x) => x.d && x.d.alive !== false && x.mem.length > 0)
+        .sort((a, b) => b.d.rep - a.d.rep)
+    : [];
+  if (dyns.length) {
+    const best = dyns[0].mem.sort((a, b) => {
+      const aa = age(a) >= 16 ? 1 : 0,
+        bb = age(b) >= 16 ? 1 : 0;
+      if (aa !== bb) return bb - aa;
+      return (
+        lvl(b, "rule") * 3 +
+        Object.values(b.sk).reduce((s, v) => s + v, 0) -
+        (lvl(a, "rule") * 3 + Object.values(a.sk).reduce((s, v) => s + v, 0))
+      );
+    })[0];
+    log(
+      "rod",
+      "👑",
+      `Трон крови пуст — совет передает власть <b style="color:${dyns[0].d.color}">${dyns[0].d.name}</b>: правит <b>${esc(best.name)}</b>.`,
+    );
+    crown(best, true);
+    return;
+  }
+  gameOverFn("Род прервался, и никто не оказался достоин костра власти.");
+}
+
 function crown(p, fromDyn) {
   if (!p || !p.alive) {
     if (S && S.succession) openSuccession(S.succession.cause || "трон пуст");
@@ -1644,6 +1722,7 @@ function crown(p, fromDyn) {
 if (typeof module !== "undefined" && module.exports) {
   Object.assign(globalThis, {
     newPerson,
+    autoResolveSuccession,
     inheritBirth,
     foundDynasty,
     foundCadet,
@@ -1680,6 +1759,7 @@ if (typeof module !== "undefined" && module.exports) {
   });
   module.exports = {
     newPerson,
+    autoResolveSuccession,
     inheritBirth,
     isCloseKin,
     heirPresumptive,
