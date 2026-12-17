@@ -214,13 +214,23 @@ const EVENTS = [
     cd: 40,
     cond: () => {
       const r = ruler();
-      return r && r.alive && age(r) > 30;
+      return (
+        r &&
+        r.alive &&
+        (age(r) > 30 ||
+          (typeof hasEventPressure === "function" &&
+            hasEventPressure("rulerSick")))
+      );
     },
     title: "Хворь правителя",
     icon: "🤒",
-    text: () => {
+    text: (v) => {
       const r = ruler();
-      return `${esc(r.name)} ${r.sex === "f" ? "слегла" : "слёг"} с сильным жаром.`;
+      const note =
+        v && (v.fromPressure === "bone_dump" || v.fromPressure === "food_rot")
+          ? "Из-за нечистот в поселении "
+          : "";
+      return `${note}${esc(r.name)} ${r.sex === "f" ? "слегла" : "слёг"} с сильным жаром.`;
     },
     ch: [
       {
@@ -415,7 +425,9 @@ const EVENTS = [
     id: "wolves",
     w: 3,
     cd: 25,
-    cond: () => S.era < 4,
+    cond: () =>
+      S.era < 4 ||
+      (typeof hasEventPressure === "function" && hasEventPressure("wolves")),
     title: "Волчья стая",
     icon: "🐺",
     text: (v) => {
@@ -423,9 +435,13 @@ const EVENTS = [
         v.dueMeat != null
           ? v.dueMeat
           : Math.max(8, Math.round(popTotal() * 0.8) + S.stage * 4);
+      const pref =
+        v && v.fromPressure === "bone_dump"
+          ? "Запах свалки у стен привлёк падальщиков: голодные волки кружат у хижин"
+          : "Голодные волки кружат у хижин";
       return stock("meat") + 1e-6 >= dm
-        ? "Голодные волки кружат у хижин."
-        : `Голодные волки кружат у хижин, а мяса для откупа (нужно ${dm} 🍖) в запасах нет.`;
+        ? `${pref}.`
+        : `${pref}, а мяса для откупа (нужно ${dm} 🍖) в запасах нет.`;
     },
     ch: [
       {
@@ -1110,11 +1126,17 @@ const EVENTS = [
     id: "grumble",
     w: 8,
     cd: 30,
-    cond: () => S.stability < 35 && (S.unrest < 2 || S.stability < 30),
+    cond: () =>
+      (S.stability < 35 && (S.unrest < 2 || S.stability < 30)) ||
+      (typeof hasEventPressure === "function" && hasEventPressure("grumble")),
     title: "Ропот",
     icon: "😠",
     wiki: "mechanics:stability",
-    text: () => "Недовольство ползёт по хижинам.",
+    text: (v) =>
+      v &&
+      (v.fromPressure === "hoarded_food" || v.fromPressure === "hoarded_coins")
+        ? "Люди ропщут, видя переполненные склады и сундуки без отдачи — недовольство ползёт по хижинам."
+        : "Недовольство ползёт по хижинам.",
     ch: [
       {
         t: "Раздать запасы",
@@ -1779,11 +1801,16 @@ const EVENTS = [
     id: "plague",
     w: 2,
     cd: 80,
-    cond: () => S.era >= 2 && popTotal() > 15,
+    cond: () =>
+      (S.era >= 2 && popTotal() > 15) ||
+      (typeof hasEventPressure === "function" && hasEventPressure("plague")),
     title: "Мор",
     icon: "☠️",
     wiki: "mechanics:food",
-    text: () => "Чёрная хворь пришла по дальним тропам.",
+    text: (v) =>
+      v && (v.fromPressure === "bone_dump" || v.fromPressure === "food_rot")
+        ? "Смрад от свалки и порченых запасов принёс беду: в поселении вспыхнула чёрная хворь."
+        : "Чёрная хворь пришла по дальним тропам.",
     ch: [
       {
         t: "Карантин и травы",
@@ -2008,10 +2035,15 @@ const EVENTS = [
     id: "fire",
     w: 2,
     cd: 70,
-    cond: () => popTotal() > 6,
+    cond: () =>
+      popTotal() > 6 ||
+      (typeof hasEventPressure === "function" && hasEventPressure("fire")),
     title: "Пожар",
     icon: "🔥",
-    text: () => "Огонь, что согревал и кормил племя, вырвался из-под контроля.",
+    text: (v) =>
+      v && v.fromPressure === "dry_pile"
+        ? "Искра перекинулась на неразобранные сухие завалы — огонь вырвался из-под контроля!"
+        : "Огонь, что согревал и кормил племя, вырвался из-под контроля.",
     ch: [
       {
         t: "Тушить всем миром",

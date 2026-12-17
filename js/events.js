@@ -133,7 +133,71 @@ function prepareEventVars(eid, vars) {
       }
     }
   }
+  const ev = EVENTS.find((e) => e.id === eid);
+  if (ev && typeof ev.prep === "function") ev.prep(vars);
   return vars;
+}
+
+function addEventPressure(eid, opts = {}) {
+  if (!S || !eid) return;
+  if (!S.flags) S.flags = {};
+  if (!S.flags.evPress || typeof S.flags.evPress !== "object") {
+    S.flags.evPress = {};
+  }
+  const mult = Math.max(0.2, Number(opts.mult) || 1);
+  const add = Math.max(0, Number(opts.add) || 0);
+  const ticks = Math.max(4, Math.round(Number(opts.ticks) || 36));
+  const until = S.tick + ticks;
+  const prev = S.flags.evPress[eid];
+  if (prev && prev.until > S.tick) {
+    prev.mult = mult >= 1 ? Math.min(5, Math.max(prev.mult || 1, mult)) : mult;
+    prev.add = Math.min(14, (prev.add || 0) + add);
+    prev.until = Math.max(prev.until, until);
+    prev.relaxCond = !!(prev.relaxCond || opts.relaxCond);
+    if (opts.src) prev.src = opts.src;
+  } else {
+    S.flags.evPress[eid] = {
+      mult: Math.min(5, mult),
+      add: Math.min(14, add),
+      until,
+      relaxCond: !!opts.relaxCond,
+      src: opts.src || null,
+    };
+  }
+}
+
+function hasEventPressure(eid) {
+  if (!S || !S.flags || !S.flags.evPress) return false;
+  const pr = S.flags.evPress[eid];
+  if (!pr) return false;
+  if (pr.until <= S.tick) {
+    delete S.flags.evPress[eid];
+    return false;
+  }
+  return true;
+}
+
+function consumeEventPressure(eid) {
+  if (!S || !S.flags || !S.flags.evPress) return null;
+  const pr = S.flags.evPress[eid];
+  if (!pr) return null;
+  delete S.flags.evPress[eid];
+  return pr.until > S.tick ? pr : null;
+}
+
+function clearEventPressure(eid) {
+  if (S && S.flags && S.flags.evPress) delete S.flags.evPress[eid];
+}
+
+function evalEventWeight(e) {
+  let w = typeof e.w === "function" ? e.w() : e.w;
+  if (!(w > 0)) return 0;
+  if (S && S.flags && S.flags.evPress && S.flags.evPress[e.id]) {
+    const pr = S.flags.evPress[e.id];
+    if (pr.until > S.tick) w = w * (pr.mult || 1) + (pr.add || 0);
+    else delete S.flags.evPress[e.id];
+  }
+  return Math.max(0, w);
 }
 
 function enqueueDecision(eid, vars) {
@@ -156,6 +220,10 @@ function enqueueDecision(eid, vars) {
     }
   }
 
+  const pr = consumeEventPressure(eid);
+  if (pr && pr.src) {
+    vars = Object.assign({ fromPressure: pr.src }, vars || {});
+  }
   vars = prepareEventVars(eid, vars);
 
   if (!S.regenUsed) S.regenUsed = {};
@@ -206,21 +274,35 @@ function maybeEvent() {
   if (S.eventCd > 0) return;
   S.eventCd = (S.diff === "soft" ? 10 : 7) + irnd(8);
   if (!S.regenUsed || typeof S.regenUsed !== "object") S.regenUsed = {};
-  const pool = EVENTS.filter(
-    (e) =>
-      e.w > 0 &&
+  const pool = EVENTS.map((e) => ({ e, w: evalEventWeight(e) })).filter(
+    ({ e, w }) =>
+      w > 0 &&
       e.cond() &&
       (e.era == null || eraMatches(e.era, S.era)) &&
       !(S.regenUsed[e.id] && S.tick - S.regenUsed[e.id] < e.cd),
   );
-  if (!pool.length) return;
-  let tot = 0;
-  pool.forEach((e) => (tot += e.w));
+  const surplusSlot =
+    typeof evalSurplusSlot === "function" ? evalSurplusSlot() : null;
+  let tot = surplusSlot ? surplusSlot.w : 0;
+  pool.forEach((x) => (tot += x.w));
+  if (tot <= 0) return;
   let roll = rnd() * tot;
-  for (const e of pool) {
-    roll -= e.w;
+  if (surplusSlot) {
+    roll -= surplusSlot.w;
     if (roll <= 0) {
-      enqueueDecision(e.id, {});
+      const picked = surplusSlot.pick();
+      if (picked) {
+        if (!S.flags) S.flags = {};
+        S.flags.lastSurplusTick = S.tick;
+        enqueueDecision(picked.id, {});
+        return;
+      }
+    }
+  }
+  for (const x of pool) {
+    roll -= x.w;
+    if (roll <= 0) {
+      enqueueDecision(x.e.id, {});
       return;
     }
   }
@@ -271,6 +353,11 @@ function resolveChoice(i) {
 if (typeof module !== "undefined" && module.exports) {
   Object.assign(globalThis, {
     prepareEventVars,
+    addEventPressure,
+    hasEventPressure,
+    consumeEventPressure,
+    clearEventPressure,
+    evalEventWeight,
     enqueueDecision,
     triggerEventById,
     maybeEvent,
@@ -284,6 +371,11 @@ if (typeof module !== "undefined" && module.exports) {
   });
   module.exports = {
     prepareEventVars,
+    addEventPressure,
+    hasEventPressure,
+    consumeEventPressure,
+    clearEventPressure,
+    evalEventWeight,
     enqueueDecision,
     triggerEventById,
     maybeEvent,
