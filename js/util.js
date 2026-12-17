@@ -68,16 +68,16 @@ function sanitizeLogHtml(html) {
     .replace(/<script\b[\s\S]*?(?:<\/script>|$)/gi, "")
     .replace(/<style\b[\s\S]*?(?:<\/style>|$)/gi, "");
   const safeTagRe =
-    /^<\/?(?:b|i|strong|em|span)>$|^<br\s*\/?>$|^<(?:b|span)\s+(?:class=(?:"[a-zA-Z0-9_-]+"|'[a-zA-Z0-9_-]+')|style=(?:"color:\s*(?:#[0-9a-fA-F]{3,8}|var\(--[a-zA-Z0-9-]+\));?"|'color:\s*(?:#[0-9a-fA-F]{3,8}|var\(--[a-zA-Z0-9-]+\));?'))>$/i;
+    /^<\/?(?:b|i|strong|em|span)>$|^<br\s*\/?>$|^<(?:b|span)\s+(?:class=(?:"[a-zA-Z0-9 _-]+"|'[a-zA-Z0-9 _-]+')|style=(?:"color:\s*(?:#[0-9a-fA-F]{3,8}|var\(--[a-zA-Z0-9-]+\));?"|'color:\s*(?:#[0-9a-fA-F]{3,8}|var\(--[a-zA-Z0-9-]+\));?'))>$/i;
   let prev;
   let guard = 0;
   do {
     prev = s;
-    s = s.replace(/<\/?[a-zA-Z!][^<>]*(?:>|$)/g, (tag) =>
-      safeTagRe.test(tag) ? tag : "",
+    s = s.replace(/<\/?[a-zA-Z!][^<>]*(?:>|$)|</g, (tok) =>
+      tok === "<" ? "&lt;" : safeTagRe.test(tok) ? tok : "",
     );
   } while (s !== prev && guard++ < 8);
-  return s.replace(/</g, "&lt;");
+  return s;
 }
 function fmt(n) {
   if (typeof n !== "number" || !Number.isFinite(n)) return "—";
