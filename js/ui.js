@@ -327,58 +327,73 @@ function renderDecision() {
   const totalBatch = Math.max(queueLen, S.decisionBatchTotal || 0);
   const doneCount = S.decisionBatchDone || 0;
 
-  const visSig = ev
-    ? ev.ch
-        .map(
-          (c) =>
-            `${!c.cond || c.cond(vars) ? 1 : 0}:${c.disabled && c.disabled(vars) ? 1 : 0}:${typeof c.h === "function" ? c.h(vars) : c.h}`,
-        )
-        .join("|")
-    : "";
-  const key = pd
-    ? pd.eid +
+  const el = $("decision");
+  if (!pd || !ev) {
+    lastDecisionKey = "";
+    el.innerHTML = "";
+    return;
+  }
+  try {
+    const visSig = ev.ch
+      .map((c) => {
+        if (c.cond && !c.cond(vars)) return "0";
+        const dis = c.disabled && c.disabled(vars) ? 1 : 0;
+        const h = typeof c.h === "function" ? c.h(vars) : c.h;
+        return `1:${dis}:${h}`;
+      })
+      .join("|");
+    const key =
+      pd.eid +
       JSON.stringify(vars) +
       "#" +
       visSig +
       "#" +
       queueLen +
       "#" +
-      doneCount
-    : "";
-  if (key === lastDecisionKey) return;
-  lastDecisionKey = key;
-  const el = $("decision");
-  if (!pd || !ev) {
+      doneCount;
+    if (key === lastDecisionKey) return;
+    lastDecisionKey = key;
+
+    const visCh = ev.ch
+      .map((c, i) => ({ c, i }))
+      .filter(({ c }) => !c.cond || c.cond(vars));
+    const firstOk = visCh.find(({ c }) => !(c.disabled && c.disabled(vars)));
+
+    const queueBadge =
+      totalBatch > 1
+        ? `<div class="hint ok mono" style="margin-left:auto;font-weight:700">📋 Решено: ${doneCount}/${totalBatch} (осталось: ${queueLen})</div>`
+        : "";
+
+    el.innerHTML = `<div class="decision">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px">
+        <div class="timefreeze">⏸ ВРЕМЯ ОСТАНОВЛЕНО — ТРЕБУЕТСЯ РЕШЕНИЕ</div>
+        ${queueBadge}
+      </div>
+      <h3>${ev.icon} ${ev.title}${ev.wiki ? ` <button class="wiki-q" data-wl="${ev.wiki}" title="Открыть статью в Кодексе">?</button>` : ""}</h3>
+      <p>${ev.text(vars)}</p>
+      ${ev.extraHtml ? ev.extraHtml(vars) : ""}
+      <div class="dec-choices">${visCh
+        .map(({ c, i }) => {
+          const dis = c.disabled ? c.disabled(vars) : false;
+          const t = typeof c.t === "function" ? c.t(vars) : c.t;
+          const h = typeof c.h === "function" ? c.h(vars) : c.h;
+          return `<button class="btn ${firstOk && firstOk.i === i ? "btn-p" : ""}" data-a="choice" data-i="${i}" ${dis ? "disabled" : ""}>${t}<small>${h}</small></button>`;
+        })
+        .join("")}</div>
+    </div>`;
+  } catch (err) {
+    console.error("Ошибка отрисовки события:", pd.eid, err);
+    if (Array.isArray(S.decisionQueue) && S.decisionQueue.length) {
+      S.decisionQueue.shift();
+      S.pendingDecision = S.decisionQueue[0] || null;
+    } else {
+      S.pendingDecision = null;
+    }
+    lastDecisionKey = "";
     el.innerHTML = "";
-    return;
+    if (typeof toast === "function")
+      toast(`Сбой события (${pd.eid}) — пропущено`, "bad", "⚠️");
   }
-  const visCh = ev.ch
-    .map((c, i) => ({ c, i }))
-    .filter(({ c }) => !c.cond || c.cond(vars));
-  const firstOk = visCh.find(({ c }) => !(c.disabled && c.disabled(vars)));
-
-  const queueBadge =
-    totalBatch > 1
-      ? `<div class="hint ok mono" style="margin-left:auto;font-weight:700">📋 Решено: ${doneCount}/${totalBatch} (осталось: ${queueLen})</div>`
-      : "";
-
-  el.innerHTML = `<div class="decision">
-    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px">
-      <div class="timefreeze">⏸ ВРЕМЯ ОСТАНОВЛЕНО — ТРЕБУЕТСЯ РЕШЕНИЕ</div>
-      ${queueBadge}
-    </div>
-    <h3>${ev.icon} ${ev.title}${ev.wiki ? ` <button class="wiki-q" data-wl="${ev.wiki}" title="Открыть статью в Кодексе">?</button>` : ""}</h3>
-    <p>${ev.text(vars)}</p>
-    ${ev.extraHtml ? ev.extraHtml(vars) : ""}
-    <div class="dec-choices">${visCh
-      .map(({ c, i }) => {
-        const dis = c.disabled ? c.disabled(vars) : false;
-        const t = typeof c.t === "function" ? c.t(vars) : c.t;
-        const h = typeof c.h === "function" ? c.h(vars) : c.h;
-        return `<button class="btn ${firstOk && firstOk.i === i ? "btn-p" : ""}" data-a="choice" data-i="${i}" ${dis ? "disabled" : ""}>${t}<small>${h}</small></button>`;
-      })
-      .join("")}</div>
-  </div>`;
 }
 function renderPanel(force) {
   const t = S.ui.tab,
