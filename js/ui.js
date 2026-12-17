@@ -1694,7 +1694,8 @@ function viewRod() {
 
   const aliveCnt = sortedDyns.filter((d) => d.alive !== false).length;
   const extCnt = sortedDyns.length - aliveCnt;
-  let html = `<div class="sect" style="margin-top:0">🏛️ ${sortedDyns.length ? `Роды державы (${aliveCnt}/40${extCnt ? ` · 🕯️${extCnt}` : ""})` : "Род и память"} <button class="wiki-q" data-wl="mechanics:dynasty" title="О родах и престолонаследии">?</button></div>`;
+  let html = "";
+  html += `<div class="sect">🏛️ ${sortedDyns.length ? `Роды державы (${aliveCnt}/40${extCnt ? ` · 🕯️${extCnt}` : ""})` : "Род и память"}</div>`;
 
   if (sortedDyns.length) {
     const fBtns = [

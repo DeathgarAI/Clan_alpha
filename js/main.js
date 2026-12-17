@@ -1754,12 +1754,12 @@ document.addEventListener("click", (e) => {
         SFX.error();
         break;
       }
-      if (S.stability < 50) {
-        toast("Нужно согласие не ниже 50", "warn");
+      const costStab = 50;
+      if (S.stability < costStab) {
+        toast(`Нужно согласие не ниже ${costStab}`, "warn");
         SFX.error();
         break;
       }
-      const costStab = has("law") ? 5 : 10;
       if (!S.flags) S.flags = {};
       S.flags.succLaw = target;
       S.flags.succLawRulerId = S.rulerId;
