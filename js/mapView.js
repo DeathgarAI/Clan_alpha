@@ -199,6 +199,31 @@ function diplomacyGuideHtml() {
   return `${compareHtml}<div style="display:flex;flex-direction:column;gap:8px">${cardsHtml}</div>`;
 }
 
+function dipStatusTip(e) {
+  if (!e) return "";
+  const spec =
+    e.spec && RES[e.spec] ? `${RES[e.spec][1]} ${RES[e.spec][0]}` : "ресурс";
+  const truce =
+    e.truceUntil && S && S.tick < e.truceUntil
+      ? `<br><span class='warn'>⏳ Перемирие ещё ${e.truceUntil - S.tick} сез.</span>`
+      : "";
+  const map = {
+    wild: "<b>❔ Неизвестны</b><br>Земли скрыты туманом.<br>Отправьте разведку, чтобы открыть торговлю и дипломатию.",
+    scouted: `<b>🧭 Разведаны</b><br>Независимый народ.<br>Доступны дары (до +35), торговля (отн. ≥ 10), союз (≥ 50), подчинение или война.${truce}`,
+    trade: `<b>⚖️ Торговля</b><br>Даёт ресурс (${spec}), пищу и знания каждый сезон.<br>Растит отн. (+0.3/сез. до +65). Не засчитывается в объединение региона.`,
+    ally: "<b>🕊️ Союз</b><br>Защита от набегов и +0.5 отн./год.<br><span class='warn'>Не отдаёт земли и не засчитывается в объединение региона</span> — нужна Ассимиляция, Вассалитет или Уния.",
+    union: `<b>🤝 Уния (Лига равных)</b><br>• Идёт торговля (${spec}) и +15% мощи к вашей обороне<br>• Без дани и риска мятежа<br>• <span class='ok'>✓ Засчитывается в объединение региона</span>`,
+    vassal:
+      "<b>👑 Вассал</b><br>• Земли в вашей добыче, регулярная дань и +25% их армии к вашей мощи<br>• <span class='ok'>✓ Засчитывается в объединение региона</span><br>• <span class='warn'>Риск мятежа при отн. &lt; 25, войне или смене правителя (−15 отн.)</span>",
+    conquered:
+      "<b>🏳️ Покорены</b><br>• Земли в вашей добыче и регулярная дань (без их армии)<br>• <span class='ok'>✓ Засчитывается в объединение региона</span><br>• <span class='warn'>Лояльность падает быстрее, чем у вассалов — при отн. &lt; 25 риск мятежа</span>",
+    assimilated:
+      "<b>🤝 Ассимилированы</b><br>• Земли навсегда в вашей добыче, стабильная дань, переселенцы в столицу<br>• <span class='ok'>✓ Засчитывается в объединение региона</span><br>• Не бунтуют, пока отношения ≥ 0",
+    war: "<b>⚔️ Война</b><br>Автобой каждый сезон по военной мощи (счёт −100…+100).<br>+100 — победа · ≥ −20 — возможен белый мир · −60 — требование дани",
+  };
+  return (map[e.status] || "").replace(/"/g, "&quot;");
+}
+
 function diplomacyCardHtml() {
   if (S.ui && S.ui.dipGuide) return diplomacyGuideHtml();
   const e = S.world.ents.find((x) => x.id === S.ui.selEnt);
@@ -217,7 +242,7 @@ function diplomacyCardHtml() {
       conquered: "Покорены",
       assimilated: "Ассимилированы",
     };
-    let html = `<div class="card"><div class="rec-head"><span class="ri">${known ? STAGES[Math.min(e.stage, 10)][2] : "❔"}</span><b class="serif" style="font-size:18px">${known ? esc(e.name) : "Неизвестный участок / племя"}</b><span class="tag" style="margin-left:auto">${stNames[e.status]}</span><button class="btn btn-s" data-a="clearEnt" title="К списку всех связей">← Все связи</button></div>`;
+    let html = `<div class="card"><div class="rec-head"><span class="ri">${known ? STAGES[Math.min(e.stage, 10)][2] : "❔"}</span><b class="serif" style="font-size:18px">${known ? esc(e.name) : "Неизвестный участок / племя"}</b><span class="tag" style="margin-left:auto;cursor:help" data-tip="${dipStatusTip(e)}" data-wiki="mechanics:trade">${stNames[e.status]}</span><button class="btn btn-s" data-a="clearEnt" title="К списку всех связей">← Все связи</button></div>`;
     if (known) {
       const r = ruler();
       const st = AI_STRAT[e.strategy] || AI_STRAT.grow;
@@ -658,7 +683,7 @@ function diplomacyCardHtml() {
             : "";
         return `<div class="dip-row" style="border-left:3px solid ${col}">
           <div class="dip-meta">
-            <div><b>${STAGES[Math.min(x.stage, 10)][2]} ${esc(x.name)}</b> <span class="tag" style="color:${col};border-color:${col}55">${stNames[x.status]}</span></div>
+            <div><b>${STAGES[Math.min(x.stage, 10)][2]} ${esc(x.name)}</b> <span class="tag" style="color:${col};border-color:${col}55;cursor:help" data-tip="${dipStatusTip(x)}" data-wiki="mechanics:trade">${stNames[x.status]}</span></div>
             <div class="hint">👥 ${fmt(x.pop)} · ⚔️ ${x.mil.toFixed(1)} · отн. <b class="${x.rel >= 20 ? "ok" : x.rel < 0 ? "bad" : ""}">${Math.round(x.rel)}</b>${subSt && x.status !== "assimilated" && x.rel < 25 ? ' <span class="warn" title="Опасность мятежа!">⚠️</span>' : ""}${x.status === "war" ? ` · <b class="${sc >= 0 ? "ok" : "bad"}">счёт ${Math.round(sc)}/100</b>` : ""} · ${x.mx}:${x.my}</div>
           </div>
           <div class="dip-btns">${quickGift}${quickTrade}${quickAlly}${quickVassal}${quickAssim}${quickUnion}<button class="btn btn-s btn-p" data-a="selEnt" data-id="${x.id}">Открыть</button></div>
@@ -1319,6 +1344,7 @@ if (typeof module !== "undefined" && module.exports) {
   Object.assign(globalThis, {
     OVERLAYS,
     entStatusColor,
+    dipStatusTip,
     mapHeaderHtml,
     diplomacyGuideHtml,
     diplomacyCardHtml,
@@ -1343,6 +1369,7 @@ if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     OVERLAYS,
     entStatusColor,
+    dipStatusTip,
     mapHeaderHtml,
     diplomacyGuideHtml,
     diplomacyCardHtml,
