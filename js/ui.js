@@ -85,7 +85,13 @@ function renderStatus() {
   const techIdle =
     !S.research &&
     S.era < 11 &&
-    TECHS.some((t) => t[3] > 0 && !has(t[0]) && (!t[4] || has(t[4])));
+    TECHS.some(
+      (t) =>
+        t[3] > 0 &&
+        !has(t[0]) &&
+        (!t[4] || has(t[4])) &&
+        (typeof techGateStatus !== "function" || techGateStatus(t[0]).ok),
+    );
   $("hSet").textContent = S.setName;
   $("eraBadge").innerHTML = `${ERAS[S.era][1]} ${ERAS[S.era][0]}`;
   $("eraBadge").dataset.wiki = `eras:${S.era}`;
@@ -277,7 +283,13 @@ function renderTabs() {
   const techAlert =
     !S.research &&
     S.era < 11 &&
-    TECHS.some((t) => t[3] > 0 && !has(t[0]) && (!t[4] || has(t[4])));
+    TECHS.some(
+      (t) =>
+        t[3] > 0 &&
+        !has(t[0]) &&
+        (!t[4] || has(t[4])) &&
+        (typeof techGateStatus !== "function" || techGateStatus(t[0]).ok),
+    );
   const pplAlert = S.tick >= 2 && idleSum > 0;
   const worldAlert = !!S.proclaimReady;
   const upkeepWarn =
@@ -1444,11 +1456,36 @@ function viewTech() {
       q.forEach((qid, idx) => {
         const qt = TECHS.find((x) => x[0] === qid);
         if (!qt) return;
-        const prevId = idx === 0 ? S.research : q[idx - 1];
-        const canUp = idx === 0 ? !qt[4] || has(qt[4]) : qt[4] !== prevId;
-        const nextId = q[idx + 1],
-          nt = nextId ? TECHS.find((x) => x[0] === nextId) : null;
-        const canDown = idx < q.length - 1 && (!nt || nt[4] !== qid);
+        const prevPlanned = new Set();
+        if (idx === 0) {
+          if (S.research && techGateStatus(qid).ok) {
+            const pT = TECHS.find((x) => x[0] === S.research);
+            if (pT && pT[4] !== qid) prevPlanned.add(qid);
+          }
+        }
+        const canUp =
+          idx === 0
+            ? (!qt[4] || has(qt[4])) &&
+              techGateStatus(qid).ok &&
+              (!S.research || techGateStatus(S.research, prevPlanned).ok)
+            : (() => {
+                const sw = q.slice();
+                sw[idx] = sw[idx - 1];
+                sw[idx - 1] = qid;
+                return typeof techSeqValid === "function"
+                  ? techSeqValid(S.research, sw)
+                  : qt[4] !== q[idx - 1];
+              })();
+        const canDown =
+          idx < q.length - 1 &&
+          (() => {
+            const sw = q.slice();
+            sw[idx] = sw[idx + 1];
+            sw[idx + 1] = qid;
+            return typeof techSeqValid === "function"
+              ? techSeqValid(S.research, sw)
+              : true;
+          })();
         html += `<div class="tq-item"><span class="tq-num">${idx + 1}</span><span class="tq-name">${qt[1]}</span><span class="mono hint">📚 ${fmt(qt[3])}</span>
      <span class="tq-btns"><button class="tq-btn" data-a="moveQueueTech" data-id="${qid}" data-dir="-1" ${canUp ? "" : "disabled"} title="Выше в очереди">▲</button><button class="tq-btn" data-a="moveQueueTech" data-id="${qid}" data-dir="1" ${canDown ? "" : "disabled"} title="Ниже в очереди">▼</button><button class="tq-btn" data-a="unqueueTech" data-id="${qid}" title="Убрать из очереди">✕</button></span></div>`;
       });
@@ -1457,8 +1494,16 @@ function viewTech() {
     html += `</div>`;
   } else
     html += `<p class="hint" style="margin-top:8px">Исследование не выбрано — накоплено ${fmt(S.knowledge)} 📚. Выберите одну технологию или сразу цепочку.</p>`;
+  const plannedSet = new Set(q);
+  if (S.research) plannedSet.add(S.research);
   for (let e = 0; e <= Math.min(11, S.era + 1); e++) {
-    html += `<div class="sect">${ERAS[e][1]} ${ERAS[e][0]} ${e > S.era ? "<span class='hint'>(впереди)</span>" : ""}</div><div class="grid-cards">`;
+    const ep =
+      typeof eraProgressInfo === "function" ? eraProgressInfo(e) : null;
+    const epBadge =
+      ep && e <= S.era && e < 11
+        ? ` <span class="hint ${ep.ok ? "ok" : ""}">(${ep.done}/${ep.total} · порог след. эры: ${ep.need}${ep.ok ? " ✓" : ""})</span>`
+        : "";
+    html += `<div class="sect">${ERAS[e][1]} ${ERAS[e][0]}${epBadge} ${e > S.era ? "<span class='hint'>(впереди)</span>" : ""}</div><div class="grid-cards">`;
     TECHS.filter((t) => t[2] === e).forEach((t) => {
       const [id, n, era, cost, req, desc] = t,
         known = has(id),
@@ -1466,12 +1511,30 @@ function viewTech() {
         qIdx = q.indexOf(id),
         queued = qIdx >= 0;
       const reqOk = !req || has(req) || inChain(req),
+        gate =
+          typeof techGateStatus === "function"
+            ? techGateStatus(id, plannedSet)
+            : { ok: true },
         prog = S.resProg[id] || 0;
       const chain = techPrereqChain(id).filter(
         (cid) => !has(cid) && !inChain(cid),
       );
+      const chainPlanned = new Set(plannedSet);
+      chain.forEach((cid) => chainPlanned.add(cid));
+      const chainGateOk = chain.every((cid) =>
+        typeof techGateStatus === "function"
+          ? techGateStatus(cid, chainPlanned).ok
+          : true,
+      );
       const reqTech = req ? TECHS.find((x) => x[0] === req) : null;
-      html += `<div class="tech-card ${known ? "known" : ""} ${active ? "active" : ""} ${queued ? "queued" : ""} ${!known && !reqOk ? "locked" : ""}" data-tip="<b>${n}</b><br>${desc}" data-wiki="techs:${id}"><b style="font-size:13px">${n}</b><div class="hint" style="margin:3px 0 6px">${desc}</div>`;
+      const locks = [];
+      if (!reqOk && reqTech) locks.push(reqTech[1]);
+      if (!gate.ok)
+        locks.push(
+          `70% эпохи «${ERAS[gate.era][0]}» (${gate.done}/${gate.need})`,
+        );
+      const isLocked = !known && (!reqOk || !gate.ok);
+      html += `<div class="tech-card ${known ? "known" : ""} ${active ? "active" : ""} ${queued ? "queued" : ""} ${isLocked ? "locked" : ""}" data-tip="<b>${n}</b><br>${desc}" data-wiki="techs:${id}"><b style="font-size:13px">${n}</b><div class="hint" style="margin:3px 0 6px">${desc}</div>`;
       if (known)
         html += `<span class="tag" style="color:var(--ok)">изучено</span>`;
       else if (cost === 0) html += `<span class="tag">дар предков</span>`;
@@ -1479,10 +1542,10 @@ function viewTech() {
         html += `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tech-cost">📚 ${fmt(Math.round(prog))}/${fmt(cost)}</span><span class="tag">изучается…</span><button class="btn btn-s" data-a="unqueueTech" data-id="${id}" title="Отменить">✕</button></div>`;
       else if (queued)
         html += `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tech-cost">📚 ${fmt(cost)}${prog > 0 ? " (" + fmt(Math.round(prog)) + ")" : ""}</span><span class="tag">в очереди #${qIdx + 1}</span><button class="btn btn-s" data-a="unqueueTech" data-id="${id}" title="Убрать из очереди">✕</button></div>`;
-      else if (reqOk)
+      else if (!isLocked)
         html += `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tech-cost">📚 ${fmt(cost)}${prog > 0 ? " (" + fmt(Math.round(prog)) + ")" : ""}</span><button class="btn btn-s ${S.research ? "" : "btn-p"}" data-a="research" data-id="${id}">${S.research ? "+ В цепочку" : "Изучать"}</button></div>`;
       else
-        html += `<div class="lockline" style="margin-bottom:6px">🔒 ${reqTech ? reqTech[1] : ""}</div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tech-cost">📚 ${fmt(cost)}</span>${chain.length > 1 ? `<button class="btn btn-s" data-a="researchChain" data-id="${id}" title="Поставить в очередь всю цепочку: ${esc(chain.map((c) => (TECHS.find((x) => x[0] === c) || [, c])[1]).join(" → "))}">🔗 Цепочкой (${chain.length})</button>` : ""}</div>`;
+        html += `<div class="lockline" style="margin-bottom:6px">🔒 ${locks.join(" · ")}</div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tech-cost">📚 ${fmt(cost)}</span>${chain.length > 1 && chainGateOk ? `<button class="btn btn-s" data-a="researchChain" data-id="${id}" title="Поставить в очередь всю цепочку: ${esc(chain.map((c) => (TECHS.find((x) => x[0] === c) || [, c])[1]).join(" → "))}">🔗 Цепочкой (${chain.length})</button>` : ""}</div>`;
       html += `</div>`;
     });
     html += `</div>`;

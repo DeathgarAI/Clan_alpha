@@ -224,6 +224,23 @@ function jobReady(j) {
     return { ok: false, why: "🚫 нет водоёма" };
   return { ok: true, why: "" };
 }
+
+function jobCapPlaces(j) {
+  if (j === "scientist") {
+    return (
+      2 +
+      Math.round(effBcount("library") * 2) +
+      Math.round(effBcount("uni") * 4)
+    );
+  }
+  if (j === "keeper") {
+    if (S && S.era <= 1) {
+      return Math.max(2, Math.min(8, Math.floor(popTotal() * 0.2)));
+    }
+    return 2 + Math.round(effBcount("temple") * 2);
+  }
+  return Infinity;
+}
 const recId = (r) => (r ? r.id || r.o : "");
 const findRecipe = (idOrOut) => RECIPES.find((x) => (x.id || x.o) === idOrOut);
 const recUnlocked = (r) =>
@@ -1080,6 +1097,7 @@ if (typeof module !== "undefined" && module.exports) {
     skillMult,
     jobUnlocked,
     jobReady,
+    jobCapPlaces,
     recId,
     findRecipe,
     recUnlocked,
@@ -1136,6 +1154,8 @@ if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     $,
     mulberry32,
+    jobReady,
+    jobCapPlaces,
     setRng,
     getRng,
     capJobsToAdults,

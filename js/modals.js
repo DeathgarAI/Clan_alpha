@@ -509,7 +509,7 @@ function openBonusesModal() {
         stock("spyglass") > 0,
         "До 3 шт.: ускоряют науку, торговлю и удешевляют разведку",
       )}
-      ${row("Книги", "📖", stock("book"), 10, `+${Math.round(5 * Math.min(10, stock("book")))}% к науке`, stock("book") > 0, "Каждая книга ускоряет прирост знаний на +5% (до 10 шт.)")}
+      ${row("Книги", "📖", stock("book"), 10, `+${Math.round(2 * Math.min(10, stock("book")))}% к науке`, stock("book") > 0, "Каждая книга ускоряет прирост знаний на +2% (до 10 шт.)")}
       ${row("Доспехи", "🛡️", stock("armor"), 10, `+${Math.min(10, stock("armor")) * 4} к обороне`, stock("armor") > 0, "По +4 к обороне поселения за комплект (до 10 шт.)")}
       ${row("Оружие воинов", "🗡️", null, null, `${weaponText} → ${weaponBonus}`, stock("musket") + stock("steelsword") + stock("bronzesword") + stock("spear") > 0 && wc > 0, "Воины берут лучшее доступное оружие со склада")}
     </div>

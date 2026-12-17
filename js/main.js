@@ -1573,7 +1573,13 @@ document.addEventListener("click", (e) => {
       const j = el.dataset.id;
       const free = assigned().abstractFree;
       const step = Math.max(1, Number(el.dataset.step || S.ui.jobStep || 1));
-      const add = Math.min(step, free);
+      const cur = workersOf(j).count;
+      const maxPlaces =
+        typeof jobCapPlaces === "function" ? jobCapPlaces(j) : Infinity;
+      const room = Number.isFinite(maxPlaces)
+        ? Math.max(0, maxPlaces - cur)
+        : Infinity;
+      const add = Math.min(step, free, room);
       const ok =
         typeof jobAssignable === "function" ? jobAssignable(j) : jobReady(j).ok;
       if (add > 0 && ok) {
@@ -1583,7 +1589,12 @@ document.addEventListener("click", (e) => {
         SFX.click();
         markAll();
         renderAll();
-      } else SFX.error();
+      } else {
+        if (room <= 0 && Number.isFinite(maxPlaces)) {
+          toast(`Нет свободных мест (${cur}/${maxPlaces})`, "warn");
+        }
+        SFX.error();
+      }
       break;
     }
     case "jobMinus": {

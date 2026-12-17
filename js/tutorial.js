@@ -555,7 +555,12 @@ const ADVISOR_TIPS = [
       S.tick >= 8 &&
       !S.research &&
       S.knowledge >= 15 &&
-      TECHS.some((t) => !has(t[0]) && (!t[4] || has(t[4]))),
+      TECHS.some(
+        (t) =>
+          !has(t[0]) &&
+          (!t[4] || has(t[4])) &&
+          (typeof techGateStatus !== "function" || techGateStatus(t[0]).ok),
+      ),
   },
   {
     id: "firstApprentice",

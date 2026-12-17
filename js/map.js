@@ -647,6 +647,35 @@ function rebuildReachability() {
   const land = runBfs((t) => !t.water);
   // 2. Суша + построенные мосты
   const bridge = runBfs((t) => !t.water || !!t.bridge);
+  // 2b. Кратчайший путь от самой столицы (для отрисовки маршрутов на карте)
+  const capDist = new Int32Array(total);
+  const capPrev = new Int32Array(total);
+  capDist.fill(-1);
+  capPrev.fill(-1);
+  const capIdx = m.cy * sz + m.cx;
+  if (capIdx >= 0 && capIdx < total) {
+    capDist[capIdx] = 0;
+    const cq = [capIdx];
+    let ch = 0;
+    while (ch < cq.length) {
+      const u = cq[ch++];
+      const ux = u % sz;
+      const uy = (u / sz) | 0;
+      const nd = capDist[u] + 1;
+      for (let d = 0; d < 4; d++) {
+        const nx = ux + dirs[d][0];
+        const ny = uy + dirs[d][1];
+        if (nx < 0 || ny < 0 || nx >= sz || ny >= sz) continue;
+        const v = ny * sz + nx;
+        if (capDist[v] !== -1) continue;
+        const nt = tiles[v];
+        if (nt.water && !nt.bridge) continue;
+        capDist[v] = nd;
+        capPrev[v] = u;
+        cq.push(v);
+      }
+    }
+  }
 
   // 3. Многослойный BFS по числу водных клеток без моста (waterLayer = 0, 1, 2...)
   const waterLayer = new Int32Array(total);
@@ -706,11 +735,15 @@ function rebuildReachability() {
 
   R_CACHE = {
     space: false,
+    map: m,
+    seed: m.seed,
     size: sz,
     landDist: land.dist,
     landPrev: land.prev,
     bridgeDist: bridge.dist,
     bridgePrev: bridge.prev,
+    capDist,
+    capPrev,
     waterLayer,
     crossPrev,
   };
@@ -719,7 +752,13 @@ function rebuildReachability() {
 
 function getReachability() {
   if (!S || !S.map) return null;
-  if (!R_CACHE || R_CACHE.size !== S.map.size) return rebuildReachability();
+  if (
+    !R_CACHE ||
+    R_CACHE.map !== S.map ||
+    R_CACHE.seed !== S.map.seed ||
+    R_CACHE.size !== S.map.size
+  )
+    return rebuildReachability();
   return R_CACHE;
 }
 
@@ -785,9 +824,16 @@ function pathToEnt(e) {
   if (endIdx < 0 || endIdx >= sz * sz) return null;
 
   let prevArr = null;
-  if (rc.landDist[endIdx] !== -1) prevArr = rc.landPrev;
-  else if (rc.bridgeDist[endIdx] !== -1) prevArr = rc.bridgePrev;
-  else if (rc.waterLayer[endIdx] !== -1) prevArr = rc.crossPrev;
+  let distArr = null;
+  if (rc.capDist && rc.capDist[endIdx] !== -1) {
+    prevArr = rc.capPrev;
+    distArr = rc.capDist;
+  } else if (rc.bridgeDist[endIdx] !== -1) {
+    prevArr = rc.bridgePrev;
+    distArr = rc.bridgeDist;
+  } else if (rc.waterLayer[endIdx] !== -1) {
+    prevArr = rc.crossPrev;
+  }
   if (!prevArr) return null;
 
   const pts = [];
@@ -796,8 +842,9 @@ function pathToEnt(e) {
   while (cur !== -1 && guard++ < sz * sz) {
     pts.push({ x: cur % sz, y: (cur / sz) | 0 });
     if (
-      rc.waterLayer[cur] === 0 &&
-      (rc.landDist[cur] === 0 || rc.bridgeDist[cur] === 0)
+      distArr
+        ? distArr[cur] === 0
+        : rc.waterLayer[cur] === 0 && rc.bridgeDist[cur] === 0
     ) {
       break;
     }

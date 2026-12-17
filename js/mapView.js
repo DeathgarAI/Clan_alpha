@@ -717,11 +717,19 @@ function diplomacyCardHtml() {
           typeof dipCdLeft === "function" ? dipCdLeft(x, "vassal") : 0;
         const cdAs =
           typeof dipCdLeft === "function" ? dipCdLeft(x, "assimilate") : 0;
+        const gCoinCost =
+          typeof giftCoinCostOf === "function"
+            ? giftCoinCostOf(x)
+            : Math.max(8, Math.round(gCost * 0.8));
         const isPacifyX = ["vassal", "conquered"].includes(x.status);
         const giftCapX = isPacifyX ? 75 : 35;
         const quickGift =
           !isUnion && x.status !== "war" && x.rel < giftCapX
             ? `<button class="btn btn-s" data-a="ent" data-id="${x.id}" data-do="gift" ${foodUnits() < gCost || cdG > 0 ? "disabled" : ""} data-tip="${isPacifyX ? "Умиротворить" : "Дар"} (−${gCost} пищи · +8 отн., до ${giftCapX})${cdG > 0 ? ` · ⏳ ${cdG} сез.` : ""}">🎁${cdG > 0 ? ` ${cdG}` : ""}</button>`
+            : "";
+        const quickGiftCoin =
+          has("coin") && !isUnion && x.status !== "war" && x.rel < giftCapX
+            ? `<button class="btn btn-s" data-a="ent" data-id="${x.id}" data-do="giftCoin" ${stock("coins") + 1e-6 < gCoinCost || cdG > 0 ? "disabled" : ""} data-tip="${isPacifyX ? "Умиротворить золотом" : "Дар золотом"} (−${gCoinCost} 🪙 · +8 отн., до ${giftCapX})${cdG > 0 ? ` · ⏳ ${cdG} сез.` : ""}">🪙${cdG > 0 ? ` ${cdG}` : ""}</button>`
             : "";
         const tCost = typeof tradeCostOf === "function" ? tradeCostOf(x) : 12;
         const tUsed = S.world.ents.filter((z) => z.status === "trade").length;
@@ -765,7 +773,7 @@ function diplomacyCardHtml() {
               return ' · <span class="warn" title="За широкой водой">⛵</span>';
             })()}${subSt && x.status !== "assimilated" && x.rel < 25 ? ' <span class="warn" title="Опасность мятежа!">⚠️</span>' : ""}${x.status === "war" ? ` · <b class="${sc >= 0 ? "ok" : "bad"}">счёт ${Math.round(sc)}/100</b>` : ""} · ${x.mx}:${x.my}</div>
           </div>
-          <div class="dip-btns">${quickGift}${quickTrade}${quickAlly}${quickVassal}${quickAssim}${quickUnion}<button class="btn btn-s btn-p" data-a="selEnt" data-id="${x.id}">Открыть</button></div>
+          <div class="dip-btns">${quickGift}${quickGiftCoin}${quickTrade}${quickAlly}${quickVassal}${quickAssim}${quickUnion}<button class="btn btn-s btn-p" data-a="selEnt" data-id="${x.id}">Открыть</button></div>
         </div>`;
       })
       .join("")}</div>`;

@@ -1,5 +1,34 @@
 "use strict";
 
+function applyForeignMasterLesson() {
+  const pool = alive().filter(
+    (p) =>
+      p.id !== S.rulerId &&
+      age(p) >= 12 &&
+      ["smelter", "builder", "craft", "miner", "knap"].includes(p.job),
+  );
+  const targets = (
+    pool.length
+      ? pool
+      : alive().filter((p) => p.id !== S.rulerId && age(p) >= 12 && p.job)
+  ).slice(0, 3);
+  targets.forEach((p) => {
+    let sk = JOBS[p.job].sk;
+    while (SKILLS[sk] && SKILLS[sk][2] && p.sk[SKILLS[sk][2]] != null)
+      sk = SKILLS[sk][2];
+    p.sk[sk] = (p.sk[sk] || 0) + 35;
+  });
+  const kn = Math.round((18 + S.era * 6) * knMult());
+  S.knowledge += kn;
+  log(
+    "tech",
+    "🧙",
+    `Заморский мастер обучил ремесленников (${targets.map((x) => esc(x.name)).join(", ")}) и оставил чертежи (+${kn} 📚).`,
+  );
+  SFX.tech();
+  D.people = 1;
+}
+
 const EVENTS_ERA2 = [
   {
     id: "clan_dispute",
@@ -168,34 +197,25 @@ const EVENTS_ERA2 = [
           if (foodUnits() + 1e-6 < fCost || !m) return;
           removeFood(fCost);
           addRes(m[0], -m[1]);
-          const pool = alive().filter(
-            (p) =>
-              p.id !== S.rulerId &&
-              age(p) >= 12 &&
-              ["smelter", "builder", "craft", "miner", "knap"].includes(p.job),
-          );
-          const targets = (
-            pool.length
-              ? pool
-              : alive().filter(
-                  (p) => p.id !== S.rulerId && age(p) >= 12 && p.job,
-                )
-          ).slice(0, 3);
-          targets.forEach((p) => {
-            let sk = JOBS[p.job].sk;
-            while (SKILLS[sk] && SKILLS[sk][2] && p.sk[SKILLS[sk][2]] != null)
-              sk = SKILLS[sk][2];
-            p.sk[sk] = (p.sk[sk] || 0) + 35;
-          });
+          applyForeignMasterLesson();
+        },
+      },
+      {
+        t: "Нанять наставником за монеты",
+        cond: () => has("coin") || stock("coins") > 0,
+        h: () => {
+          const cCost = 25 + S.stage * 15;
           const kn = Math.round((18 + S.era * 6) * knMult());
-          S.knowledge += kn;
-          log(
-            "tech",
-            "🧙",
-            `Заморский мастер обучил ремесленников (${targets.map((x) => esc(x.name)).join(", ")}) и оставил чертежи (+${kn} 📚).`,
-          );
-          SFX.tech();
-          D.people = 1;
+          return stock("coins") + 1e-6 >= cCost
+            ? `−${cCost} 🪙 монет · +35 опыта работникам, +${kn} 📚`
+            : `Не хватает монет (нужно ${cCost} 🪙)`;
+        },
+        disabled: () => stock("coins") + 1e-6 < 25 + S.stage * 15,
+        fx: () => {
+          const cCost = 25 + S.stage * 15;
+          if (stock("coins") + 1e-6 < cCost) return;
+          addRes("coins", -cCost);
+          applyForeignMasterLesson();
         },
       },
       {

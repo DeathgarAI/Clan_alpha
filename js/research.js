@@ -1,6 +1,25 @@
 "use strict";
 
 /* ============================ ИССЛЕДОВАНИЯ И ОЧЕРЕДЬ ТЕХНОЛОГИЙ (перенесено из economy.js) ============================ */
+const ERA_GATE_SHARE = 0.7;
+
+function eraProgressInfo(era, plannedIds = null) {
+  const list = TECHS.filter((t) => t[2] === era);
+  const done = list.filter(
+    (t) => has(t[0]) || (plannedIds && plannedIds.has(t[0])),
+  ).length;
+  const need = Math.ceil(list.length * ERA_GATE_SHARE);
+  return { done, total: list.length, need, ok: done >= need };
+}
+
+function techGateStatus(id, plannedIds = null) {
+  const gi = typeof ERA_GATES !== "undefined" ? ERA_GATES.indexOf(id) : -1;
+  if (gi <= 0) return { ok: true, era: -1, done: 0, need: 0, total: 0 };
+  const prevEra = gi - 1;
+  const info = eraProgressInfo(prevEra, plannedIds);
+  return Object.assign({ era: prevEra }, info);
+}
+
 /* ---- ОЧЕРЕДЬ ИССЛЕДОВАНИЙ (ЦЕПОЧКА ТЕХНОЛОГИЙ) ---- */
 function techPrereqChain(id) {
   const chain = [],
@@ -16,15 +35,35 @@ function techPrereqChain(id) {
   return chain;
 }
 
+function techSeqValid(head, queue) {
+  const planned = new Set();
+  const list = head ? [head, ...queue] : queue.slice();
+  for (const qid of list) {
+    const qt = TECHS.find((x) => x[0] === qid);
+    if (!qt || has(qid)) return false;
+    if (qt[4] && !has(qt[4]) && !planned.has(qt[4])) return false;
+    if (!techGateStatus(qid, planned).ok) return false;
+    planned.add(qid);
+  }
+  return true;
+}
+
 function pruneTechQueue() {
   if (!Array.isArray(S.resQueue)) S.resQueue = [];
   const valid = [];
+  const planned = new Set();
+  if (S.research) planned.add(S.research);
   for (const id of S.resQueue) {
     const t = TECHS.find((x) => x[0] === id);
     if (!t || has(id) || S.research === id || valid.includes(id)) continue;
     const req = t[4];
-    if (!req || has(req) || S.research === req || valid.includes(req))
+    if (
+      (!req || has(req) || planned.has(req)) &&
+      techGateStatus(id, planned).ok
+    ) {
       valid.push(id);
+      planned.add(id);
+    }
   }
   const dropped = S.resQueue.length - valid.length;
   S.resQueue = valid;
@@ -37,19 +76,33 @@ function queueTech(id, withChain) {
   if (!t || has(id)) return false;
   if (S.research === id || S.resQueue.includes(id)) return false;
   const chain = withChain ? techPrereqChain(id) : [id];
+  const planned = new Set();
+  if (S.research) planned.add(S.research);
+  S.resQueue.forEach((qid) => planned.add(qid));
   let added = 0;
   for (const cid of chain) {
     const ct = TECHS.find((x) => x[0] === cid);
-    if (!ct || has(cid) || S.research === cid || S.resQueue.includes(cid))
-      continue;
+    if (!ct || has(cid) || planned.has(cid)) continue;
     const req = ct[4];
-    if (req && !has(req) && S.research !== req && !S.resQueue.includes(req))
+    if (req && !has(req) && !planned.has(req)) return false;
+    const gs = techGateStatus(cid, planned);
+    if (!gs.ok) {
+      if (typeof toast === "function") {
+        toast(
+          `Для «${ct[1]}» нужно изучить 70% эпохи «${ERAS[gs.era][0]}» (${gs.done}/${gs.need})`,
+          "warn",
+          "📚",
+        );
+      }
       return false;
+    }
     if (!S.research) {
       S.research = cid;
+      planned.add(cid);
       added++;
     } else if (S.resQueue.length < 20) {
       S.resQueue.push(cid);
+      planned.add(cid);
       added++;
     } else {
       toast("Очередь исследований заполнена (макс. 20)", "warn");
@@ -71,7 +124,7 @@ function unqueueTech(id) {
   if (!S.research && S.resQueue.length) {
     const idx = S.resQueue.findIndex((qid) => {
       const qt = TECHS.find((x) => x[0] === qid);
-      return qt && (!qt[4] || has(qt[4]));
+      return qt && (!qt[4] || has(qt[4])) && techGateStatus(qid).ok;
     });
     if (idx >= 0) S.research = S.resQueue.splice(idx, 1)[0];
   }
@@ -84,21 +137,22 @@ function moveQueueTech(id, dir) {
   if (i === -1) return false;
   if (dir < 0 && i === 0) {
     const t = TECHS.find((x) => x[0] === id);
-    if (!t || (t[4] && !has(t[4]))) return false;
+    if (!t || (t[4] && !has(t[4])) || !techGateStatus(id).ok) return false;
     const prev = S.research;
+    const nextQ = prev ? [prev, ...S.resQueue.slice(1)] : S.resQueue.slice(1);
+    if (!techSeqValid(id, nextQ)) return false;
     S.research = id;
-    if (prev) S.resQueue[0] = prev;
-    else S.resQueue.shift();
+    S.resQueue = nextQ;
     return true;
   }
   const j = i + dir;
   if (j < 0 || j >= S.resQueue.length) return false;
-  const a = S.resQueue[Math.min(i, j)],
-    b = S.resQueue[Math.max(i, j)];
-  const tb = TECHS.find((x) => x[0] === b);
-  if (tb && tb[4] === a) return false;
-  S.resQueue[i] = S.resQueue[j];
-  S.resQueue[j] = id;
+  const nextQ = S.resQueue.slice();
+  const tmp = nextQ[i];
+  nextQ[i] = nextQ[j];
+  nextQ[j] = tmp;
+  if (!techSeqValid(S.research, nextQ)) return false;
+  S.resQueue = nextQ;
   return true;
 }
 
@@ -320,7 +374,7 @@ function researchTick(applySeasonal = true) {
           S.resQueue = S.resQueue.filter((qid) => !has(qid));
           const idx = S.resQueue.findIndex((qid) => {
             const qt = TECHS.find((x) => x[0] === qid);
-            return qt && (!qt[4] || has(qt[4]));
+            return qt && (!qt[4] || has(qt[4])) && techGateStatus(qid).ok;
           });
           if (idx >= 0) S.research = S.resQueue.splice(idx, 1)[0];
         }
@@ -386,6 +440,9 @@ function updateEra() {
 /* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
 if (typeof module !== "undefined" && module.exports) {
   Object.assign(globalThis, {
+    ERA_GATE_SHARE,
+    eraProgressInfo,
+    techGateStatus,
     techPrereqChain,
     pruneTechQueue,
     queueTech,
@@ -398,6 +455,9 @@ if (typeof module !== "undefined" && module.exports) {
     dynTechBonus,
   });
   module.exports = {
+    ERA_GATE_SHARE,
+    eraProgressInfo,
+    techGateStatus,
     techPrereqChain,
     pruneTechQueue,
     queueTech,

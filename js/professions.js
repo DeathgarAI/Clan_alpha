@@ -248,6 +248,13 @@ function canPersonTakeJob(p, j) {
   if (isJobObsolete(j)) return false;
   if (!jobReady(j).ok) return false;
   if (!isJobUnlockedForSettlement(j)) return false;
+  if (typeof jobCapPlaces === "function") {
+    const maxPlaces = jobCapPlaces(j);
+    if (Number.isFinite(maxPlaces) && p.job !== j) {
+      const cur = typeof workersOf === "function" ? workersOf(j).count : 0;
+      if (cur >= maxPlaces) return false;
+    }
+  }
   return true;
 }
 

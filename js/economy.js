@@ -268,10 +268,16 @@ function produce(s) {
     if (!ready.ok) continue;
     const w = workersOf(j);
     if (w.count === 0) continue;
+    const maxPlaces =
+      typeof jobCapPlaces === "function" ? jobCapPlaces(j) : Infinity;
+    const effectiveCount = Number.isFinite(maxPlaces)
+      ? Math.min(w.count, maxPlaces)
+      : w.count;
+    if (effectiveCount <= 0) continue;
     const def = JOBS[j],
       tm = toolMult(j),
       sm = skillMult(w.avg);
-    const power = w.count * sm * tm;
+    const power = effectiveCount * sm * tm;
     if (j === "hunt") {
       const eco = typeof isAutoOn === "function" && isAutoOn("ecoGuard");
       const spearDiv = 1 + Math.min(3, stock("spear") / Math.max(1, w.count));
@@ -425,7 +431,7 @@ function produce(s) {
             : bcount("library");
         const uniC =
           typeof effBcount === "function" ? effBcount("uni") : bcount("uni");
-        k *= 1 + 0.2 * Math.min(3, libC) + 0.3 * Math.min(3, uniC);
+        k *= 1 + 0.15 * Math.min(3, libC) + 0.2 * Math.min(3, uniC);
       }
       if (
         (j === "scientist" || j === "engineer") &&
@@ -505,7 +511,7 @@ function produce(s) {
   knIn += 0.1 + Math.min(2, popTotal() * 0.008);
   knIn *= knMult() * DIFF[S.diff].kn;
   if (r && r.alive && r.traits.includes("farsight")) knIn *= 1.15;
-  knIn *= 1 + 0.05 * Math.min(10, stock("book"));
+  knIn *= 1 + 0.02 * Math.min(10, stock("book"));
   knIn *= 1 + 0.02 * Math.min(3, stock("spyglass"));
   if (has("math")) knIn *= 1.15;
   if (has("printing")) knIn *= 1.2;
@@ -1218,6 +1224,14 @@ function planNeedJobs(poolCount, opts = {}) {
     }
     if (j === "craft") {
       return Math.max(1, Math.min(3, Math.ceil(pool * 0.12)));
+    }
+    if (j === "scientist") {
+      return typeof jobCapPlaces === "function"
+        ? jobCapPlaces("scientist")
+        : 14;
+    }
+    if (j === "keeper") {
+      return typeof jobCapPlaces === "function" ? jobCapPlaces("keeper") : 2;
     }
     return pool;
   };
