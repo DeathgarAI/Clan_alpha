@@ -225,7 +225,7 @@ function renderRuler() {
  <div class="kv"><span>💞 Супруг(а)</span><span>${sp && sp.alive ? esc(sp.name) + ", " + age(sp) + " л." : a >= 16 ? `<span class='warn'>нет</span> <button class="btn btn-s btn-p" data-a="openMarry" data-id="${r.id}" style="padding:1px 7px;font-size:11px;margin-left:4px">💞 Найти пару</button>` : "<span class='dim'>рано (с 16 л.)</span>"}</span></div>
  <div class="kv"><span>👶 Дети</span><span>${kids.length ? kids.map((k) => esc(k.name) + " (" + age(k) + ")").join(", ") : "<span class='warn'>нет</span>"}</span></div>
  <div class="traits">${r.traits.map((t) => `<span class="chip" data-tip="${TRAITS[t][1]}">${TRAITS[t][0]}</span>`).join("")}</div>
- ${S.flags && S.flags.usurpUntil && S.tick < S.flags.usurpUntil ? `<div class="hint bad" style="margin-top:6px">⚔️ Смута престола: −15% добычи, −6 ⚖️ (ещё ${Math.ceil((S.flags.usurpUntil - S.tick) / 4)} г.)</div>` : ""}${heir ? `<div class="hint" style="margin-top:9px">👑 Наследник рода: <b>${esc(heir.name)}</b>${S.flags && S.flags.designatedHeir === heir.id ? " <span class='gold'>(названый)</span>" : ""}</div>` : a > 38 ? `<div class="heir-warn">⚠ В роду нет наследника!</div>` : `<div class="hint warn" style="margin-top:9px">Роду нужен наследник.</div>`}`;
+ ${S.flags && S.flags.usurpUntil && S.tick < S.flags.usurpUntil ? `<div class="hint bad" style="margin-top:6px">⚔️ Смута престола: −15% добычи, −6 ⚖️ (ещё ${Math.ceil((S.flags.usurpUntil - S.tick) / 4)} г.)</div>` : ""}${heir ? `<div class="hint" style="margin-top:9px;cursor:help" data-tip="${typeof heirReasonTip === "function" ? heirReasonTip(r, heir) : ""}" data-wiki="mechanics:dynasty">👑 Наследник рода: <b>${esc(heir.name)}</b>${S.flags && S.flags.designatedHeir === heir.id ? " <span class='gold'>(названый)</span>" : ""}</div>` : a > 38 ? `<div class="heir-warn">⚠ В роду нет наследника!</div>` : `<div class="hint warn" style="margin-top:9px">Роду нужен наследник.</div>`}`;
 }
 function renderMini() {
   const r = ruler();
@@ -1721,7 +1721,42 @@ function viewRod() {
     html += `<div class="card"><b>Безымянный род</b><p class="hint">Род возникает, когда кто-либо из жителей достигает 10-го уровня мастерства. После основания первого рода здесь появятся карточки родов.</p></div>`;
   }
 
-  html += `<div class="sect">⚖️ Закон престола</div><p class="hint">Наследник избирается среди всех членов правящего рода; отделившиеся в собственную ветвь не учитываются.</p>`;
+  {
+    const law = typeof getSuccLaw === "function" ? getSuccLaw() : "seniority";
+    const costStab = has("law") ? 5 : 10;
+    const isReg = !!(S.flags && S.flags.regent);
+    const changedThisReign = !!(
+      S.flags &&
+      S.flags.succLawRulerId != null &&
+      S.flags.succLawRulerId === S.rulerId
+    );
+    const canSwitch = !isReg && !changedThisReign && S.stability >= 50;
+    const whyLock = isReg
+      ? "При регентстве закон менять нельзя"
+      : changedThisReign
+        ? "Закон уже менялся в этом правлении"
+        : S.stability < 35
+          ? "Нужно согласие ≥ 50"
+          : "";
+    const curHeir = heirCandidates()[0];
+    html += `<div class="sect">⚖️ Закон престола</div>
+    <div class="card" style="margin-bottom:10px">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+        <span class="tag">${law === "primogeniture" ? "👑 Прямая кровь (Первородство)" : "🏛️ Родовое старшинство"}</span>
+        ${curHeir ? `<span class="hint">Текущий преемник: <b>${esc(curHeir.name)}</b> (${age(curHeir)} л.)</span>` : ""}
+      </div>
+      <p class="hint" style="margin-bottom:8px">${
+        law === "primogeniture"
+          ? "Сперва наследуют прямые дети правителя в правящем роду (от старшего к младшему); если их нет — остальные сородичи."
+          : "Наследник избирается среди всех совершеннолетних членов правящего рода по формуле «Правление × 2 + возраст»; отделившиеся ветви не учитываются."
+      }</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <button class="btn btn-s ${law === "seniority" ? "btn-p" : ""}" data-a="setSuccLaw" data-id="seniority" ${law === "seniority" || !canSwitch ? "disabled" : ""} data-tip="${whyLock || `Перейти к родовому старшинству (−${costStab} ⚖️, раз за правление)`}">🏛️ Родовое старшинство</button>
+        <button class="btn btn-s ${law === "primogeniture" ? "btn-p" : ""}" data-a="setSuccLaw" data-id="primogeniture" ${law === "primogeniture" || !canSwitch ? "disabled" : ""} data-tip="${whyLock || `Перейти к прямой крови — дети правителя наследуют первыми (−${costStab} ⚖️, раз за правление)`}">👑 Прямая кровь</button>
+        <span class="hint">${whyLock ? `<span class="warn">${whyLock}</span>` : `Смена: −${costStab} ⚖️ (1 раз за правление)`}</span>
+      </div>
+    </div>`;
+  }
   if (r) {
     const kids = kidsOf(r.id);
     html += `<div class="sect">👶 Кровь правителя</div>`;

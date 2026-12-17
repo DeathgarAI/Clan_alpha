@@ -1738,6 +1738,49 @@ document.addEventListener("click", (e) => {
       renderPanel(true);
       SFX.click();
       break;
+    case "setSuccLaw": {
+      if (!S || S.pendingDecision) break;
+      const target =
+        el.dataset.id === "primogeniture" ? "primogeniture" : "seniority";
+      const cur = typeof getSuccLaw === "function" ? getSuccLaw() : "seniority";
+      if (target === cur) break;
+      if (S.flags && S.flags.regent) {
+        toast("При регентстве закон престола менять нельзя", "warn");
+        SFX.error();
+        break;
+      }
+      if (S.flags && S.flags.succLawRulerId === S.rulerId) {
+        toast("Закон уже менялся в этом правлении", "warn");
+        SFX.error();
+        break;
+      }
+      if (S.stability < 50) {
+        toast("Нужно согласие не ниже 50", "warn");
+        SFX.error();
+        break;
+      }
+      const costStab = has("law") ? 5 : 10;
+      if (!S.flags) S.flags = {};
+      S.flags.succLaw = target;
+      S.flags.succLawRulerId = S.rulerId;
+      S.flags.designatedHeir = null;
+      S.stability = clamp(S.stability - costStab, 0, 100);
+      const lbl =
+        target === "primogeniture"
+          ? "Прямая кровь (первородство)"
+          : "Родовое старшинство";
+      log(
+        "rod",
+        "⚖️",
+        `Утверждён новый закон престола: <b>${lbl}</b> (−${costStab} ⚖️).`,
+      );
+      toast(`Закон престола: ${lbl}`, "ok", "⚖️");
+      SFX.win();
+      markAll();
+      renderAll();
+      save(true);
+      break;
+    }
     case "ent":
       if (S && S.pendingDecision) {
         toast("Сначала примите решение по текущему событию!", "warn", "⏸");

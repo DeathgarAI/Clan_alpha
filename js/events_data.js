@@ -1798,6 +1798,147 @@ const EVENTS = [
     ],
   },
   {
+    id: "dynastyHeirClash",
+    w: 5,
+    cd: 60,
+    cond: () => {
+      const r = ruler();
+      if (!r || !r.alive || r.dyn == null) return false;
+      const top = heirCandidates()[0];
+      if (!top || (top.parents && top.parents.includes(r.id))) return false;
+      return kidsOf(r.id).some((k) => k.dyn === r.dyn && age(k) >= 16);
+    },
+    title: "Кровь или старшинство рода",
+    icon: "👑",
+    wiki: "mechanics:dynasty",
+    prep: (v) => {
+      const r = ruler();
+      const top = heirCandidates()[0];
+      const kid = r
+        ? kidsOf(r.id)
+            .filter((k) => k.dyn === r.dyn && age(k) >= 16)
+            .sort((a, b) => age(b) - age(a))[0]
+        : null;
+      v.rivalId = top ? top.id : null;
+      v.kidId = kid ? kid.id : null;
+    },
+    text: (v) => {
+      const r = ruler(),
+        kid = byId(v.kidId),
+        rv = byId(v.rivalId);
+      if (!r || !kid || !kid.alive || !rv || !rv.alive)
+        return "Спор о первенстве внутри рода утих сам собой.";
+      const rel =
+        typeof heirRelationLabel === "function"
+          ? heirRelationLabel(r, rv).toLowerCase()
+          : "сородич";
+      return `По обычному старшинству рода трон после вас должен перейти к ${rv.sex === "f" ? "вашей родственнице" : "вашему сородичу"} — <b>${esc(rv.name)}</b> (${rel}, ${age(rv)} л., правл. ${lvl(rv, "rule")}). Но ваше взрослое дитя <b>${esc(kid.name)}</b> (${age(kid)} л.) требует закрепить престол по прямой крови.`;
+    },
+    ch: [
+      {
+        t: (v) => {
+          const kid = byId(v.kidId);
+          return `👑 Назвать преемником: ${kid ? esc(kid.name) : "дитя"}`;
+        },
+        cond: (v) => {
+          const k = byId(v.kidId),
+            rv = byId(v.rivalId);
+          return !!(k && k.alive && rv && rv.alive);
+        },
+        h: (v) => {
+          const k = byId(v.kidId),
+            rv = byId(v.rivalId);
+          return `${k ? esc(k.name) : "Дитя"} станет законным преемником (+10 к правлению) · −5 ⚖️, обида сородича (${rv ? esc(rv.name) : ""})`;
+        },
+        fx: (v) => {
+          const k = byId(v.kidId),
+            rv = byId(v.rivalId);
+          if (!k || !k.alive) return;
+          if (!S.flags) S.flags = {};
+          S.flags.designatedHeir = k.id;
+          k.sk.rule = (k.sk.rule || 0) + 10;
+          S.stability = clamp(S.stability - 5, 0, 100);
+          if (
+            rv &&
+            rv.alive &&
+            rv.traits &&
+            !rv.traits.includes("wrath") &&
+            chance(0.65)
+          )
+            rv.traits.push("wrath");
+          log(
+            "rod",
+            "👑",
+            `Правитель вопреки обычаю назвал(а) преемником своё дитя — <b>${esc(k.name)}</b>; ${rv ? esc(rv.name) : "старейшины"} в гневе (−5 ⚖️).`,
+          );
+          D.rod = 1;
+        },
+      },
+      {
+        t: (v) => {
+          const rv = byId(v.rivalId);
+          return `🏛️ Подтвердить право рода: ${rv ? esc(rv.name) : "старший"}`;
+        },
+        cond: (v) => {
+          const k = byId(v.kidId),
+            rv = byId(v.rivalId);
+          return !!(k && k.alive && rv && rv.alive);
+        },
+        h: (v) => {
+          const k = byId(v.kidId);
+          return `Верность традиции (+4 ⚖️, +5 реп. рода), но ${k ? esc(k.name) : "дитя"} может затаить амбиции`;
+        },
+        fx: (v) => {
+          const k = byId(v.kidId),
+            rv = byId(v.rivalId);
+          if (!rv || !rv.alive) return;
+          if (!S.flags) S.flags = {};
+          S.flags.designatedHeir = rv.id;
+          S.stability = clamp(S.stability + 4, 0, 100);
+          const rd = rulingDyn();
+          if (rd) rd.rep = clamp(rd.rep + 5, 0, 200);
+          if (k && k.alive && k.traits && !k.traits.includes("ambitious"))
+            k.traits.push("ambitious");
+          log(
+            "rod",
+            "🏛️",
+            `Подтверждено старшинство рода: преемником остаётся <b>${esc(rv.name)}</b> (+4 ⚖️, +5 реп.).`,
+          );
+          D.rod = 1;
+        },
+      },
+      {
+        t: "⏳ Оставить решение судьбе",
+        cond: (v) => {
+          const k = byId(v.kidId),
+            rv = byId(v.rivalId);
+          return !!(k && k.alive && rv && rv.alive);
+        },
+        h: (v) => {
+          const rv = byId(v.rivalId);
+          return `Без изменений сейчас (выбор в обход ${rv ? esc(rv.name) : "старшего"} после смерти вызовет смуту)`;
+        },
+        fx: () => {
+          log(
+            "rod",
+            "🕯️",
+            "Правитель уклонился от выбора преемника при жизни.",
+          );
+        },
+      },
+      {
+        t: "Продолжить",
+        cond: (v) => {
+          const k = byId(v.kidId),
+            rv = byId(v.rivalId);
+          return !k || !k.alive || !rv || !rv.alive;
+        },
+        h: "Один из претендентов не дожил до решения",
+        fx: () => {},
+      },
+    ],
+  },
+  {
     id: "plague",
     w: 2,
     cd: 80,

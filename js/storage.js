@@ -226,6 +226,13 @@ function migrateSave(d) {
   if (!Array.isArray(d.queue)) d.queue = [];
   if (!d.trend || typeof d.trend !== "object") d.trend = {};
   if (!d.flags || typeof d.flags !== "object") d.flags = {};
+  if (
+    d.flags.succLaw &&
+    d.flags.succLaw !== "seniority" &&
+    d.flags.succLaw !== "primogeniture"
+  ) {
+    d.flags.succLaw = "seniority";
+  }
   if (!Array.isArray(d.dyn)) d.dyn = [];
   if (!Number.isFinite(d.nextDyn) || d.nextDyn < 1) {
     const maxDynId = d.dyn.reduce((m, x) => Math.max(m, (x && x.id) || 0), 0);

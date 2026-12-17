@@ -1687,6 +1687,59 @@ function findBestRegent(child) {
   )[0];
 }
 
+function getSuccLaw() {
+  return S && S.flags && S.flags.succLaw === "primogeniture"
+    ? "primogeniture"
+    : "seniority";
+}
+
+function heirRelationLabel(r, h) {
+  if (!r || !h) return "Сородич";
+  if (h.parents && h.parents.includes(r.id))
+    return h.sex === "f" ? "Дочь правителя" : "Сын правителя";
+  if (
+    r.parents &&
+    h.parents &&
+    h.parents.some((pid) => r.parents.includes(pid))
+  ) {
+    return h.sex === "f" ? "Сестра правителя" : "Брат правителя";
+  }
+  if (r.parents && r.parents.includes(h.id))
+    return h.sex === "f" ? "Мать правителя" : "Отец правителя";
+  return h.sex === "f" ? "Родственница" : "Родственник";
+}
+
+function heirReasonTip(r, h) {
+  if (!r || !h) return "";
+  const law = getSuccLaw();
+  const isDes = !!(S && S.flags && S.flags.designatedHeir === h.id);
+  const rel = heirRelationLabel(r, h);
+  const score = lvl(h, "rule") * 2 + age(h);
+  const reason = isDes
+    ? "Назван(а) преемником при жизни правителя"
+    : law === "primogeniture"
+      ? h.parents && h.parents.includes(r.id)
+        ? "Закон «Прямая кровь»: старший ребёнок правителя в роду"
+        : "Закон «Прямая кровь»: прямых детей в роду нет, взят старший сородич"
+      : `Закон «Родовое старшинство»: вес ${score} (Правление ${lvl(h, "rule")}×2 + возраст ${age(h)})`;
+
+  let kidNote = "";
+  const kids = kidsOf(r.id).sort((a, b) => age(b) - age(a));
+  if (kids.length && !kids.some((k) => k.id === h.id)) {
+    const k0 = kids[0];
+    if (r.dyn != null && k0.dyn !== r.dyn) {
+      kidNote = `<br><span class='warn'>Старший ребёнок (${esc(k0.name)}, ${age(k0)} л.) в другом роду — он не наследует правящий род.</span>`;
+    } else {
+      const kScore = lvl(k0, "rule") * 2 + age(k0);
+      kidNote = `<br><span class='dim'>Ребёнок ${esc(k0.name)} (${age(k0)} л., правл. ${lvl(k0, "rule")}, вес ${kScore}) сейчас ниже в очереди.</span>`;
+    }
+  }
+  return `<b>👑 ${esc(h.name)}</b> (${rel}, ${age(h)} л., правление ур. ${lvl(h, "rule")})<br>${reason}${kidNote}`.replace(
+    /"/g,
+    "&quot;",
+  );
+}
+
 function heirCandidates() {
   const r = byId(S.rulerId);
   if (!r) return [];
@@ -1695,6 +1748,7 @@ function heirCandidates() {
       ? alive().filter((p) => p.dyn === r.dyn && p.id !== r.id)
       : kidsOf(r.id);
   const des = S.flags && S.flags.designatedHeir;
+  const primo = getSuccLaw() === "primogeniture";
   return pool.sort((a, b) => {
     if (des != null) {
       if (a.id === des) return -1;
@@ -1703,6 +1757,12 @@ function heirCandidates() {
     const aa = age(a) >= 16 ? 1 : 0,
       bb = age(b) >= 16 ? 1 : 0;
     if (aa !== bb) return bb - aa;
+    if (primo) {
+      const ka = a.parents && a.parents.includes(r.id) ? 1 : 0;
+      const kb = b.parents && b.parents.includes(r.id) ? 1 : 0;
+      if (ka !== kb) return kb - ka;
+      if (ka && kb) return age(b) - age(a);
+    }
     return lvl(b, "rule") * 2 + age(b) - (lvl(a, "rule") * 2 + age(a));
   });
 }
@@ -1893,6 +1953,9 @@ if (typeof module !== "undefined" && module.exports) {
     foundDynasty,
     foundCadet,
     isCloseKin,
+    getSuccLaw,
+    heirRelationLabel,
+    heirReasonTip,
     heirPresumptive,
     personFertility,
     coupleFertility,
@@ -1930,6 +1993,9 @@ if (typeof module !== "undefined" && module.exports) {
     newPerson,
     inheritBirth,
     isCloseKin,
+    getSuccLaw,
+    heirRelationLabel,
+    heirReasonTip,
     heirPresumptive,
     personFertility,
     coupleFertility,

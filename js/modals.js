@@ -29,7 +29,11 @@ function openSuccession(cause) {
     r = byId(S.rulerId);
   let html = `<h2 class="bad">⚱️ Трон осиротел</h2><p class="lede">${esc(deadR ? deadR.name : "Правитель")} ${esc(cause)}.</p>`;
   if (heirs.length) {
-    html += `<div class="sect">${r && r.dyn != null ? "Наследники из всего рода" : "Наследники крови"}</div><div class="heir-grid">`;
+    const lawName =
+      typeof getSuccLaw === "function" && getSuccLaw() === "primogeniture"
+        ? "Прямая кровь"
+        : "Родовое старшинство";
+    html += `<div class="sect">${r && r.dyn != null ? `Наследники рода · закон: ${lawName}` : "Наследники крови"}</div><div class="heir-grid">`;
     const rightfulId = heirs[0].id;
     const hasDes = !!(S.flags && S.flags.designatedHeir === rightfulId);
     heirs.slice(0, 8).forEach((h) => {
