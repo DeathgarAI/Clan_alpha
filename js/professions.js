@@ -74,7 +74,7 @@ function jobUnlockHint(j) {
 
   const { src, br } = sources[0];
   const srcDef = JOBS[src];
-  const reqLvl = br.reqLvl || EVOLVE_LVL;
+  const reqLvl = br.reqLvl != null ? br.reqLvl : EVOLVE_LVL;
   const reqSk = br.reqSkill || (srcDef && srcDef.sk);
   const reqTech = br.reqTech || (JOBS[j] && JOBS[j].t);
 
@@ -85,7 +85,13 @@ function jobUnlockHint(j) {
 
   const eligible =
     typeof alive === "function"
-      ? alive().filter((p) => p.id !== S.rulerId && age(p) >= 12 && age(p) < 70)
+      ? alive().filter(
+          (p) =>
+            p.id !== S.rulerId &&
+            age(p) >= 12 &&
+            age(p) < 70 &&
+            (typeof isPlayerControlled !== "function" || isPlayerControlled(p)),
+        )
       : [];
   const onSrc = eligible
     .filter((p) => p.job === src)
@@ -142,8 +148,15 @@ function getAvailableEvolutions(p) {
       typeof lvl === "function"
         ? lvl(p, reqSk)
         : Math.floor((p.sk[reqSk] || 0) / 12);
-    return curLvl >= (branch.reqLvl || EVOLVE_LVL);
+    const req = branch.reqLvl != null ? branch.reqLvl : EVOLVE_LVL;
+    return curLvl >= req;
   });
+}
+
+function secEvolveLvl(sk) {
+  if (typeof SEC_EVOLVE_LVL !== "undefined" && SEC_EVOLVE_LVL[sk] != null)
+    return SEC_EVOLVE_LVL[sk];
+  return EVOLVE_LVL;
 }
 
 function evolvePersonJob(p, targetJobId, reason) {
@@ -448,6 +461,7 @@ if (typeof module !== "undefined" && module.exports) {
   Object.assign(globalThis, {
     baseSkillFor,
     isEvolvedSkill,
+    secEvolveLvl,
     isJobObsolete,
     isJobUnlockedForSettlement,
     unlockJobForSettlement,
@@ -469,6 +483,7 @@ if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     baseSkillFor,
     isEvolvedSkill,
+    secEvolveLvl,
     isJobObsolete,
     isJobUnlockedForSettlement,
     unlockJobForSettlement,

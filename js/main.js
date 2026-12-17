@@ -952,6 +952,31 @@ document.addEventListener("click", (e) => {
       }
       break;
     }
+    case "marketBuyCustom":
+    case "marketSellCustom": {
+      const isBuy = a === "marketBuyCustom";
+      const fn = isBuy ? marketBuy : marketSell;
+      if (typeof fn !== "function") break;
+      const inp = el.parentElement && el.parentElement.querySelector(".mkt-in");
+      const maxFn = isBuy ? marketMaxBuy : marketMaxSell;
+      const lim = typeof maxFn === "function" ? maxFn(el.dataset.id) : Infinity;
+      const qty = Math.min(
+        lim,
+        Math.max(0, Math.floor(Number(inp ? inp.value : 0) || 0)),
+      );
+      const res = fn(el.dataset.id, qty);
+      if (res.ok) {
+        SFX.craft();
+        markAll();
+        renderAll();
+        openMarketModal();
+        save(true);
+      } else {
+        toast(res.why, "warn", "🪙");
+        SFX.error();
+      }
+      break;
+    }
     case "whFilter":
       if (typeof openWarehouseModal === "function")
         openWarehouseModal(el.dataset.id);

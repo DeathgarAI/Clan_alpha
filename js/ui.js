@@ -886,7 +886,9 @@ function evoChip(p, sk) {
     );
     if (branches.length) {
       const cur = lvl(p, sk);
-      const reqLvl = Math.min(...branches.map((b) => b.reqLvl || EVOLVE_LVL));
+      const reqLvl = Math.min(
+        ...branches.map((b) => (b.reqLvl != null ? b.reqLvl : EVOLVE_LVL)),
+      );
       const readyBranches = branches.filter(
         (b) => !b.reqTech || has(b.reqTech),
       );
@@ -913,7 +915,7 @@ function evoChip(p, sk) {
     }
   }
 
-  // 2. Профессионные навыки из JOB_TREE не показывают фальшивый /250 на неактивных строках и у правителя
+  // 2. Профессионные навыки из JOB_TREE не показывают лишний счётчик (кроме строителя без навыка mason)
   const treeSkills = new Set([
     "gather",
     "hunt",
@@ -923,7 +925,9 @@ function evoChip(p, sk) {
     "wood",
     "lore",
   ]);
-  if (treeSkills.has(sk)) return "";
+  const builderNeedsMason =
+    sk === "knap" && p.job === "builder" && p.sk.mason == null;
+  if (treeSkills.has(sk) && !builderNeedsMason) return "";
 
   // 3. Вторичные навыки без смены профессии (rule→dip, heal→med, war→strat, smelt→chem, mason→arch)
   if (sk === "rule" && p.id !== S.rulerId) return "";
@@ -938,17 +942,19 @@ function evoChip(p, sk) {
   if (!ev) return "";
   const et = SKILLS[sk][3];
   const cur = lvl(p, sk);
+  const req =
+    typeof secEvolveLvl === "function" ? secEvolveLvl(sk) : EVOLVE_LVL;
   if (p.sk[ev] != null) return "";
   if (et && !has(et)) {
     const t = TECHS.find((x) => x[0] === et);
     const tn = t ? t[1] : et;
-    if (cur >= EVOLVE_LVL) {
-      return `<span class="hint warn" data-tip="Уровень достаточен (${cur}/${EVOLVE_LVL}), откройте технологию: ${esc(tn)}">🔒 ${esc(tn)}</span>`;
+    if (cur >= req) {
+      return `<span class="hint warn" data-tip="Уровень достаточен (${cur}/${req}), откройте технологию: ${esc(tn)}">🔒 ${esc(tn)}</span>`;
     }
-    return `<span class="hint" data-tip="Эволюция в «${SKILLS[ev][0]}» на ${EVOLVE_LVL}-м ур. после изучения «${esc(tn)}»">🧬 ${cur}/${EVOLVE_LVL} 🔒</span>`;
+    return `<span class="hint" data-tip="Эволюция в «${SKILLS[ev][0]}» на ${req}-м ур. после изучения «${esc(tn)}»">🧬 ${cur}/${req} 🔒</span>`;
   }
-  if (cur >= EVOLVE_LVL) return "";
-  return `<span class="hint" data-tip="До эволюции в «${SKILLS[ev][0]}»">🧬 ${cur}/${EVOLVE_LVL}</span>`;
+  if (cur >= req) return "";
+  return `<span class="hint" data-tip="До эволюции в «${SKILLS[ev][0]}»">🧬 ${cur}/${req}</span>`;
 }
 function jobEstimate(j, w) {
   const ready = jobReady(j);
@@ -1068,7 +1074,7 @@ function viewPeople() {
       ? `<button class="btn btn-s ${canBuildHut ? "btn-p" : ""}" data-a="build" data-id="hut" ${!canBuildHut ? "disabled" : ""} data-tip="Заложить хижину (+4 жилых места)">🏠 +Хижина</button>`
       : "";
   let html = `<div class="sect" style="margin-top:0">👥 Народ — ${fmt(house)} душ ${houseBadge} <button class="wiki-q" data-wl="buildings:hut" title="О жилье и хижинах">?</button></div>
- <p class="hint">Добыча: база 100% и <b>+5% за уровень</b> навыка. Дети в 6–15 лет постепенно раскрывают 48–62%+ опыта родителей. Ребёнок-ученик получает 20–85% опыта учителя (от его уровня), а наставник старше 70 лет ежегодно передаёт опыт молодому коллеге. Эволюция профессии открывается по мере роста мастерства (ранние ремёсла — с 25–35 ур., вторичные навыки — на ${EVOLVE_LVL}-м).</p>
+ <p class="hint">Добыча: база 100% и <b>+5% за уровень</b> навыка. Дети в 6–15 лет постепенно раскрывают 48–62%+ опыта родителей. Ребёнок-ученик получает 20–85% опыта учителя (от его уровня), а наставник старше 70 лет ежегодно передаёт опыт молодому коллеге. Эволюция профессии открывается по мере роста мастерства (ранние ремёсла — с 30–55 ур., земледелие и учёные — с 70–80 ур., вторичные навыки открываются автоматически при достижении порога).</p>
  <div class="ppl-bar">
   <button class="btn btn-s" data-a="distribute" data-tip="Сбросить и оптимально перераспределить всех свободных и безымянных работников">🧭 Распределить разумно</button>
   <button class="btn btn-s ${idleSum > 0 ? "btn-p" : ""}" data-a="assignIdle" ${idleSum === 0 ? "disabled" : ""} data-tip="Направить только свободных людей, не трогая текущие назначения">⚡ Занять свободных${idleSum > 0 ? " (" + fmt(idleSum) + ")" : ""}</button>
@@ -1267,7 +1273,15 @@ function viewPeople() {
   ${pars.length ? `<div class="hint">👪 от ${pars.map((x) => esc(x.name) + (x.alive ? "" : " †")).join(" и ")}</div>` : ""}
   ${sp && sp.alive ? `<div class="hint">💞 ${esc(sp.name)}</div>` : controlled && a >= 16 ? `<div class="hint" style="margin-top:4px"><button class="btn btn-s" data-a="openMarry" data-id="${p.id}" style="padding:2px 8px;font-size:11px">💞 Найти пару</button></div>` : ""}
   ${pKids.length ? `<div class="hint">👶 ${pKids.map((k) => `${esc(k.name)} (${age(k)})`).join(", ")}</div>` : ""}
-  ${top.map((sk) => `<div class="skillbar"><span data-tip="Опыт ${Math.round(p.sk[sk])} · +${lvl(p, sk) * 5}% к добыче" data-wiki="skills:${sk}">${SKILLS[sk][1]} ${SKILLS[sk][0]}</span><span class="meter"><i style="width:${clamp((lvl(p, sk) / EVOLVE_LVL) * 100, 0, 100)}%"></i></span><b>${lvl(p, sk)}</b>${evoChip(p, sk)}</div>`).join("") || `<div class="hint">Навыки ещё спят</div>`}
+  ${
+    top
+      .map((sk) => {
+        const reqBar =
+          typeof secEvolveLvl === "function" ? secEvolveLvl(sk) : EVOLVE_LVL;
+        return `<div class="skillbar"><span data-tip="Опыт ${Math.round(p.sk[sk])} · +${lvl(p, sk) * 5}% к добыче" data-wiki="skills:${sk}">${SKILLS[sk][1]} ${SKILLS[sk][0]}</span><span class="meter"><i style="width:${clamp((lvl(p, sk) / reqBar) * 100, 0, 100)}%"></i></span><b>${lvl(p, sk)}</b>${evoChip(p, sk)}</div>`;
+      })
+      .join("") || `<div class="hint">Навыки ещё спят</div>`
+  }
   <div class="traits">${p.traits.map((t) => `<span class="chip" data-tip="${TRAITS[t][1]}" data-wiki="traits:${t}">${TRAITS[t][0]}</span>`).join("")}
   ${p.apprenticeOf != null ? `<span class="chip inf" data-tip="Получает 20–85% опыта от работы наставника (зависит от его уровня)">🎓 ${esc(p.mentorName || "")}</span>` : ""}
   ${p.childApprentice != null ? `<span class="chip warn" data-tip="Учитель копит опыт на 25% медленнее, обучая ученика">🧒 ученик</span>` : ""}

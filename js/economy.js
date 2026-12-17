@@ -500,7 +500,7 @@ function produce(s) {
       effLeader.sk[SKILLS[rsk][2]] != null
     )
       rsk = SKILLS[rsk][2];
-    effLeader.sk[rsk] = (effLeader.sk[rsk] || 0) + 2.5;
+    effLeader.sk[rsk] = (effLeader.sk[rsk] || 0) + 4.5;
   }
   knIn += 0.1 + Math.min(2, popTotal() * 0.008);
   knIn *= knMult() * DIFF[S.diff].kn;
@@ -900,7 +900,7 @@ function autoCraftTick() {
     const rk = typeof recId === "function" ? recId(r) : r.id || r.o;
     if (!r.auto || !S.auto[rk] || !recUnlocked(r) || effBcount(r.auto) <= 0)
       return;
-    const runs = Math.min(8, cap * (has("conveyor") ? 2 : 1));
+    const runs = Math.min(8, cap) * (has("conveyor") ? 2 : 1);
     const job = jobForRecipe(r);
     const lim = useLim ? getAutoLimit(r.o) : null;
     runAutoRecipe(r, lim, rawMin, runs, job);
