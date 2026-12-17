@@ -388,10 +388,29 @@ function migrateSave(d) {
   if (!Number.isFinite(d.decisionBatchTotal))
     d.decisionBatchTotal = d.decisionQueue.length;
   if (!Number.isFinite(d.decisionBatchDone)) d.decisionBatchDone = 0;
+  if (Array.isArray(d.map.tiles)) {
+    d.map.tiles.forEach((t) => {
+      if (!t || typeof t !== "object") return;
+      if (t.bridge) {
+        if (!t.water || d.map.space) {
+          t.bridge = null;
+          delete t.bridgeOwner;
+        } else if (t.bridge !== "wood" && t.bridge !== "stone") {
+          t.bridge = "wood";
+        }
+      }
+    });
+  }
   if (d.world && Array.isArray(d.world.ents)) {
     d.world.ents.forEach((e) => {
-      if (e && (!e.spec || (typeof RES !== "undefined" && !RES[e.spec])))
+      if (!e) return;
+      if (!e.spec || (typeof RES !== "undefined" && !RES[e.spec]))
         e.spec = "flint";
+      if (!Number.isFinite(e.bridgeProg) || e.bridgeProg < 0) e.bridgeProg = 0;
+      if (e.status !== "war") {
+        e.riverStandoff = false;
+        e.standoffLogged = false;
+      }
     });
   }
   d.holdings.forEach((h) => {

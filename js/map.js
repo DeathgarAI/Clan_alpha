@@ -571,7 +571,410 @@ function rebuildTerritory() {
       }
     }
   });
+  rebuildReachability();
 }
+
+let R_CACHE = null;
+
+function rebuildReachability() {
+  if (
+    !S ||
+    !S.map ||
+    !Array.isArray(S.map.tiles) ||
+    !S.map.size ||
+    S.map.tiles.length !== S.map.size * S.map.size
+  ) {
+    R_CACHE = null;
+    return null;
+  }
+  const m = S.map;
+  const sz = m.size;
+  const total = sz * sz;
+  if (m.space) {
+    R_CACHE = { space: true, size: sz, seed: m.seed, stage: m.stage };
+    return R_CACHE;
+  }
+
+  const tiles = m.tiles;
+  const dirs = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ];
+  const runBfs = (passFn) => {
+    const dist = new Int32Array(total);
+    const prev = new Int32Array(total);
+    dist.fill(-1);
+    prev.fill(-1);
+    const q = [];
+    for (let i = 0; i < total; i++) {
+      const t = tiles[i];
+      if (t.owned && !t.water) {
+        dist[i] = 0;
+        q.push(i);
+      }
+    }
+    if (!q.length) {
+      const ci = m.cy * sz + m.cx;
+      if (ci >= 0 && ci < total) {
+        dist[ci] = 0;
+        q.push(ci);
+      }
+    }
+    let head = 0;
+    while (head < q.length) {
+      const u = q[head++];
+      const ux = u % sz;
+      const uy = (u / sz) | 0;
+      const nd = dist[u] + 1;
+      for (let d = 0; d < 4; d++) {
+        const nx = ux + dirs[d][0];
+        const ny = uy + dirs[d][1];
+        if (nx < 0 || ny < 0 || nx >= sz || ny >= sz) continue;
+        const v = ny * sz + nx;
+        if (dist[v] !== -1) continue;
+        if (!passFn(tiles[v])) continue;
+        dist[v] = nd;
+        prev[v] = u;
+        q.push(v);
+      }
+    }
+    return { dist, prev };
+  };
+
+  // 1. Чистая суша (без мостов)
+  const land = runBfs((t) => !t.water);
+  // 2. Суша + построенные мосты
+  const bridge = runBfs((t) => !t.water || !!t.bridge);
+
+  // 3. Многослойный BFS по числу водных клеток без моста (waterLayer = 0, 1, 2...)
+  const waterLayer = new Int32Array(total);
+  const crossPrev = new Int32Array(total);
+  waterLayer.fill(-1);
+  crossPrev.fill(-1);
+  let curLayer = [];
+  for (let i = 0; i < total; i++) {
+    if (bridge.dist[i] !== -1) {
+      waterLayer[i] = 0;
+      crossPrev[i] = bridge.prev[i];
+      curLayer.push(i);
+    }
+  }
+  let layerIdx = 1;
+  while (curLayer.length && layerIdx < 64) {
+    const nextLandQueue = [];
+    for (let j = 0; j < curLayer.length; j++) {
+      const u = curLayer[j];
+      const ux = u % sz;
+      const uy = (u / sz) | 0;
+      for (let d = 0; d < 4; d++) {
+        const nx = ux + dirs[d][0];
+        const ny = uy + dirs[d][1];
+        if (nx < 0 || ny < 0 || nx >= sz || ny >= sz) continue;
+        const v = ny * sz + nx;
+        if (waterLayer[v] !== -1) continue;
+        waterLayer[v] = layerIdx;
+        crossPrev[v] = u;
+        nextLandQueue.push(v);
+      }
+    }
+    if (!nextLandQueue.length) break;
+    let h = 0;
+    const expanded = nextLandQueue.slice();
+    while (h < nextLandQueue.length) {
+      const u = nextLandQueue[h++];
+      const ux = u % sz;
+      const uy = (u / sz) | 0;
+      for (let d = 0; d < 4; d++) {
+        const nx = ux + dirs[d][0];
+        const ny = uy + dirs[d][1];
+        if (nx < 0 || ny < 0 || nx >= sz || ny >= sz) continue;
+        const v = ny * sz + nx;
+        if (waterLayer[v] !== -1) continue;
+        const nt = tiles[v];
+        if (nt.water && !nt.bridge) continue;
+        waterLayer[v] = layerIdx;
+        crossPrev[v] = u;
+        nextLandQueue.push(v);
+        expanded.push(v);
+      }
+    }
+    curLayer = expanded;
+    layerIdx++;
+  }
+
+  R_CACHE = {
+    space: false,
+    size: sz,
+    landDist: land.dist,
+    landPrev: land.prev,
+    bridgeDist: bridge.dist,
+    bridgePrev: bridge.prev,
+    waterLayer,
+    crossPrev,
+  };
+  return R_CACHE;
+}
+
+function getReachability() {
+  if (!S || !S.map) return null;
+  if (!R_CACHE || R_CACHE.size !== S.map.size) return rebuildReachability();
+  return R_CACHE;
+}
+
+function entAccess(e) {
+  if (!e || !S || !S.map) {
+    return { mode: "land", waterCrossings: 0, bridgeSpot: null };
+  }
+  if (S.map.space) {
+    return { mode: "space", waterCrossings: 0, bridgeSpot: null };
+  }
+  const rc = getReachability();
+  if (!rc || rc.space) {
+    return { mode: "land", waterCrossings: 0, bridgeSpot: null };
+  }
+  const sz = rc.size;
+  const idx = e.my * sz + e.mx;
+  if (idx < 0 || idx >= sz * sz) {
+    return { mode: "sea", waterCrossings: 99, bridgeSpot: null };
+  }
+  if (rc.landDist[idx] !== -1) {
+    return { mode: "land", waterCrossings: 0, bridgeSpot: null };
+  }
+  if (rc.bridgeDist[idx] !== -1) {
+    return { mode: "bridge", waterCrossings: 0, bridgeSpot: null };
+  }
+  const wc = rc.waterLayer[idx];
+  const spot = bestBridgeSpotFor(e);
+  if (wc > 0 && wc <= 2) {
+    return { mode: "river", waterCrossings: wc, bridgeSpot: spot };
+  }
+  return {
+    mode: "sea",
+    waterCrossings: wc > 0 ? wc : 99,
+    bridgeSpot: spot,
+  };
+}
+
+function bestBridgeSpotFor(e) {
+  const rc = getReachability();
+  if (!rc || rc.space || !e || !S || !S.map) return null;
+  const sz = rc.size;
+  let cur = e.my * sz + e.mx;
+  if (cur < 0 || cur >= sz * sz || rc.waterLayer[cur] <= 0) return null;
+  let guard = 0;
+  let firstWaterFromShore = null;
+  while (cur !== -1 && guard++ < sz * sz) {
+    const t = S.map.tiles[cur];
+    const prev = rc.crossPrev[cur];
+    if (t && t.water && !t.bridge && prev !== -1 && rc.waterLayer[prev] === 0) {
+      firstWaterFromShore = { x: t.x, y: t.y };
+      break;
+    }
+    cur = prev;
+  }
+  return firstWaterFromShore;
+}
+
+function pathToEnt(e) {
+  const rc = getReachability();
+  if (!rc || rc.space || !e || !S || !S.map) return null;
+  const sz = rc.size;
+  const endIdx = e.my * sz + e.mx;
+  if (endIdx < 0 || endIdx >= sz * sz) return null;
+
+  let prevArr = null;
+  if (rc.landDist[endIdx] !== -1) prevArr = rc.landPrev;
+  else if (rc.bridgeDist[endIdx] !== -1) prevArr = rc.bridgePrev;
+  else if (rc.waterLayer[endIdx] !== -1) prevArr = rc.crossPrev;
+  if (!prevArr) return null;
+
+  const pts = [];
+  let cur = endIdx;
+  let guard = 0;
+  while (cur !== -1 && guard++ < sz * sz) {
+    pts.push({ x: cur % sz, y: (cur / sz) | 0 });
+    if (
+      rc.waterLayer[cur] === 0 &&
+      (rc.landDist[cur] === 0 || rc.bridgeDist[cur] === 0)
+    ) {
+      break;
+    }
+    cur = prevArr[cur];
+  }
+  pts.reverse();
+  return pts;
+}
+
+const BRIDGE_COSTS = {
+  wood: { wood: 10, sticks: 8, cord: 4 },
+  stone: { stone: 14, wood: 6, flint: 4 },
+};
+
+function canBuildBridgeAt(x, y) {
+  if (!S || !S.map || S.map.space) {
+    return { ok: false, why: "В космосе мосты не строятся" };
+  }
+  const t = tileAt(x, y);
+  if (!t || !t.water) return { ok: false, why: "Мост строится только на воде" };
+  if (t.bridge) return { ok: false, why: "Здесь уже стоит мост" };
+  const rc = getReachability();
+  if (!rc || rc.space) return { ok: false, why: "Карта недоступна" };
+  const sz = rc.size;
+  const dirs = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ];
+  const adjReach = dirs.some(([dx, dy]) => {
+    const nx = x + dx,
+      ny = y + dy;
+    if (nx < 0 || ny < 0 || nx >= sz || ny >= sz) return false;
+    return rc.bridgeDist[ny * sz + nx] !== -1;
+  });
+  if (!adjReach) {
+    return {
+      ok: false,
+      why: "Участок должен примыкать к достижимому берегу или другому мосту",
+    };
+  }
+  return { ok: true, why: "" };
+}
+
+function buildTileBridge(x, y, kind = "wood") {
+  const chk = canBuildBridgeAt(x, y);
+  if (!chk.ok) return chk;
+  const k = kind === "stone" && has("construction") ? "stone" : "wood";
+  const cost = BRIDGE_COSTS[k];
+  if (!canPay(cost))
+    return { ok: false, why: "Не хватает материалов для моста" };
+  pay(cost);
+  const t = tileAt(x, y);
+  t.bridge = k;
+  t.bridgeOwner = "player";
+  rebuildReachability();
+  if (typeof log === "function") {
+    log(
+      "people",
+      "🌉",
+      `Построен ${k === "stone" ? "каменный" : "деревянный"} мост на участке ${x}:${y}.`,
+    );
+  }
+  return { ok: true, kind: k };
+}
+
+function destroyTileBridge(x, y) {
+  if (!S || !S.map) return { ok: false, why: "Нет карты" };
+  const t = tileAt(x, y);
+  if (!t || !t.bridge) return { ok: false, why: "Здесь нет моста" };
+  const wasKind = t.bridge;
+  const wasOwner = t.bridgeOwner;
+
+  const beforeModes = new Map();
+  if (S.world && Array.isArray(S.world.ents)) {
+    S.world.ents.forEach((e) => {
+      beforeModes.set(e.id, entAccess(e).mode);
+    });
+  }
+
+  t.bridge = null;
+  delete t.bridgeOwner;
+  rebuildReachability();
+
+  if (wasKind === "stone") addRes("stone", 4);
+  else addRes("wood", 3);
+
+  const affected = [];
+  if (S.world && Array.isArray(S.world.ents)) {
+    S.world.ents.forEach((e) => {
+      const prev = beforeModes.get(e.id);
+      const cur = entAccess(e).mode;
+      const cutOff = prev === "bridge" && (cur === "river" || cur === "sea");
+      const isBridgeOwner = wasOwner != null && wasOwner === e.id;
+      if (!cutOff && !isBridgeOwner) return;
+      if (e.status === "wild" || e.status === "war") return;
+
+      const pen = isBridgeOwner ? 25 : 15;
+      e.rel = clamp(e.rel - pen, -100, 100);
+      affected.push(`${esc(e.name)} (−${pen})`);
+
+      if (
+        e.status === "trade" &&
+        typeof hasWaterCraft === "function" &&
+        !hasWaterCraft()
+      ) {
+        e.status = "scouted";
+        if (typeof log === "function") {
+          log(
+            "world",
+            "🚫",
+            `Торговля с народом <b>${esc(e.name)}</b> прервана из-за сноса моста (нет плотов или судов).`,
+          );
+        }
+      }
+    });
+  }
+
+  if (typeof log === "function") {
+    log(
+      "world",
+      "🔥",
+      `Мост на участке ${x}:${y} разрушен.${affected.length ? ` Отношения с соседями упали: ${affected.join(", ")}.` : ""}`,
+    );
+  }
+  return { ok: true, affected };
+}
+
+function aiFindBridgeSpot(e) {
+  const rc = getReachability();
+  if (!rc || rc.space || !e || !S || !S.map) return null;
+  const m = S.map;
+  const sz = m.size;
+  const total = sz * sz;
+  const start = e.my * sz + e.mx;
+  if (start < 0 || start >= total) return null;
+
+  const vis = new Uint8Array(total);
+  const q = [start];
+  vis[start] = 1;
+  const dirs = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ];
+  let best = null;
+  let bestLayer = Infinity;
+  let head = 0;
+
+  while (head < q.length) {
+    const u = q[head++];
+    const ux = u % sz;
+    const uy = (u / sz) | 0;
+    for (let d = 0; d < 4; d++) {
+      const nx = ux + dirs[d][0];
+      const ny = uy + dirs[d][1];
+      if (nx < 0 || ny < 0 || nx >= sz || ny >= sz) continue;
+      const v = ny * sz + nx;
+      const nt = m.tiles[v];
+      if (nt.water && !nt.bridge) {
+        const wl = rc.waterLayer[v];
+        if (wl >= 1 && wl < bestLayer) {
+          bestLayer = wl;
+          best = { x: nt.x, y: nt.y };
+        }
+        continue;
+      }
+      if (vis[v]) continue;
+      vis[v] = 1;
+      q.push(v);
+    }
+  }
+  return best;
+}
+
 function takeTrees(n) {
   let left = n,
     got = 0;
@@ -980,6 +1383,16 @@ if (typeof module !== "undefined" && module.exports) {
     absorbMap,
     territoryCells,
     rebuildTerritory,
+    rebuildReachability,
+    getReachability,
+    entAccess,
+    bestBridgeSpotFor,
+    pathToEnt,
+    BRIDGE_COSTS,
+    canBuildBridgeAt,
+    buildTileBridge,
+    destroyTileBridge,
+    aiFindBridgeSpot,
     takeTrees,
     takeMin,
     takeFlora,
@@ -1017,6 +1430,16 @@ if (typeof module !== "undefined" && module.exports) {
     absorbMap,
     territoryCells,
     rebuildTerritory,
+    rebuildReachability,
+    getReachability,
+    entAccess,
+    bestBridgeSpotFor,
+    pathToEnt,
+    BRIDGE_COSTS,
+    canBuildBridgeAt,
+    buildTileBridge,
+    destroyTileBridge,
+    aiFindBridgeSpot,
     takeTrees,
     takeMin,
     takeFlora,

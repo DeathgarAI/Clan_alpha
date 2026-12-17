@@ -25,7 +25,7 @@ function assimilationCost(e) {
 function entScout(e, r, fail) {
   if (e.status !== "wild" && e.status !== "scouted")
     return fail("Сначала прекратите войну или текущие договоры");
-  const c = scoutCost();
+  const c = typeof scoutCostFor === "function" ? scoutCostFor(e) : scoutCost();
   if (foodUnits() < c) return fail(`Разведчикам требуется ${c} ед. пищи`);
   removeFood(c);
   e.status = "scouted";
@@ -54,7 +54,12 @@ function entGift(e, r, fail) {
         : "Дарами нельзя поднять отношения выше +35 — дальше сближайтесь торговлей и браком",
     );
   }
-  const c = typeof giftCostOf === "function" ? giftCostOf(e) : 10 + S.stage * 5;
+  const c =
+    typeof giftCostFor === "function"
+      ? giftCostFor(e)
+      : typeof giftCostOf === "function"
+        ? giftCostOf(e)
+        : 10 + S.stage * 5;
   if (foodUnits() < c) return fail(`Для дара требуется ${c} ед. пищи`);
   removeFood(c);
   setDipCd(e, "gift");
@@ -73,6 +78,10 @@ function entGift(e, r, fail) {
 function entTrade(e, r, fail) {
   if (e.status !== "scouted")
     return fail("Торговлю можно открыть только с разведанным мирным соседом");
+  if (typeof canReachPeace === "function" && !canReachPeace(e))
+    return fail(
+      "Путь к соседу преграждён водой — постройте мост на берегу или изготовьте плот/парус",
+    );
   const cd = dipCdLeft(e, "trade");
   if (cd > 0) return fail(`Торговый договор можно обновить через ${cd} сез.`);
   if (e.rel < 10) return fail("Для открытия торговли нужны отношения ≥ 10");
@@ -113,6 +122,10 @@ function entAlly(e, r, fail) {
     return fail("Вы уже состоите в союзе с этим народом");
   if (["conquered", "assimilated", "vassal", "union"].includes(e.status))
     return fail("Этот народ уже в составе вашей державы или унии");
+  if (typeof canReachPeace === "function" && !canReachPeace(e))
+    return fail(
+      "Путь преграждён водой — постройте мост или изготовьте плот/парус",
+    );
   const cd = dipCdLeft(e, "ally");
   if (cd > 0) return fail(`Союзные переговоры доступны через ${cd} сез.`);
   if (e.rel < 50) return fail("Для союза нужны отношения ≥ 50");
@@ -132,6 +145,10 @@ function entVassal(e, r, fail) {
   if (e.status === "war") return fail("Сначала необходимо заключить мир");
   if (e.status === "wild")
     return fail("Сначала необходимо разведать этот народ");
+  if (typeof canReachPeace === "function" && !canReachPeace(e))
+    return fail(
+      "Путь преграждён водой — постройте мост или изготовьте плот/парус",
+    );
   if (e.rel < 20) return fail("Нужны отношения ≥ 20");
   const cd = dipCdLeft(e, "vassal");
   if (cd > 0) return fail(`Требовать старшинство можно через ${cd} сез.`);
@@ -199,6 +216,10 @@ function entVassal(e, r, fail) {
 
 function entRaid(e, r, fail) {
   if (workersOf("warrior").count === 0) return fail("Нужны воины");
+  if (typeof canReachWar === "function" && !canReachWar(e))
+    return fail(
+      "Для набега через воду нужен построенный мост (или трирема/корабли)",
+    );
   if (["conquered", "assimilated", "vassal", "union"].includes(e.status))
     return fail("Нельзя совершать набеги на подчинённые земли");
   if (e.truceUntil && S.tick < e.truceUntil)
@@ -301,6 +322,10 @@ function entUnally(e, r, fail) {
 
 function entWar(e, r, fail) {
   if (workersOf("warrior").count === 0) return fail("Нужны воины");
+  if (typeof canReachWar === "function" && !canReachWar(e))
+    return fail(
+      "Для войны через воду нужен построенный мост (или трирема/корабли)",
+    );
   if (e.status === "war") return fail("Вы уже ведёте войну с этим народом");
   if (e.status === "wild")
     return fail("Сначала необходимо разведать этот народ");
@@ -368,6 +393,10 @@ function entAssimilate(e, r, fail) {
     return fail("Нельзя ассимилировать врага во время войны");
   if (e.status === "wild")
     return fail("Сначала необходимо разведать этот народ");
+  if (typeof canReachPeace === "function" && !canReachPeace(e))
+    return fail(
+      "Путь преграждён водой — постройте мост или изготовьте плот/парус",
+    );
   if (S.stability < 45) {
     return fail(
       `В вашей державе неспокойно (согласие ${Math.round(S.stability)}/45) — мирное слияние невозможно`,
@@ -482,6 +511,10 @@ function entMarryForPerson(e, target, fail) {
   if (e.status === "wild")
     return fail("Сначала необходимо разведать этот народ");
   if (e.status === "war") return fail("Нельзя заключить брак во время войны");
+  if (typeof canReachPeace === "function" && !canReachPeace(e))
+    return fail(
+      "Путь преграждён водой — постройте мост или изготовьте плот/парус",
+    );
   if (e.rel < 0)
     return fail("При плохих отношениях (ниже 0) брачный союз невозможен");
   const marryCost = 12 + S.stage * 5;
@@ -554,6 +587,10 @@ function entUnion(e, r, fail) {
     return fail("Этот народ уже в составе вашей державы или унии");
   if (e.status !== "ally")
     return fail("Для создания Унии сначала нужен Союз (🕊️)");
+  if (typeof canReachPeace === "function" && !canReachPeace(e))
+    return fail(
+      "Путь преграждён водой — постройте мост или изготовьте плот/парус",
+    );
   if (e.rel < 80)
     return fail("Для Унии нужны отношения ≥ 80 (торгуйте и заключите брак)");
   if (!e.marriedInto)
@@ -709,7 +746,14 @@ function entSubvert(e, r, fail) {
   return;
 }
 
-const giftCoinCostOf = (e) => Math.max(8, Math.round(giftCostOf(e) * 0.8));
+const giftCoinCostOf = (e) =>
+  Math.max(
+    8,
+    Math.round(
+      (typeof giftCostFor === "function" ? giftCostFor(e) : giftCostOf(e)) *
+        0.8,
+    ),
+  );
 
 function entGiftCoin(e, r, fail) {
   if (!has("coin")) return fail("Требуется технология «Монета»");

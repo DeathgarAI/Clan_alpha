@@ -738,9 +738,13 @@ function warBannerHtml() {
           <span class="tag ${sc >= 0 ? "ok" : "bad"}" style="margin-left:auto">счёт ${Math.round(sc)}/100</span>
           ${!multi ? `<button class="btn btn-s" data-a="toggleWarBanner" title="Свернуть карточку войны">▲</button>` : ""}
         </div>
-        <div class="hint" style="margin-bottom:6px">
+        ${
+          e.riverStandoff
+            ? `<div class="hint warn" style="margin-bottom:6px">🌊 <b>Стояние на берегах:</b> без моста сухопутных боёв нет${e.bridgeProg > 0 ? ` · враг строит переправу (${Math.min(99, Math.round(e.bridgeProg))}%)` : ""}. Постройте мост на реке или заключите мир.</div>`
+            : `<div class="hint" style="margin-bottom:6px">
           Ваша мощь: <b>${our.toFixed(1)}</b> (воинов: ${wc}) vs Враг: <b>${their.toFixed(1)}</b> · прогноз: <b class="${avgD >= 0 ? "ok" : "bad"}">${fmt1(avgD)}/сез.</b> · автобой каждый сезон (победа +100, разгром −100)
-        </div>
+        </div>`
+        }
         <div class="meter ${sc >= 0 ? "m-ok" : "m-bad"}" style="margin-bottom:8px"><i style="width:${clamp(((sc + 100) / 200) * 100, 0, 100)}%"></i></div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
           <button class="btn btn-s" data-a="tab" data-id="people">👥 Нанять воинов</button>

@@ -512,6 +512,40 @@ const maxTradeRoutes = () =>
   (has("coin") ? 1 : 0) +
   (has("roads") ? 1 : 0) +
   (has("banking") ? 2 : 0);
+const hasWaterCraft = () =>
+  !!(
+    S &&
+    (stock("raft") >= 1 ||
+      stock("sail") >= 1 ||
+      effBcount("port") >= 1 ||
+      has("trireme") ||
+      has("ocean") ||
+      has("aviation"))
+  );
+const hasNavalWar = () =>
+  !!(S && (has("trireme") || has("ocean") || has("aviation")));
+function canReachPeace(e) {
+  if (!e || !S || !S.map || S.map.space) return true;
+  if (typeof entAccess !== "function") return true;
+  const m = entAccess(e).mode;
+  return m === "space" || m === "land" || m === "bridge" || hasWaterCraft();
+}
+function canReachWar(e) {
+  if (!e || !S || !S.map || S.map.space) return true;
+  if (typeof entAccess !== "function") return true;
+  const m = entAccess(e).mode;
+  return m === "space" || m === "land" || m === "bridge" || hasNavalWar();
+}
+function isWaterCrossExtraCost(e) {
+  if (!e || !S || !S.map || S.map.space) return false;
+  if (typeof entAccess !== "function") return false;
+  const m = entAccess(e).mode;
+  return (m === "river" || m === "sea") && !hasWaterCraft();
+}
+const scoutCostFor = (e) =>
+  Math.round(scoutCost() * (isWaterCrossExtraCost(e) ? 1.5 : 1));
+const giftCostFor = (e) =>
+  Math.round(giftCostOf(e) * (isWaterCrossExtraCost(e) ? 1.5 : 1));
 function ensureDynFields(d) {
   if (!d || typeof d !== "object") return d;
   if (d.alive == null) d.alive = true;
@@ -721,6 +755,17 @@ function toolDemand(id) {
       return fishers * 4;
     case "plow":
       return Math.min(3, Math.max(farmers > 0 ? 1 : 0, farmers));
+    case "raft": {
+      const hasWaterNb =
+        S.world &&
+        Array.isArray(S.world.ents) &&
+        typeof entAccess === "function" &&
+        S.world.ents.some((e) => {
+          const m = entAccess(e).mode;
+          return m === "river" || m === "sea";
+        });
+      return hasWaterNb ? 2 : 0;
+    }
     case "sail":
       return Math.min(3, Math.max(sailors > 0 ? 1 : 0, sailors));
     case "clothes":
@@ -1029,6 +1074,13 @@ if (typeof module !== "undefined" && module.exports) {
     jobLock,
     tradeCostOf,
     maxTradeRoutes,
+    hasWaterCraft,
+    hasNavalWar,
+    canReachPeace,
+    canReachWar,
+    isWaterCrossExtraCost,
+    scoutCostFor,
+    giftCostFor,
     ensureDynFields,
     invalidateDynIndex,
     getDynIndex,
@@ -1113,6 +1165,13 @@ if (typeof module !== "undefined" && module.exports) {
     jobLock,
     tradeCostOf,
     maxTradeRoutes,
+    hasWaterCraft,
+    hasNavalWar,
+    canReachPeace,
+    canReachWar,
+    isWaterCrossExtraCost,
+    scoutCostFor,
+    giftCostFor,
     ensureDynFields,
     invalidateDynIndex,
     getDynIndex,

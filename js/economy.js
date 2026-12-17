@@ -654,6 +654,21 @@ function toolWearTick(s, heat) {
     wear("spyglass", 0.012 * Math.min(3, stock("spyglass")));
   }
   if (stock("trap") >= 1) wear("trap", 0.02 * Math.min(6, stock("trap")));
+  if (
+    stock("raft") >= 1 &&
+    stock("sail") < 1 &&
+    effBcount("port") < 1 &&
+    S.world &&
+    Array.isArray(S.world.ents) &&
+    typeof entAccess === "function"
+  ) {
+    const waterRoutes = S.world.ents.filter((e) => {
+      if (e.status !== "trade" && e.status !== "union") return false;
+      const m = entAccess(e).mode;
+      return m === "river" || m === "sea";
+    }).length;
+    if (waterRoutes > 0) wear("raft", 0.015 * Math.min(3, waterRoutes));
+  }
   if (foodUnits() > 0) {
     wear("basket", 0.008 * Math.min(4, stock("basket")));
     wear("pot", 0.004 * Math.min(4, stock("pot")));
@@ -943,6 +958,7 @@ function autoCraftTick() {
         "trap",
         "net",
         "net_bone",
+        "raft",
         "axe",
         "spear",
         "leather",

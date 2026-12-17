@@ -443,6 +443,52 @@ function rebelSubject(e, isChain = false) {
     maybeAutoPause("war", `Автопауза: восстание в землях ${e.name}!`);
 }
 
+function aiCanReachWar(e) {
+  if (!e || !S || !S.map || S.map.space) return true;
+  if (typeof entAccess !== "function") return true;
+  const m = entAccess(e).mode;
+  if (m === "space" || m === "land" || m === "bridge") return true;
+  if (typeof hasNavalWar === "function" && hasNavalWar()) return true;
+  return (e.era || 0) >= 4;
+}
+
+function tryAiBuildBridge(e, inWar) {
+  if (!e || !S || !S.map || S.map.space) return false;
+  if (typeof aiFindBridgeSpot !== "function") return false;
+  const spot = aiFindBridgeSpot(e);
+  if (!spot) return false;
+  const ind = (e.personality && e.personality.industry) || 0.5;
+  const step = inWar
+    ? 26 + (e.era || 0) * 6 + ind * 16
+    : 12 + (e.era || 0) * 4 + ind * 10;
+  e.bridgeProg = (e.bridgeProg || 0) + step;
+  if (e.bridgeProg < 100) return false;
+
+  const t = tileAt(spot.x, spot.y);
+  if (!t || !t.water || t.bridge) {
+    e.bridgeProg = 0;
+    return false;
+  }
+  const kind = (e.era || 0) >= 3 ? "stone" : "wood";
+  if (e.biome && e.biome.trees >= 6) e.biome.trees -= 6;
+  t.bridge = kind;
+  t.bridgeOwner = e.id;
+  e.bridgeProg = 0;
+  if (typeof rebuildReachability === "function") rebuildReachability();
+  if (e.status === "wild") e.status = "scouted";
+  e.standoffLogged = false;
+  log(
+    inWar ? "war" : "world",
+    "🌉",
+    `<b class="warn">Вражеская переправа!</b> Народ <b>${esc(e.name)}</b> возвёл ${kind === "stone" ? "каменный" : "деревянный"} мост на участке ${spot.x}:${spot.y}.`,
+  );
+  if (inWar)
+    toast(`${e.name}: возвели мост (${spot.x}:${spot.y})!`, "warn", "🌉");
+  D.map = 1;
+  D.world = 1;
+  return true;
+}
+
 function tryNeighborRaid(e, def) {
   const hungry = e.food < e.pop * 1.5;
   const raidCdOk = e.lastAiRaidTick == null || S.tick - e.lastAiRaidTick >= 8;
@@ -456,6 +502,10 @@ function tryNeighborRaid(e, def) {
     chance(0.025 * e.personality.aggr) &&
     e.mil > def * minRaidRatio
   ) {
+    if (!aiCanReachWar(e)) {
+      if (e.status === "scouted" && e.rel < -25) tryAiBuildBridge(e, false);
+      return;
+    }
     e.lastAiRaidTick = S.tick;
     const wasWild = e.status === "wild";
     if (wasWild) {
@@ -712,6 +762,10 @@ function worldTick(newYear) {
       dead.push(e);
       return;
     }
+    if (e.status !== "war") {
+      e.riverStandoff = false;
+      e.standoffLogged = false;
+    }
     if (e.status === "war") return;
     if (e.truceUntil && S.tick < e.truceUntil) return;
     tryNeighborRaid(e, def);
@@ -721,6 +775,10 @@ function worldTick(newYear) {
       chance(0.01 * e.personality.aggr) &&
       e.mil > def * 0.8
     ) {
+      if (!aiCanReachWar(e)) {
+        tryAiBuildBridge(e, false);
+        if (!aiCanReachWar(e)) return;
+      }
       e.status = "war";
       e.defeatWarned = false;
       S.warScore[e.id] = 0;
@@ -956,6 +1014,9 @@ function resolveWarVictory(e) {
   e.rel = clamp(e.rel + 30, -100, 100);
   e.leads = false;
   e.defeatWarned = false;
+  e.riverStandoff = false;
+  e.standoffLogged = false;
+  e.bridgeProg = 0;
   claimTerritory(e);
   toast(`Победа: ${e.name}`, "ok", "🏆");
   SFX.win();
@@ -967,6 +1028,9 @@ function resolveWarDefeat(e) {
   e.truceUntil = S.tick + 24;
   e.leads = false;
   e.defeatWarned = false;
+  e.riverStandoff = false;
+  e.standoffLogged = false;
+  e.bridgeProg = 0;
   S.warScore[e.id] = 0;
   e.rel = clamp(Math.max(-15, e.rel + 15), -100, 100);
   const beforeFood = foodUnits();
@@ -1026,6 +1090,21 @@ function aiDefensePower(e) {
 function warsTick() {
   S.world.ents.forEach((e) => {
     if (e.status !== "war") return;
+    if (!aiCanReachWar(e)) {
+      e.riverStandoff = true;
+      if (!e.standoffLogged) {
+        e.standoffLogged = true;
+        log(
+          "war",
+          "🌊",
+          `<b>Стояние на берегах:</b> армии <b>${esc(e.name)}</b> и вашего поселения разделены водой — бои остановлены, враг готовит переправу.`,
+        );
+      }
+      tryAiBuildBridge(e, true);
+      if (!aiCanReachWar(e)) return;
+    }
+    e.riverStandoff = false;
+    e.standoffLogged = false;
     S.flags.lastCombat = S.tick;
     const our = militaryPower(),
       their = aiDefensePower(e);
@@ -1087,9 +1166,16 @@ function autoWorldTick(newYear) {
 
   // 1. Служба разведки (по 1 неизвестному племени в год при запасе еды)
   if (newYear && typeof isAutoOn === "function" && isAutoOn("autoScout")) {
-    const target = S.world.ents.find((e) => e.status === "wild");
+    const wilds = S.world.ents.filter((e) => e.status === "wild");
+    const target =
+      wilds.find(
+        (e) =>
+          typeof isWaterCrossExtraCost !== "function" ||
+          !isWaterCrossExtraCost(e),
+      ) || wilds[0];
     if (target) {
-      const cost = scoutCost();
+      const cost =
+        typeof scoutCostFor === "function" ? scoutCostFor(target) : scoutCost();
       const safeFood = Math.max(cost + 10, (S.trend.need || popTotal()) * 2.5);
       if (foodUnits() >= safeFood) {
         removeFood(cost);
@@ -1157,7 +1243,11 @@ function autoWorldTick(newYear) {
       if (sent >= 2) break;
       if (e.rel < 35) {
         const cost =
-          typeof giftCostOf === "function" ? giftCostOf(e) : 10 + S.stage * 5;
+          typeof giftCostFor === "function"
+            ? giftCostFor(e)
+            : typeof giftCostOf === "function"
+              ? giftCostOf(e)
+              : 10 + S.stage * 5;
         const safeFood = Math.max(cost * 2, (S.trend.need || popTotal()) * 4);
         if (foodUnits() < safeFood) break;
         removeFood(cost);
@@ -1170,7 +1260,11 @@ function autoWorldTick(newYear) {
         );
         D.world = 1;
       }
-      if (e.status === "scouted" && e.rel >= 10) {
+      if (
+        e.status === "scouted" &&
+        e.rel >= 10 &&
+        (typeof canReachPeace !== "function" || canReachPeace(e))
+      ) {
         const used = S.world.ents.filter((z) => z.status === "trade").length;
         const tCost = typeof tradeCostOf === "function" ? tradeCostOf(e) : 12;
         const safeTradeFood = Math.max(
@@ -1253,6 +1347,8 @@ if (typeof module !== "undefined" && module.exports) {
     tickAiSkirmishes,
     trySpawnFrontierNeighbor,
     aiDefensePower,
+    aiCanReachWar,
+    tryAiBuildBridge,
     loseAbstractWarriors,
   });
   module.exports = {
@@ -1270,6 +1366,8 @@ if (typeof module !== "undefined" && module.exports) {
     tickAiSkirmishes,
     trySpawnFrontierNeighbor,
     aiDefensePower,
+    aiCanReachWar,
+    tryAiBuildBridge,
     loseAbstractWarriors,
   };
 }

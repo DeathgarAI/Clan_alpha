@@ -224,6 +224,27 @@ function dipStatusTip(e) {
   return (map[e.status] || "").replace(/"/g, "&quot;");
 }
 
+function accessBadgeHtml(e) {
+  if (!e || typeof entAccess !== "function") return "";
+  const acc = entAccess(e);
+  if (acc.mode === "space") return `<span class="chip">🌌 Космос</span>`;
+  if (acc.mode === "land")
+    return `<span class="chip" data-tip="Есть непрерывный сухопутный путь от ваших владений">🌿 По суше</span>`;
+  if (acc.mode === "bridge")
+    return `<span class="chip ok" data-tip="Путь к соседу проходит по построенному мосту">🌉 Через мост</span>`;
+  const peaceOk =
+    typeof canReachPeace === "function" ? canReachPeace(e) : false;
+  const warOk = typeof canReachWar === "function" ? canReachWar(e) : false;
+  if (peaceOk) {
+    return `<span class="chip ok" data-tip="Переправа по воде на плотах/парусах открыта для торговли и мира${warOk ? "" : "<br><span class='warn'>Для войны и набегов всё ещё нужен мост!</span>"}">🛶 По воде${warOk ? "" : " (мир)"}</span>`;
+  }
+  if (acc.mode === "river") {
+    const sp = acc.bridgeSpot;
+    return `<span class="chip warn" data-tip="Отделены рекой (${acc.waterCrossings} кл. воды). Постройте мост на берегу или изготовьте 🛶 плот (для мира/торговли)">🌊 За рекой${sp ? ` (${sp.x}:${sp.y})` : ""}</span>`;
+  }
+  return `<span class="chip warn" data-tip="Отделены широкой водой (${acc.waterCrossings} кл.). Изготовьте 🛶 плот / ⛵ парус (для мира) или проложите мост">⛵ За водой</span>`;
+}
+
 function diplomacyCardHtml() {
   if (S.ui && S.ui.dipGuide) return diplomacyGuideHtml();
   const e = S.world.ents.find((x) => x.id === S.ui.selEnt);
@@ -248,7 +269,7 @@ function diplomacyCardHtml() {
       const st = AI_STRAT[e.strategy] || AI_STRAT.grow;
       html += `<div class="hint">${e.race !== "люди" ? "👽 " + e.race + " · " : ""}${STAGES[Math.min(e.stage, 10)][0]} · ${fmt(e.pop)} душ · ${ERAS[e.era][0]}${e.laggard ? " · <span class='warn'>отстают в развитии</span>" : ""}</div>
    <div class="hint">👑 ${esc(e.rulerName)}, ${e.rulerAge} · ⚖️ ${Math.round(e.stability)} · 🍖 ${fmt(e.food)} · ⚔️ ${e.mil.toFixed(1)} · координаты ${e.mx}:${e.my}</div>
-   <div class="ai-mind"><span class="chip">${st[0]} ${st[1]}</span><span class="chip">🌲 ${fmt(e.biome.trees)}</span><span class="chip">🦌 ${fmt(e.biome.animals)}</span><span class="chip ${e.biome.water ? "" : "lack"}">🐟 ${e.biome.water ? fmt(e.biome.fish) : "нет воды"}</span></div>
+   <div class="ai-mind"><span class="chip">${st[0]} ${st[1]}</span>${accessBadgeHtml(e)}<span class="chip">🌲 ${fmt(e.biome.trees)}</span><span class="chip">🦌 ${fmt(e.biome.animals)}</span><span class="chip ${e.biome.water ? "" : "lack"}">🐟 ${e.biome.water ? fmt(e.biome.fish) : "нет воды"}</span></div>
    <div class="hint" style="margin-top:6px">Отношения: <b>${Math.round(e.rel)}</b></div><div class="relbar"><i style="left:${(e.rel + 100) / 2}%"></i></div>`;
       if (!subSt && !isUnion && e.status !== "war" && e.stage <= S.stage) {
         const freeK =
@@ -289,7 +310,9 @@ function diplomacyCardHtml() {
             : 0;
         const avgD =
           ((our - their) / (our + their + 1)) * 10 + (e.leads ? 3 + braveB : 0);
-        html += `<div class="hint" style="margin-top:6px">Ход войны: <b class="${sc >= 0 ? "ok" : "bad"}">${Math.round(sc)}</b>/100 · ваша мощь <b>${our.toFixed(1)}</b> vs <b>${their.toFixed(1)}</b> · прогноз: <b class="${avgD >= 0 ? "ok" : "bad"}">${fmt1(avgD)}/сез.</b></div>
+        html += e.riverStandoff
+          ? `<div class="hint warn" style="margin-top:6px">🌊 <b>Стояние у берегов:</b> счёт <b>${Math.round(sc)}</b>/100 · без моста боёв нет${e.bridgeProg > 0 ? ` · враг строит мост (${Math.min(99, Math.round(e.bridgeProg))}%)` : ""}</div>`
+          : `<div class="hint" style="margin-top:6px">Ход войны: <b class="${sc >= 0 ? "ok" : "bad"}">${Math.round(sc)}</b>/100 · ваша мощь <b>${our.toFixed(1)}</b> vs <b>${their.toFixed(1)}</b> · прогноз: <b class="${avgD >= 0 ? "ok" : "bad"}">${fmt1(avgD)}/сез.</b></div>
         <div class="meter ${sc >= 0 ? "m-ok" : "m-bad"}" style="margin:6px 0 8px"><i style="width:${clamp(((sc + 100) / 200) * 100, 0, 100)}%"></i></div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
           <button class="btn btn-s" data-a="tab" data-id="people">👥 Нанять воинов</button>
@@ -309,8 +332,24 @@ function diplomacyCardHtml() {
           `<button class="btn btn-s ${c || ""}" data-a="ent" data-id="${e.id}" data-do="${d}" ${dis || cd > 0 ? "disabled" : ""} data-tip="${tip}">${lbl}</button>`,
         );
       };
+      const reachPeace =
+        typeof canReachPeace === "function" ? canReachPeace(e) : true;
+      const reachWar =
+        typeof canReachWar === "function" ? canReachWar(e) : true;
+      const waterExtra =
+        typeof isWaterCrossExtraCost === "function" && isWaterCrossExtraCost(e);
+      const waterPeaceNote = !reachPeace
+        ? "<br><span class='warn'>🌊 Нужен мост или 🛶 плот/⛵ парус</span>"
+        : "";
+      const waterWarNote = !reachWar
+        ? "<br><span class='warn'>🌊 Для войны и набегов нужен построенный мост</span>"
+        : "";
       const gCost =
-        typeof giftCostOf === "function" ? giftCostOf(e) : 10 + S.stage * 5;
+        typeof giftCostFor === "function"
+          ? giftCostFor(e)
+          : typeof giftCostOf === "function"
+            ? giftCostOf(e)
+            : 10 + S.stage * 5;
       const gCoinCost =
         typeof giftCoinCostOf === "function"
           ? giftCoinCostOf(e)
@@ -345,7 +384,7 @@ function diplomacyCardHtml() {
             "🎁 Дар",
             e.rel >= 35
               ? "Дарами нельзя поднять отношения выше +35 (дальше — торговля и брак)"
-              : `−${gCost} пищи · +8 к отн. (до +35)`,
+              : `−${gCost} пищи${waterExtra ? " (×1.5 через воду без плота)" : ""} · +8 к отн. (до +35)`,
             e.rel >= 35 || foodUnits() < gCost,
           );
           if (has("coin")) {
@@ -354,7 +393,7 @@ function diplomacyCardHtml() {
               "🪙 Дар золотом",
               e.rel >= 35
                 ? "Дарами нельзя поднять отношения выше +35"
-                : `−${gCoinCost} 🪙 · +8 к отн. (до +35)`,
+                : `−${gCoinCost} 🪙${waterExtra ? " (×1.5 через воду без плота)" : ""} · +8 к отн. (до +35)`,
               e.rel >= 35 || stock("coins") + 1e-6 < gCoinCost,
             );
           }
@@ -376,8 +415,9 @@ function diplomacyCardHtml() {
             A(
               "trade",
               `⚖️ Торговля (${tCost} 🍖)`,
-              `Путей: ${tUsed}/${tMax} · отн. ≥ 10 · −${tCost} 🍖 на караван · растит отн. (+0.3/сез. до +65)`,
-              e.rel < 10 ||
+              `Путей: ${tUsed}/${tMax} · отн. ≥ 10 · −${tCost} 🍖 на караван · растит отн. (+0.3/сез. до +65)${waterPeaceNote}`,
+              !reachPeace ||
+                e.rel < 10 ||
                 e.status !== "scouted" ||
                 tUsed >= tMax ||
                 foodUnits() < tCost,
@@ -385,14 +425,20 @@ function diplomacyCardHtml() {
           }
           if (e.status === "ally")
             A("unally", "🚫 Разорвать союз", "−20 к отношениям", false);
-          else A("ally", "🕊️ Союз", "Отношения ≥ 50", e.rel < 50);
+          else
+            A(
+              "ally",
+              "🕊️ Союз",
+              `Отношения ≥ 50${waterPeaceNote}`,
+              !reachPeace || e.rel < 50,
+            );
           const vr = vassalReq(e);
           const vasMilOk = militaryPower() >= e.mil * 0.9;
           A(
             "vassal",
             "👑 Старшинство",
-            `Путь силы: армия ${militaryPower().toFixed(1)}/${(e.mil * 0.9).toFixed(1)}, отн. ≥ 20, престиж ${Math.round(prestige())}/${vr.need} (расход −${vr.cost} ⚜️) или мощь ≥ ${vr.minMil.toFixed(1)} · Риски: −30 к отн., кризис при смене правителя (−15) и трение с соседями`,
-            e.rel < 20 || !vasMilOk,
+            `Путь силы: армия ${militaryPower().toFixed(1)}/${(e.mil * 0.9).toFixed(1)}, отн. ≥ 20, престиж ${Math.round(prestige())}/${vr.need} (расход −${vr.cost} ⚜️) или мощь ≥ ${vr.minMil.toFixed(1)} · Риски: −30 к отн., кризис при смене правителя (−15) и трение с соседями${waterPeaceNote}`,
+            !reachPeace || e.rel < 20 || !vasMilOk,
           );
           const ac =
             typeof assimilationCost === "function"
@@ -401,6 +447,7 @@ function diplomacyCardHtml() {
           const popMult = S.era > e.era ? 1.45 : 1.2;
           const minPresA = (e.stage + 1) * 18;
           const assimBlocked =
+            !reachPeace ||
             e.rel < 48 ||
             S.stability < 45 ||
             e.stage > S.stage ||
@@ -410,12 +457,13 @@ function diplomacyCardHtml() {
           A(
             "assimilate",
             "🤝 Ассимилировать",
-            `Главный путь (+4 реп. рода, без мятежей): отн. ≥ 48, согласие ≥ 45, престиж ≥ ${minPresA}, народ ≤ ${fmt(Math.floor(realmPop() * popMult))}, ${ac.kn} 📚 или ${ac.food} 🍖`,
+            `Главный путь (+4 реп. рода, без мятежей): отн. ≥ 48, согласие ≥ 45, престиж ≥ ${minPresA}, народ ≤ ${fmt(Math.floor(realmPop() * popMult))}, ${ac.kn} 📚 или ${ac.food} 🍖${waterPeaceNote}`,
             assimBlocked,
             "btn-g",
           );
           const uFood = Math.round(ac.food * 0.5);
           const unionOk =
+            reachPeace &&
             e.status === "ally" &&
             e.rel >= 80 &&
             !!e.marriedInto &&
@@ -426,15 +474,15 @@ function diplomacyCardHtml() {
           A(
             "union",
             "🤝 Уния",
-            `Лига равных (Союз + Брак + отн. ≥ 80 + престиж ${Math.round(prestige())}/${vr.need} [−${vr.cost} ⚜️] + ${ac.kn} 📚 + ${uFood} 🍖)`,
+            `Лига равных (Союз + Брак + отн. ≥ 80 + престиж ${Math.round(prestige())}/${vr.need} [−${vr.cost} ⚜️] + ${ac.kn} 📚 + ${uFood} 🍖)${waterPeaceNote}`,
             !unionOk,
             "btn-g",
           );
           A(
             "marry",
             r && r.spouse != null && freeKid ? "💞 Брак (дети)" : "💞 Брак",
-            `−${marryCost} пищи · отн. ≥ 0, +20 к отн.${e.marriedInto ? " · родство есть" : " · откроет Унию"}`,
-            !canMarry || e.rel < 0 || foodUnits() < marryCost,
+            `−${marryCost} пищи · отн. ≥ 0, +20 к отн.${e.marriedInto ? " · родство есть" : " · откроет Унию"}${waterPeaceNote}`,
+            !reachPeace || !canMarry || e.rel < 0 || foodUnits() < marryCost,
           );
           if (
             typeof autoUnlocked === "function" &&
@@ -462,15 +510,15 @@ function diplomacyCardHtml() {
           A(
             "raid",
             "🗡️ Набег",
-            "Добыча; воины +опыт",
-            workersOf("warrior").count === 0,
+            `Добыча; воины +опыт${waterWarNote}`,
+            !reachWar || workersOf("warrior").count === 0,
             "btn-d",
           );
           A(
             "war",
             "⚔️ ВОЙНА",
-            "Победа отдаст вам их земли",
-            workersOf("warrior").count === 0,
+            `Победа отдаст вам их земли${waterWarNote}`,
+            !reachWar || workersOf("warrior").count === 0,
             "btn-d",
           );
         } else {
@@ -545,10 +593,26 @@ function diplomacyCardHtml() {
             e.rel < 0 || foodUnits() < marryCost,
           );
       }
+      const accE = typeof entAccess === "function" ? entAccess(e) : null;
+      if (
+        accE &&
+        (accE.mode === "river" || accE.mode === "sea") &&
+        accE.bridgeSpot
+      ) {
+        acts.push(
+          `<button class="btn btn-s" data-a="focusTile" data-x="${accE.bridgeSpot.x}" data-y="${accE.bridgeSpot.y}" data-tip="Показать на карте ближайший берег для переправы/моста">🧭 Берег (${accE.bridgeSpot.x}:${accE.bridgeSpot.y})</button>`,
+        );
+      }
       html += `<div class="ent-actions">${acts.join("")}</div>`;
     } else {
-      html += `<p class="hint">Земли (${e.mx}:${e.my}) скрыты туманом неизвестности. Отправьте разведчиков, чтобы открыть дипломатию и торговлю.</p>
-      <div class="ent-actions"><button class="btn btn-s btn-p" data-a="ent" data-id="${e.id}" data-do="scout">🧭 Разведать (${scoutCost()} пищи)</button></div>`;
+      const scE =
+        typeof scoutCostFor === "function" ? scoutCostFor(e) : scoutCost();
+      const wNote =
+        typeof isWaterCrossExtraCost === "function" && isWaterCrossExtraCost(e)
+          ? " <span class='warn'>(×1.5 через воду без плота/моста)</span>"
+          : "";
+      html += `<p class="hint">Земли (${e.mx}:${e.my}) скрыты туманом неизвестности. Отправьте разведчиков, чтобы открыть дипломатию и торговлю.${wNote}</p>
+      <div class="ent-actions"><button class="btn btn-s btn-p" data-a="ent" data-id="${e.id}" data-do="scout" ${foodUnits() < scE ? "disabled" : ""}>🧭 Разведать (${scE} пищи)</button></div>`;
     }
     return html + `</div>`;
   }
@@ -625,8 +689,14 @@ function diplomacyCardHtml() {
           isUnion = x.status === "union";
         const col = entStatusColor(x.status);
         const sc = S.warScore[x.id] || 0;
+        const rPeaceX =
+          typeof canReachPeace === "function" ? canReachPeace(x) : true;
         const gCost =
-          typeof giftCostOf === "function" ? giftCostOf(x) : 10 + S.stage * 5;
+          typeof giftCostFor === "function"
+            ? giftCostFor(x)
+            : typeof giftCostOf === "function"
+              ? giftCostOf(x)
+              : 10 + S.stage * 5;
         const ac =
           typeof assimilationCost === "function"
             ? assimilationCost(x)
@@ -657,34 +727,43 @@ function diplomacyCardHtml() {
         const tUsed = S.world.ents.filter((z) => z.status === "trade").length;
         const tMax =
           typeof maxTradeRoutes === "function" ? maxTradeRoutes() : 99;
+        const wNeedX = !rPeaceX ? " · 🌊 нужен мост или 🛶 плот" : "";
         const quickTrade =
           x.status === "scouted" && x.rel >= 10
-            ? `<button class="btn btn-s" data-a="ent" data-id="${x.id}" data-do="trade" ${cdT > 0 || tUsed >= tMax || foodUnits() < tCost ? "disabled" : ""} data-tip="Открыть торговлю (−${tCost} 🍖 · путей ${tUsed}/${tMax})${cdT > 0 ? ` · ⏳ ${cdT} сез.` : ""}">⚖️</button>`
+            ? `<button class="btn btn-s" data-a="ent" data-id="${x.id}" data-do="trade" ${!rPeaceX || cdT > 0 || tUsed >= tMax || foodUnits() < tCost ? "disabled" : ""} data-tip="Открыть торговлю (−${tCost} 🍖 · путей ${tUsed}/${tMax})${wNeedX}${cdT > 0 ? ` · ⏳ ${cdT} сез.` : ""}">⚖️</button>`
             : "";
         const quickAlly =
           !subSt && !isUnion && x.status !== "war" && x.status !== "ally"
-            ? `<button class="btn btn-s" data-a="ent" data-id="${x.id}" data-do="ally" ${x.rel < 50 || cdAl > 0 ? "disabled" : ""} data-tip="Союз (нужны отн. ≥ 50)${cdAl > 0 ? ` · ⏳ ${cdAl} сез.` : ""}">🕊️</button>`
+            ? `<button class="btn btn-s" data-a="ent" data-id="${x.id}" data-do="ally" ${!rPeaceX || x.rel < 50 || cdAl > 0 ? "disabled" : ""} data-tip="Союз (нужны отн. ≥ 50)${wNeedX}${cdAl > 0 ? ` · ⏳ ${cdAl} сез.` : ""}">🕊️</button>`
             : "";
         const quickVassal =
           !subSt && !isUnion && x.status !== "war"
-            ? `<button class="btn btn-s" data-a="ent" data-id="${x.id}" data-do="vassal" ${x.rel < 20 || militaryPower() < x.mil * 0.9 || cdV > 0 ? "disabled" : ""} data-tip="Старшинство (путь силы: армия ≥ 90%, отн. ≥ 20, престиж ≥ ${vr.need} [−${vr.cost} ⚜️]; вассал теряет лояльность при смене правителя)${cdV > 0 ? ` · ⏳ ${cdV} сез.` : ""}">👑</button>`
+            ? `<button class="btn btn-s" data-a="ent" data-id="${x.id}" data-do="vassal" ${!rPeaceX || x.rel < 20 || militaryPower() < x.mil * 0.9 || cdV > 0 ? "disabled" : ""} data-tip="Старшинство (путь силы: армия ≥ 90%, отн. ≥ 20, престиж ≥ ${vr.need} [−${vr.cost} ⚜️]; вассал теряет лояльность при смене правителя)${wNeedX}${cdV > 0 ? ` · ⏳ ${cdV} сез.` : ""}">👑</button>`
             : "";
         const heldV = S.tick - (x.vassalSince || 0);
         const quickAssim =
           !subSt && !isUnion && x.status !== "war"
-            ? `<button class="btn btn-s btn-g" data-a="ent" data-id="${x.id}" data-do="assimilate" ${x.rel < 48 || !assimAllowed || !canAssimPay || cdAs > 0 ? "disabled" : ""} data-tip="Ассимилировать мирно (отн. ≥ 48, согласие ≥ 45, престиж ≥ ${minPresA}, ${ac.kn} 📚 или ${ac.food} 🍖)${cdAs > 0 ? ` · ⏳ ${cdAs} сез.` : ""}">🤝</button>`
+            ? `<button class="btn btn-s btn-g" data-a="ent" data-id="${x.id}" data-do="assimilate" ${!rPeaceX || x.rel < 48 || !assimAllowed || !canAssimPay || cdAs > 0 ? "disabled" : ""} data-tip="Ассимилировать мирно (отн. ≥ 48, согласие ≥ 45, престиж ≥ ${minPresA}, ${ac.kn} 📚 или ${ac.food} 🍖)${wNeedX}${cdAs > 0 ? ` · ⏳ ${cdAs} сез.` : ""}">🤝</button>`
             : x.status === "vassal"
-              ? `<button class="btn btn-s btn-g" data-a="ent" data-id="${x.id}" data-do="assimilate" ${heldV < 20 || x.rel < 70 || S.stability < 45 || !canAssimPay || cdAs > 0 ? "disabled" : ""} data-tip="Интегрировать вассала (${Math.min(20, heldV)}/20 сез., отн. ≥ 70, согласие ≥ 45, ${ac.kn} 📚 или ${ac.food} 🍖)">🤝</button>`
+              ? `<button class="btn btn-s btn-g" data-a="ent" data-id="${x.id}" data-do="assimilate" ${!rPeaceX || heldV < 20 || x.rel < 70 || S.stability < 45 || !canAssimPay || cdAs > 0 ? "disabled" : ""} data-tip="Интегрировать вассала (${Math.min(20, heldV)}/20 сез., отн. ≥ 70, согласие ≥ 45, ${ac.kn} 📚 или ${ac.food} 🍖)${wNeedX}">🤝</button>`
               : "";
         const uFood = Math.round(ac.food * 0.5);
         const quickUnion =
           x.status === "ally"
-            ? `<button class="btn btn-s btn-g" data-a="ent" data-id="${x.id}" data-do="union" ${x.rel < 80 || !x.marriedInto || x.stage > S.stage || prestige() < vr.need || S.knowledge < ac.kn || foodUnits() < uFood ? "disabled" : ""} data-tip="Уния равных (брак, отн. ≥ 80, престиж ≥ ${vr.need} [−${vr.cost} ⚜️], ${ac.kn} 📚, ${uFood} 🍖)">🏛️</button>`
+            ? `<button class="btn btn-s btn-g" data-a="ent" data-id="${x.id}" data-do="union" ${!rPeaceX || x.rel < 80 || !x.marriedInto || x.stage > S.stage || prestige() < vr.need || S.knowledge < ac.kn || foodUnits() < uFood ? "disabled" : ""} data-tip="Уния равных (брак, отн. ≥ 80, престиж ≥ ${vr.need} [−${vr.cost} ⚜️], ${ac.kn} 📚, ${uFood} 🍖)${wNeedX}">🏛️</button>`
             : "";
         return `<div class="dip-row" style="border-left:3px solid ${col}">
           <div class="dip-meta">
             <div><b>${STAGES[Math.min(x.stage, 10)][2]} ${esc(x.name)}</b> <span class="tag" style="color:${col};border-color:${col}55;cursor:help" data-tip="${dipStatusTip(x)}" data-wiki="mechanics:trade">${stNames[x.status]}</span></div>
-            <div class="hint">👥 ${fmt(x.pop)} · ⚔️ ${x.mil.toFixed(1)} · отн. <b class="${x.rel >= 20 ? "ok" : x.rel < 0 ? "bad" : ""}">${Math.round(x.rel)}</b>${subSt && x.status !== "assimilated" && x.rel < 25 ? ' <span class="warn" title="Опасность мятежа!">⚠️</span>' : ""}${x.status === "war" ? ` · <b class="${sc >= 0 ? "ok" : "bad"}">счёт ${Math.round(sc)}/100</b>` : ""} · ${x.mx}:${x.my}</div>
+            <div class="hint">👥 ${fmt(x.pop)} · ⚔️ ${x.mil.toFixed(1)} · отн. <b class="${x.rel >= 20 ? "ok" : x.rel < 0 ? "bad" : ""}">${Math.round(x.rel)}</b>${(() => {
+              const ax = typeof entAccess === "function" ? entAccess(x) : null;
+              if (!ax || ax.mode === "space" || ax.mode === "land") return "";
+              if (ax.mode === "bridge")
+                return ' · <span class="ok" title="Через мост">🌉</span>';
+              if (ax.mode === "river")
+                return ' · <span class="warn" title="За рекой">🌊</span>';
+              return ' · <span class="warn" title="За широкой водой">⛵</span>';
+            })()}${subSt && x.status !== "assimilated" && x.rel < 25 ? ' <span class="warn" title="Опасность мятежа!">⚠️</span>' : ""}${x.status === "war" ? ` · <b class="${sc >= 0 ? "ok" : "bad"}">счёт ${Math.round(sc)}/100</b>` : ""} · ${x.mx}:${x.my}</div>
           </div>
           <div class="dip-btns">${quickGift}${quickTrade}${quickAlly}${quickVassal}${quickAssim}${quickUnion}<button class="btn btn-s btn-p" data-a="selEnt" data-id="${x.id}">Открыть</button></div>
         </div>`;
@@ -707,7 +786,14 @@ function diplomacyCardHtml() {
             </div>
             <div class="dip-btns">
               <button class="btn btn-s" data-a="selEnt" data-id="${w.id}" title="Показать на карте">👁️</button>
-              <button class="btn btn-s btn-p" data-a="ent" data-id="${w.id}" data-do="scout" ${foodUnits() < sCost ? "disabled" : ""}>🧭 Разведать (${sCost} 🍖)</button>
+              ${(() => {
+                const scW =
+                  typeof scoutCostFor === "function" ? scoutCostFor(w) : sCost;
+                const wExtra =
+                  typeof isWaterCrossExtraCost === "function" &&
+                  isWaterCrossExtraCost(w);
+                return `<button class="btn btn-s btn-p" data-a="ent" data-id="${w.id}" data-do="scout" ${foodUnits() < scW ? "disabled" : ""} ${wExtra ? 'data-tip="Через воду без плота/моста разведка обходится в 1.5 раза дороже"' : ""}>🧭 Разведать (${scW} 🍖${wExtra ? " 🌊" : ""})</button>`;
+              })()}
             </div>
           </div>`;
         })
@@ -748,12 +834,45 @@ function tileInfoHtml() {
     ? "<span class='tag' style='color:var(--ok)'>ваши владения</span>"
     : "<span class='tag'>чужая земля</span>";
   const ent = entAtTile(t.x, t.y, false);
-  let html = `<div class="card" style="margin-top:11px"><div class="rec-head"><span class="ri">${tr.i}</span>${tr.n} · ${t.x}:${t.y} ${owner}${t.river ? ' <span class="tag">река</span>' : ""}${t.lake ? ' <span class="tag">озеро</span>' : ""}</div>`;
+  let html = `<div class="card" style="margin-top:11px"><div class="rec-head"><span class="ri">${tr.i}</span>${tr.n} · ${t.x}:${t.y} ${owner}${t.river ? ' <span class="tag">река</span>' : ""}${t.lake ? ' <span class="tag">озеро</span>' : ""}${t.bridge ? ` <span class="tag ok">🌉 ${t.bridge === "stone" ? "каменный мост" : "деревянный мост"}</span>` : ""}</div>`;
   if (ent) {
     html += `<div class="hint" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
       <span>${ent.status === "wild" ? "❔ Здесь замечено неизвестное племя." : `${STAGES[Math.min(ent.stage, 10)][2]} Здесь живёт народ <b>${esc(ent.name)}</b> (численность: ${fmt(ent.pop)}).`}</span>
       <button class="btn btn-s btn-p" data-a="openEntDip" data-id="${ent.id}">${ent.status === "wild" ? "🧭 Разведать / Дипломатия" : "🕊️ Дипломатия"}</button>
     </div>`;
+  }
+  if (t.water && !S.map.space && typeof canBuildBridgeAt === "function") {
+    if (t.bridge) {
+      html += `<div style="margin:8px 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-s btn-d" data-a="destroyBridge" data-x="${t.x}" data-y="${t.y}" data-tip="Разобрать переправу. Если мост вёл к мирному соседу или торговому партнёру — отношения упадут (−15…−25)">🔥 Разобрать мост</button>
+        <span class="hint">Возврат материалов: ${t.bridge === "stone" ? "4 🗿" : "3 🌲"}</span>
+      </div>`;
+    } else {
+      const bChk = canBuildBridgeAt(t.x, t.y);
+      if (bChk.ok) {
+        const wCost = BRIDGE_COSTS.wood;
+        const sCost = BRIDGE_COSTS.stone;
+        const canW = canPay(wCost);
+        const canS = has("construction") && canPay(sCost);
+        html += `<div class="card" style="margin:8px 0;padding:10px">
+          <div style="font-weight:600;margin-bottom:6px">🌉 Построить мост</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px">
+            <button class="btn btn-s ${canW ? "btn-p" : ""}" data-a="buildBridge" data-x="${t.x}" data-y="${t.y}" data-kind="wood" ${canW ? "" : "disabled"}>🪵 Деревянный мост</button>
+            <span class="chain" style="margin:0">${resChips(wCost)}</span>
+          </div>
+          ${
+            has("construction")
+              ? `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                  <button class="btn btn-s ${canS ? "btn-p" : ""}" data-a="buildBridge" data-x="${t.x}" data-y="${t.y}" data-kind="stone" ${canS ? "" : "disabled"}>🗿 Каменный мост</button>
+                  <span class="chain" style="margin:0">${resChips(sCost)}</span>
+                </div>`
+              : ""
+          }
+        </div>`;
+      } else {
+        html += `<div class="hint" style="margin:6px 0">🌉 ${bChk.why}</div>`;
+      }
+    }
   }
   html += `<div class="tile-grid">
   <div class="res-chip"><span class="ri">🌲</span>Деревья<b>${Math.floor(t.trees)}/${Math.floor(t.treesMax)}</b></div>
@@ -981,7 +1100,7 @@ function bindMapCanvas() {
         showTipAt(
           e.clientX,
           e.clientY,
-          `<b>${tr.i} ${tr.n}</b> ${t.owned ? "· ваше" : "· чужое"}<br>🌲 ${Math.floor(t.trees)} · 🦌 ${Math.floor(animalSum(t))} · 🐟 ${t.water ? Math.floor(fishSum(t)) : "—"}<br><span class="dim">клик — подробности</span>`,
+          `<b>${tr.i} ${tr.n}</b> ${t.owned ? "· ваш" : "· чужой"}${t.bridge ? ` · 🌉 мост` : ""}<br>🌲 ${Math.floor(t.trees)} · 🦌 ${Math.floor(animalSum(t))} · 🐟 ${t.water ? Math.floor(fishSum(t)) : "—"}<br><span class="dim">клик — подробности</span>`,
         );
       }
     } else hideTip();
@@ -1216,11 +1335,35 @@ function drawMap() {
       ctx.strokeRect(x + 0.5, y + 0.5, g.cs - 1, g.cs - 1);
       ctx.globalAlpha = 1;
     }
-    if (g.cs > 13 && t.water && (t.river || t.lake)) {
+    if (g.cs > 13 && t.water && (t.river || t.lake) && !t.bridge) {
       ctx.fillStyle = "rgba(255,255,255,.5)";
       ctx.font = `${Math.min(11, g.cs * 0.5)}px serif`;
       ctx.textAlign = "center";
       ctx.fillText(t.river ? "〰" : "◍", x + g.cs / 2, y + g.cs * 0.68);
+    }
+    if (t.bridge) {
+      const l = tileAt(t.x - 1, t.y),
+        r = tileAt(t.x + 1, t.y),
+        u = tileAt(t.x, t.y - 1),
+        d = tileAt(t.x, t.y + 1);
+      const horiz =
+        (l && (!l.water || l.bridge)) || (r && (!r.water || r.bridge));
+      const vert =
+        (u && (!u.water || u.bridge)) || (d && (!d.water || d.bridge));
+      const spanW = Math.max(4, g.cs * 0.34);
+      ctx.save();
+      ctx.fillStyle = t.bridge === "stone" ? "#b8b2a6" : "#b57a42";
+      ctx.strokeStyle = t.bridge === "stone" ? "#5a564e" : "#5e3a1a";
+      ctx.lineWidth = 1.2;
+      if (horiz || !vert) {
+        ctx.fillRect(x, y + (g.cs - spanW) / 2, g.cs, spanW);
+        ctx.strokeRect(x, y + (g.cs - spanW) / 2, g.cs, spanW);
+      }
+      if (vert) {
+        ctx.fillRect(x + (g.cs - spanW) / 2, y, spanW, g.cs);
+        ctx.strokeRect(x + (g.cs - spanW) / 2, y, spanW, g.cs);
+      }
+      ctx.restore();
     }
   }
 
@@ -1235,15 +1378,45 @@ function drawMap() {
     if (!["trade", "ally", "war"].includes(e.status) && !sub) return;
     const x = g.ox + (e.mx + 0.5) * g.cs,
       y = g.oy + (e.my + 0.5) * g.cs;
+    const acc = typeof entAccess === "function" ? entAccess(e) : null;
+    const pts = typeof pathToEnt === "function" ? pathToEnt(e) : null;
+    const blocked = acc && (acc.mode === "river" || acc.mode === "sea");
     ctx.save();
     ctx.beginPath();
-    ctx.setLineDash(sub ? [] : [5, 5]);
-    ctx.moveTo(cx, cy);
-    ctx.lineTo(x, y);
-    ctx.strokeStyle = entStatusColor(e.status);
-    ctx.globalAlpha = e.status === "war" ? 0.75 : 0.55;
-    ctx.lineWidth = e.status === "war" ? 2 : 1.5;
+    ctx.setLineDash(blocked ? [3, 6] : sub ? [] : [5, 5]);
+    if (pts && pts.length >= 2 && !blocked) {
+      ctx.moveTo(
+        g.ox + (pts[0].x + 0.5) * g.cs,
+        g.oy + (pts[0].y + 0.5) * g.cs,
+      );
+      for (let i = 1; i < pts.length; i++) {
+        ctx.lineTo(
+          g.ox + (pts[i].x + 0.5) * g.cs,
+          g.oy + (pts[i].y + 0.5) * g.cs,
+        );
+      }
+    } else {
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(x, y);
+    }
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "#080604";
+    ctx.globalAlpha = 0.85;
+    ctx.lineWidth = e.status === "war" ? 4.2 : 3.4;
     ctx.stroke();
+
+    ctx.strokeStyle = blocked ? "#7de8ff" : entStatusColor(e.status);
+    ctx.globalAlpha = blocked ? 0.9 : e.status === "war" ? 0.95 : 0.9;
+    ctx.lineWidth = e.status === "war" ? 2 : 1.6;
+    ctx.stroke();
+    if (blocked && g.cs > 12) {
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 0.85;
+      ctx.font = `${Math.min(12, g.cs * 0.45)}px serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("🌊", (cx + x) / 2, (cy + y) / 2);
+    }
     ctx.restore();
   });
 

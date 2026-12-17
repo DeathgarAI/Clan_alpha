@@ -1657,6 +1657,60 @@ document.addEventListener("click", (e) => {
       renderPanel(true);
       SFX.click();
       break;
+    case "focusTile":
+      S.ui.tab = "map";
+      S.ui.overlay = "own";
+      S.ui.dipGuide = false;
+      S.ui.selEnt = null;
+      S.ui.selTile = { x: +el.dataset.x, y: +el.dataset.y };
+      markAll();
+      renderPanel(true);
+      SFX.click();
+      break;
+    case "buildBridge": {
+      if (!S || S.pendingDecision) {
+        toast("Сначала примите решение по текущему событию!", "warn", "⏸");
+        SFX.error();
+        break;
+      }
+      const res =
+        typeof buildTileBridge === "function"
+          ? buildTileBridge(+el.dataset.x, +el.dataset.y, el.dataset.kind)
+          : { ok: false, why: "Недоступно" };
+      if (res.ok) {
+        SFX.craft();
+        toast("Мост построен!", "ok", "🌉");
+        markAll();
+        renderAll();
+        save(true);
+      } else {
+        toast(res.why, "warn");
+        SFX.error();
+      }
+      break;
+    }
+    case "destroyBridge": {
+      if (!S || S.pendingDecision) {
+        toast("Сначала примите решение по текущему событию!", "warn", "⏸");
+        SFX.error();
+        break;
+      }
+      const res =
+        typeof destroyTileBridge === "function"
+          ? destroyTileBridge(+el.dataset.x, +el.dataset.y)
+          : { ok: false, why: "Недоступно" };
+      if (res.ok) {
+        SFX.chop();
+        toast("Мост разрушен", "info", "🔥");
+        markAll();
+        renderAll();
+        save(true);
+      } else {
+        toast(res.why, "warn");
+        SFX.error();
+      }
+      break;
+    }
     case "dipGuide":
       S.ui.dipGuide = !S.ui.dipGuide;
       if (S.ui.dipGuide) S.ui.selEnt = null;
