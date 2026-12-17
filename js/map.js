@@ -79,7 +79,7 @@ function makeTile(x, y, terr, rng, stage) {
         if (rng() < 0.5) {
           const c = Math.round(ANIMALS[k].cap * scaleMult);
           t.animalCap[k] = c;
-          t.animals[k] = Math.round(c * (0.28 + rng() * 0.22));
+          t.animals[k] = Math.round(c * (0.7 + rng() * 0.2));
         }
       }
       t.min = {
@@ -95,7 +95,7 @@ function makeTile(x, y, terr, rng, stage) {
       for (const k in ft) {
         const c = Math.round(ft[k].cap * scaleMult);
         t.fishCap[k] = c;
-        t.fish[k] = Math.round(c * (0.4 + rng() * 0.35));
+        t.fish[k] = Math.round(c * (0.7 + rng() * 0.2));
       }
       t.min = { sand: 150 + rng() * 150 };
     } else if (terr === "asteroid") {
@@ -129,7 +129,7 @@ function makeTile(x, y, terr, rng, stage) {
       if (f.water === "any" || rng() < 0.7) {
         const c = Math.round(f.cap * scaleMult);
         t.fishCap[k] = c;
-        t.fish[k] = Math.round(c * (0.4 + rng() * 0.35));
+        t.fish[k] = Math.round(c * (0.7 + rng() * 0.2));
       }
     }
     t.min = { clay: 180 + rng() * 160, sand: 220 + rng() * 200 };
@@ -183,7 +183,7 @@ function makeTile(x, y, terr, rng, stage) {
       if (a.terr.includes(terr) && rng() < 0.72) {
         const c = Math.round(a.cap * scaleMult);
         t.animalCap[k] = c;
-        t.animals[k] = Math.round(c * (0.28 + rng() * 0.22));
+        t.animals[k] = Math.round(c * (0.7 + rng() * 0.2));
       }
     }
     t.min = {
@@ -342,11 +342,11 @@ function genMap(stage) {
       t.herb = t.herbCap;
       if (!t.animals.deer) {
         t.animalCap.deer = ANIMALS.deer.cap;
-        t.animals.deer = 11;
+        t.animals.deer = 9;
       }
       if (!t.animals.hare) {
         t.animalCap.hare = ANIMALS.hare.cap;
-        t.animals.hare = 18;
+        t.animals.hare = 16;
       }
       t.min.flint = Math.max(t.min.flint || 0, 160);
       t.min.stone = Math.max(t.min.stone || 0, 300);
@@ -1187,7 +1187,7 @@ function cellAnimalCap(c, k) {
 function regenCell(c, season) {
   const sMult = ([1.2, 1.3, 1.0, 0.5][season] || 1) / 4;
   if (c.treesMax > 0 && c.trees > 0)
-    c.trees = Math.min(c.treesMax, c.trees + c.treesMax * 0.015 * sMult);
+    c.trees = Math.min(c.treesMax, c.trees + c.treesMax * 0.007 * sMult);
   for (const k in c.animals) {
     const a = ANIMALS[k];
     if (!a) {
@@ -1247,7 +1247,7 @@ function mapWarnings() {
       "<b class='warn'>Дичи всё меньше.</b> Угодья пустеют — охота почти не кормит. Нужны загоны и разведение.",
     );
   }
-  if (T.animalTotal > 60) S.flags.warnBeast = 0;
+  if (T.animalTotal > 45) S.flags.warnBeast = 0;
   if (T.water && T.fishTotal < 25 && !S.flags.warnFish) {
     S.flags.warnFish = 1;
     log(
@@ -1256,7 +1256,7 @@ function mapWarnings() {
       "<b class='warn'>Рыба на исходе.</b> Водоёмы пустеют — пора разводить рыбу в прудах.",
     );
   }
-  if (T.fishTotal > 120) S.flags.warnFish = 0;
+  if (T.fishTotal > 70) S.flags.warnFish = 0;
   D.map = 1;
   D.settle = 1;
 }
