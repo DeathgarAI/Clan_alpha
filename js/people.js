@@ -22,6 +22,14 @@ function newPerson(o) {
     childApprentice: null,
     inheritShare: null,
     leftRod: false,
+    fert:
+      o.fert != null
+        ? o.fert
+        : S.tick === 0
+          ? 1
+          : chance(0.05)
+            ? 0.4
+            : +(0.8 + rnd() * 0.4).toFixed(2),
   };
   if (p.traits.length === 0) {
     p.traits.push(pick(Object.keys(TRAITS)));
@@ -289,6 +297,55 @@ function heirPresumptive() {
   const h = heirCandidates()[0];
   return h ? h.id : null;
 }
+function personFertility(p) {
+  if (!p || !p.alive) return 0;
+  const a = age(p);
+  if (a < 16) return 0;
+  const techBonusY = (has("medicine") ? 2 : 0) + (has("genetics") ? 4 : 0);
+
+  let ageMult = 0;
+  if (p.sex === "f") {
+    const maxA = 45 + techBonusY;
+    if (a > maxA) return 0;
+    if (a < 18) ageMult = 0.75;
+    else if (a <= 30) ageMult = 1;
+    else if (a <= 38) ageMult = 1 - (a - 30) * 0.056;
+    else
+      ageMult = Math.max(
+        0.08,
+        0.52 - ((a - 38) / Math.max(1, maxA - 38)) * 0.44,
+      );
+  } else {
+    const maxA = 62 + techBonusY;
+    if (a > maxA) return 0;
+    if (a < 18) ageMult = 0.85;
+    else if (a <= 40) ageMult = 1;
+    else if (a <= 55) ageMult = 1 - (a - 40) * 0.036;
+    else
+      ageMult = Math.max(
+        0.06,
+        0.44 - ((a - 55) / Math.max(1, maxA - 55)) * 0.38,
+      );
+  }
+
+  let m = ageMult * (p.fert != null ? p.fert : 1);
+  if (p.traits) {
+    if (p.traits.includes("fertile")) m *= 1.4;
+    if (p.traits.includes("tough")) m *= 1.1;
+    if (p.traits.includes("frail")) m *= 0.8;
+    if (p.traits.includes("ascetic")) m *= 0.85;
+  }
+  if (p.health < 60) m *= clamp(p.health / 60, 0.15, 1);
+  if (has("medicine")) m *= 1.05;
+  if (has("genetics")) m *= 1.1;
+  return Math.max(0, m);
+}
+
+function coupleFertility(a, b) {
+  if (!a || !b || !a.alive || !b.alive) return 0;
+  return personFertility(a) * personFertility(b);
+}
+
 function birthRoll() {
   const r = ruler();
   const needRulerHeir =
@@ -308,12 +365,9 @@ function birthRoll() {
   if (!r || !r.alive) return;
   const sp = spouseOf(r);
   if (!sp || !sp.alive) return;
-  const mother = r.sex === "f" ? r : sp;
-  const ma = age(mother);
-  if (ma < 16 || ma > 44) return;
-  let p = 0.34;
-  if (mother.traits.includes("fertile") || r.traits.includes("fertile"))
-    p += 0.15;
+  const cf = coupleFertility(r, sp);
+  if (cf <= 0) return;
+  let p = 0.34 * cf;
   if (foodUnits() > popTotal() * 3) p += 0.08;
   const youngKids = alive().filter((x) => age(x) < 12).length + S.demo.c;
   if (foodUnits() < popTotal() * 2.5) p *= 0.35;
@@ -363,22 +417,20 @@ function cadetBirths() {
   alive()
     .filter(
       (p) =>
-        p.sex === "f" &&
-        p.spouse != null &&
-        p.id !== S.rulerId &&
-        age(p) >= 18 &&
-        age(p) <= 42,
+        p.sex === "f" && p.spouse != null && p.id !== S.rulerId && age(p) >= 18,
     )
     .forEach((m) => {
       if (popTotal() >= housingCap()) return;
       const f = spouseOf(m);
       if (!f || !f.alive || f.id === S.rulerId) return;
+      const cf = coupleFertility(m, f);
+      if (cf <= 0) return;
       const dynId = m.dyn != null ? m.dyn : f.dyn != null ? f.dyn : null;
       const smallDyn =
         dynId != null &&
         typeof namedByDyn === "function" &&
         namedByDyn(dynId).length < 4;
-      const bChance = smallDyn ? 0.28 : 0.16;
+      const bChance = (smallDyn ? 0.28 : 0.16) * cf;
       if (foodUnits() < popTotal() * 1.5 || !chance(bChance)) return;
       const canNamed =
         typeof canAddNamedToDyn === "function"
@@ -1842,6 +1894,8 @@ if (typeof module !== "undefined" && module.exports) {
     foundCadet,
     isCloseKin,
     heirPresumptive,
+    personFertility,
+    coupleFertility,
     birthRoll,
     cadetBirths,
     familyYear,
@@ -1877,6 +1931,9 @@ if (typeof module !== "undefined" && module.exports) {
     inheritBirth,
     isCloseKin,
     heirPresumptive,
+    personFertility,
+    coupleFertility,
+    birthRoll,
     heirCandidates,
     tickNamedMortality,
     stepAbstractDemographics,
