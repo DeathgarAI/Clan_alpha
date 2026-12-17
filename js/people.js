@@ -286,10 +286,8 @@ function isCloseKin(a, b) {
   return false;
 }
 function heirPresumptive() {
-  const r = ruler();
-  if (!r) return null;
-  const k = kidsOf(r.id).sort((a, b) => age(b) - age(a))[0];
-  return k ? k.id : null;
+  const h = heirCandidates()[0];
+  return h ? h.id : null;
 }
 function birthRoll() {
   const r = ruler();
@@ -446,6 +444,67 @@ function tryRescueLonelyRuler() {
   }
 }
 
+function completeAdultMarriage(p, sp, origin, heirId) {
+  p.awaitingSpouse = false;
+  sp.awaitingSpouse = false;
+  p.spouse = sp.id;
+  sp.spouse = p.id;
+  if (sp.dyn == null) sp.dyn = p.dyn;
+  const rdM = rulingDyn();
+  if (rdM && p.dyn != null && sp.dyn != null && p.dyn !== sp.dyn) {
+    const otherId =
+      p.dyn === rdM.id ? sp.dyn : sp.dyn === rdM.id ? p.dyn : null;
+    if (otherId != null) {
+      const od = S.dyn.find((x) => x.id === otherId);
+      if (od) od.relToRuler = clamp((od.relToRuler || 0) + 10, -100, 100);
+    }
+  }
+  log(
+    "rod",
+    "💞",
+    `<b>${esc(p.name)}</b> и <b>${esc(sp.name)}</b>${origin ? ` (из земель «${esc(origin.name)}»)` : ""} создали семью.`,
+  );
+  const dynCount =
+    typeof namedByDyn === "function" ? namedByDyn(p.dyn).length : 0;
+  const livingCnt =
+    typeof livingDynasties === "function"
+      ? livingDynasties().length
+      : S.dyn.length;
+  const minSize = livingCnt < 4 ? 4 : 6;
+  const baseSplit = livingCnt < 4 ? 0.45 : 0.18;
+  const ambSplit = livingCnt < 4 ? 0.65 : 0.35;
+  if (
+    p.id !== heirId &&
+    p.dyn != null &&
+    dynCount >= minSize &&
+    chance(p.traits.includes("ambitious") ? ambSplit : baseSplit)
+  )
+    foundCadet(p);
+}
+
+function createOutsideSpouseFor(p) {
+  const nbPool =
+    S.world && Array.isArray(S.world.ents)
+      ? S.world.ents.filter(
+          (e) =>
+            e.status !== "wild" &&
+            e.status !== "war" &&
+            e.rel >= -20 &&
+            (e.race == null || e.race === "люди"),
+        )
+      : [];
+  const origin = nbPool.length ? pick(nbPool) : null;
+  const sp = newPerson({
+    name: pick(p.sex === "m" ? NAMES_F : NAMES_M),
+    sex: p.sex === "m" ? "f" : "m",
+    age: 18 + irnd(8),
+    sk: { [pick(["gather", "craft", "lore"])]: 20 + irnd(30) },
+    dyn: null,
+  });
+  if (origin) origin.rel = clamp(origin.rel + 3, -100, 100);
+  return { sp, origin };
+}
+
 function tryFormAdultMarriages(heirId) {
   alive()
     .slice()
@@ -471,59 +530,13 @@ function tryFormAdultMarriages(heirId) {
             ? canAddNamedToDyn(dynId)
             : alive().length < 26;
         if (!canNamed) return;
-        const nbPool =
-          S.world && Array.isArray(S.world.ents)
-            ? S.world.ents.filter(
-                (e) =>
-                  e.status !== "wild" &&
-                  e.status !== "war" &&
-                  e.rel >= -20 &&
-                  (e.race == null || e.race === "люди"),
-              )
-            : [];
-        origin = nbPool.length ? pick(nbPool) : null;
-        sp = newPerson({
-          name: pick(p.sex === "m" ? NAMES_F : NAMES_M),
-          sex: p.sex === "m" ? "f" : "m",
-          age: 18 + irnd(8),
-          sk: { [pick(["gather", "craft", "lore"])]: 20 + irnd(30) },
-          dyn: null,
-        });
-        if (origin) origin.rel = clamp(origin.rel + 3, -100, 100);
-      }
-      p.spouse = sp.id;
-      sp.spouse = p.id;
-      if (sp.dyn == null) sp.dyn = p.dyn;
-      const rdM = rulingDyn();
-      if (rdM && p.dyn != null && sp.dyn != null && p.dyn !== sp.dyn) {
-        const otherId =
-          p.dyn === rdM.id ? sp.dyn : sp.dyn === rdM.id ? p.dyn : null;
-        if (otherId != null) {
-          const od = S.dyn.find((x) => x.id === otherId);
-          if (od) od.relToRuler = clamp((od.relToRuler || 0) + 10, -100, 100);
+        if (popTotal() >= housingCap()) {
+          p.awaitingSpouse = true;
+          return;
         }
+        ({ sp, origin } = createOutsideSpouseFor(p));
       }
-      log(
-        "rod",
-        "💞",
-        `<b>${esc(p.name)}</b> и <b>${esc(sp.name)}</b>${origin ? ` (из земель «${esc(origin.name)}»)` : ""} создали семью.`,
-      );
-      const dynCount =
-        typeof namedByDyn === "function" ? namedByDyn(p.dyn).length : 0;
-      const livingCnt =
-        typeof livingDynasties === "function"
-          ? livingDynasties().length
-          : S.dyn.length;
-      const minSize = livingCnt < 4 ? 4 : 6;
-      const baseSplit = livingCnt < 4 ? 0.45 : 0.18;
-      const ambSplit = livingCnt < 4 ? 0.65 : 0.35;
-      if (
-        p.id !== heirId &&
-        p.dyn != null &&
-        dynCount >= minSize &&
-        chance(p.traits.includes("ambitious") ? ambSplit : baseSplit)
-      )
-        foundCadet(p);
+      completeAdultMarriage(p, sp, origin, heirId);
     });
 }
 
@@ -1065,11 +1078,53 @@ function stepAbstractDemographics() {
 }
 
 function processMigrantQueues() {
-  if (!S || !S.world || !Array.isArray(S.world.ents)) return;
+  if (!S) return;
   const freeRooms = Math.max(0, housingCap() - popTotal());
   if (freeRooms <= 0) return;
 
   let roomLeft = freeRooms;
+  const heirId = heirPresumptive();
+  alive()
+    .filter((p) => p.awaitingSpouse)
+    .forEach((p) => {
+      if (p.id === S.rulerId || p.spouse != null || age(p) > 42) {
+        p.awaitingSpouse = false;
+        return;
+      }
+      const local = alive().find(
+        (q) =>
+          q.sex !== p.sex &&
+          q.spouse == null &&
+          q.id !== S.rulerId &&
+          q.id !== heirId &&
+          age(q) >= 18 &&
+          age(q) <= 38 &&
+          !isCloseKin(p, q),
+      );
+      if (local) {
+        completeAdultMarriage(p, local, null, heirId);
+        D.people = 1;
+        D.rod = 1;
+        return;
+      }
+      if (roomLeft <= 0) return;
+      const dynId = p.dyn != null ? p.dyn : null;
+      const canNamed =
+        typeof canAddNamedToDyn === "function"
+          ? canAddNamedToDyn(dynId)
+          : alive().length < 26;
+      if (!canNamed) {
+        p.awaitingSpouse = false;
+        return;
+      }
+      const { sp, origin } = createOutsideSpouseFor(p);
+      roomLeft--;
+      completeAdultMarriage(p, sp, origin, heirId);
+      D.people = 1;
+      D.rod = 1;
+    });
+
+  if (!S.world || !Array.isArray(S.world.ents)) return;
   S.world.ents.forEach((e) => {
     if (roomLeft <= 0 || !e.migrantsQueue || e.migrantsQueue <= 0) return;
     const waveCap = Math.min(roomLeft, 6 + S.stage * 2);

@@ -80,7 +80,7 @@ const EVENTS = [
     id: "wanderers",
     w: 5,
     cd: 20,
-    cond: () => popTotal() < 40 && S.tick > 16,
+    cond: () => popTotal() < 40 && popTotal() < housingCap() && S.tick > 16,
     title: "Странники у костра",
     icon: "👣",
     wiki: "mechanics:food",
@@ -90,29 +90,23 @@ const EVENTS = [
         t: "Принять",
         h: () => {
           const free = Math.max(0, housingCap() - popTotal());
-          return free >= 3
-            ? "+2–3 взрослых (+2 ⚖️)"
-            : "+2–3 взрослых (в хижинах станет тесно: −3 ⚖️)";
+          if (free <= 0) return "Нет свободных мест в жилье";
+          if (free === 1) return "+1 взрослый (+2 ⚖️)";
+          if (free === 2) return "+2 взрослых (+2 ⚖️)";
+          return "+2–3 взрослых (+2 ⚖️)";
         },
+        disabled: () => housingCap() <= popTotal(),
         fx: () => {
-          const n = 2 + irnd(2);
+          const free = Math.max(0, housingCap() - popTotal());
+          const n = Math.min(2 + irnd(2), free);
+          if (n <= 0) return;
           S.demo.a += n;
-          const over = popTotal() > housingCap();
-          if (over) {
-            S.stability = clamp(S.stability - 3, 0, 100);
-            log(
-              "people",
-              "👣",
-              `К вашему костру присоединились странники (${n} чел.), но мест в хижинах не хватило — началось перенаселение (−3 ⚖️).`,
-            );
-          } else {
-            S.stability = clamp(S.stability + 2, 0, 100);
-            log(
-              "people",
-              "👣",
-              `К вашему костру присоединились странники (${n} чел.).`,
-            );
-          }
+          S.stability = clamp(S.stability + 2, 0, 100);
+          log(
+            "people",
+            "👣",
+            `К вашему костру присоединились странники (${n} чел.).`,
+          );
           D.people = 1;
           D.settle = 1;
           D.status = 1;
@@ -461,9 +455,16 @@ const EVENTS = [
               const rd = rulingDyn();
               if (rd && namedW > 0) rd.rep = clamp(rd.rep + 2, 0, 200);
               S.stability = clamp(S.stability + 2, 0, 100);
-              namedWorkers("warrior").forEach(
-                (p) => (p.sk.war = (p.sk.war || 0) + 4),
-              );
+              namedWorkers("warrior").forEach((p) => {
+                let sk = "war";
+                while (
+                  SKILLS[sk] &&
+                  SKILLS[sk][2] &&
+                  p.sk[SKILLS[sk][2]] != null
+                )
+                  sk = SKILLS[sk][2];
+                p.sk[sk] = (p.sk[sk] || 0) + 4;
+              });
               if (namedW === 0 && S.demo.a > 0 && chance(0.2)) {
                 S.demo.a--;
                 if ((S.jobs.warrior || 0) > 0) S.jobs.warrior--;
@@ -478,7 +479,14 @@ const EVENTS = [
               }
             } else {
               namedWorkers("warrior").forEach((p) => {
-                p.sk.war = (p.sk.war || 0) + 2;
+                let sk = "war";
+                while (
+                  SKILLS[sk] &&
+                  SKILLS[sk][2] &&
+                  p.sk[SKILLS[sk][2]] != null
+                )
+                  sk = SKILLS[sk][2];
+                p.sk[sk] = (p.sk[sk] || 0) + 2;
                 p.health = clamp(p.health - (12 + irnd(14)), 0, 100);
               });
               if (namedW === 0 && S.demo.a > 0) {
@@ -1801,7 +1809,7 @@ const EVENTS = [
               0.95,
             ) * 100,
           );
-          return `−${needH} 🌿 травы · шанс остановить мор ${pct}%`;
+          return `−${needH} 🌿 травы · шанс остановить мор ${pct}% (ценой 1 жизни, −2 ⚖️)`;
         },
         disabled: (v) => {
           const needH = v.dueHerbs != null ? v.dueHerbs : 4 + S.stage * 2;
@@ -1838,8 +1846,10 @@ const EVENTS = [
                 sk = SKILLS[sk][2];
               hl.sk[sk] = (hl.sk[sk] || 0) + 6;
             });
-            S.demo.a = Math.max(0, S.demo.a - 1);
-            S.stats.deaths++;
+            if (S.demo.a > 0) {
+              S.demo.a--;
+              S.stats.deaths++;
+            }
             S.stability = clamp(S.stability - 2, 0, 100);
             log(
               "people",
@@ -2434,7 +2444,7 @@ const EVENTS = [
             parts.push("−15% материалов");
           if (v.takeLand) parts.push("−1 погран. земля");
           const stabLoss = v.hasFood === false ? 8 : 6;
-          return `${parts.join(", ")} · перемирие, +15 к отн., −${stabLoss} ⚖️`;
+          return `${parts.join(", ")} · перемирие, +15 к отн. (не ниже −10), −${stabLoss} ⚖️`;
         },
         disabled: (v) => {
           if (v.canTribute === false) return true;

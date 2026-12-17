@@ -1032,6 +1032,79 @@ function autoCraftTick() {
   }
 }
 
+function estHuntYield(w, tm) {
+  const tMap = typeof T !== "undefined" && T && T.animals ? T.animals : null;
+  let totW = 0;
+  if (tMap) for (const k in tMap) if (ANIMALS[k]) totW += tMap[k];
+  const entries =
+    totW > 0
+      ? Object.keys(tMap)
+          .filter((k) => ANIMALS[k])
+          .map((k) => [ANIMALS[k], tMap[k] / totW])
+      : Object.values(ANIMALS).map((a) => [a, 1 / Object.keys(ANIMALS).length]);
+
+  let att = 0,
+    meat = 0;
+  const addH = (lv) => {
+    const x = 0.5 + 0.05 * Math.max(0, lv);
+    const n = Math.floor(x) + 1;
+    const x1 = x / n;
+    att += n;
+    for (let i = 0; i < entries.length; i++) {
+      const [a, wt] = entries[i];
+      meat += n * wt * a.meat * clamp(a.diff * tm * x1, 0.03, 0.95);
+    }
+  };
+  if (w && Array.isArray(w.named)) {
+    w.named.forEach((p) => addH(jlvl(p, "hunt")));
+    const abTot = (w.ab || 0) + (w.foreignAb || 0);
+    for (let i = 0; i < abTot; i++) addH(eraAvg());
+  } else {
+    const cnt = (w && w.count) || 0;
+    const lv = w && w.avg != null ? w.avg : eraAvg();
+    for (let i = 0; i < cnt; i++) addH(lv);
+  }
+  return { att, meat };
+}
+
+function estFishYield(count, avgSkill, tm) {
+  if (!count || count <= 0) return { att: 0, meat: 0 };
+  const sm = skillMult(avgSkill != null ? avgSkill : eraAvg());
+  const att = Math.max(1, Math.round(count * 3 * sm));
+  const ft = typeof fishTable === "function" ? fishTable() : FISH;
+  const tMap = typeof T !== "undefined" && T && T.fish ? T.fish : null;
+  let totW = 0;
+  if (tMap) for (const k in tMap) if (ft[k] || FISH[k]) totW += tMap[k];
+  const entries =
+    totW > 0
+      ? Object.keys(tMap)
+          .filter((k) => ft[k] || FISH[k])
+          .map((k) => [ft[k] || FISH[k], tMap[k] / totW])
+      : Object.values(ft).map((f) => [f, 1 / Object.keys(ft).length]);
+
+  let perCast = 0;
+  for (let i = 0; i < entries.length; i++) {
+    const [f, wt] = entries[i];
+    perCast += wt * f.meat * clamp(f.diff * tm * sm, 0.05, 0.97);
+  }
+  return { att, meat: att * perCast };
+}
+
+function estJobFoodPerWorker(j, s = S ? S.tick % 4 : 0) {
+  const sm = skillMult(eraAvg());
+  const tm = toolMult(j);
+  if (j === "fish") return estFishYield(1, eraAvg(), tm).meat;
+  if (j === "hunt") return estHuntYield({ count: 1, avg: eraAvg() }, tm).meat;
+  if (j === "herder") return (1.8 + 0.5) * tm * sm;
+  if (j === "rancher") return 2.2 * tm * sm;
+  if (j === "farmer") {
+    const y = JOBS.farmer.y(s);
+    return ((y.grain || 0) * 0.8 + (y.berries || 0)) * tm * sm;
+  }
+  if (j === "gather") return (JOBS.gather.y(s).berries || 0) * tm * sm;
+  return 0;
+}
+
 function planNeedJobs(poolCount, opts = {}) {
   const pool = Math.max(0, Math.floor(Number(poolCount) || 0));
   const out = {};
@@ -1166,20 +1239,7 @@ function planNeedJobs(poolCount, opts = {}) {
           : 0.85;
   const targetFoodIn = need * foodMult;
 
-  const estFoodYield = (j) => {
-    const sm = skillMult(eraAvg());
-    const tm = toolMult(j);
-    if (j === "fish") return 2.2 * 0.75 * 3 * tm * sm;
-    if (j === "hunt") return 3.8 * tm * sm;
-    if (j === "herder") return (1.8 + 0.5) * tm * sm;
-    if (j === "rancher") return 2.2 * tm * sm;
-    if (j === "farmer") {
-      const y = JOBS.farmer.y(s);
-      return ((y.grain || 0) * 0.8 + (y.berries || 0)) * tm * sm;
-    }
-    if (j === "gather") return (JOBS.gather.y(s).berries || 0) * tm * sm;
-    return 0;
-  };
+  const estFoodYield = (j) => estJobFoodPerWorker(j, s);
 
   let curFoodEst = 0;
   let foodAssigned = 0;
@@ -1818,11 +1878,13 @@ function buildSubTick(dt) {
 
 function buildTick() {
   if (!S.queue.length) {
+    S.subAccBuild = 0;
     S.trend.buildSpeed = 0;
     return;
   }
   const speed = buildSpeedNow();
   if (!(speed > 0)) {
+    S.subAccBuild = 0;
     S.trend.buildSpeed = 0;
     return;
   }
@@ -1840,6 +1902,7 @@ function completeBuildHead() {
   if (!S || !Array.isArray(S.queue) || !S.queue.length) return false;
   const q = S.queue[0];
   if (!q || q.left > 0) return false;
+  S.subAccBuild = 0;
   S.bld[q.id] = (S.bld[q.id] || 0) + 1;
   S.queue.shift();
   const def = BUILDINGS[q.id];
@@ -1870,6 +1933,7 @@ function moveBuildQueue(idx, dir) {
   const tmp = S.queue[i];
   S.queue[i] = S.queue[j];
   S.queue[j] = tmp;
+  if (i === 0 || j === 0) S.subAccBuild = 0;
   return true;
 }
 
@@ -2089,9 +2153,10 @@ function bldSeasonNeedActive(id, u, s) {
   if (!u) return false;
   if (u.needJob && workersOf(u.needJob).count === 0) return false;
   if (u.needAuto) {
-    const hasAutoRec = RECIPES.some(
-      (r) => r.auto === u.needAuto && S.auto[r.o] && recUnlocked(r),
-    );
+    const hasAutoRec = RECIPES.some((r) => {
+      const rk = typeof recId === "function" ? recId(r) : r.id || r.o;
+      return r.auto === u.needAuto && S.auto && S.auto[rk] && recUnlocked(r);
+    });
     if (!hasAutoRec) return false;
   }
   const hasSeason = !!u.season || !!u.seasonAlt || (s === 3 && !!u.winterAlt);
@@ -2292,6 +2357,9 @@ if (typeof module !== "undefined" && module.exports) {
     RAW_RESERVE_KEYS,
     canPayWithReserve,
     autoToolTarget,
+    estHuntYield,
+    estFishYield,
+    estJobFoodPerWorker,
     planNeedJobs,
     autoWorkersTick,
     autoHousingTick,
@@ -2328,6 +2396,9 @@ if (typeof module !== "undefined" && module.exports) {
     RAW_RESERVE_KEYS,
     canPayWithReserve,
     autoToolTarget,
+    estHuntYield,
+    estFishYield,
+    estJobFoodPerWorker,
     planNeedJobs,
     autoWorkersTick,
     autoHousingTick,

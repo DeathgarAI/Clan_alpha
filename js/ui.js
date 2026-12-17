@@ -154,10 +154,7 @@ function renderStatus() {
     ? `<span class="stat stat-inf" data-tip="Колония у звёзд основана! Основной путь летописи завершён." data-wiki="world:victory">🏆 <b>Победа</b></span>`
     : "";
   const popCls = house > cap ? "bad" : house === cap ? "warn" : "";
-  const overPen =
-    house > cap
-      ? Math.min(32, 10 + Math.round(((house - cap) / Math.max(1, cap)) * 20))
-      : 0;
+  const overPen = overcrowdPenalty(house, cap);
   const pTrend = (S.trend && S.trend.prestige) || 0;
   const pShow = Math.abs(pTrend) < 0.05 ? 0 : pTrend;
   const rSt = ruler();
@@ -571,11 +568,22 @@ function bldUpkeepLine(id, b, cnt) {
       ? getUpkeepYearRecipe(id)
       : u.year;
   if (yr) {
-    parts.push(
-      Object.entries(yr)
-        .map(([k, v]) => `${fmtUpkAmt(v * cnt)} ${RES[k][1]}`)
-        .join(" + ") + "/год",
-    );
+    const inGrace = !!(u.graceYears && S.tick < u.graceYears * 4);
+    const yearCnt = inGrace
+      ? Math.max(0, cnt - (u.graceFreeCount || cnt))
+      : cnt;
+    if (yearCnt > 0) {
+      parts.push(
+        Object.entries(yr)
+          .map(([k, v]) => `${fmtUpkAmt(v * yearCnt)} ${RES[k][1]}`)
+          .join(" + ") +
+          "/год" +
+          (inGrace && yearCnt < cnt ? ` (льгота на ${cnt - yearCnt})` : ""),
+      );
+    } else if (inGrace) {
+      const yrsLeft = Math.max(1, Math.ceil((u.graceYears * 4 - S.tick) / 4));
+      parts.push(`ремонт: льгота (${yrsLeft} г.)`);
+    }
   }
   const condCls = cond >= 80 ? "ok" : cond >= 50 ? "warn" : "bad";
   const stTag = paused
@@ -760,9 +768,10 @@ function warBannerHtml() {
 function viewSettle() {
   const house = popTotal(),
     cap = housingCap();
+  const overPen = overcrowdPenalty(house, cap);
   const houseNote =
     house > cap
-      ? `<span class="bad">🏠 перенаселение: ${fmt(house)}/${fmt(cap)} (−6 ⚖️)</span>`
+      ? `<span class="bad">🏠 перенаселение: ${fmt(house)}/${fmt(cap)} (−${overPen} ⚖️)</span>`
       : `🏠 жильё: <b>${fmt(house)}/${fmt(cap)}</b>`;
   let html = `<div class="sect" style="margin-top:0">${STAGES[Math.min(S.stage, 10)][2]} ${esc(S.setName)} <button class="wiki-q" data-wl="stages:${Math.min(S.stage, STAGES.length - 1)}" title="О текущем строе">?</button></div>
  <p class="hint">${S.stage < STAGES.length ? STAGES[S.stage][0] : "Держава Предела"} · регион «${REGIONS[Math.min(S.world.region, REGIONS.length - 1)] || "Предел-" + S.world.region}» · ${houseNote} · держава: ${fmt(realmPop())} · престиж: ${Math.round(prestige())}</p>`;
@@ -900,25 +909,12 @@ function jobEstimate(j, w) {
   const power = w.count * skillMult(w.avg) * toolMult(j),
     s = S.tick % 4;
   if (j === "hunt") {
-    let att = 0,
-      sumX = 0;
-    const addH = (l) => {
-      const x = 0.5 + 0.05 * Math.max(0, l);
-      att += Math.floor(x) + 1;
-      sumX += x;
-    };
-    w.named.forEach((p) => addH(jlvl(p, "hunt")));
-    for (let i = 0; i < w.ab; i++) addH(eraAvg());
-    const avgMeat =
-      Object.keys(ANIMALS).reduce(
-        (a, k) => a + ANIMALS[k].meat * ANIMALS[k].diff,
-        0,
-      ) / Object.keys(ANIMALS).length;
-    return `≈${(sumX * avgMeat * toolMult(j)).toFixed(1)} 🍖 · попыток: ${att} · зверь: ${fmt(T.animalTotal)}`;
+    const est = estHuntYield(w, toolMult(j));
+    return `≈${est.meat.toFixed(1)} 🍖 · попыток: ${est.att} · зверь: ${fmt(T.animalTotal)}`;
   }
   if (j === "fish") {
-    const att = Math.round(w.count * 3 * skillMult(w.avg));
-    return `≈${(att * 2.3 * 0.7 * toolMult(j)).toFixed(1)} 🍖 · попыток: ${att} · рыба: ${fmt(T.fishTotal)}`;
+    const est = estFishYield(w.count, w.avg, toolMult(j));
+    return `≈${est.meat.toFixed(1)} 🍖 · попыток: ${est.att} · рыба: ${fmt(T.fishTotal)}`;
   }
   if (j === "wood")
     return `≈${power.toFixed(1)} дер. → ${(power * 3).toFixed(1)} 🌲 + ${(power * 2).toFixed(1)} 🥢 · лес: ${fmt(T.trees)}`;
@@ -938,7 +934,8 @@ function jobEstimate(j, w) {
     const y = JOBS[j].y(s);
     const availB = T.berry != null ? T.berry : T.berryCap;
     const availF = T.fiber != null ? T.fiber : T.fiberCap;
-    return `≈${Math.min(y.berries * power, availB).toFixed(1)} 🍓 + ${Math.min(y.fiber * power, availF).toFixed(1)} 🍃 (запас: ${fmt(availB)}/${fmt(T.berryCap)})`;
+    const availH = T.herb != null ? T.herb : T.herbCap;
+    return `≈${Math.min(y.berries * power, availB).toFixed(1)} 🍓 + ${Math.min(y.fiber * power, availF).toFixed(1)} 🍃 + ${Math.min(y.herbs * power, availH).toFixed(1)} 🌿 (запас: ${fmt(availB)}/${fmt(T.berryCap)})`;
   }
   const y = JOBS[j].y(s);
   let out = Object.keys(y)
@@ -1009,7 +1006,7 @@ function viewPeople() {
     cap = housingCap();
   const houseBadge =
     house > cap
-      ? `<span class="tag bad" style="margin-left:auto;font-size:11.5px" data-tip="Людей больше, чем мест в хижинах. Это снижает согласие (−${Math.min(32, 10 + Math.round(((house - cap) / Math.max(1, cap)) * 20))} ⚖️) и останавливает рождение детей!">⚠️ Жильё: <b>${fmt(house)}/${fmt(cap)}</b> (тесно!)</span>`
+      ? `<span class="tag bad" style="margin-left:auto;font-size:11.5px" data-tip="Людей больше, чем мест в хижинах. Это снижает согласие (−${overcrowdPenalty(house, cap)} ⚖️) и останавливает рождение детей!">⚠️ Жильё: <b>${fmt(house)}/${fmt(cap)}</b> (тесно!)</span>`
       : house === cap
         ? `<span class="tag warn" style="margin-left:auto;font-size:11.5px" data-tip="Все жилые места заняты. Чтобы рождались новые дети, постройте хижину.">🏠 Жильё: <b>${fmt(house)}/${fmt(cap)}</b> (заполнено)</span>`
         : `<span class="tag ok" style="margin-left:auto;font-size:11.5px" data-tip="Жилых мест достаточно для роста племени.">🏠 Жильё: <b>${fmt(house)}/${fmt(cap)}</b> (своб.: ${fmt(cap - house)})</span>`;

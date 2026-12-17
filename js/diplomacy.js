@@ -261,12 +261,9 @@ function entRaid(e, r, fail) {
       SFX.war();
     }
   } else {
-    if ((S.jobs.warrior || 0) > 0) {
-      S.jobs.warrior--;
-      if (S.demo.a > 0) {
-        S.demo.a--;
-        S.stats.deaths++;
-      }
+    const lost =
+      typeof loseAbstractWarriors === "function" ? loseAbstractWarriors(1) : 0;
+    if (lost > 0) {
       D.people = 1;
       D.status = 1;
     }

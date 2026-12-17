@@ -782,8 +782,7 @@ function cellAnimalCap(c, k) {
 }
 
 function regenCell(c, season) {
-  const isYearly = season == null;
-  const sMult = isYearly ? 1 : ([1.2, 1.3, 1.0, 0.5][season] || 1) / 4;
+  const sMult = ([1.2, 1.3, 1.0, 0.5][season] || 1) / 4;
   if (c.treesMax > 0 && c.trees > 0)
     c.trees = Math.min(c.treesMax, c.trees + c.treesMax * 0.015 * sMult);
   for (const k in c.animals) {
@@ -818,16 +817,6 @@ function regenCell(c, season) {
       v = Math.max(0, v - 0.2 * sMult);
     }
     c.fish[k] = v;
-  }
-  if (isYearly) {
-    const recoverFlora = (val, cap) => {
-      if (!cap || cap <= 0) return 0;
-      const cur = val != null ? val : cap;
-      return Math.min(cap, cur + Math.max(cap * 0.05, (cap - cur) * 0.25));
-    };
-    c.berry = recoverFlora(c.berry, c.berryCap);
-    c.fiber = recoverFlora(c.fiber, c.fiberCap);
-    c.herb = recoverFlora(c.herb, c.herbCap);
   }
 }
 
@@ -869,12 +858,6 @@ function mapWarnings() {
   D.settle = 1;
 }
 
-function mapYear() {
-  S.map.tiles.forEach((c) => regenCell(c, null));
-  S.lands.forEach((c) => regenCell(c, null));
-  rebuildTerritory();
-  mapWarnings();
-}
 function tileAt(x, y) {
   const m = S.map;
   if (x < 0 || y < 0 || x >= m.size || y >= m.size) return null;
@@ -1008,7 +991,6 @@ if (typeof module !== "undefined" && module.exports) {
     stockFish,
     stockAnimals,
     regenCell,
-    mapYear,
     tileAt,
     pickTribeSpot,
     biomeOf,
@@ -1046,7 +1028,6 @@ if (typeof module !== "undefined" && module.exports) {
     stockFish,
     stockAnimals,
     regenCell,
-    mapYear,
     tileAt,
     pickTribeSpot,
     biomeOf,

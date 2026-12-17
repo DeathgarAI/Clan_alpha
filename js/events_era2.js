@@ -13,23 +13,31 @@ const EVENTS_ERA2 = [
     icon: "🏛️",
     wiki: "mechanics:dynasty",
     text: () => {
-      const rd = rulingDyn() || S.dyn[0];
+      const rd =
+        rulingDyn() || S.dyn.find((d) => d && d.alive !== false) || S.dyn[0];
       const other = S.dyn
-        .filter((d) => d.id !== rd.id)
+        .filter((d) => d && d.alive !== false && d.id !== rd.id)
         .sort((a, b) => b.rep - a.rep)[0];
+      if (!other) return "Распря между родами утихла.";
       return `<b style="color:${other.color}">${esc(other.name)}</b> требует большего влияния в совете и лучших угодий, оспаривая первенство <b style="color:${rd.color}">${esc(rd.name)}</b>.`;
     },
     ch: [
       {
         t: "Поддержать правящий род",
         h: () => {
-          const rd = rulingDyn() || S.dyn[0];
+          const rd =
+            rulingDyn() ||
+            S.dyn.find((d) => d && d.alive !== false) ||
+            S.dyn[0];
           return `${rd.name} +10 реп., соперники −8 реп., −4 ⚖️ согласия`;
         },
         fx: () => {
-          const rd = rulingDyn() || S.dyn[0];
+          const rd =
+            rulingDyn() ||
+            S.dyn.find((d) => d && d.alive !== false) ||
+            S.dyn[0];
           const other = S.dyn
-            .filter((d) => d.id !== rd.id)
+            .filter((d) => d && d.alive !== false && d.id !== rd.id)
             .sort((a, b) => b.rep - a.rep)[0];
           rd.rep = clamp(rd.rep + 10, 0, 200);
           if (other) {
@@ -49,16 +57,22 @@ const EVENTS_ERA2 = [
       {
         t: "Уступить часть мест соперникам",
         h: () => {
-          const rd = rulingDyn() || S.dyn[0];
+          const rd =
+            rulingDyn() ||
+            S.dyn.find((d) => d && d.alive !== false) ||
+            S.dyn[0];
           const other = S.dyn
-            .filter((d) => d.id !== rd.id)
+            .filter((d) => d && d.alive !== false && d.id !== rd.id)
             .sort((a, b) => b.rep - a.rep)[0];
           return `${other ? other.name : "Род"} +10 реп., ${rd.name} −6 реп., +4 ⚖️ согласия`;
         },
         fx: () => {
-          const rd = rulingDyn() || S.dyn[0];
+          const rd =
+            rulingDyn() ||
+            S.dyn.find((d) => d && d.alive !== false) ||
+            S.dyn[0];
           const other = S.dyn
-            .filter((d) => d.id !== rd.id)
+            .filter((d) => d && d.alive !== false && d.id !== rd.id)
             .sort((a, b) => b.rep - a.rep)[0];
           rd.rep = Math.max(1, rd.rep - 6);
           if (other) {
@@ -95,9 +109,12 @@ const EVENTS_ERA2 = [
           if (foodUnits() + 1e-6 < fCost || !m) return;
           removeFood(fCost);
           addRes(m[0], -m[1]);
-          const rd = rulingDyn() || S.dyn[0];
+          const rd =
+            rulingDyn() ||
+            S.dyn.find((d) => d && d.alive !== false) ||
+            S.dyn[0];
           const other = S.dyn
-            .filter((d) => d.id !== rd.id)
+            .filter((d) => d && d.alive !== false && d.id !== rd.id)
             .sort((a, b) => b.rep - a.rep)[0];
           rd.rep = clamp(rd.rep + 5, 0, 200);
           if (other) {

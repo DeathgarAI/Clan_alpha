@@ -754,14 +754,141 @@ function worldTick(newYear) {
     if (h.pop < hCap) h.pop = Math.min(hCap, h.pop * 1.002);
   });
 }
+function loseAbstractWarriors(want) {
+  if (!S || want <= 0) return 0;
+  if (
+    typeof reconcileJobsBySource === "function" &&
+    S.jobsBySource &&
+    S.flags &&
+    S.flags.dynWorkforceV1
+  ) {
+    reconcileJobsBySource();
+  }
+  const rd = typeof rulingDyn === "function" ? rulingDyn() : null;
+  const rdId = rd ? rd.id : null;
+  const useSrc = !!(S.jobsBySource && S.flags && S.flags.dynWorkforceV1);
+
+  const pools = [];
+  if (useSrc) {
+    const ownW = Math.min(
+      Math.max(0, (S.demo && S.demo.a) || 0),
+      (S.jobsBySource.own && S.jobsBySource.own.warrior) || 0,
+    );
+    if (ownW > 0) pools.push({ type: "own", left: ownW });
+
+    if (Array.isArray(S.dyn)) {
+      S.dyn.forEach((d) => {
+        if (!d || d.alive === false || d.id === rdId) return;
+        const srcKey = "dyn_" + d.id;
+        const lw = Math.min(
+          Math.max(0, (d.demo && d.demo.a) || 0),
+          Math.max(0, (d.lent && d.lent.ruler) || 0),
+          (S.jobsBySource[srcKey] && S.jobsBySource[srcKey].warrior) || 0,
+        );
+        if (lw > 0) pools.push({ type: "lent", d, srcKey, left: lw });
+      });
+    }
+  } else {
+    const ownW = Math.min(
+      Math.max(0, (S.demo && S.demo.a) || 0),
+      (S.jobs && S.jobs.warrior) || 0,
+    );
+    if (ownW > 0) pools.push({ type: "own", left: ownW });
+  }
+
+  if (Array.isArray(S.dyn)) {
+    S.dyn.forEach((d) => {
+      if (!d || d.alive === false || d.id === rdId || !d.jobs) return;
+      const unlent = Math.max(
+        0,
+        ((d.demo && d.demo.a) || 0) - ((d.lent && d.lent.ruler) || 0),
+      );
+      const fw = Math.min(unlent, d.jobs.warrior || 0);
+      if (fw > 0) pools.push({ type: "foreign", d, left: fw });
+    });
+  }
+
+  let totalAvail = pools.reduce((s, p) => s + p.left, 0);
+  const toLose = Math.min(totalAvail, Math.floor(want));
+  let dead = 0;
+
+  while (dead < toLose && totalAvail > 0) {
+    let r = irnd(totalAvail);
+    let chosen = pools[0];
+    for (let i = 0; i < pools.length; i++) {
+      if (pools[i].left <= 0) continue;
+      if (r < pools[i].left) {
+        chosen = pools[i];
+        break;
+      }
+      r -= pools[i].left;
+    }
+    if (!chosen || chosen.left <= 0) break;
+
+    chosen.left--;
+    totalAvail--;
+    if (chosen.type === "own") {
+      S.demo.a = Math.max(0, (S.demo.a || 0) - 1);
+      S.jobs.warrior = Math.max(0, (S.jobs.warrior || 0) - 1);
+      if (useSrc && S.jobsBySource.own && S.jobsBySource.own.warrior > 0) {
+        S.jobsBySource.own.warrior--;
+        if (S.jobsBySource.own.warrior <= 0) delete S.jobsBySource.own.warrior;
+      }
+    } else if (chosen.type === "lent") {
+      const d = chosen.d;
+      d.demo.a = Math.max(0, (d.demo.a || 0) - 1);
+      d.lent.ruler = Math.max(0, (d.lent.ruler || 0) - 1);
+      S.jobs.warrior = Math.max(0, (S.jobs.warrior || 0) - 1);
+      if (
+        useSrc &&
+        S.jobsBySource[chosen.srcKey] &&
+        S.jobsBySource[chosen.srcKey].warrior > 0
+      ) {
+        S.jobsBySource[chosen.srcKey].warrior--;
+        if (S.jobsBySource[chosen.srcKey].warrior <= 0)
+          delete S.jobsBySource[chosen.srcKey].warrior;
+      }
+    } else {
+      const d = chosen.d;
+      d.demo.a = Math.max(0, (d.demo.a || 0) - 1);
+      d.jobs.warrior = Math.max(0, (d.jobs.warrior || 0) - 1);
+    }
+    S.stats.deaths++;
+    dead++;
+  }
+
+  if (dead > 0 && typeof reconcileJobsBySource === "function" && useSrc) {
+    reconcileJobsBySource();
+  }
+  return dead;
+}
+
 function applyFrontlineCasualties(e, our, their) {
-  const rawLoss = Math.min(S.jobs.warrior || 0, (their / (our + 1)) * 0.4);
-  const lost = Math.floor(rawLoss) + (chance(rawLoss % 1) ? 1 : 0);
+  const warAvail =
+    Math.min(
+      Math.max(0, (S.demo && S.demo.a) || 0) +
+        (typeof totalLentAdults === "function" ? totalLentAdults() : 0),
+      (S.jobs && S.jobs.warrior) || 0,
+    ) +
+    (Array.isArray(S.dyn)
+      ? S.dyn.reduce((s, d) => {
+          const rd = typeof rulingDyn === "function" ? rulingDyn() : null;
+          if (!d || d.alive === false || (rd && d.id === rd.id) || !d.jobs)
+            return s;
+          const unlent = Math.max(
+            0,
+            ((d.demo && d.demo.a) || 0) - ((d.lent && d.lent.ruler) || 0),
+          );
+          return s + Math.min(unlent, d.jobs.warrior || 0);
+        }, 0)
+      : 0);
+  const rawLoss = Math.min(warAvail, (their / (our + 1)) * 0.4);
+  const wantLoss = Math.min(
+    warAvail,
+    Math.floor(rawLoss) + (chance(rawLoss % 1) ? 1 : 0),
+  );
+  const lost = loseAbstractWarriors(wantLoss);
   if (lost > 0) {
-    const deadAb = Math.min(S.demo.a, lost);
-    S.jobs.warrior = Math.max(0, (S.jobs.warrior || 0) - lost);
-    S.demo.a -= deadAb;
-    S.stats.deaths += deadAb;
     D.people = 1;
     D.status = 1;
   }
@@ -1126,6 +1253,7 @@ if (typeof module !== "undefined" && module.exports) {
     tickAiSkirmishes,
     trySpawnFrontierNeighbor,
     aiDefensePower,
+    loseAbstractWarriors,
   });
   module.exports = {
     aiWeapon,
@@ -1142,5 +1270,6 @@ if (typeof module !== "undefined" && module.exports) {
     tickAiSkirmishes,
     trySpawnFrontierNeighbor,
     aiDefensePower,
+    loseAbstractWarriors,
   };
 }

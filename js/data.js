@@ -2561,6 +2561,7 @@ if (typeof module !== "undefined" && module.exports) {
     LOGCATS,
     EVOLVE_LVL,
     TICK_MS,
+    SUB_TICKS,
     SAVE_KEY,
     AI_EVENTS,
     smult,

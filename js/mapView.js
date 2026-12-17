@@ -472,21 +472,23 @@ function diplomacyCardHtml() {
           }
         }
       } else {
+        const isPacify = ["vassal", "conquered"].includes(e.status);
+        const relCap = isPacify ? 75 : 35;
         html += `<div class="hint ok" style="margin-top:6px">Их земли теперь часть вашей зоны добычи.</div>`;
         if (e.status !== "assimilated" && e.rel < 25)
           html += `<div class="hint warn" style="margin-top:4px">⚠ Низкая лояльность (${Math.round(e.rel)}) — возможен мятеж! Укрепляйте отношения дарами или держите сильное войско.</div>`;
-        if (e.rel < 75) {
+        if (e.rel < relCap) {
           A(
             "gift",
-            "🎁 Умиротворить",
-            `−${gCost} пищи · +8 к отношениям (до 75)`,
+            isPacify ? "🎁 Умиротворить" : "🎁 Дар",
+            `−${gCost} пищи · +8 к отношениям (до ${relCap})`,
             foodUnits() < gCost,
           );
           if (has("coin")) {
             A(
               "giftCoin",
               "🪙 Дар золотом",
-              `−${gCoinCost} 🪙 · +8 к отношениям (до 75)`,
+              `−${gCoinCost} 🪙 · +8 к отношениям (до ${relCap})`,
               stock("coins") + 1e-6 < gCoinCost,
             );
           }
@@ -620,11 +622,11 @@ function diplomacyCardHtml() {
           typeof dipCdLeft === "function" ? dipCdLeft(x, "vassal") : 0;
         const cdAs =
           typeof dipCdLeft === "function" ? dipCdLeft(x, "assimilate") : 0;
-        const giftCapX = subSt ? 75 : 35;
+        const isPacifyX = ["vassal", "conquered"].includes(x.status);
+        const giftCapX = isPacifyX ? 75 : 35;
         const quickGift =
-          (!subSt && !isUnion && x.status !== "war" && x.rel < giftCapX) ||
-          (subSt && x.status !== "assimilated" && x.rel < giftCapX)
-            ? `<button class="btn btn-s" data-a="ent" data-id="${x.id}" data-do="gift" ${foodUnits() < gCost || cdG > 0 ? "disabled" : ""} data-tip="${subSt ? "Умиротворить" : "Дар"} (−${gCost} пищи · +8 отн., до ${giftCapX})${cdG > 0 ? ` · ⏳ ${cdG} сез.` : ""}">🎁${cdG > 0 ? ` ${cdG}` : ""}</button>`
+          !isUnion && x.status !== "war" && x.rel < giftCapX
+            ? `<button class="btn btn-s" data-a="ent" data-id="${x.id}" data-do="gift" ${foodUnits() < gCost || cdG > 0 ? "disabled" : ""} data-tip="${isPacifyX ? "Умиротворить" : "Дар"} (−${gCost} пищи · +8 отн., до ${giftCapX})${cdG > 0 ? ` · ⏳ ${cdG} сез.` : ""}">🎁${cdG > 0 ? ` ${cdG}` : ""}</button>`
             : "";
         const tCost = typeof tradeCostOf === "function" ? tradeCostOf(x) : 12;
         const tUsed = S.world.ents.filter((z) => z.status === "trade").length;
@@ -804,10 +806,6 @@ function mapSubPanelHtml() {
 function renderMapSubPanel() {
   const sub = $("mapSubPanel");
   if (sub) sub.innerHTML = mapSubPanelHtml();
-}
-
-function renderTileInfo() {
-  renderMapSubPanel();
 }
 
 const mapOwnedCount = () =>
@@ -1328,7 +1326,6 @@ if (typeof module !== "undefined" && module.exports) {
     tileInfoHtml,
     mapSubPanelHtml,
     renderMapSubPanel,
-    renderTileInfo,
     mapOwnedCount,
     viewMap,
     mapDrag,
@@ -1353,7 +1350,6 @@ if (typeof module !== "undefined" && module.exports) {
     tileInfoHtml,
     mapSubPanelHtml,
     renderMapSubPanel,
-    renderTileInfo,
     mapOwnedCount,
     viewMap,
     mapDrag,

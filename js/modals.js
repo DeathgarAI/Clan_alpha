@@ -259,7 +259,7 @@ function openAutoModal() {
       (e) =>
         e.status !== "wild" &&
         e.status !== "war" &&
-        !["conquered", "assimilated", "vassal"].includes(e.status),
+        !["conquered", "assimilated", "vassal", "union"].includes(e.status),
     )
     .map((e) => {
       const active = c.ambassadors.includes(e.id);
@@ -418,17 +418,38 @@ function openBonusesModal() {
       ${row("Корзины", "🧺", stock("basket"), 4, `−${basketDiscount}% порчи`, basketCount > 0, "Каждая корзина снижает порчу еды на −2% (до 4 шт.)")}
       ${row("Горшки", "🥘", stock("pot"), 4, `−${potDiscount}% порчи`, potCount > 0, "Каждый горшок снижает порчу еды на −3% (до 4 шт.)")}
       ${row("Ловушки", "🕸️", stock("trap"), 6, `+${(Math.min(6, stock("trap")) * 0.4).toFixed(1)} 🍖/сез.`, stock("trap") > 0, "Пассивная добыча мяса: +0.4/сез. за штуку (до 6 шт.)")}
-      ${row("Одежда", "🧥", stock("clothes"), clothesNeeded, clothed ? "Зима: ×1.1 еды (комфорт)" : "Зима: ×1.3 еды (холод)", clothed, `Нужно одеть от 30% народа (${clothesNeeded} шт.)`)}
       ${(() => {
-        const wBon = Math.round(toolMult("wood") * 100 - 100);
+        const noHearth = effBcount("hearth") === 0;
+        const wMult = ((clothed ? 1.1 : 1.3) + (noHearth ? 0.1 : 0)).toFixed(1);
+        return row(
+          "Одежда",
+          "🧥",
+          stock("clothes"),
+          clothesNeeded,
+          clothed
+            ? `Зима: ×${wMult} еды (комфорт)`
+            : `Зима: ×${wMult} еды (холод)`,
+          clothed,
+          `Нужно одеть от 30% народа (${clothesNeeded} шт.)${noHearth ? " · без очага +0.1" : ""}`,
+        );
+      })()}
+      ${(() => {
+        const axes = stock("axe") + stock("bronzetool") * 2;
+        const tb =
+          typeof craftSupportStats === "function"
+            ? craftSupportStats().toolBoost
+            : 1;
+        const wBon = Math.round(
+          20 * Math.min(2, axes / Math.max(1, woodAndStone)) * tb,
+        );
         return row(
           "Топоры / орудия",
           "🔨",
-          stock("axe") + stock("bronzetool") * 2,
+          axes,
           woodAndStone * 2,
-          `${wBon >= 0 ? "+" : "−"}${Math.abs(wBon)}% добычи`,
-          stock("axe") + stock("bronzetool") > 0,
-          "Ускоряют лесорубов и камнетёсов до +40%",
+          `+${wBon}% добычи`,
+          axes > 0,
+          "Ускоряют лесорубов и камнетёсов до +40% (с ремесленниками выше)",
         );
       })()}
       ${(() => {

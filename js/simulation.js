@@ -49,14 +49,7 @@ function calcStabilityTarget() {
         ? Math.max(2, 6 - effectiveRuleLvl)
         : 8
       : 0;
-  const overPop = Math.max(0, popTotal() - housingCap());
-  const housePenalty =
-    overPop > 0
-      ? Math.min(
-          32,
-          10 + Math.round((overPop / Math.max(1, housingCap())) * 20),
-        )
-      : 0;
+  const housePenalty = overcrowdPenalty();
   const activeWars =
     S.world && Array.isArray(S.world.ents)
       ? S.world.ents.filter((e) => e.status === "war").length

@@ -1490,6 +1490,7 @@ document.addEventListener("click", (e) => {
         const refund = q.left < b.time ? 0.5 : 1;
         for (const k in b.cost) addRes(k, b.cost[k] * refund);
         S.queue.splice(idx, 1);
+        if (idx === 0) S.subAccBuild = 0;
         toast(
           refund < 1
             ? "Стройка отменена (возврат 50%)"

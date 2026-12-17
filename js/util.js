@@ -485,6 +485,12 @@ function assigned() {
 }
 const housingCap = () =>
   2 + bcount("hut") * 4 + bcount("house") * 8 + S.stage * 10;
+function overcrowdPenalty(house = popTotal(), cap = housingCap()) {
+  const over = Math.max(0, house - cap);
+  return over > 0
+    ? Math.min(32, 10 + Math.round((over / Math.max(1, cap)) * 20))
+    : 0;
+}
 const buildQueueMax = () => 3 + (S ? S.stage || 0 : 0);
 const scoutCost = () =>
   Math.max(
@@ -1002,6 +1008,7 @@ if (typeof module !== "undefined" && module.exports) {
     workersOf,
     assigned,
     housingCap,
+    overcrowdPenalty,
     rulingDyn,
     submitted,
     knMult,
@@ -1088,6 +1095,7 @@ if (typeof module !== "undefined" && module.exports) {
     workersOf,
     assigned,
     housingCap,
+    overcrowdPenalty,
     rulingDyn,
     submitted,
     knMult,
