@@ -269,15 +269,18 @@ function researchSubTick(dt) {
   S.subAccKn = (S.subAccKn || 0) + step;
 }
 
-function researchTick() {
+function researchTick(applySeasonal = true) {
   if (!Number.isFinite(S.knowledge) || S.knowledge < 0) S.knowledge = 0;
   if (!S.resProg || typeof S.resProg !== "object") S.resProg = {};
-  const baseInc = Number.isFinite(S.trend && S.trend.kn) ? S.trend.kn : 0;
-  const fullInc = S.research ? baseInc * dynTechBonus(S.research) : baseInc;
-  /* Под-тики уже начислили часть знания внутри сезона (researchSubTick):
-   * довносим остаток, чтобы итог сезона не менялся. */
-  const inc = Math.max(0, fullInc - (S.subAccKn || 0));
-  S.subAccKn = 0;
+  let inc = 0;
+  if (applySeasonal) {
+    const baseInc = Number.isFinite(S.trend && S.trend.kn) ? S.trend.kn : 0;
+    const fullInc = S.research ? baseInc * dynTechBonus(S.research) : baseInc;
+    /* Под-тики уже начислили часть знания внутри сезона (researchSubTick):
+     * довносим остаток, чтобы итог сезона не менялся. */
+    inc = Math.max(0, fullInc - (S.subAccKn || 0));
+    S.subAccKn = 0;
+  }
   if (S.research) {
     const hadQueue = Array.isArray(S.resQueue) && S.resQueue.length > 0;
     let overflow = inc,
@@ -311,6 +314,7 @@ function researchTick() {
         toast(`Открыто: ${t[1]}`, "ok", "📚");
         SFX.tech();
         S.research = null;
+        S._subKnTick = -1;
         updateEra();
         if (Array.isArray(S.resQueue)) {
           S.resQueue = S.resQueue.filter((qid) => !has(qid));

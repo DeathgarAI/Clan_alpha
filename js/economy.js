@@ -1877,6 +1877,27 @@ function buildSpeedNow() {
  * subTickStep). Сколько уже «предоплачено» под-тиками, помнит
  * S.subAccBuild; buildTick на границе сезона довносит только остаток,
  * поэтому итог сезона не меняется — меняется лишь плавность. */
+function applyBuildWork(work) {
+  if (!S || !Array.isArray(S.queue) || !S.queue.length) return;
+  let budget = Number(work) || 0;
+  let guard = 0;
+  while (S.queue.length > 0 && guard++ < 32) {
+    const q = S.queue[0];
+    if (budget > 0) {
+      q.left -= budget;
+      budget = 0;
+    }
+    if (q.left <= 0) {
+      const carry = -q.left;
+      q.left = 0;
+      if (!completeBuildHead()) break;
+      budget += carry;
+    } else {
+      break;
+    }
+  }
+}
+
 function buildSubTick(dt) {
   if (!S || !Array.isArray(S.queue) || !S.queue.length) return;
   /* Скорость считаем один раз на сезон (первый под-тик): buildTick на
@@ -1888,37 +1909,33 @@ function buildSubTick(dt) {
   const speed = S._subBS || 0;
   if (!(speed > 0)) return;
   const step = speed * dt;
-  S.queue[0].left -= step;
   S.subAccBuild = (S.subAccBuild || 0) + step;
+  applyBuildWork(step);
 }
 
 function buildTick() {
+  const acc = S.subAccBuild || 0;
+  S.subAccBuild = 0;
   if (!S.queue.length) {
-    S.subAccBuild = 0;
     S.trend.buildSpeed = 0;
     return;
   }
   const speed = buildSpeedNow();
   if (!(speed > 0)) {
-    S.subAccBuild = 0;
     S.trend.buildSpeed = 0;
     return;
   }
   /* Под-тики уже продвинули стройку внутри сезона (buildSubTick) —
    * довносим остаток, чтобы итог сезона совпадал с прежним. */
-  const acc = S.subAccBuild || 0;
-  S.subAccBuild = 0;
-  const q = S.queue[0];
-  q.left -= Math.max(0, speed - acc);
+  const rem = Math.max(0, speed - acc);
   S.trend.buildSpeed = speed;
-  if (q.left <= 0) completeBuildHead();
+  applyBuildWork(rem);
 }
 
 function completeBuildHead() {
   if (!S || !Array.isArray(S.queue) || !S.queue.length) return false;
   const q = S.queue[0];
   if (!q || q.left > 0) return false;
-  S.subAccBuild = 0;
   S.bld[q.id] = (S.bld[q.id] || 0) + 1;
   S.queue.shift();
   const def = BUILDINGS[q.id];
@@ -1949,7 +1966,6 @@ function moveBuildQueue(idx, dir) {
   const tmp = S.queue[i];
   S.queue[i] = S.queue[j];
   S.queue[j] = tmp;
-  if (i === 0 || j === 0) S.subAccBuild = 0;
   return true;
 }
 
@@ -2365,6 +2381,7 @@ if (typeof module !== "undefined" && module.exports) {
     produce,
     consume,
     autoCraftTick,
+    applyBuildWork,
     buildTick,
     buildSubTick,
     buildSpeedNow,
@@ -2404,6 +2421,7 @@ if (typeof module !== "undefined" && module.exports) {
     produce,
     consume,
     autoCraftTick,
+    applyBuildWork,
     buildTick,
     buildSubTick,
     buildSpeedNow,

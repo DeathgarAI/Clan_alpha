@@ -434,6 +434,80 @@ function migrateSave(d) {
     d.ui.logHidden = {};
   if (!d.ui.mv || typeof d.ui.mv !== "object") d.ui.mv = { z: 1, ox: 0, oy: 0 };
   d.ui.unread = 0;
+  if (typeof sanitizeName === "function") {
+    d.setName = sanitizeName(d.setName, 22) || "Очаг";
+    d.people.forEach((p) => {
+      if (!p || typeof p !== "object") return;
+      p.name = sanitizeName(p.name, 24) || "Путник";
+      if (p.deathCause) p.deathCause = sanitizeName(p.deathCause, 64);
+      if (p.mentorName) p.mentorName = sanitizeName(p.mentorName, 24);
+      if (p.apprenticeName)
+        p.apprenticeName = sanitizeName(p.apprenticeName, 24);
+    });
+    d.dyn.forEach((dyn, idx) => {
+      if (!dyn || typeof dyn !== "object") return;
+      dyn.name = sanitizeName(dyn.name, 40) || "Род";
+      if (dyn.epi) dyn.epi = sanitizeName(dyn.epi, 32);
+      if (dyn.founder) dyn.founder = sanitizeName(dyn.founder, 24);
+      if (dyn.motto) dyn.motto = sanitizeName(dyn.motto, 64);
+      if (!/^#[0-9a-fA-F]{3,8}$/.test(String(dyn.color || ""))) {
+        dyn.color =
+          typeof DYN_COLORS !== "undefined"
+            ? DYN_COLORS[idx % DYN_COLORS.length]
+            : "#e8b64c";
+      }
+    });
+    d.world.ents.forEach((e) => {
+      if (!e || typeof e !== "object") return;
+      e.name = sanitizeName(e.name, 40) || "Племя";
+      if (e.rulerName) e.rulerName = sanitizeName(e.rulerName, 24);
+      if (e.race) e.race = sanitizeName(e.race, 24);
+    });
+    d.holdings.forEach((h) => {
+      if (h && typeof h === "object")
+        h.name = sanitizeName(h.name, 40) || "Земли";
+    });
+    d.lands.forEach((l) => {
+      if (l && typeof l === "object")
+        l.name = sanitizeName(l.name, 40) || "Прежний край";
+    });
+    if (Array.isArray(d.reigns)) {
+      d.reigns.forEach((r) => {
+        if (!r || typeof r !== "object") return;
+        r.name = sanitizeName(r.name, 24) || "Правитель";
+        if (r.cause) r.cause = sanitizeName(r.cause, 64);
+      });
+    }
+    if (d.gameOver && typeof d.gameOver === "object" && d.gameOver.reason) {
+      d.gameOver.reason = sanitizeName(d.gameOver.reason, 120);
+    }
+    if (
+      d.succession &&
+      typeof d.succession === "object" &&
+      d.succession.cause
+    ) {
+      d.succession.cause = sanitizeName(d.succession.cause, 64);
+    }
+  }
+  if (!Array.isArray(d.log)) d.log = [];
+  d.log = d.log
+    .filter((e) => e && typeof e === "object")
+    .map((e) => ({
+      y: Number.isFinite(Number(e.y))
+        ? Math.max(1, Math.floor(Number(e.y)))
+        : 1,
+      s: Number.isFinite(Number(e.s))
+        ? clamp(Math.floor(Number(e.s)), 0, 3)
+        : 0,
+      cat: typeof LOGCATS !== "undefined" && LOGCATS[e.cat] ? e.cat : "sys",
+      icon: String(e.icon || "🕯️")
+        .replace(/[<>&'"`\u0000-\u001f\u007f]/g, "")
+        .slice(0, 8),
+      html:
+        typeof sanitizeLogHtml === "function"
+          ? sanitizeLogHtml(e.html)
+          : String(e.html || ""),
+    }));
   ensureAutoCfg(d);
   return d;
 }

@@ -30,7 +30,9 @@ function appendLogNode(e) {
   if (typeof isLogCatVisible === "function" && !isLogCatVisible(e.cat)) return;
   const d = document.createElement("div");
   d.className = "log-entry c-" + e.cat;
-  d.innerHTML = `<span class="li">${e.icon}</span><span><span class="lt">Год ${e.y} · ${SEASONS[e.s]}</span>${e.html}</span>`;
+  const safeHtml =
+    typeof sanitizeLogHtml === "function" ? sanitizeLogHtml(e.html) : e.html;
+  d.innerHTML = `<span class="li">${esc(e.icon || "")}</span><span><span class="lt">Год ${e.y} · ${SEASONS[e.s]}</span>${safeHtml}</span>`;
   list.prepend(d);
   while (list.children.length > 200) list.lastChild.remove();
 }
@@ -52,7 +54,9 @@ function rebuildLog() {
     const d = document.createElement("div");
     d.className = "log-entry c-" + e.cat;
     d.style.animation = "none";
-    d.innerHTML = `<span class="li">${e.icon}</span><span><span class="lt">Год ${e.y} · ${SEASONS[e.s]}</span>${e.html}</span>`;
+    const safeHtml =
+      typeof sanitizeLogHtml === "function" ? sanitizeLogHtml(e.html) : e.html;
+    d.innerHTML = `<span class="li">${esc(e.icon || "")}</span><span><span class="lt">Год ${e.y} · ${SEASONS[e.s]}</span>${safeHtml}</span>`;
     l.append(d);
   }
 }
@@ -208,7 +212,7 @@ function renderRuler() {
   el.innerHTML = `
  <div class="r-top"><div class="portrait">${esc(r.name[0] || "?")}</div>
  <div><div class="r-name">${esc(r.name)}</div><div class="hint">${S.stage < STAGES.length ? STAGES[S.stage][1] : "Владыка Предела"} · ${a} лет · правит ${reign} г.</div>
- ${dyn ? `<span class="tag" style="color:${dyn.color};border-color:${dyn.color}">🏛️ ${dyn.name}</span>` : `<span class="tag">Безымянный род</span>`}</div></div>
+ ${dyn ? `<span class="tag" style="color:${dyn.color};border-color:${dyn.color}">🏛️ ${esc(dyn.name)}</span>` : `<span class="tag">Безымянный род</span>`}</div></div>
  <div class="kv"><span>❤️ Здоровье</span><span class="meter ${hCls}" style="width:110px"><i style="width:${r.health}%"></i></span></div>
  <div class="kv"><span>👑 Правление</span><b class="mono">ур. ${lvl(r, "rule")}</b></div>
  ${(() => {
@@ -328,9 +332,27 @@ function renderDecision() {
   const doneCount = S.decisionBatchDone || 0;
 
   const el = $("decision");
-  if (!pd || !ev) {
+  if (!pd) {
     lastDecisionKey = "";
     el.innerHTML = "";
+    return;
+  }
+  if (!ev) {
+    lastDecisionKey = "";
+    if (typeof skipBrokenDecision === "function") {
+      skipBrokenDecision(
+        pd.eid,
+        "render:missing",
+        new Error("Event not found"),
+      );
+    } else {
+      S.pendingDecision = null;
+      if (typeof toast === "function")
+        toast("Событие пропущено из-за ошибки", "bad", "⚠️");
+    }
+    if (typeof save === "function") save(true);
+    if (S.pendingDecision) renderDecision();
+    else el.innerHTML = "";
     return;
   }
   try {
@@ -382,17 +404,23 @@ function renderDecision() {
         .join("")}</div>
     </div>`;
   } catch (err) {
-    console.error("Ошибка отрисовки события:", pd.eid, err);
-    if (Array.isArray(S.decisionQueue) && S.decisionQueue.length) {
-      S.decisionQueue.shift();
-      S.pendingDecision = S.decisionQueue[0] || null;
-    } else {
-      S.pendingDecision = null;
-    }
     lastDecisionKey = "";
-    el.innerHTML = "";
-    if (typeof toast === "function")
-      toast(`Сбой события (${pd.eid}) — пропущено`, "bad", "⚠️");
+    if (typeof skipBrokenDecision === "function") {
+      skipBrokenDecision(pd.eid, "render", err);
+    } else {
+      console.error("Ошибка события (render):", pd.eid, err);
+      if (Array.isArray(S.decisionQueue) && S.decisionQueue.length) {
+        S.decisionQueue.shift();
+        S.pendingDecision = S.decisionQueue[0] || null;
+      } else {
+        S.pendingDecision = null;
+      }
+      if (typeof toast === "function")
+        toast("Событие пропущено из-за ошибки", "bad", "⚠️");
+    }
+    if (typeof save === "function") save(true);
+    if (S.pendingDecision) renderDecision();
+    else el.innerHTML = "";
   }
 }
 function renderPanel(force) {
@@ -1234,7 +1262,7 @@ function viewPeople() {
     const pKids = aliveList.filter(
       (q) => q.parents && q.parents.includes(p.id),
     );
-    return `<div class="person-card"><div class="p-head"><div class="p-ava">${esc(p.name[0])}</div><div><b>${isR ? "👑 " : p.sex === "m" ? "♂ " : "♀ "}${esc(p.name)}</b><div class="hint">${a} лет ${a >= 70 ? "· наставник" : a < 12 ? "· ребёнок" : ""} ${dyn ? `· <span style="color:${dyn.color}">${dyn.name}</span>` : ""}</div></div></div>
+    return `<div class="person-card"><div class="p-head"><div class="p-ava">${esc(p.name[0])}</div><div><b>${isR ? "👑 " : p.sex === "m" ? "♂ " : "♀ "}${esc(p.name)}</b><div class="hint">${a} лет ${a >= 70 ? "· наставник" : a < 12 ? "· ребёнок" : ""} ${dyn ? `· <span style="color:${dyn.color}">${esc(dyn.name)}</span>` : ""}</div></div></div>
   ${p.inheritShare != null && a < 16 ? `<div class="hint">🧬 задаток ${Math.round(p.inheritShare * 100)}% ${a < 6 ? "(с 6 лет)" : "(раскрывается до 16)"}</div>` : ""}
   ${pars.length ? `<div class="hint">👪 от ${pars.map((x) => esc(x.name) + (x.alive ? "" : " †")).join(" и ")}</div>` : ""}
   ${sp && sp.alive ? `<div class="hint">💞 ${esc(sp.name)}</div>` : controlled && a >= 16 ? `<div class="hint" style="margin-top:4px"><button class="btn btn-s" data-a="openMarry" data-id="${p.id}" style="padding:2px 8px;font-size:11px">💞 Найти пару</button></div>` : ""}

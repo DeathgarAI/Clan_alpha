@@ -29,7 +29,7 @@ const EVENTS_ERA2 = [
             rulingDyn() ||
             S.dyn.find((d) => d && d.alive !== false) ||
             S.dyn[0];
-          return `${rd.name} +10 реп., соперники −8 реп., −4 ⚖️ согласия`;
+          return `${esc(rd.name)} +10 реп., соперники −8 реп., −4 ⚖️ согласия`;
         },
         fx: () => {
           const rd =
@@ -64,7 +64,7 @@ const EVENTS_ERA2 = [
           const other = S.dyn
             .filter((d) => d && d.alive !== false && d.id !== rd.id)
             .sort((a, b) => b.rep - a.rep)[0];
-          return `${other ? other.name : "Род"} +10 реп., ${rd.name} −6 реп., +4 ⚖️ согласия`;
+          return `${other ? esc(other.name) : "Род"} +10 реп., ${esc(rd.name)} −6 реп., +4 ⚖️ согласия`;
         },
         fx: () => {
           const rd =

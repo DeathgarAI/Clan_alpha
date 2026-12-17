@@ -1,14 +1,27 @@
 "use strict";
 let titleDiff = "normal",
   titleSex = "m";
+function requestStartGame() {
+  if ($("modalRoot").classList.contains("on")) return;
+  let hs = false;
+  try {
+    hs = !!localStorage.getItem(SAVE_KEY);
+  } catch (x) {}
+  if (hs) {
+    openModal(
+      `<h2>Начать заново?</h2><p class="lede">Старая летопись будет утрачена.</p><div style="display:flex;gap:10px;justify-content:center"><button class="btn btn-d" data-a="startYes">Да, разжечь новый костёр</button><button class="btn" data-a="modalClose">Отмена</button></div>`,
+    );
+  } else {
+    newGame();
+  }
+}
 function newGame() {
-  const cleanName = (v, max) =>
-    v
-      .replace(/[\u0000-\u001f\u007f<>]/g, "")
-      .trim()
-      .slice(0, max);
-  const nm = cleanName($("inName").value, 18) || pick(NAMES_M);
-  const st = cleanName($("inSet").value, 22) || pick(SET_NAMES);
+  try {
+    const prevSave = localStorage.getItem(SAVE_KEY);
+    if (prevSave) localStorage.setItem("rod_chronicle_backup_last", prevSave);
+  } catch (x) {}
+  const nm = sanitizeName($("inName").value, 18) || pick(NAMES_M);
+  const st = sanitizeName($("inSet").value, 22) || pick(SET_NAMES);
   const gp = typeof loadGamePrefs === "function" ? loadGamePrefs() : {};
   S = {
     v: 4,
@@ -238,13 +251,17 @@ function newGame() {
   }
 }
 let savesDirHandle = null;
+function saveReplacer(key, val) {
+  if (key && key[0] === "_") return undefined;
+  return val;
+}
 function buildSavePayload() {
   if (!S) return null;
   const curRng = typeof getRng === "function" ? getRng() : null;
   if (curRng && typeof curRng.getState === "function") {
     S.rngState = curRng.getState();
   }
-  return JSON.stringify(S, null, 2);
+  return JSON.stringify(S, saveReplacer);
 }
 function saveFileName() {
   const base =
@@ -413,49 +430,80 @@ async function openSavesDirModal() {
     await openImportPicker();
   }
 }
+function isQuotaError(e) {
+  return !!(
+    e &&
+    (e.name === "QuotaExceededError" ||
+      e.name === "NS_ERROR_DOM_QUOTA_REACHED" ||
+      e.code === 22 ||
+      e.code === 1014)
+  );
+}
 function save(silent) {
-  if (!S) return;
+  if (!S) return false;
+  const tmpKey = SAVE_KEY + "_tmp";
+  let tmpWritten = false;
   try {
     const json = buildSavePayload();
-    if (!json) return;
+    if (!json) return false;
+    localStorage.setItem(tmpKey, json);
+    tmpWritten = true;
+    localStorage.removeItem(SAVE_KEY);
     localStorage.setItem(SAVE_KEY, json);
+    localStorage.removeItem(tmpKey);
     if (savesDirHandle) {
       writeSaveToDir(json, silent ? "autosave.json" : saveFileName());
     }
     if (!silent) toast("Летопись сохранена", "ok", "💾");
-    $("saveDot").classList.add("flash");
-    setTimeout(() => $("saveDot").classList.remove("flash"), 900);
-  } catch (e) {}
-}
-function loadSave() {
-  try {
-    let raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) {
-      const legacyKeys = [
-        "rod_chronicle_v3",
-        "rod_chronicle_v2",
-        "rod_chronicle",
-      ];
-      for (const lk of legacyKeys) {
-        const legacyRaw = localStorage.getItem(lk);
-        if (legacyRaw) {
-          raw = legacyRaw;
-          break;
-        }
-      }
+    const dot = $("saveDot");
+    if (dot) {
+      dot.classList.add("flash");
+      setTimeout(() => dot.classList.remove("flash"), 900);
     }
-    if (!raw) return false;
-    const parsed = JSON.parse(raw);
-    if (typeof validateSaveData === "function" && !validateSaveData(parsed))
-      return false;
-    const d = migrateSave(parsed);
-    if (!d) return false;
-    S = d;
-    rebuildTerritory();
     return true;
   } catch (e) {
+    if (tmpWritten) {
+      try {
+        if (localStorage.getItem(SAVE_KEY)) localStorage.removeItem(tmpKey);
+      } catch (_) {}
+    }
+    if (isQuotaError(e)) {
+      console.error("Ошибка сохранения (квота localStorage):", e);
+      toast("Хранилище переполнено — экспортируйте сейв в файл", "bad", "💾");
+    } else {
+      console.error("Ошибка сохранения:", e);
+      if (!silent) toast("Не удалось сохранить летопись", "bad", "💾");
+    }
     return false;
   }
+}
+function readStoredSave() {
+  const keys = [
+    SAVE_KEY,
+    SAVE_KEY + "_tmp",
+    "rod_chronicle_v3",
+    "rod_chronicle_v2",
+    "rod_chronicle",
+  ];
+  for (const k of keys) {
+    try {
+      const raw = localStorage.getItem(k);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw);
+      if (typeof validateSaveData === "function" && !validateSaveData(parsed))
+        continue;
+      const d = migrateSave(parsed);
+      if (d) return d;
+    } catch (_) {}
+  }
+  return null;
+}
+function loadSave() {
+  const d = readStoredSave();
+  if (!d) return false;
+  S = d;
+  rebuildTerritory();
+  return true;
 }
 function resumeGame() {
   last = performance.now();
@@ -559,7 +607,8 @@ function subTick() {
   } else if (res.ran) {
     // Под-тик: шапка (ход сезона, стройка, наука) оживает внутри сезона.
     D.status = 1;
-    if (typeof renderStatus === "function") renderStatus();
+    if (D.build || D.settle) renderAll();
+    else if (typeof renderStatus === "function") renderStatus();
   }
 }
 
@@ -723,18 +772,9 @@ document.addEventListener("click", (e) => {
     case "diceSet":
       $("inSet").value = pick(SET_NAMES);
       break;
-    case "start": {
-      let hs = false;
-      try {
-        hs = !!localStorage.getItem(SAVE_KEY);
-      } catch (x) {}
-      if (hs)
-        openModal(
-          `<h2>Начать заново?</h2><p class="lede">Старая летопись будет утрачена.</p><div style="display:flex;gap:10px;justify-content:center"><button class="btn btn-d" data-a="startYes">Да, разжечь новый костёр</button><button class="btn" data-a="modalClose">Отмена</button></div>`,
-        );
-      else newGame();
+    case "start":
+      requestStartGame();
       break;
-    }
     case "startYes":
       closeModal();
       newGame();
@@ -1131,12 +1171,14 @@ document.addEventListener("click", (e) => {
     case "restartYes":
       try {
         localStorage.removeItem(SAVE_KEY);
+        localStorage.removeItem(SAVE_KEY + "_tmp");
       } catch (x) {}
       goTitle();
       break;
     case "goTitle":
       try {
         localStorage.removeItem(SAVE_KEY);
+        localStorage.removeItem(SAVE_KEY + "_tmp");
       } catch (x) {}
       goTitle();
       break;
@@ -1369,12 +1411,13 @@ document.addEventListener("click", (e) => {
       }
       if (!S.research || S.knowledge < 1) break;
       const t = TECHS.find((x) => x[0] === S.research);
+      if (!t) break;
       const need = t[3] - (S.resProg[S.research] || 0);
       const pour = Math.min(S.knowledge, Math.max(0, need));
       S.knowledge -= pour;
       S.resProg[S.research] = (S.resProg[S.research] || 0) + pour;
       floaty(el, "⚡+" + Math.round(pour));
-      researchTick();
+      researchTick(false);
       markAll();
       renderAll();
       break;
@@ -1490,7 +1533,6 @@ document.addEventListener("click", (e) => {
         const refund = q.left < b.time ? 0.5 : 1;
         for (const k in b.cost) addRes(k, b.cost[k] * refund);
         S.queue.splice(idx, 1);
-        if (idx === 0) S.subAccBuild = 0;
         toast(
           refund < 1
             ? "Стройка отменена (возврат 50%)"
@@ -2093,9 +2135,11 @@ document.addEventListener("keydown", (e) => {
     e.target.tagName === "SELECT" ||
     e.target.tagName === "TEXTAREA"
   ) {
-    if (e.key === "Enter" && !$("title").classList.contains("hidden"))
-      newGame();
-    else if (
+    if (e.key === "Enter" && !$("title").classList.contains("hidden")) {
+      e.preventDefault();
+      if (e.target.blur) e.target.blur();
+      requestStartGame();
+    } else if (
       e.key === "Enter" &&
       S &&
       e.target.classList &&
@@ -2123,11 +2167,6 @@ document.addEventListener("keydown", (e) => {
     }
     return;
   }
-  if (!$("title").classList.contains("hidden")) {
-    if (e.key === "Enter") newGame();
-    return;
-  }
-  if (!S) return;
   if (
     e.key === "Escape" &&
     modalDismissable &&
@@ -2136,6 +2175,18 @@ document.addEventListener("keydown", (e) => {
     closeModal();
     return;
   }
+  if (!$("title").classList.contains("hidden")) {
+    if (
+      e.key === "Enter" &&
+      !$("modalRoot").classList.contains("on") &&
+      !(e.target && e.target.closest && e.target.closest("button, a"))
+    ) {
+      e.preventDefault();
+      requestStartGame();
+    }
+    return;
+  }
+  if (!S) return;
   if ($("modalRoot").classList.contains("on")) return;
   if (e.code === "Space") {
     e.preventDefault();
@@ -2379,31 +2430,11 @@ window.addEventListener("beforeunload", () => {
   $("inName").value = pick(titleSex === "m" ? NAMES_M : NAMES_F);
   $("inSet").value = pick(SET_NAMES);
   try {
-    let raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) {
-      const legacyKeys = [
-        "rod_chronicle_v3",
-        "rod_chronicle_v2",
-        "rod_chronicle",
-      ];
-      for (const lk of legacyKeys) {
-        const legacyRaw = localStorage.getItem(lk);
-        if (legacyRaw) {
-          raw = legacyRaw;
-          break;
-        }
-      }
-    }
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (typeof validateSaveData !== "function" || validateSaveData(parsed)) {
-        const d = migrateSave(parsed);
-        if (d && d.map) {
-          $("contWrap").style.display = "block";
-          $("btnCont").innerHTML =
-            `📜 Продолжить: год ${Math.floor(d.tick / 4) + 1} · ${ERAS[d.era || 0][0]} · ${esc(d.setName || "Народ")}`;
-        }
-      }
+    const d = readStoredSave();
+    if (d && d.map) {
+      $("contWrap").style.display = "block";
+      $("btnCont").innerHTML =
+        `📜 Продолжить: год ${Math.floor(d.tick / 4) + 1} · ${ERAS[d.era || 0][0]} · ${esc(d.setName || "Народ")}`;
     }
   } catch (e) {}
   renderFilters();

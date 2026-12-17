@@ -3,7 +3,10 @@
 function newPerson(o) {
   const p = {
     id: S.nextId++,
-    name: o.name,
+    name:
+      typeof sanitizeName === "function"
+        ? sanitizeName(o.name, 24) || "Путник"
+        : o.name,
     sex: o.sex,
     birth: S.tick - o.age * 4,
     sk: o.sk || {},
@@ -148,7 +151,7 @@ function foundDynasty(p, sk) {
   log(
     "rod",
     "🏛️",
-    `<b>${esc(p.name)}</b> достигает мастерства «${SKILLS[sk][0]}». Основан <b style="color:${d.color}">${d.name}</b>. ${d.motto}`,
+    `<b>${esc(p.name)}</b> достигает мастерства «${SKILLS[sk][0]}». Основан <b style="color:${d.color}">${esc(d.name)}</b>. ${esc(d.motto)}`,
   );
   toast(`Основан ${d.name}!`, "ok", "🏛️");
   SFX.win();
@@ -223,7 +226,7 @@ function foundCadet(p, forcedSk = null) {
   log(
     "rod",
     "🌿",
-    `<b>${esc(p.name)}</b> отделяется и основывает <b style="color:${d.color}">${d.name}</b>. Склонность: ${JOBS[spec].i} ${JOBS[spec].n} (${Math.round(d.specWeight * 100)}%), добыча пищи ~20%.`,
+    `<b>${esc(p.name)}</b> отделяется и основывает <b style="color:${d.color}">${esc(d.name)}</b>. Склонность: ${JOBS[spec].i} ${JOBS[spec].n} (${Math.round(d.specWeight * 100)}%), добыча пищи ~20%.`,
   );
   toast(
     `${p.name} ${p.sex === "f" ? "основала" : "основал"} свой род`,
@@ -461,7 +464,7 @@ function cadetBirths() {
       log(
         "rod",
         "👶",
-        `${d ? d.name : "Народ"}: у <b>${esc(m.name)}</b> и <b>${esc(f.name)}</b> ${c.sex === "f" ? "родилась дочь" : "родился сын"} <b>${esc(c.name)}</b> (задаток ${Math.round(share * 100)}%).`,
+        `${d ? esc(d.name) : "Народ"}: у <b>${esc(m.name)}</b> и <b>${esc(f.name)}</b> ${c.sex === "f" ? "родилась дочь" : "родился сын"} <b>${esc(c.name)}</b> (задаток ${Math.round(share * 100)}%).`,
       );
       D.rod = 1;
       D.people = 1;
@@ -469,22 +472,36 @@ function cadetBirths() {
 }
 function tryRescueLonelyRuler() {
   const r = ruler();
-  if (
-    r &&
-    r.alive &&
-    r.spouse == null &&
-    age(r) < 48 &&
-    popTotal() <= 3 &&
-    alive().length < 26
-  ) {
+  if (!r || !r.alive || r.spouse != null || personFertility(r) <= 0) return;
+  const rDyn = r.dyn != null ? r.dyn : null;
+  const canNamed =
+    typeof canAddNamedToDyn === "function"
+      ? canAddNamedToDyn(rDyn, 2)
+      : alive().length < 26;
+  if (!canNamed) return;
+
+  const dynMems = alive().filter((p) =>
+    rDyn != null ? p.dyn === rDyn : p.dyn == null,
+  );
+  const hasFertilePair = dynMems.some((p) => {
+    const sp = spouseOf(p);
+    return sp && sp.alive && coupleFertility(p, sp) > 0;
+  });
+  const hasYoungHeir = dynMems.some((p) => p.id !== r.id && age(p) < 16);
+  const a = age(r);
+  const urgentBottom = popTotal() <= 3 && a >= 18;
+  const lateCrisis = a >= 36 && !hasFertilePair && !hasYoungHeir;
+
+  if (urgentBottom || lateCrisis) {
     const sp = newPerson({
       name: pick(r.sex === "m" ? NAMES_F : NAMES_M),
       sex: r.sex === "m" ? "f" : "m",
-      age: Math.min(32, Math.max(18, age(r) - 2)),
+      age: Math.min(32, Math.max(18, a - 2)),
       sk: { gather: 20 },
       dyn: r.dyn,
     });
     r.spouse = sp.id;
+    r.awaitingSpouse = false;
     sp.spouse = r.id;
     log(
       "rod",
@@ -563,7 +580,7 @@ function tryFormAdultMarriages(heirId) {
     .forEach((p) => {
       if (p.id === S.rulerId || p.spouse != null) return;
       const a = age(p);
-      if (a < 20 || a > 32 || !chance(0.55)) return;
+      if (a < 18 || a > 40 || !chance(0.55)) return;
       let sp = alive().find(
         (q) =>
           q.sex !== p.sex &&
@@ -571,7 +588,7 @@ function tryFormAdultMarriages(heirId) {
           q.id !== S.rulerId &&
           q.id !== heirId &&
           age(q) >= 18 &&
-          age(q) <= 32 &&
+          age(q) <= 40 &&
           !isCloseKin(p, q),
       );
       let origin = null;
@@ -630,11 +647,11 @@ function marryWithLocal(p, cand) {
   if (p.dyn != null && cand.dyn == null) {
     cand.dyn = p.dyn;
     const d = S.dyn.find((x) => x.id === p.dyn);
-    if (d) note = ` (${esc(cand.name)} входит в ${d.name})`;
+    if (d) note = ` (${esc(cand.name)} входит в ${esc(d.name)})`;
   } else if (p.dyn == null && cand.dyn != null) {
     p.dyn = cand.dyn;
     const d = S.dyn.find((x) => x.id === cand.dyn);
-    if (d) note = ` (${esc(p.name)} входит в ${d.name})`;
+    if (d) note = ` (${esc(p.name)} входит в ${esc(d.name)})`;
   } else if (p.dyn != null && cand.dyn != null && p.dyn !== cand.dyn) {
     const d1 = S.dyn.find((x) => x.id === p.dyn);
     const d2 = S.dyn.find((x) => x.id === cand.dyn);
@@ -1139,7 +1156,7 @@ function processMigrantQueues() {
   alive()
     .filter((p) => p.awaitingSpouse)
     .forEach((p) => {
-      if (p.id === S.rulerId || p.spouse != null || age(p) > 42) {
+      if (p.id === S.rulerId || p.spouse != null || personFertility(p) <= 0) {
         p.awaitingSpouse = false;
         return;
       }
@@ -1150,7 +1167,7 @@ function processMigrantQueues() {
           q.id !== S.rulerId &&
           q.id !== heirId &&
           age(q) >= 18 &&
-          age(q) <= 38 &&
+          age(q) <= 40 &&
           !isCloseKin(p, q),
       );
       if (local) {
@@ -1807,7 +1824,7 @@ function autoResolveSuccession() {
     log(
       "rod",
       "👑",
-      `Трон крови пуст — совет передает власть <b style="color:${dyns[0].d.color}">${dyns[0].d.name}</b>: правит <b>${esc(best.name)}</b>.`,
+      `Трон крови пуст — совет передает власть <b style="color:${dyns[0].d.color}">${esc(dyns[0].d.name)}</b>: правит <b>${esc(best.name)}</b>.`,
     );
     crown(best, true);
     return;

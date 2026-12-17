@@ -252,7 +252,7 @@ function tickSimulation(fromSubTick) {
               log(
                 "rod",
                 "🏛️",
-                `${esc(p.name)} прославляет ${d.name} мастерством «${SKILLS[sk][0]}».`,
+                `${esc(p.name)} прославляет ${esc(d.name)} мастерством «${SKILLS[sk][0]}».`,
               );
             }
           }

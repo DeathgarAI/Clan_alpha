@@ -90,7 +90,7 @@ function openSuccession(cause) {
           );
         })[0];
         const isChild = age(best) < 16;
-        html += `<button class="heir-card" data-a="dyn" data-id="${d.id}"><b class="serif" style="font-size:17px;color:${d.color}">🏛️ ${d.name}</b><div class="dyn-rep"><span class="hint">Репутация</span><span class="meter"><i style="width:${clamp(d.rep, 0, 100)}%"></i></span><b class="mono">${Math.round(d.rep)}</b></div><div class="hint" style="margin-top:6px">Кандидат: <b>${esc(best.name)}</b>, ${age(best)} лет${isChild ? " <span class='warn'>(регентство)</span>" : ""}</div></button>`;
+        html += `<button class="heir-card" data-a="dyn" data-id="${d.id}"><b class="serif" style="font-size:17px;color:${d.color}">🏛️ ${esc(d.name)}</b><div class="dyn-rep"><span class="hint">Репутация</span><span class="meter"><i style="width:${clamp(d.rep, 0, 100)}%"></i></span><b class="mono">${Math.round(d.rep)}</b></div><div class="hint" style="margin-top:6px">Кандидат: <b>${esc(best.name)}</b>, ${age(best)} лет${isChild ? " <span class='warn'>(регентство)</span>" : ""}</div></button>`;
       });
       html += `</div>`;
     } else {
@@ -750,9 +750,9 @@ function openMarriageModal(pid) {
             p.dyn != null && c.dyn == null
               ? `<span class="ok">Войдёт в род</span>`
               : p.dyn != null && c.dyn != null && p.dyn !== c.dyn
-                ? `<span style="color:${dyn ? dyn.color : "var(--gold)"}">${dyn ? dyn.name : "Другой род"} (+3 реп.)</span>`
+                ? `<span style="color:${dyn ? dyn.color : "var(--gold)"}">${dyn ? esc(dyn.name) : "Другой род"} (+3 реп.)</span>`
                 : dyn
-                  ? `<span style="color:${dyn.color}">${dyn.name}</span>`
+                  ? `<span style="color:${dyn.color}">${esc(dyn.name)}</span>`
                   : "Без рода";
           return `<button class="heir-card" data-a="marryLocal" data-pid="${p.id}" data-cid="${c.id}">
             <b>${c.sex === "m" ? "♂" : "♀"} ${esc(c.name)}</b> <span class="hint">· ${age(c)} лет</span>

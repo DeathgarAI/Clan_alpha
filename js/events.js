@@ -308,15 +308,70 @@ function maybeEvent() {
   }
 }
 
+function advanceDecisionQueue() {
+  if (!S) return;
+  if (!Array.isArray(S.decisionQueue)) S.decisionQueue = [];
+  if (S.decisionQueue.length > 0) {
+    if (!S.pendingDecision || S.decisionQueue[0] === S.pendingDecision) {
+      S.decisionQueue.shift();
+    } else {
+      const idx = S.decisionQueue.indexOf(S.pendingDecision);
+      if (idx >= 0) S.decisionQueue.splice(idx, 1);
+      else S.decisionQueue.shift();
+    }
+  }
+  S.decisionBatchDone = (S.decisionBatchDone || 0) + 1;
+
+  if (S.decisionQueue.length > 0) {
+    S.pendingDecision = S.decisionQueue[0];
+  } else {
+    S.pendingDecision = null;
+    S.decisionBatchDone = 0;
+    S.decisionBatchTotal = 0;
+    const decEl = typeof $ === "function" ? $("decision") : null;
+    if (decEl) decEl.innerHTML = "";
+  }
+}
+
+function skipBrokenDecision(eid, phase, err) {
+  console.error(`Ошибка события (${phase}):`, eid, err);
+  advanceDecisionQueue();
+  if (typeof toast === "function") {
+    toast("Событие пропущено из-за ошибки", "bad", "⚠️");
+  }
+}
+
 function resolveChoice(i) {
+  if (!S) return;
   if (!Array.isArray(S.decisionQueue)) S.decisionQueue = [];
   const current = S.pendingDecision || S.decisionQueue[0];
   if (!current) return;
   const ev = EVENTS.find((e) => e.id === current.eid);
-  if (!ev || !ev.ch[i]) return;
   const vars = current.vars || {};
-  if (ev.ch[i].cond && !ev.ch[i].cond(vars)) return;
-  if (ev.ch[i].disabled && ev.ch[i].disabled(vars)) return;
+  if (!ev) {
+    skipBrokenDecision(
+      current.eid,
+      "resolve:missing",
+      new Error("Event not found"),
+    );
+    if (typeof rebuildTerritory === "function") rebuildTerritory();
+    if (typeof markAll === "function") markAll();
+    if (typeof renderAll === "function") renderAll();
+    if (typeof save === "function") save(true);
+    return;
+  }
+  if (!Array.isArray(ev.ch) || !ev.ch[i]) return;
+  try {
+    if (ev.ch[i].cond && !ev.ch[i].cond(vars)) return;
+    if (ev.ch[i].disabled && ev.ch[i].disabled(vars)) return;
+  } catch (err) {
+    skipBrokenDecision(current.eid, "resolve:cond", err);
+    if (typeof rebuildTerritory === "function") rebuildTerritory();
+    if (typeof markAll === "function") markAll();
+    if (typeof renderAll === "function") renderAll();
+    if (typeof save === "function") save(true);
+    return;
+  }
 
   const sel = typeof $ === "function" ? $("decJobSel") : null;
   const hSel = typeof $ === "function" ? $("decHeirSel") : null;
@@ -324,29 +379,17 @@ function resolveChoice(i) {
   if (sel) vars.pickedJob = sel.value;
 
   // Выполняем выбор
-  ev.ch[i].fx(vars);
-
-  // Снимаем решённое событие с очереди
-  if (S.decisionQueue.length > 0) {
-    S.decisionQueue.shift();
-  }
-  S.decisionBatchDone = (S.decisionBatchDone || 0) + 1;
-
-  if (S.decisionQueue.length > 0) {
-    // В очереди ещё есть события — переходим к следующему
-    S.pendingDecision = S.decisionQueue[0];
-  } else {
-    // Все решения приняты
-    S.pendingDecision = null;
-    S.decisionBatchDone = 0;
-    S.decisionBatchTotal = 0;
-    if ($("decision")) $("decision").innerHTML = "";
+  try {
+    ev.ch[i].fx(vars);
+    advanceDecisionQueue();
+  } catch (err) {
+    skipBrokenDecision(current.eid, "resolve:fx", err);
   }
 
-  rebuildTerritory();
-  markAll();
-  renderAll();
-  save(true);
+  if (typeof rebuildTerritory === "function") rebuildTerritory();
+  if (typeof markAll === "function") markAll();
+  if (typeof renderAll === "function") renderAll();
+  if (typeof save === "function") save(true);
 }
 
 /* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST === */
@@ -361,6 +404,8 @@ if (typeof module !== "undefined" && module.exports) {
     enqueueDecision,
     triggerEventById,
     maybeEvent,
+    advanceDecisionQueue,
+    skipBrokenDecision,
     resolveChoice,
     eraMatches,
     registerEvents,
@@ -379,6 +424,8 @@ if (typeof module !== "undefined" && module.exports) {
     enqueueDecision,
     triggerEventById,
     maybeEvent,
+    advanceDecisionQueue,
+    skipBrokenDecision,
     resolveChoice,
     eraMatches,
     registerEvents,

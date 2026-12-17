@@ -2481,7 +2481,7 @@ const EVENTS = [
         .map((t) => (TRAITS[t] ? TRAITS[t][0] : t))
         .join(", ");
       const d = p.dyn != null ? S.dyn.find((x) => x.id === p.dyn) : null;
-      return `<b>${esc(p.name)}</b> ${p.sex === "f" ? "достигла" : "достиг"} ${age(p)} лет — пора встать приступить делу.${topSk ? `<br><span class="hint">Навыки: ${topSk}</span>` : ""}${tr ? `<br><span class="hint">Черты: ${tr}${d ? ` · род: <span style="color:${d.color}">${d.name}</span>` : ""}</span>` : ""}<br><span class="ok">Рекомендовано: ${JOBS[best].i} ${JOBS[best].n}</span>`;
+      return `<b>${esc(p.name)}</b> ${p.sex === "f" ? "достигла" : "достиг"} ${age(p)} лет — пора встать приступить делу.${topSk ? `<br><span class="hint">Навыки: ${topSk}</span>` : ""}${tr ? `<br><span class="hint">Черты: ${tr}${d ? ` · род: <span style="color:${d.color}">${esc(d.name)}</span>` : ""}</span>` : ""}<br><span class="ok">Рекомендовано: ${JOBS[best].i} ${JOBS[best].n}</span>`;
     },
     extraHtml: (v) => {
       const p = byId(v.pid);
