@@ -96,11 +96,12 @@ import "./wiki.js";
 let titleDiff = "normal",
   titleSex = "m";
 
-/* Разрыв цикла storage ↔ util (раздел 6 плана, задача № 3 очереди работ):
- * util.js больше не импортирует loadPrefs из storage.js; снимок pause-настроек
- * вносится с уровня приложения (будущий app/boot.js) — при старте и после
- * каждого изменения/сброса настроек (обработчики "pref" и "resetPrefs"). */
-setPausePrefs(loadPrefs());
+/* Разрыв цикла storage ↔ util (раздел 6 плана, задача № 3): util.js
+ * хранит снимок pause-настроек и получает свежие значения через
+ * setPausePrefs. Снимок обновляется в рантайме, а НЕ при загрузке модуля:
+ * вызов на верхнем уровне ломался TDZ при порядке загрузки, когда main.js
+ * оценивается до завершения util.js (импорт графов из тестов). Точки
+ * обновления: newGame()/resumeGame() и обработчики "pref"/"resetPrefs". */
 
 function requestStartGame() {
   if ($("modalRoot").classList.contains("on")) return;
@@ -117,6 +118,7 @@ function requestStartGame() {
   }
 }
 function newGame() {
+  setPausePrefs(loadPrefs());
   try {
     const prevSave = localStorage.getItem(SAVE_KEY);
     if (prevSave) localStorage.setItem("rod_chronicle_backup_last", prevSave);
@@ -607,6 +609,7 @@ function loadSave() {
   return true;
 }
 function resumeGame() {
+  setPausePrefs(loadPrefs());
   last = performance.now();
   acc = 0;
   mapAcc = 0;
