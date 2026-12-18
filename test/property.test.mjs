@@ -396,7 +396,6 @@ describe("инварианты игры после N тиков (smoke property)
             tickLogicOnly();
             if (S.gameOver) break;
           }
-          const S = S;
           // Инварианты
           if (S.stability < 0 || S.stability > 100) return false;
           if (popTotal() < 0) return false;

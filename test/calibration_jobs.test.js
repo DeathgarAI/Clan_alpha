@@ -78,26 +78,6 @@ function setupTestDomAndStubs() {
     document.body.innerHTML =
       '<div id="eraFlash"></div><div id="modalRoot"><div id="modalBox"></div></div><div id="decision"></div><div id="toasts"></div><div id="logList"></div>';
   }
-  globalThis.openProclaim = () => {
-    if (S) S.pendingProclaim = true;
-  };
-  globalThis.openSuccession = (cause) => {
-    if (S) S.succession = { cause };
-  };
-  globalThis.showVictory = () => {
-    if (S) S.victoryShown = true;
-  };
-  globalThis.showGameOver = () => {};
-  globalThis.gameOverFn = (reason) => {
-    if (S) S.gameOver = { reason };
-  };
-  globalThis.renderDecision = () => {};
-  globalThis.closeModal = () => {};
-  globalThis.markAll = () => {};
-  globalThis.renderAll = () => {};
-  globalThis.save = () => {};
-  globalThis.rebuildLog = () => {};
-  globalThis.appendLogNode = () => {};
 }
 
 const TECH_PATHS = {

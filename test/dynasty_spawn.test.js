@@ -54,34 +54,6 @@ function initTestWorld() {
     document.body.innerHTML =
       '<div id="eraFlash"></div><div id="modalRoot"><div id="modalBox"></div></div><div id="decision"></div><div id="toasts"></div><div id="logList"></div>';
   }
-  globalThis.openProclaim = () => {};
-  globalThis.openSuccession = () => {};
-  globalThis.showVictory = () => {};
-  globalThis.showGameOver = () => {};
-  globalThis.gameOverFn = () => {};
-  globalThis.renderDecision = () => {};
-  globalThis.closeModal = () => {};
-  globalThis.markAll = () => {};
-  globalThis.renderAll = () => {};
-  globalThis.save = () => {};
-  globalThis.rebuildLog = () => {};
-  globalThis.appendLogNode = () => {};
-  globalThis.SFX = {
-    birth: () => {},
-    win: () => {},
-    death: () => {},
-    craft: () => {},
-    click: () => {},
-    event: () => {},
-    tech: () => {},
-    war: () => {},
-    raid: () => {},
-    stage: () => {},
-    error: () => {},
-    chop: () => {},
-    splash: () => {},
-    launch: () => {},
-  };
 
   setS({
     v: 4,

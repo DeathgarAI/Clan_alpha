@@ -67,76 +67,11 @@ import { describe, it, expect } from "vitest";
 
 
 
-function createMockEl() {
-  return {
-    innerHTML: "",
-    textContent: "",
-    value: "",
-    style: {},
-    classList: {
-      add: () => {},
-      remove: () => {},
-      contains: () => false,
-      toggle: () => {},
-    },
-    children: [],
-    childNodes: [],
-    firstElementChild: null,
-    append: () => {},
-    prepend: () => {},
-    remove: () => {},
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    offsetWidth: 0,
-    offsetHeight: 0,
-  };
-}
-
 function setupTestDomAndStubs() {
-  globalThis.D = {};
-  if (typeof document === "undefined") {
-    const mockEls = {
-      eraFlash: createMockEl(),
-      decision: createMockEl(),
-      modalRoot: createMockEl(),
-      modalBox: createMockEl(),
-      toasts: createMockEl(),
-      logList: createMockEl(),
-      saveDot: createMockEl(),
-      muteBtn: createMockEl(),
-    };
-    globalThis.document = {
-      getElementById: (id) => mockEls[id] || null,
-      body: createMockEl(),
-      createElement: () => createMockEl(),
-    };
-  } else {
+  if (typeof document !== "undefined") {
     document.body.innerHTML =
       '<div id="eraFlash"></div><div id="modalRoot"><div id="modalBox"></div></div><div id="decision"></div><div id="toasts"></div><div id="logList"></div>';
   }
-  globalThis.$ = (id) =>
-    typeof document !== "undefined" ? document.getElementById(id) : null;
-
-  globalThis.openProclaim = () => {
-    if (S) S.pendingProclaim = true;
-  };
-  globalThis.openSuccession = (cause) => {
-    if (S) S.succession = { cause };
-  };
-  globalThis.showVictory = () => {
-    if (S) S.victoryShown = true;
-  };
-  globalThis.showGameOver = () => {};
-  globalThis.gameOverFn = (reason) => {
-    if (S) S.gameOver = { reason };
-  };
-  globalThis.renderDecision = () => {};
-  globalThis.closeModal = () => {};
-  globalThis.markAll = () => {};
-  globalThis.renderAll = () => {};
-  globalThis.save = () => {};
-  globalThis.rebuildLog = () => {};
-  globalThis.appendLogNode = () => {};
 }
 
 function createSimGame(seed, mode = "standard") {
