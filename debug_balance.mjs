@@ -4,9 +4,9 @@
 //   node debug_balance.js
 //
 // Что делает:
-//   1) поднимает то же тестовое окружение, что и vitest (через require('./test/setup.js')),
-//      то есть все игровые скрипты и хелперы (newGameForTests, tickLogicOnly, mulberry32, ...)
-//      оказываются в globalThis;
+//   1) поднимает то же тестовое окружение, что и vitest (через
+//      scripts/headless.mjs: JSDOM + загрузка игры), хелперы берёт прямым
+//      импортом из test/helpers.js;
 //   2) прогоняет 200 тиков на нескольких сидах для каждой сложности (soft/hard);
 //   3) печатает сравнительную таблицу: для каждого сида — число смертей/рождений,
 //      была ли игра окончена (gameOver), выполняется ли assertion
@@ -31,23 +31,25 @@
 // `deathsHard >= deathsSoft`. С исходным `seed=13` это падало — скрипт
 // помог понять почему.
 
-// Безголовый загрузчик игры (JSDOM + вся игра через импорты + живой мост S).
+// Безголовый загрузчик игры (JSDOM + тестовое окружение + загрузка игры).
+// Хелперы и игровые модули — динамическим import'ом ПОСЛЕ него: в графе есть
+// module-level доступ к DOM, а после headless модули уже в кэше.
 await import("./scripts/headless.mjs");
-
-const newGameForTests = globalThis.newGameForTests;
-const tickLogicOnly = globalThis.tickLogicOnly;
+const { newGameForTests, tickLogicOnly } = await import("./test/helpers.js");
+const util = await import("./js/util.js");
+const { alive, popTotal } = util;
 
 function run(diff, seed, ticks) {
   newGameForTests({ seed, diff });
-  const S = globalThis.S;
+  const S = util.S; // текущее состояние (newGameForTests → setS); тики его мутируют
   for (let i = 0; i < ticks; i++) tickLogicOnly();
   return {
     diff,
     seed,
     deaths: S.stats.deaths,
     births: S.stats.births,
-    pop: globalThis.popTotal(),
-    aliveCount: globalThis.alive().length,
+    pop: popTotal(),
+    aliveCount: alive().length,
     hunger: S.hunger,
     knowledge: S.knowledge,
     tick: S.tick,

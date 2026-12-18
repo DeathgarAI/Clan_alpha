@@ -4,21 +4,21 @@
  * так: classic-скрипты подключались через require() и раскладывали свои имена
  * в globalThis (мосты S/T в shim-блоках), а test/setup.js подставлял заглушки
  * DOM-функций. После ESM (shim-блоки удалены, правило 11.3 плана) этот способ
- * исчез — загрузчик ниже воссоздаёт ту же среду:
+ * исчез — загрузчик ниже воссоздаёт ТОЛЬКО окружение:
  *
  *   1) поднимает JSDOM с телом index.html (без <script>-тегов);
  *   2) ставит глобалы window/document/localStorage/navigator/location
  *      и заглушку canvas-context (jsdom без пакета canvas);
  *   3) импортирует test/setup.js (FakeAudioContext, фиксация Date.now);
  *   4) отключает кадровый цикл (requestAnimationFrame → no-op);
- *   5) импортирует js/main.js — вся игра, boot() отрабатывает на готовом DOM;
- *   6) раскладывает имена всех модулей в globalThis и ставит ЖИВЫЕ мосты
- *      S/T через accessor (аналог бывшего Object.defineProperty в util.js);
- *   7) добавляет тестовые хелперы (__makeS/__setS/newGameForTests/tickLogicOnly).
+ *   5) импортирует js/main.js — вся игра, boot() отрабатывает на готовом DOM.
  *
  * Использование в отладочных скриптах (ESM, top-level await):
- *   await import("./scripts/headless.mjs");
- *   // дальше — как раньше: newGameForTests(), tickLogicOnly(), S.stats…
+ *   await import("./scripts/headless.mjs");            // окружение + игра
+ *   const util = await import("./js/util.js");         // уже в кэше — мгновенно
+ *   const { newGameForTests } = await import("../test/helpers.js");
+ *   // имена и хелперы — прямыми импортами: globalThis-раскладки и мосты
+ *   // S/T больше нет (правило 11.3 плана).
  *
  * ВНИМАНИЕ: в отличие от старой схемы здесь грузится вся игра целиком
  * (в ESM граф импортов неделим), поэтому markAll/renderAll — настоящие.
@@ -72,44 +72,8 @@ globalThis.devicePixelRatio = w.devicePixelRatio || 1;
 /* ---------- 5. Вся игра через входную точку (boot() на готовом DOM) ---------- */
 await import("../js/main.js");
 
-/* ---------- 6. Глобалы + живые мосты S/T ---------- */
-const MODULES = [
-  "data.js", "util.js", "storage.js", "audio.js", "map.js", "people.js",
-  "professions.js", "economy.js", "market.js", "evolution.js", "research.js",
-  "world.js", "diplomacy.js", "ai_diplomacy.js", "automation.js",
-  "events_data.js", "events.js", "events_era2.js", "events_era3.js",
-  "events_era4.js", "events_era5.js", "events_surplus.js", "simulation.js",
-  "tooltip.js", "mapView.js", "modals.js", "ui.js", "tutorial.js", "wiki.js",
-  "main.js",
-];
-const mods = {};
-for (const f of MODULES) mods[f] = await import("../js/" + f);
-
-/* живые мосты состояния — как бывший Object.defineProperty в shim util.js/map.js.
- * Запись — только через setS/setT: namespace-объекты модулей в ESM read-only. */
-Object.defineProperty(globalThis, "S", {
-  get: () => mods["util.js"].S,
-  set: (v) => {
-    mods["util.js"].setS(v);
-  },
-  configurable: true,
-});
-Object.defineProperty(globalThis, "T", {
-  get: () => mods["map.js"].T,
-  set: (v) => {
-    mods["map.js"].setT(v);
-  },
-  configurable: true,
-});
-/* остальные имена — простыми глобалами (значения стабильны, состояние — только S/T) */
-for (const f of MODULES)
-  for (const k of Object.keys(mods[f]))
-    if (!(k in globalThis) && k !== "S" && k !== "T")
-      globalThis[k] = mods[f][k];
-
-/* ---------- 7. Тестовые хелперы ---------- */
-const helpers = await import("../test/helpers.js");
-for (const k of ["__makeS", "__setS", "newGameForTests", "tickLogicOnly"])
-  globalThis[k] = helpers[k];
-
-export { mods };
+/* ---------- 6. Глобалы и мосты S/T больше не раскладываются ----------
+ * Отладочные скрипты (debug_balance.mjs, diag_science.mjs) берут игровые
+ * имена и хелперы ПРЯМЫМИ импортами после загрузки этого модуля — раскладка
+ * имён в globalThis и живые мосты S/T удалены (правило 11.3 плана: мост
+ * нужен был только старой тестовой схеме). */

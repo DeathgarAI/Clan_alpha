@@ -70,4 +70,15 @@ export default [
     files: ["scripts/**/*.mjs"],
     languageOptions: { globals: { process: "readonly", console: "readonly" } },
   },
+  {
+    // Корневые отладочные скрипты (debug_balance.mjs, diag_science.mjs) —
+    // Node CLI: нужны process и console; браузерные глобалы им подставляет
+    // headless-загрузчик в рантайме, lint их не видит и не должен.
+    files: ["*.mjs"],
+    languageOptions: {
+      ecmaVersion: "latest",
+      sourceType: "module",
+      globals: { process: "readonly", console: "readonly" },
+    },
+  },
 ];

@@ -1,7 +1,18 @@
-// diag_science.mjs — диагностика прогресса науки (без DOM: головастый загрузчик).
-// Среду поднимает scripts/headless.mjs: JSDOM, вся игра через импорты,
-// имена модулей в globalThis, живые мосты S/T (после ESM, этап 1 плана).
+// diag_science.mjs — диагностика прогресса науки (headless, без браузера).
+// Среду поднимает scripts/headless.mjs (JSDOM + тестовое окружение + загрузка
+// игры). Игровые модули берём динамическим import'ом ПОСЛЕ него: в графе
+// есть module-level доступ к DOM (main.js → boot), поэтому порядок «среда →
+// модули» обязателен. После headless все модули уже в кэше — импорт мгновенный.
 await import("./scripts/headless.mjs");
+const { TECHS, ERAS, ERA_GATES, JOBS } = await import("./js/data.js");
+const { AUTO_DEFAULTS } = await import("./js/automation.js");
+const { planNeedJobs, produce, upkeepTick } = await import("./js/economy.js");
+const util = await import("./js/util.js");
+const {
+  capJobsToAdults, fmt, knMult, mulberry32, popTotal, realmPop, setRng, setS, workersOf,
+} = util;
+const { newPerson } = await import("./js/people.js");
+const { genMap, rebuildTerritory } = await import("./js/map.js");
 function makeSnap({
   era = 0,
   stage = 0,
@@ -38,7 +49,7 @@ function makeSnap({
   const adults = Math.max(2, Math.round(pop * 0.65));
   const kids = Math.max(0, pop - adults);
 
-  globalThis.S = {
+  setS({
     v: 4,
     diff: "normal",
     speed: 1,
@@ -171,7 +182,10 @@ function makeSnap({
     flags: { lastCombat: -99, dynDemoV1: true },
     rngSeed: 42,
     __testMode: true,
-  };
+  });
+  // Живое состояние после setS: ниже — только мутации полей, setS эти функции
+  // не зовут (сеттер — только main.js/хелперы), поэтому локальный S корректен.
+  const S = util.S;
 
   const r = newPerson({
     name: "Вождь",
