@@ -4,9 +4,6 @@ import {
   RES, SKILLS, SUB_TICKS, TECHS,
 } from "./data.js";
 import {
-  loadPrefs,
-} from "./storage.js";
-import {
   T, entAccess,
 } from "./map.js";
 import {
@@ -944,10 +941,28 @@ function floaty(el, txt) {
   setTimeout(() => f.remove(), 1000);
 }
 
+/* Пауза-настройки для maybeAutoPause. Раньше читались напрямую из storage.js
+ * через loadPrefs — двусторонний цикл storage ↔ util (раздел 6 плана). Теперь
+ * util.js хранит снимок настроек и получает свежие значения через
+ * setPausePrefs: вызывается из main.js (будущий app/boot.js) при старте и
+ * после каждого изменения/сброса настроек. Значения по умолчанию совпадают
+ * с DEFAULT_PREFS из storage.js, поэтому поведение не меняется. */
+let PAUSE_PREFS = {
+  pauseTech: "chain",
+  pauseBuild: "off",
+  pauseEra: true,
+  pauseWar: true,
+  pauseCrisis: false,
+  pauseDeath: "family",
+};
+function setPausePrefs(p) {
+  if (p && typeof p === "object") PAUSE_PREFS = p;
+}
+
 function maybeAutoPause(kind, msg) {
   if (!S || S.__testMode || S.speed === 0) return;
   if (typeof tutActive !== "undefined" && tutActive) return;
-  const p = loadPrefs();
+  const p = PAUSE_PREFS;
   let hit = false;
   if (kind === "techEach") hit = p.pauseTech === "each";
   else if (kind === "techChain") hit = p.pauseTech === "chain";
@@ -973,7 +988,7 @@ export {
   jobReady, jobUnlocked, kidsOf, knMult, livingDynasties, log,
   maxTradeRoutes, maybeAutoPause, militaryPower, namedByDyn, namedWorkers, overcrowdPenalty,
   ownDemo, playerDemoAdults, popTotal, prestige, realmPop, recId,
-  recUnlocked, reconcileJobsBySource, rulingDyn, scoutCost, scoutCostFor, spouseOf,
+  recUnlocked, reconcileJobsBySource, rulingDyn, scoutCost, scoutCostFor, setPausePrefs, spouseOf,
   stabilityState, stageBasePop, submitted, submittedPop, syncRulerDemo, toast,
   toolDemand, totalDemo, totalLentAdults, tradeCostOf, trimSourceToCap, warHeat,
   workersOf,

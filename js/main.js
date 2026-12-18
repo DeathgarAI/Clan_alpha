@@ -20,10 +20,10 @@ import {
   getRng, mulberry32, pick, setRng, uiRnd,
 } from "./core/rng.js";
 import {
-  assigned, bcount, bldCond, buildQueueMax, findRecipe, floaty, has, invalidateDynIndex, isBldPaused, isPlayerControlled, jlvl, jobCapPlaces, jobLock, jobReady, log, militaryPower, namedWorkers, popTotal, recUnlocked, reconcileJobsBySource, submitted, toast, workersOf,
+  assigned, bcount, bldCond, buildQueueMax, findRecipe, floaty, has, invalidateDynIndex, isBldPaused, isPlayerControlled, jlvl, jobCapPlaces, jobLock, jobReady, log, militaryPower, namedWorkers, popTotal, recUnlocked, reconcileJobsBySource, setPausePrefs, submitted, toast, workersOf,
 } from "./util.js";
 import {
-  loadGamePrefs, migrateSave, resetPrefs, saveGamePrefs, setPref, validateSaveData,
+  loadGamePrefs, loadPrefs, migrateSave, resetPrefs, saveGamePrefs, setPref, validateSaveData,
 } from "./storage.js";
 import {
   AU, SFX, audioInit, droneEra, setMusicEnabled, setSfxEnabled,
@@ -95,6 +95,13 @@ import "./wiki.js";
 
 let titleDiff = "normal",
   titleSex = "m";
+
+/* Разрыв цикла storage ↔ util (раздел 6 плана, задача № 3 очереди работ):
+ * util.js больше не импортирует loadPrefs из storage.js; снимок pause-настроек
+ * вносится с уровня приложения (будущий app/boot.js) — при старте и после
+ * каждого изменения/сброса настроек (обработчики "pref" и "resetPrefs"). */
+setPausePrefs(loadPrefs());
+
 function requestStartGame() {
   if ($("modalRoot").classList.contains("on")) return;
   let hs = false;
@@ -1253,7 +1260,7 @@ document.addEventListener("click", (e) => {
       break;
     case "resetPrefs":
       if (typeof resetPrefs === "function") {
-        resetPrefs();
+        setPausePrefs(resetPrefs());
         if (typeof setMusicEnabled === "function") setMusicEnabled(true);
         if (typeof setSfxEnabled === "function") setSfxEnabled(true);
         if (typeof openSettingsModal === "function") openSettingsModal();
@@ -2304,7 +2311,7 @@ document.addEventListener("change", (e) => {
     case "pref": {
       if (typeof setPref !== "function") break;
       const val = el.type === "checkbox" ? el.checked : el.value;
-      setPref(el.dataset.pref, val);
+      setPausePrefs(setPref(el.dataset.pref, val));
       if (el.dataset.pref === "music" && typeof setMusicEnabled === "function")
         setMusicEnabled(val);
       if (el.dataset.pref === "sfx" && typeof setSfxEnabled === "function")
