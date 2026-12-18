@@ -26,8 +26,11 @@ import {
   newGameForTests,
 } from "./helpers.js";
 import {
-  S, ruler, setRng, stock,
-} from "../js/util.js";
+  S, ruler, stock,
+} from "../js/state.js";
+import {
+  setRng,
+} from "../js/core/rng.js";
 import {
   assimilationCost, entRaid, entSubvert, entUnion, entUnunion, setDipCd,
 } from "../js/diplomacy.js";

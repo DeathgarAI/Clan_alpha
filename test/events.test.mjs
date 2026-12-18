@@ -18,8 +18,11 @@ import {
   newGameForTests,
 } from "./helpers.js";
 import {
-  S, mulberry32, setRng, stock,
-} from "../js/util.js";
+  S, stock,
+} from "../js/state.js";
+import {
+  mulberry32, setRng,
+} from "../js/core/rng.js";
 import {
   T, rebuildTerritory, tileAt,
 } from "../js/map.js";

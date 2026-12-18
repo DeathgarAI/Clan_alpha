@@ -25,13 +25,19 @@ import {
   __setS,
 } from "./helpers.js";
 import {
-  S, addRes, age, alive, assigned, bcount,
-  byId, canPay, chance, clamp, defensePower, eraAvg,
-  esc, fmt, fmt1, foodUnits, has, housingCap,
-  irnd, jlvl, jobUnlocked, kidsOf, knMult, lvl,
-  militaryPower, namedWorkers, pay, pick, popTotal, prestige,
-  realmPop, recUnlocked, removeFood, ruler, setS, spouseOf,
-  stageBasePop, stock, submittedPop, warHeat, workersOf,
+  S, addRes, age, alive, byId, canPay, foodUnits, lvl, pay, removeFood, ruler, setS, stock,
+} from "../js/state.js";
+import {
+  clamp,
+} from "../js/core/calc.js";
+import {
+  esc, fmt, fmt1,
+} from "../js/core/format.js";
+import {
+  chance, irnd, pick,
+} from "../js/core/rng.js";
+import {
+  assigned, bcount, defensePower, eraAvg, has, housingCap, jlvl, jobUnlocked, kidsOf, knMult, militaryPower, namedWorkers, popTotal, prestige, realmPop, recUnlocked, spouseOf, stageBasePop, submittedPop, warHeat, workersOf,
 } from "../js/util.js";
 
 import { describe, it, expect, beforeEach } from "vitest";

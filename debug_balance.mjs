@@ -37,11 +37,13 @@
 await import("./scripts/headless.mjs");
 const { newGameForTests, tickLogicOnly } = await import("./test/helpers.js");
 const util = await import("./js/util.js");
-const { alive, popTotal } = util;
+const { popTotal } = util;
+const state = await import("./js/state.js");
+const { alive } = state;
 
 function run(diff, seed, ticks) {
   newGameForTests({ seed, diff });
-  const S = util.S; // текущее состояние (newGameForTests → setS); тики его мутируют
+  const S = state.S; // текущее состояние (newGameForTests → setS); тики его мутируют
   for (let i = 0; i < ticks; i++) tickLogicOnly();
   return {
     diff,

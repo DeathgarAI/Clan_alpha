@@ -4,15 +4,19 @@ import {
   ITEM_CAPS, JOBS, RECIPES, RES, SALVAGE, SKILLS,
 } from "./data.js";
 import {
-  S, addRes, age, alive, assigned, bcount,
-  bldCond, buildQueueMax, byId, canPay, chance, clamp,
-  defensePower, effBcount, ensureDynFields, eraAvg, esc, findRecipe,
-  foodUnits, has, housingCap, irnd, isBldPaused, isPlayerControlled,
-  isRecAutoOn, jlvl, jobCapPlaces, jobLock, jobReady, knMult,
-  log, lvl, maybeAutoPause, namedWorkers, pay, playerDemoAdults,
-  popTotal, realmPop, recId, recUnlocked, reconcileJobsBySource, removeFood,
-  rnd, ruler, rulingDyn, skillMult, spouseOf, stabilityState,
-  stock, toast, toolDemand, totalDemo, warHeat, workersOf,
+  S, addRes, age, alive, byId, canPay, foodUnits, lvl, pay, removeFood, ruler, stock,
+} from "./state.js";
+import {
+  clamp, skillMult,
+} from "./core/calc.js";
+import {
+  esc,
+} from "./core/format.js";
+import {
+  chance, irnd, rnd,
+} from "./core/rng.js";
+import {
+  assigned, bcount, bldCond, buildQueueMax, defensePower, effBcount, ensureDynFields, eraAvg, findRecipe, has, housingCap, isBldPaused, isPlayerControlled, isRecAutoOn, jlvl, jobCapPlaces, jobLock, jobReady, knMult, log, maybeAutoPause, namedWorkers, playerDemoAdults, popTotal, realmPop, recId, recUnlocked, reconcileJobsBySource, rulingDyn, spouseOf, stabilityState, toast, toolDemand, totalDemo, warHeat, workersOf,
 } from "./util.js";
 import {
   SFX,

@@ -11,7 +11,13 @@ vi.mock("../js/modals.js", () => import("./stubs/modals.js"));
 vi.mock("../js/ui.js", () => import("./stubs/ui.js"));
 
 import {
-  S, mulberry32, setRng, setS, toolDemand,
+  S, setS,
+} from "../js/state.js";
+import {
+  mulberry32, setRng,
+} from "../js/core/rng.js";
+import {
+  toolDemand,
 } from "../js/util.js";
 import {
   setT,

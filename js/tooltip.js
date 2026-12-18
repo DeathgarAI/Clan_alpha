@@ -3,8 +3,14 @@ import {
   RES,
 } from "./data.js";
 import {
-  $, clamp, esc,
-} from "./util.js";
+  clamp,
+} from "./core/calc.js";
+import {
+  $,
+} from "./core/dom.js";
+import {
+  esc,
+} from "./core/format.js";
 import {
   getPref,
 } from "./storage.js";

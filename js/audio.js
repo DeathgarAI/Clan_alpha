@@ -1,7 +1,10 @@
 "use strict";
 import {
-  S, uiRnd,
-} from "./util.js";
+  S,
+} from "./state.js";
+import {
+  uiRnd,
+} from "./core/rng.js";
 import {
   getPref,
 } from "./storage.js";

@@ -14,10 +14,13 @@ import {
   BUILDINGS, JOB_TREE, TECHS,
 } from "../js/data.js";
 import {
-  S, age, alive, bcount, byId, canPay,
-  has, housingCap, invalidateDynIndex, isPlayerControlled, jobReady, lvl,
-  mulberry32, namedWorkers, pay, popTotal, setRng, setS,
-  workersOf,
+  S, age, alive, byId, canPay, lvl, pay, setS,
+} from "../js/state.js";
+import {
+  mulberry32, setRng,
+} from "../js/core/rng.js";
+import {
+  bcount, has, housingCap, invalidateDynIndex, isPlayerControlled, jobReady, namedWorkers, popTotal, workersOf,
 } from "../js/util.js";
 import {
   genMap, rebuildTerritory,

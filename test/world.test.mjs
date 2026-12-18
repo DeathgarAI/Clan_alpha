@@ -22,8 +22,13 @@ import {
   AI_PATH,
 } from "../js/data.js";
 import {
-  S, addRes, mulberry32, realmPop, ruler, setRng,
-  stock,
+  S, addRes, ruler, stock,
+} from "../js/state.js";
+import {
+  mulberry32, setRng,
+} from "../js/core/rng.js";
+import {
+  realmPop,
 } from "../js/util.js";
 import {
   entAccess, genMap, rebuildTerritory, tileAt,

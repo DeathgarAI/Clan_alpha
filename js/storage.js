@@ -3,7 +3,16 @@ import {
   BUILDINGS, DYN_COLORS, JOBS, LOGCATS, RES, SUB_TICKS,
 } from "./data.js";
 import {
-  S, clamp, ensureDynFields, invalidateDynIndex, sanitizeLogHtml, sanitizeName,
+  S,
+} from "./state.js";
+import {
+  clamp,
+} from "./core/calc.js";
+import {
+  sanitizeLogHtml, sanitizeName,
+} from "./core/format.js";
+import {
+  ensureDynFields, invalidateDynIndex,
 } from "./util.js";
 import {
   ensureAutoCfg,

@@ -6,7 +6,13 @@ import {
   TRAITS, XENOFISH,
 } from "./data.js";
 import {
-  $, esc, fmt, stageBasePop,
+  $,
+} from "./core/dom.js";
+import {
+  esc, fmt,
+} from "./core/format.js";
+import {
+  stageBasePop,
 } from "./util.js";
 import {
   secEvolveLvl,

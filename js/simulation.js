@@ -4,12 +4,22 @@ import {
   SUB_TICKS,
 } from "./data.js";
 import {
-  $, S, addRes, age, alive, bcount,
-  bldCond, byId, chance, clamp, effBcount, esc,
-  fmt, foodUnits, has, isPlayerControlled, jobReady, livingDynasties,
-  log, lvl, maybeAutoPause, namedByDyn, overcrowdPenalty, playerDemoAdults,
-  popTotal, prestige, realmPop, reconcileJobsBySource, ruler, rulingDyn,
-  stabilityState, stageBasePop, submitted, toast, workersOf,
+  S, addRes, age, alive, byId, foodUnits, lvl, ruler,
+} from "./state.js";
+import {
+  clamp,
+} from "./core/calc.js";
+import {
+  $,
+} from "./core/dom.js";
+import {
+  esc, fmt,
+} from "./core/format.js";
+import {
+  chance,
+} from "./core/rng.js";
+import {
+  bcount, bldCond, effBcount, has, isPlayerControlled, jobReady, livingDynasties, log, maybeAutoPause, namedByDyn, overcrowdPenalty, playerDemoAdults, popTotal, prestige, realmPop, reconcileJobsBySource, rulingDyn, stabilityState, stageBasePop, submitted, toast, workersOf,
 } from "./util.js";
 import {
   SFX,

@@ -3,9 +3,19 @@ import {
   BUILDINGS, ITEM_CAPS, JOBS, RES, SKILLS,
 } from "./data.js";
 import {
-  S, addRes, age, alive, bcount, bldCond,
-  clamp, esc, foodUnits, has, isBldPaused, knMult,
-  log, popTotal, removeFood, rnd, rulingDyn, stock,
+  S, addRes, age, alive, foodUnits, removeFood, stock,
+} from "./state.js";
+import {
+  clamp,
+} from "./core/calc.js";
+import {
+  esc,
+} from "./core/format.js";
+import {
+  rnd,
+} from "./core/rng.js";
+import {
+  bcount, bldCond, has, isBldPaused, knMult, log, popTotal, rulingDyn,
 } from "./util.js";
 import {
   SFX,

@@ -4,12 +4,19 @@ import {
   RES, SALVAGE, SKILLS, STAGES, TRAITS,
 } from "./data.js";
 import {
-  $, S, age, alive, bcount, byId,
-  canAddNamedToDyn, canPay, clamp, dynById, effBcount, esc,
-  fmt, foodUnits, has, housingCap, isPlayerControlled, isRecAutoOn,
-  jobUnlocked, knMult, log, lvl, popTotal, prestige,
-  realmPop, recId, recUnlocked, ruler, rulingDyn, stabilityState,
-  stock, toast, workersOf,
+  S, age, alive, byId, canPay, foodUnits, lvl, ruler, stock,
+} from "./state.js";
+import {
+  clamp,
+} from "./core/calc.js";
+import {
+  $,
+} from "./core/dom.js";
+import {
+  esc, fmt,
+} from "./core/format.js";
+import {
+  bcount, canAddNamedToDyn, dynById, effBcount, has, housingCap, isPlayerControlled, isRecAutoOn, jobUnlocked, knMult, log, popTotal, prestige, realmPop, recId, recUnlocked, rulingDyn, stabilityState, toast, workersOf,
 } from "./util.js";
 import {
   loadPrefs,

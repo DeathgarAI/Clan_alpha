@@ -22,8 +22,13 @@ import {
   ITEM_CAPS,
 } from "../js/data.js";
 import {
-  S, bcount, has, mulberry32, ruler, setRng,
-  stock,
+  S, ruler, stock,
+} from "../js/state.js";
+import {
+  mulberry32, setRng,
+} from "../js/core/rng.js";
+import {
+  bcount, has,
 } from "../js/util.js";
 import {
   T, rebuildTerritory, tileAt,

@@ -5,14 +5,22 @@ import {
   SET_NAMES, SKILLS, SUB_TICKS, TECHS, TICK_MS,
 } from "./data.js";
 import {
-  $, S, addRes, age, alive, assigned,
-  bcount, bldCond, buildQueueMax, byId, canPay, clamp,
-  esc, findRecipe, floaty, fmt1, foodUnits, getRng,
-  has, invalidateDynIndex, isBldPaused, isPlayerControlled, jlvl, jobCapPlaces,
-  jobLock, jobReady, log, lvl, militaryPower, mulberry32,
-  namedWorkers, pay, pick, popTotal, recUnlocked, reconcileJobsBySource,
-  ruler, sanitizeName, setRng, setS, stock, submitted,
-  toast, uiRnd, workersOf,
+  S, addRes, age, alive, byId, canPay, foodUnits, lvl, pay, ruler, setS, stock,
+} from "./state.js";
+import {
+  clamp,
+} from "./core/calc.js";
+import {
+  $,
+} from "./core/dom.js";
+import {
+  esc, fmt1, sanitizeName,
+} from "./core/format.js";
+import {
+  getRng, mulberry32, pick, setRng, uiRnd,
+} from "./core/rng.js";
+import {
+  assigned, bcount, bldCond, buildQueueMax, findRecipe, floaty, has, invalidateDynIndex, isBldPaused, isPlayerControlled, jlvl, jobCapPlaces, jobLock, jobReady, log, militaryPower, namedWorkers, popTotal, recUnlocked, reconcileJobsBySource, submitted, toast, workersOf,
 } from "./util.js";
 import {
   loadGamePrefs, migrateSave, resetPrefs, saveGamePrefs, setPref, validateSaveData,

@@ -3,13 +3,19 @@ import {
   NAMES_F, NAMES_M, SKILLS, STAGES,
 } from "./data.js";
 import {
-  S, addRes, age, alive, byId, canAddNamedToDyn,
-  canReachPeace, canReachWar, chance, clamp, esc, fmt,
-  foodUnits, giftCostFor, giftCostOf, has, housingCap, irnd,
-  isPlayerControlled, kidsOf, log, lvl, maxTradeRoutes, militaryPower,
-  namedWorkers, pick, popTotal, prestige, realmPop, removeFood,
-  ruler, rulingDyn, scoutCost, scoutCostFor, stock, submitted,
-  toast, tradeCostOf, workersOf,
+  S, addRes, age, alive, byId, foodUnits, lvl, removeFood, ruler, stock,
+} from "./state.js";
+import {
+  clamp,
+} from "./core/calc.js";
+import {
+  esc, fmt,
+} from "./core/format.js";
+import {
+  chance, irnd, pick,
+} from "./core/rng.js";
+import {
+  canAddNamedToDyn, canReachPeace, canReachWar, giftCostFor, giftCostOf, has, housingCap, isPlayerControlled, kidsOf, log, maxTradeRoutes, militaryPower, namedWorkers, popTotal, prestige, realmPop, rulingDyn, scoutCost, scoutCostFor, submitted, toast, tradeCostOf, workersOf,
 } from "./util.js";
 import {
   SFX,

@@ -4,13 +4,19 @@ import {
   NAMES_F, NAMES_M, SKILLS, TRAITS,
 } from "./data.js";
 import {
-  S, addRes, age, alive, byId, canAddNamedToDyn,
-  capJobsToAdults, chance, clamp, dynById, ensureDynFields, esc,
-  foodUnits, has, housingCap, invalidateDynIndex, irnd, isPlayerControlled,
-  jlvl, jobReady, kidsOf, livingDynasties, log, lvl,
-  maybeAutoPause, namedByDyn, pick, popTotal, reconcileJobsBySource, removeFood,
-  rnd, ruler, rulingDyn, sanitizeName, spouseOf, stabilityState,
-  stock, syncRulerDemo, toast, trimSourceToCap,
+  S, addRes, age, alive, byId, foodUnits, lvl, removeFood, ruler, stock,
+} from "./state.js";
+import {
+  clamp,
+} from "./core/calc.js";
+import {
+  esc, sanitizeName,
+} from "./core/format.js";
+import {
+  chance, irnd, pick, rnd,
+} from "./core/rng.js";
+import {
+  canAddNamedToDyn, capJobsToAdults, dynById, ensureDynFields, has, housingCap, invalidateDynIndex, isPlayerControlled, jlvl, jobReady, kidsOf, livingDynasties, log, maybeAutoPause, namedByDyn, popTotal, reconcileJobsBySource, rulingDyn, spouseOf, stabilityState, syncRulerDemo, toast, trimSourceToCap,
 } from "./util.js";
 import {
   getPref,

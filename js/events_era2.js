@@ -3,10 +3,19 @@ import {
   FOOD_ORDER, JOBS, RES, SKILLS,
 } from "./data.js";
 import {
-  S, addRes, age, alive, bcount, chance,
-  clamp, esc, foodUnits, has, irnd, knMult,
-  log, militaryPower, namedWorkers, pick, popTotal, removeFood,
-  rulingDyn, stock, workersOf,
+  S, addRes, age, alive, foodUnits, removeFood, stock,
+} from "./state.js";
+import {
+  clamp,
+} from "./core/calc.js";
+import {
+  esc,
+} from "./core/format.js";
+import {
+  chance, irnd, pick,
+} from "./core/rng.js";
+import {
+  bcount, has, knMult, log, militaryPower, namedWorkers, popTotal, rulingDyn, workersOf,
 } from "./util.js";
 import {
   SFX,

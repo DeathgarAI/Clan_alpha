@@ -3,8 +3,16 @@ import {
   RES,
 } from "./data.js";
 import {
-  $, S, addRes, effBcount, fmt, fmt1,
-  has, log, stock, toast,
+  S, addRes, stock,
+} from "./state.js";
+import {
+  $,
+} from "./core/dom.js";
+import {
+  fmt, fmt1,
+} from "./core/format.js";
+import {
+  effBcount, has, log, toast,
 } from "./util.js";
 import {
   openModal,

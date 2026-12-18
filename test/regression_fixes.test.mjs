@@ -21,8 +21,13 @@ import {
   __setS, newGameForTests,
 } from "./helpers.js";
 import {
-  S, alive, assigned, kidsOf, militaryPower, ruler,
+  S, alive, ruler,
+} from "../js/state.js";
+import {
   setRng,
+} from "../js/core/rng.js";
+import {
+  assigned, kidsOf, militaryPower,
 } from "../js/util.js";
 import {
   T, genMap, plantTrees, rebuildTerritory, setT,

@@ -24,7 +24,7 @@ import {
 } from "./helpers.js";
 import {
   S,
-} from "../js/util.js";
+} from "../js/state.js";
 import {
   marketGoodsList, marketRates, marketRemaining, marketUnlocked,
 } from "../js/market.js";

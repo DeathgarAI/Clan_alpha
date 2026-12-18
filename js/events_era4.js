@@ -3,10 +3,16 @@ import {
   JOBS, RES, SKILLS,
 } from "./data.js";
 import {
-  S, addRes, age, alive, bcount, capJobsToAdults,
-  clamp, foodUnits, has, housingCap, knMult, livingDynasties,
-  log, lvl, namedWorkers, pick, popTotal, removeFood,
-  ruler, rulingDyn, stock,
+  S, addRes, age, alive, foodUnits, lvl, removeFood, ruler, stock,
+} from "./state.js";
+import {
+  clamp,
+} from "./core/calc.js";
+import {
+  pick,
+} from "./core/rng.js";
+import {
+  bcount, capJobsToAdults, has, housingCap, knMult, livingDynasties, log, namedWorkers, popTotal, rulingDyn,
 } from "./util.js";
 import {
   SFX,

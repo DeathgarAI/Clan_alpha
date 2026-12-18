@@ -93,15 +93,17 @@ window.HTMLCanvasElement.prototype.getContext = () => ({
 
 const main = await import("../js/main.js");
 const util = await import("../js/util.js");
-const { stock, pay, addRes, popTotal, realmPop, stageBasePop, ruler, workersOf, nowTick } = util;
+const state = await import("../js/state.js");
+const { popTotal, realmPop, stageBasePop, workersOf } = util;
+const { stock, pay, addRes, ruler, nowTick } = state;
 /* S — live-binding: деструктуризация зафиксировала бы текущее значение (null),
- * поэтому доступ идёт через Proxy к актуальному util.S при каждом обращении. */
+ * поэтому доступ идёт через Proxy к актуальному state.S при каждом обращении. */
 const S = new Proxy(
   {},
   {
-    get: (_, k) => util.S?.[k],
+    get: (_, k) => state.S?.[k],
     set: (_, k, v) => {
-      util.S[k] = v;
+      state.S[k] = v;
       return true;
     },
   },

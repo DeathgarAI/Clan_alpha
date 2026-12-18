@@ -32,7 +32,16 @@ import {
   __setS, newGameForTests, tickLogicOnly,
 } from "./helpers.js";
 import {
-  S, clamp, mulberry32, popTotal,
+  S,
+} from "../js/state.js";
+import {
+  clamp,
+} from "../js/core/calc.js";
+import {
+  mulberry32,
+} from "../js/core/rng.js";
+import {
+  popTotal,
 } from "../js/util.js";
 import {
   T, genMap, rebuildTerritory, takeMin, tileAt,

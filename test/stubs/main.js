@@ -1,6 +1,8 @@
 /* Автогенерированный стаб js/main.js для тестов:
  * реальный модуль не грузится (см. раздел 16.6 плана). */
-import { S } from "../../js/util.js";
+import {
+  S,
+} from "../../js/state.js";
 
 /* Повторяет заглушку из старого test/setup.js: помечает S.gameOver, не трогая DOM. */
 export function gameOverFn(reason) {

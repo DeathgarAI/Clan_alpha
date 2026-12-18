@@ -3,11 +3,19 @@ import {
   ANIMALS, ERAS, REGIONS, RES, STAGES, TERRAIN,
 } from "./data.js";
 import {
-  $, S, age, byId, canPay, canReachPeace,
-  canReachWar, clamp, esc, fmt, fmt1, foodUnits,
-  giftCostFor, giftCostOf, has, isWaterCrossExtraCost, kidsOf, maxTradeRoutes,
-  militaryPower, prestige, realmPop, ruler, scoutCost, scoutCostFor,
-  stock, submitted, tradeCostOf, workersOf,
+  S, age, byId, canPay, foodUnits, ruler, stock,
+} from "./state.js";
+import {
+  clamp,
+} from "./core/calc.js";
+import {
+  $,
+} from "./core/dom.js";
+import {
+  esc, fmt, fmt1,
+} from "./core/format.js";
+import {
+  canReachPeace, canReachWar, giftCostFor, giftCostOf, has, isWaterCrossExtraCost, kidsOf, maxTradeRoutes, militaryPower, prestige, realmPop, scoutCost, scoutCostFor, submitted, tradeCostOf, workersOf,
 } from "./util.js";
 import {
   SFX,

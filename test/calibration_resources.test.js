@@ -14,9 +14,13 @@ import {
   BUILDINGS, TECHS,
 } from "../js/data.js";
 import {
-  S, assigned, canPay, foodUnits, has, housingCap,
-  invalidateDynIndex, mulberry32, pay, popTotal, setRng, setS,
-  stock,
+  S, canPay, foodUnits, pay, setS, stock,
+} from "../js/state.js";
+import {
+  mulberry32, setRng,
+} from "../js/core/rng.js";
+import {
+  assigned, has, housingCap, invalidateDynIndex, popTotal,
 } from "../js/util.js";
 import {
   T, genMap, rebuildTerritory,

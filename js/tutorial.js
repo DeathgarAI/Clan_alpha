@@ -3,9 +3,16 @@ import {
   BUILDINGS, TECHS,
 } from "./data.js";
 import {
-  $, S, age, alive, assigned, bcount,
-  esc, foodUnits, has, housingCap, popTotal, ruler,
-  rulingDyn, stock, toast,
+  S, age, alive, foodUnits, ruler, stock,
+} from "./state.js";
+import {
+  $,
+} from "./core/dom.js";
+import {
+  esc,
+} from "./core/format.js";
+import {
+  assigned, bcount, has, housingCap, popTotal, rulingDyn, toast,
 } from "./util.js";
 import {
   SFX,

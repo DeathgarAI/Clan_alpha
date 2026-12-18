@@ -22,7 +22,13 @@ import {
   JOBS,
 } from "../js/data.js";
 import {
-  S, alive, kidsOf, mulberry32, ruler, setRng,
+  S, alive, ruler,
+} from "../js/state.js";
+import {
+  mulberry32, setRng,
+} from "../js/core/rng.js";
+import {
+  kidsOf,
 } from "../js/util.js";
 import {
   birthRoll, cadetBirths, crown, familyYear, heirPresumptive, inheritBirth,

@@ -22,159 +22,18 @@ import {
   pauseGame,
 } from "./main.js";
 
+import {
+  S, age, alive, byId, lvl, ruler, stock,
+} from "./state.js";
+import {
+  clamp, skillMult,
+} from "./core/calc.js";
+import {
+  $,
+} from "./core/dom.js";
 /* ============================ УТИЛИТЫ ============================ */
-const $ = (id) => document.getElementById(id);
 
-/* --- Сидируемый ГПСЧ (mulberry32) -------------------------------------------
- * По умолчанию _rng = Math.random — поведение в браузере НЕ меняется.
- * setRng(fn) подменяет генератор: её вызывает newGame() с mulberry32(seed),
- * чтобы игра была воспроизводимой при сохранении/загрузке и в тестах.
- * getRng() — текущая функция (нужна для подмены в тестах).
- */
-function mulberry32(seed, state) {
-  let a = (state != null ? state : seed) >>> 0;
-  const fn = function () {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-  fn.getState = () => a >>> 0;
-  fn.setState = (s) => {
-    a = s >>> 0;
-  };
-  return fn;
-}
-let _rng = Math.random;
-function setRng(rng) {
-  _rng = rng;
-}
-function getRng() {
-  return _rng;
-}
-const rnd = () => _rng();
-const uiRnd = () => Math.random();
-const irnd = (n) => (n > 0 ? Math.floor(_rng() * n) : 0);
-const pick = (a) => (!a || !a.length ? undefined : a[irnd(a.length)]);
-const chance = (p) => _rng() < p;
 
-const clamp = (v, a, b) => {
-  const lo = Math.min(a, b),
-    hi = Math.max(a, b);
-  if (typeof v !== "number" || Number.isNaN(v)) return lo;
-  return Math.max(lo, Math.min(hi, v));
-};
-const esc = (s) =>
-  String(s == null ? "" : s).replace(
-    /[&<>'"]/g,
-    (c) =>
-      ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        "'": "&#39;",
-        '"': "&quot;",
-      })[c],
-  );
-function sanitizeName(v, max = 32) {
-  return String(v == null ? "" : v)
-    .replace(/<[^>]*>?/g, "")
-    .replace(/[^\p{L}\p{N} .,\-–—’«»():!?№]/gu, "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, max);
-}
-function sanitizeLogHtml(html) {
-  let s = String(html == null ? "" : html)
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "")
-    .replace(/<script\b[\s\S]*?(?:<\/script>|$)/gi, "")
-    .replace(/<style\b[\s\S]*?(?:<\/style>|$)/gi, "");
-  const safeTagRe =
-    /^<\/?(?:b|i|strong|em|span)>$|^<br\s*\/?>$|^<(?:b|span)\s+(?:class=(?:"[a-zA-Z0-9 _-]+"|'[a-zA-Z0-9 _-]+')|style=(?:"color:\s*(?:#[0-9a-fA-F]{3,8}|var\(--[a-zA-Z0-9-]+\));?"|'color:\s*(?:#[0-9a-fA-F]{3,8}|var\(--[a-zA-Z0-9-]+\));?'))>$/i;
-  let prev;
-  let guard = 0;
-  do {
-    prev = s;
-    s = s.replace(/<\/?[a-zA-Z!][^<>]*(?:>|$)|</g, (tok) =>
-      tok === "<" ? "&lt;" : safeTagRe.test(tok) ? tok : "",
-    );
-  } while (s !== prev && guard++ < 8);
-  return s;
-}
-function fmt(n) {
-  if (typeof n !== "number" || !Number.isFinite(n)) return "—";
-  if (Math.abs(n) < 1e4) return String(Math.floor(n));
-  const sign = n < 0 ? "-" : "";
-  const a = Math.floor(Math.abs(n));
-  const tiers = [
-    [1e18, "Квнт"],
-    [1e15, "Квдр"],
-    [1e12, "Трлн"],
-    [1e9, "Млрд"],
-    [1e6, "М"],
-    [1e3, "к"],
-  ];
-  for (const [lim, suf] of tiers) {
-    if (a >= lim) return sign + (a / lim).toFixed(1) + suf;
-  }
-  return sign + String(a);
-}
-function fmt1(n) {
-  return (n >= 0 ? "+" : "−") + Math.abs(n).toFixed(1);
-}
-let S = null;
-/* Навык: база 100%, +5% за уровень. */
-const skillMult = (l) => 1 + l * 0.05;
-const stock = (id) => (S ? S.res[id] || 0 : 0);
-function addRes(id, n) {
-  if (!id || (typeof RES !== "undefined" && !RES[id])) return;
-  if (!Number.isFinite(n)) return;
-  if (!Number.isFinite(S.res[id])) S.res[id] = 0;
-  S.res[id] += n;
-  if (S.res[id] > 0.05) S.seen[id] = 1;
-  if (S.res[id] < 0) S.res[id] = 0;
-}
-function canPay(cost) {
-  for (const k in cost) if (stock(k) + 1e-6 < cost[k]) return false;
-  return true;
-}
-function pay(cost) {
-  if (!canPay(cost)) return false;
-  for (const k in cost) addRes(k, -cost[k]);
-  return true;
-}
-function foodUnits() {
-  let u = 0;
-  FOOD_ORDER.forEach((f) => (u += stock(f) * RES[f][4]));
-  return u;
-}
-function removeFood(units) {
-  let rem = units;
-  for (const f of FOOD_ORDER) {
-    const nut = RES[f][4];
-    const take = Math.min(stock(f), rem / nut);
-    addRes(f, -take);
-    rem -= take * nut;
-    if (rem <= 0.001) break;
-  }
-  return rem <= 0.05;
-}
-const byId = (id) =>
-  typeof S !== "undefined" && S && S.people
-    ? S.people.find((p) => p.id === id)
-    : undefined;
-const alive = () => S.people.filter((p) => p.alive);
-const ruler = () => (S.rulerId != null ? byId(S.rulerId) : null);
-const age = (p) => Math.floor((S.tick - p.birth) / 4);
-// Дробное время в сезонах с учётом скрытых под-тиков (S.sub / SUB_TICKS).
-// Удобно для кулдаунов и таймеров при постепенном переносе систем на под-тики.
-function nowTick() {
-  if (!S) return 0;
-  const sub = typeof SUB_TICKS === "number" && SUB_TICKS > 1 ? SUB_TICKS : 1;
-  return (S.tick || 0) + (S.sub || 0) / sub;
-}
-const lvl = (p, sk) => Math.floor((p.sk[sk] || 0) / 12);
 function jlvl(p, j) {
   let sk = JOBS[j].sk;
   let l = lvl(p, sk);
@@ -1103,40 +962,19 @@ function maybeAutoPause(kind, msg) {
   if (hit && typeof pauseGame === "function") pauseGame(msg);
 }
 
-/* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) ===
- *
- * ВАЖНО про S: в начале файла стоит "let S=null". В браузере (через <script>)
- * это глобальная лексическая переменная — её видят все скрипты. В CommonJS
- * (vitest, require) let остаётся ЛОКАЛЬНОЙ переменной модуля, и через
- * globalThis.S её не поменять. Поэтому здесь мы связываем локальную S с
- * globalThis.S через accessor: когда тест делает globalThis.S = newObj,
- * локальная S в util.js обновляется через setter, и все функции её видят.
- * В браузере блок пропускается — let S остаётся как была.
- */
 
-/* setS — сеттер состояния: заменяет мост globalThis.S для присвоений из main.js.
- * Импортированный let переприсвоить нельзя, поэтому записи состояния вне
- * util.js идут через setS (раздел 16.4 плана). */
-function setS(v) {
-  S = v;
-}
 
 export {
-  $, S, addRes, age, alive, assigned,
-  bcount, bldCond, buildQueueMax, byId, canAddNamedToDyn, canPay,
-  canReachPeace, canReachWar, capJobsToAdults, chance, clamp, defensePower,
-  dynById, effBcount, ensureDynFields, eraAvg, esc, findRecipe,
-  floaty, fmt, fmt1, foodUnits, getRng, giftCostFor,
-  giftCostOf, has, hasNavalWar, hasWaterCraft, housingCap, invalidateDynIndex,
-  irnd, isBldPaused, isLogCatVisible, isPlayerControlled, isRecAutoOn, isWaterCrossExtraCost,
-  jlvl, jobCapPlaces, jobLock, jobReady, jobUnlocked, kidsOf,
-  knMult, livingDynasties, log, lvl, maxTradeRoutes, maybeAutoPause,
-  militaryPower, mulberry32, namedByDyn, namedWorkers, nowTick, overcrowdPenalty,
-  ownDemo, pay, pick, playerDemoAdults, popTotal, prestige,
-  realmPop, recId, recUnlocked, reconcileJobsBySource, removeFood, rnd,
-  ruler, rulingDyn, sanitizeLogHtml, sanitizeName, scoutCost, scoutCostFor,
-  setRng, setS, skillMult, spouseOf, stabilityState, stageBasePop,
-  stock, submitted, submittedPop, syncRulerDemo, toast, toolDemand,
-  totalDemo, totalLentAdults, tradeCostOf, trimSourceToCap, uiRnd, warHeat,
+  assigned, bcount, bldCond, buildQueueMax, canAddNamedToDyn, canReachPeace,
+  canReachWar, capJobsToAdults, defensePower, dynById, effBcount, ensureDynFields,
+  eraAvg, findRecipe, floaty, giftCostFor, giftCostOf, has,
+  hasNavalWar, hasWaterCraft, housingCap, invalidateDynIndex, isBldPaused, isLogCatVisible,
+  isPlayerControlled, isRecAutoOn, isWaterCrossExtraCost, jlvl, jobCapPlaces, jobLock,
+  jobReady, jobUnlocked, kidsOf, knMult, livingDynasties, log,
+  maxTradeRoutes, maybeAutoPause, militaryPower, namedByDyn, namedWorkers, overcrowdPenalty,
+  ownDemo, playerDemoAdults, popTotal, prestige, realmPop, recId,
+  recUnlocked, reconcileJobsBySource, rulingDyn, scoutCost, scoutCostFor, spouseOf,
+  stabilityState, stageBasePop, submitted, submittedPop, syncRulerDemo, toast,
+  toolDemand, totalDemo, totalLentAdults, tradeCostOf, trimSourceToCap, warHeat,
   workersOf,
 };

@@ -1,7 +1,12 @@
 "use strict";
 import {
-  S, addRes, bcount, clamp, has, knMult,
-  log, lvl, ruler, rulingDyn, stock,
+  S, addRes, lvl, ruler, stock,
+} from "./state.js";
+import {
+  clamp,
+} from "./core/calc.js";
+import {
+  bcount, has, knMult, log, rulingDyn,
 } from "./util.js";
 import {
   SFX,

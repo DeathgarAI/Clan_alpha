@@ -11,7 +11,13 @@ vi.mock("../js/modals.js", () => import("./stubs/modals.js"));
 vi.mock("../js/ui.js", () => import("./stubs/ui.js"));
 
 import {
-  S, alive, mulberry32, namedByDyn, setRng, setS,
+  S, alive, setS,
+} from "../js/state.js";
+import {
+  mulberry32, setRng,
+} from "../js/core/rng.js";
+import {
+  namedByDyn,
 } from "../js/util.js";
 import {
   genMap, rebuildTerritory,

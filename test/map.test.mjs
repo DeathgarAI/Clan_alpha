@@ -28,7 +28,7 @@ import {
 } from "../js/data.js";
 import {
   S,
-} from "../js/util.js";
+} from "../js/state.js";
 import {
   T, absorbMap, animalSum, biomeOf, claimRadius, claimTerritory,
   emptyCell, fishOnce, fishSum, floraSeasonTick, genMap, huntOnce,

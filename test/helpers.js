@@ -8,7 +8,12 @@
  * из test/setup.js.
  */
 import { AUTO_DEFAULTS } from "../js/automation.js";
-import { setS, setRng, mulberry32 } from "../js/util.js";
+import {
+  setS,
+} from "../js/state.js";
+import {
+  mulberry32, setRng,
+} from "../js/core/rng.js";
 import { newPerson } from "../js/people.js";
 import { genMap, rebuildTerritory } from "../js/map.js";
 import { genRegion } from "../js/world.js";

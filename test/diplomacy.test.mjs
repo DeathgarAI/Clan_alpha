@@ -19,7 +19,7 @@ import {
 } from "./helpers.js";
 import {
   S, foodUnits, ruler,
-} from "../js/util.js";
+} from "../js/state.js";
 import {
   entAction, vassalReq,
 } from "../js/diplomacy.js";

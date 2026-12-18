@@ -32,7 +32,13 @@ import {
   __setS,
 } from "./helpers.js";
 import {
-  S, byId, foodUnits, isPlayerControlled, mulberry32, setRng,
+  S, byId, foodUnits,
+} from "../js/state.js";
+import {
+  mulberry32, setRng,
+} from "../js/core/rng.js";
+import {
+  isPlayerControlled,
 } from "../js/util.js";
 import {
   marryWithLocal, marryWithOutside, newPerson,

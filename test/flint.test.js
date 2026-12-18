@@ -14,8 +14,11 @@ import {
   RECIPES,
 } from "../js/data.js";
 import {
-  S, mulberry32, setRng, setS,
-} from "../js/util.js";
+  S, setS,
+} from "../js/state.js";
+import {
+  mulberry32, setRng,
+} from "../js/core/rng.js";
 import {
   setT,
 } from "../js/map.js";

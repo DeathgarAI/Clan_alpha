@@ -3,9 +3,19 @@ import {
   JOBS, RES, SKILLS,
 } from "./data.js";
 import {
-  S, addRes, alive, bcount, chance, clamp,
-  esc, foodUnits, has, knMult, log, namedWorkers,
-  pick, removeFood, rulingDyn, stock, workersOf,
+  S, addRes, alive, foodUnits, removeFood, stock,
+} from "./state.js";
+import {
+  clamp,
+} from "./core/calc.js";
+import {
+  esc,
+} from "./core/format.js";
+import {
+  chance, pick,
+} from "./core/rng.js";
+import {
+  bcount, has, knMult, log, namedWorkers, rulingDyn, workersOf,
 } from "./util.js";
 import {
   SFX,

@@ -22,8 +22,11 @@ import {
   __setS, newGameForTests,
 } from "./helpers.js";
 import {
-  S, mulberry32, setRng,
-} from "../js/util.js";
+  S,
+} from "../js/state.js";
+import {
+  mulberry32, setRng,
+} from "../js/core/rng.js";
 import {
   dynBorrowEval, dynMaxLendable, growChildAptitude, heirCandidates, marriageCandidatesFor, marryWithLocal,
   marryWithOutside, newPerson,

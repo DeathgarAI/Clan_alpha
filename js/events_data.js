@@ -4,12 +4,19 @@ import {
   SKILLS, TRAITS,
 } from "./data.js";
 import {
-  S, addRes, age, alive, bcount, byId,
-  capJobsToAdults, chance, clamp, esc, foodUnits, has,
-  housingCap, irnd, isPlayerControlled, jlvl, jobReady, kidsOf,
-  knMult, log, lvl, militaryPower, namedWorkers, pick,
-  popTotal, removeFood, ruler, rulingDyn, stock, toast,
-  workersOf,
+  S, addRes, age, alive, byId, foodUnits, lvl, removeFood, ruler, stock,
+} from "./state.js";
+import {
+  clamp,
+} from "./core/calc.js";
+import {
+  esc,
+} from "./core/format.js";
+import {
+  chance, irnd, pick,
+} from "./core/rng.js";
+import {
+  bcount, capJobsToAdults, has, housingCap, isPlayerControlled, jlvl, jobReady, kidsOf, knMult, log, militaryPower, namedWorkers, popTotal, rulingDyn, toast, workersOf,
 } from "./util.js";
 import {
   saveGamePrefs,

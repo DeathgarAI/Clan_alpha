@@ -3,8 +3,13 @@ import {
   EVOLVE_LVL, JOBS, JOB_TREE, SKILLS,
 } from "./data.js";
 import {
-  S, age, alive, dynById, esc, has,
-  isPlayerControlled, jobCapPlaces, log, lvl, workersOf,
+  S, age, alive, lvl,
+} from "./state.js";
+import {
+  esc,
+} from "./core/format.js";
+import {
+  dynById, has, isPlayerControlled, jobCapPlaces, log, workersOf,
 } from "./util.js";
 import {
   evolvePersonJob, getAvailableEvolutions, isJobUnlockedForSettlement, secEvolveLvl,

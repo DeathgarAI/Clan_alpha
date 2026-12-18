@@ -11,7 +11,10 @@ vi.mock("../js/modals.js", () => import("./stubs/modals.js"));
 vi.mock("../js/ui.js", () => import("./stubs/ui.js"));
 
 import {
-  S, assigned, has, setS, stock,
+  S, setS, stock,
+} from "../js/state.js";
+import {
+  assigned, has,
 } from "../js/util.js";
 import {
   T, setT,

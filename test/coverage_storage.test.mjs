@@ -24,7 +24,7 @@ import {
 } from "./helpers.js";
 import {
   S,
-} from "../js/util.js";
+} from "../js/state.js";
 import {
   PREFS_KEY, getPref, loadGamePrefs, loadPrefs, resetPrefs, saveGamePrefs,
   savePrefs, setPref, validateSaveData,

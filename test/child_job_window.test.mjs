@@ -35,7 +35,13 @@ import {
   __setS, newGameForTests,
 } from "./helpers.js";
 import {
-  S, bcount, jobReady, mulberry32, ruler, setRng,
+  S, ruler,
+} from "../js/state.js";
+import {
+  mulberry32, setRng,
+} from "../js/core/rng.js";
+import {
+  bcount, jobReady,
 } from "../js/util.js";
 import {
   genMap, rebuildTerritory,

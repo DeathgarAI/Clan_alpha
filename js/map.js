@@ -3,9 +3,19 @@ import {
   ANIMALS, FISH, MAP_SCALE, REGIONS, XENOFISH,
 } from "./data.js";
 import {
-  S, addRes, canPay, chance, clamp, esc,
-  fmt, has, hasWaterCraft, irnd, log, pay,
-  pick, rnd, submitted, toast,
+  S, addRes, canPay, pay,
+} from "./state.js";
+import {
+  clamp,
+} from "./core/calc.js";
+import {
+  esc, fmt,
+} from "./core/format.js";
+import {
+  chance, irnd, pick, rnd,
+} from "./core/rng.js";
+import {
+  has, hasWaterCraft, log, submitted, toast,
 } from "./util.js";
 import {
   SFX,

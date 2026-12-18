@@ -26,8 +26,10 @@ import {
   BUILDINGS,
 } from "../js/data.js";
 import {
-  S, addRes, age, alive, bcount, canPay,
-  has, pay, popTotal, stock,
+  S, addRes, age, alive, canPay, pay, stock,
+} from "../js/state.js";
+import {
+  bcount, has, popTotal,
 } from "../js/util.js";
 
 import { describe, it, expect, beforeEach } from "vitest";

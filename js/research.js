@@ -3,7 +3,13 @@ import {
   ERAS, ERA_GATES, TECHS,
 } from "./data.js";
 import {
-  $, S, has, log, maybeAutoPause, toast,
+  S,
+} from "./state.js";
+import {
+  $,
+} from "./core/dom.js";
+import {
+  has, log, maybeAutoPause, toast,
 } from "./util.js";
 import {
   SFX, droneEra,

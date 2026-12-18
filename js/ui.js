@@ -5,15 +5,19 @@ import {
   SEASON_I, SKILLS, STAGES, TECHS, TRAITS,
 } from "./data.js";
 import {
-  $, S, age, alive, assigned, bcount,
-  bldCond, buildQueueMax, byId, canPay, clamp, defensePower,
-  dynById, effBcount, eraAvg, esc, fmt, fmt1,
-  foodUnits, has, housingCap, isBldPaused, isLogCatVisible, isPlayerControlled,
-  isRecAutoOn, jlvl, jobCapPlaces, jobLock, jobReady, jobUnlocked,
-  kidsOf, knMult, lvl, militaryPower, overcrowdPenalty, popTotal,
-  prestige, realmPop, recId, recUnlocked, ruler, rulingDyn,
-  sanitizeLogHtml, skillMult, spouseOf, stabilityState, stock, toast,
-  toolDemand, totalDemo, totalLentAdults, warHeat, workersOf,
+  S, age, alive, byId, canPay, foodUnits, lvl, ruler, stock,
+} from "./state.js";
+import {
+  clamp, skillMult,
+} from "./core/calc.js";
+import {
+  $,
+} from "./core/dom.js";
+import {
+  esc, fmt, fmt1, sanitizeLogHtml,
+} from "./core/format.js";
+import {
+  assigned, bcount, bldCond, buildQueueMax, defensePower, dynById, effBcount, eraAvg, has, housingCap, isBldPaused, isLogCatVisible, isPlayerControlled, isRecAutoOn, jlvl, jobCapPlaces, jobLock, jobReady, jobUnlocked, kidsOf, knMult, militaryPower, overcrowdPenalty, popTotal, prestige, realmPop, recId, recUnlocked, rulingDyn, spouseOf, stabilityState, toast, toolDemand, totalDemo, totalLentAdults, warHeat, workersOf,
 } from "./util.js";
 import {
   T, mapScaleLabel,

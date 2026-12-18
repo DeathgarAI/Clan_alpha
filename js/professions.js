@@ -4,11 +4,16 @@ import {
   TECHS,
 } from "./data.js";
 import {
-  S, age, alive, byId, chance, dynById,
-  effBcount, esc, foodUnits, has, irnd, isPlayerControlled,
-  jlvl, jobCapPlaces, jobReady, jobUnlocked, log, lvl,
-  namedWorkers, pick, popTotal, rnd, stock, toast,
-  workersOf,
+  S, age, alive, byId, foodUnits, lvl, stock,
+} from "./state.js";
+import {
+  esc,
+} from "./core/format.js";
+import {
+  chance, irnd, pick, rnd,
+} from "./core/rng.js";
+import {
+  dynById, effBcount, has, isPlayerControlled, jlvl, jobCapPlaces, jobReady, jobUnlocked, log, namedWorkers, popTotal, toast, workersOf,
 } from "./util.js";
 import {
   T,

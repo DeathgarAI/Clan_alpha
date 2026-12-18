@@ -23,8 +23,10 @@ import {
   ANIMALS,
 } from "../js/data.js";
 import {
-  S, effBcount, findRecipe, giftCostOf, isLogCatVisible, maxTradeRoutes,
-  ownDemo, stabilityState, tradeCostOf,
+  S,
+} from "../js/state.js";
+import {
+  effBcount, findRecipe, giftCostOf, isLogCatVisible, maxTradeRoutes, ownDemo, stabilityState, tradeCostOf,
 } from "../js/util.js";
 import {
   T, cellAnimalCap, mapWarnings, setT,

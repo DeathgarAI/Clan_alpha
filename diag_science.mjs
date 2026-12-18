@@ -9,8 +9,12 @@ const { AUTO_DEFAULTS } = await import("./js/automation.js");
 const { planNeedJobs, produce, upkeepTick } = await import("./js/economy.js");
 const util = await import("./js/util.js");
 const {
-  capJobsToAdults, fmt, knMult, mulberry32, popTotal, realmPop, setRng, setS, workersOf,
+  capJobsToAdults, knMult, popTotal, realmPop, workersOf,
 } = util;
+const state = await import("./js/state.js");
+const { setS } = state;
+const { mulberry32, setRng } = await import("./js/core/rng.js");
+const { fmt } = await import("./js/core/format.js");
 const { newPerson } = await import("./js/people.js");
 const { genMap, rebuildTerritory } = await import("./js/map.js");
 function makeSnap({
@@ -185,7 +189,7 @@ function makeSnap({
   });
   // Живое состояние после setS: ниже — только мутации полей, setS эти функции
   // не зовут (сеттер — только main.js/хелперы), поэтому локальный S корректен.
-  const S = util.S;
+  const S = state.S;
 
   const r = newPerson({
     name: "Вождь",

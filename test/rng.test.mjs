@@ -22,9 +22,11 @@ import {
   __setS, newGameForTests,
 } from "./helpers.js";
 import {
-  S, chance, getRng, irnd, mulberry32, pick,
-  rnd, setRng,
-} from "../js/util.js";
+  S,
+} from "../js/state.js";
+import {
+  chance, getRng, irnd, mulberry32, pick, rnd, setRng,
+} from "../js/core/rng.js";
 
 import { describe, it, expect, beforeEach } from "vitest";
 

@@ -3,8 +3,19 @@ import {
   RES,
 } from "./data.js";
 import {
-  S, chance, clamp, defensePower, effBcount, esc,
-  has, log, lvl, militaryPower, ruler, toast,
+  S, lvl, ruler,
+} from "./state.js";
+import {
+  clamp,
+} from "./core/calc.js";
+import {
+  esc,
+} from "./core/format.js";
+import {
+  chance,
+} from "./core/rng.js";
+import {
+  defensePower, effBcount, has, log, militaryPower, toast,
 } from "./util.js";
 import {
   setDipCd,

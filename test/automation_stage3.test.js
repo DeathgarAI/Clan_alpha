@@ -12,7 +12,7 @@ vi.mock("../js/ui.js", () => import("./stubs/ui.js"));
 
 import {
   S, setS,
-} from "../js/util.js";
+} from "../js/state.js";
 import {
   T, setT,
 } from "../js/map.js";

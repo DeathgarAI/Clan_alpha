@@ -5,14 +5,19 @@ import {
   TECHS, smult,
 } from "./data.js";
 import {
-  S, addRes, age, alive, byId, canReachPeace,
-  capJobsToAdults, chance, clamp, defensePower, esc, fmt,
-  foodUnits, giftCostFor, giftCostOf, has, hasNavalWar, housingCap,
-  irnd, isWaterCrossExtraCost, log, lvl, maxTradeRoutes, maybeAutoPause,
-  militaryPower, namedWorkers, pick, popTotal, prestige, realmPop,
-  reconcileJobsBySource, removeFood, rnd, ruler, rulingDyn, scoutCost,
-  scoutCostFor, stageBasePop, stock, submitted, toast, totalLentAdults,
-  tradeCostOf,
+  S, addRes, age, alive, byId, foodUnits, lvl, removeFood, ruler, stock,
+} from "./state.js";
+import {
+  clamp,
+} from "./core/calc.js";
+import {
+  esc, fmt,
+} from "./core/format.js";
+import {
+  chance, irnd, pick, rnd,
+} from "./core/rng.js";
+import {
+  canReachPeace, capJobsToAdults, defensePower, giftCostFor, giftCostOf, has, hasNavalWar, housingCap, isWaterCrossExtraCost, log, maxTradeRoutes, maybeAutoPause, militaryPower, namedWorkers, popTotal, prestige, realmPop, reconcileJobsBySource, rulingDyn, scoutCost, scoutCostFor, stageBasePop, submitted, toast, totalLentAdults, tradeCostOf,
 } from "./util.js";
 import {
   SFX,

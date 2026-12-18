@@ -3,8 +3,16 @@ import {
   RES,
 } from "./data.js";
 import {
-  $, S, alive, foodUnits, irnd, knMult,
-  popTotal, rnd, stock, toast,
+  S, alive, foodUnits, stock,
+} from "./state.js";
+import {
+  $,
+} from "./core/dom.js";
+import {
+  irnd, rnd,
+} from "./core/rng.js";
+import {
+  knMult, popTotal, toast,
 } from "./util.js";
 import {
   SFX,
