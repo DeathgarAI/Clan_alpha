@@ -22,7 +22,7 @@ import {
 import {
   autoCraftTick, execCraftPlan, farmerFertilizerShare, planCostCraft, planMaxCraft, produce,
   toolMult,
-} from "../js/economy.js";
+} from "../js/economy/index.js";
 import {
   AUTO_DEFAULTS,
 } from "../js/automation.js";

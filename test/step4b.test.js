@@ -24,7 +24,7 @@ import {
 } from "../js/map.js";
 import {
   produce, upkeepTick,
-} from "../js/economy.js";
+} from "../js/economy/index.js";
 import {
   marketAnnualCap, marketBuy, marketPrice, marketSell,
 } from "../js/market.js";

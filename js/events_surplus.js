@@ -25,7 +25,7 @@ import {
 } from "./map.js";
 import {
   completeBuildHead,
-} from "./economy.js";
+} from "./economy/index.js";
 import {
   getAutoLimit,
 } from "./automation.js";

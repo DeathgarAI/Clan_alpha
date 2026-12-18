@@ -6,7 +6,7 @@
 await import("./scripts/headless.mjs");
 const { TECHS, ERAS, ERA_GATES, JOBS } = await import("./js/data.js");
 const { AUTO_DEFAULTS } = await import("./js/automation.js");
-const { planNeedJobs, produce, upkeepTick } = await import("./js/economy.js");
+const { planNeedJobs, produce, upkeepTick } = await import("./js/economy/index.js");
 const util = await import("./js/util.js");
 const {
   capJobsToAdults, knMult, popTotal, realmPop, workersOf,

@@ -37,7 +37,7 @@ import {
 import {
   autoCraftTick, autoHousingTick, autoWorkersTick, buildSubTick, buildTick, consume,
   planNeedJobs, produce, upkeepTick,
-} from "./economy.js";
+} from "./economy/index.js";
 import {
   autoEvolveTick,
 } from "./evolution.js";

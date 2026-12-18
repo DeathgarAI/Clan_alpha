@@ -21,7 +21,7 @@ import {
 } from "../js/map.js";
 import {
   autoCraftTick, autoWorkersTick,
-} from "../js/economy.js";
+} from "../js/economy/index.js";
 import {
   researchTick,
 } from "../js/research.js";

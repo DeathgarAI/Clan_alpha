@@ -42,7 +42,7 @@ import {
 import {
   completeBuildHead, craftLeatherBatch, demolishBuilding, enforceJobLocks, execCraftPlan, jobForRecipe,
   moveBuildQueue, planCostCraft, planCraft, planMaxCraft, repairAllBuildings, salvageItem,
-} from "./economy.js";
+} from "./economy/index.js";
 import {
   marketBuy, marketMaxBuy, marketMaxSell, marketSell, openMarketModal,
 } from "./market.js";

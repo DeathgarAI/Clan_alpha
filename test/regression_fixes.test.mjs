@@ -37,7 +37,7 @@ import {
 } from "../js/people.js";
 import {
   autoWorkersTick,
-} from "../js/economy.js";
+} from "../js/economy/index.js";
 import {
   AUTO_DEFAULTS, isAutoOn,
 } from "../js/automation.js";

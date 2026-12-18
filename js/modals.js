@@ -33,7 +33,7 @@ import {
 import {
   canSalvageItem, constructCoeff, craftSupportStats, farmerFertilizerReq, farmerFertilizerShare, leatherScraperChance,
   salvageExcessCount,
-} from "./economy.js";
+} from "./economy/index.js";
 import {
   autoUnlocked, ensureAutoCfg, getAutoLimit,
 } from "./automation.js";

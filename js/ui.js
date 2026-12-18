@@ -33,7 +33,7 @@ import {
   canDemolishBuilding, canSalvageItem, constructCoeff, craftSupportStats, demolishRefund, estFishYield,
   estHuntYield, farmerFertilizerReq, farmerFertilizerShare, getUpkeepYearRecipe, leatherScraperChance, maxDemolishCount,
   minerYields, planCostCraft, planCraft, planMaxCraft, salvageExcessCount, toolMult,
-} from "./economy.js";
+} from "./economy/index.js";
 import {
   dynTechBonus, eraProgressInfo, techGateStatus, techPrereqChain, techSeqValid,
 } from "./research.js";

@@ -54,7 +54,7 @@ import {
 } from "../js/professions.js";
 import {
   autoWorkersTick, buildSpeedNow, buildTick,
-} from "../js/economy.js";
+} from "../js/economy/index.js";
 import {
   dynTechBonus, researchTick,
 } from "../js/research.js";

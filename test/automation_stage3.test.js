@@ -18,7 +18,7 @@ import {
 } from "../js/map.js";
 import {
   autoHousingTick, autoWorkersTick,
-} from "../js/economy.js";
+} from "../js/economy/index.js";
 import {
   autoEvolveTick,
 } from "../js/evolution.js";

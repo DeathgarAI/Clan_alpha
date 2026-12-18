@@ -24,7 +24,7 @@ import {
 } from "../js/map.js";
 import {
   autoCraftTick, craftLeatherBatch, leatherScraperChance,
-} from "../js/economy.js";
+} from "../js/economy/index.js";
 import {
   AUTO_DEFAULTS,
 } from "../js/automation.js";

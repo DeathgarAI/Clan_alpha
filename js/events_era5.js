@@ -25,7 +25,7 @@ import {
 } from "./map.js";
 import {
   completeBuildHead,
-} from "./economy.js";
+} from "./economy/index.js";
 import {
   addEventPressure, clearEventPressure, eraFoodCost, eraScale, eraXpGain, registerEvents,
 } from "./events.js";

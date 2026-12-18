@@ -24,7 +24,7 @@ import {
 } from "../js/map.js";
 import {
   autoCraftTick, execCraftPlan, getUpkeepYearRecipe, planMaxCraft, produce,
-} from "../js/economy.js";
+} from "../js/economy/index.js";
 import {
   AUTO_DEFAULTS, getAutoLimit,
 } from "../js/automation.js";

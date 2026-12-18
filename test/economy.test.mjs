@@ -39,7 +39,7 @@ import {
 import {
   applySpoilage, autoCraftTick, autoWorkersTick, buildTick, constructCoeff, consume,
   minerYields, planCraft, produce, toolMult, toolWearTick,
-} from "../js/economy.js";
+} from "../js/economy/index.js";
 import {
   clearTechQueue, moveQueueTech, queueTech, researchTick, techPrereqChain, unqueueTech,
   updateEra,

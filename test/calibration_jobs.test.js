@@ -33,7 +33,7 @@ import {
 } from "../js/professions.js";
 import {
   execCraftPlan, planCostCraft,
-} from "../js/economy.js";
+} from "../js/economy/index.js";
 import {
   queueTech,
 } from "../js/research.js";
