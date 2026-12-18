@@ -782,22 +782,39 @@ function warBannerHtml() {
   const cards = wars
     .map((e, idx) => {
       const sc = (S.warScore && S.warScore[e.id]) || 0;
+      const sh = typeof warFrontShare === "function" ? warFrontShare(e) : 1;
+      const ourFront =
+        typeof militaryPowerOnFront === "function"
+          ? militaryPowerOnFront(e)
+          : our;
+      const frontW = Math.round(wc * sh);
       const their =
         typeof aiDefensePower === "function" ? aiDefensePower(e) : e.mil || 0;
       const avgD =
-        ((our - their) / (our + their + 1)) * 10 + (e.leads ? 3 + braveB : 0);
+        ((ourFront - their) / (ourFront + their + 1)) * 10 +
+        (e.leads ? 3 + braveB : 0);
       const canLead = r && r.alive && (age(r) >= 16 || (reg && reg.alive));
+      const curPct = Math.round(sh * 100);
       return `<div class="card" style="${multi && idx < wars.length - 1 ? "margin-bottom:8px;" : ""}border-color:var(--bad);background:linear-gradient(135deg,rgba(255,92,92,.12),var(--bg1))">
         <div class="rec-head" style="margin-bottom:4px">
-          <span class="ri">⚔️</span><b>Война: ${esc(e.name)}</b>
+          <span class="ri">⚔️</span><b>Война: ${esc(e.name)}</b>${e.leads ? ` <span class="tag" style="color:var(--gold);border-color:var(--gold)">👑 Во главе</span>` : ""}
           <span class="tag ${sc >= 0 ? "ok" : "bad"}" style="margin-left:auto">счёт ${Math.round(sc)}/100</span>
           ${!multi ? `<button class="btn btn-s" data-a="toggleWarBanner" title="Свернуть карточку войны">▲</button>` : ""}
         </div>
         ${
+          multi
+            ? `<div style="display:flex;align-items:center;gap:8px;margin:4px 0 6px;flex-wrap:wrap">
+                <span class="hint" style="min-width:110px">🎯 Доля армии:</span>
+                <input type="range" class="war-alloc-slider" data-id="${e.id}" min="0" max="100" step="1" value="${curPct}" style="flex:1;min-width:120px;accent-color:var(--acc1)" title="Доля армии на этом фронте">
+                <b class="mono alloc-val" data-id="${e.id}" style="font-size:12px;color:var(--acc1);min-width:85px;text-align:right">${curPct}% (${ourFront.toFixed(1)} ⚔️)</b>
+              </div>`
+            : ""
+        }
+        ${
           e.riverStandoff
             ? `<div class="hint warn" style="margin-bottom:6px">🌊 <b>Стояние на берегах:</b> без моста сухопутных боёв нет${e.bridgeProg > 0 ? ` · враг строит переправу (${Math.min(99, Math.round(e.bridgeProg))}%)` : ""}. Постройте мост на реке или заключите мир.</div>`
-            : `<div class="hint" style="margin-bottom:6px">
-          Ваша мощь: <b>${our.toFixed(1)}</b> (воинов: ${wc}) vs Враг: <b>${their.toFixed(1)}</b> · прогноз: <b class="${avgD >= 0 ? "ok" : "bad"}">${fmt1(avgD)}/сез.</b> · автобой каждый сезон (победа +100, разгром −100)
+            : `<div class="hint war-subline" data-id="${e.id}" style="margin-bottom:6px">
+          Ваша мощь: <b>${ourFront.toFixed(1)}</b> (воинов: ${frontW}${multi ? `, ${Math.round(sh * 100)}%` : ""}) vs Враг: <b>${their.toFixed(1)}</b> · прогноз: <b class="${avgD >= 0 ? "ok" : "bad"}">${fmt1(avgD)}/сез.</b> · автобой каждый сезон
         </div>`
         }
         <div class="meter ${sc >= 0 ? "m-ok" : "m-bad"}" style="margin-bottom:8px"><i style="width:${clamp(((sc + 100) / 200) * 100, 0, 100)}%"></i></div>
@@ -805,7 +822,16 @@ function warBannerHtml() {
           <button class="btn btn-s" data-a="tab" data-id="people">👥 Нанять воинов</button>
           <button class="btn btn-s" data-a="tab" data-id="craft">⚒️ Скрафтить оружие</button>
           ${e.leads ? `<button class="btn btn-s" data-a="ent" data-id="${e.id}" data-do="unlead">🏕️ Вернуться</button>` : `<button class="btn btn-s btn-d" data-a="ent" data-id="${e.id}" data-do="lead" ${canLead ? "" : "disabled"}>👑 Возглавить (+3/сез.)</button>`}
-          <button class="btn btn-s" data-a="ent" data-id="${e.id}" data-do="peace" ${sc < -20 ? "disabled" : ""} data-tip="${sc < -20 ? "Враг побеждает (нужен счёт ≥ −20)" : "Белый мир и перемирие на 20 сезонов"}">🏳️ Мир</button>
+          ${(() => {
+            const pChk =
+              typeof canAcceptPeace === "function"
+                ? canAcceptPeace(e)
+                : {
+                    ok: sc >= 0,
+                    why: sc < 0 ? "Враг побеждает (нужен счёт больше 0)" : "",
+                  };
+            return `<button class="btn btn-s" data-a="ent" data-id="${e.id}" data-do="peace" ${pChk.ok ? "" : "disabled"} data-tip="${pChk.ok ? "Белый мир и перемирие на 20 сезонов" : pChk.why}">🏳️ Мир</button>`;
+          })()}
           <button class="btn btn-s btn-p" data-a="openEntDip" data-id="${e.id}">🕊️ Карточка</button>
         </div>
       </div>`;
@@ -814,8 +840,10 @@ function warBannerHtml() {
 
   if (multi) {
     return `<div class="card" style="padding:10px;border-color:var(--bad);background:rgba(255,92,92,.06)">
-      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">
         <span>⚔️</span><b>Активные войны (${wars.length})</b>
+        <span class="hint">Общая мощь: <b>${our.toFixed(1)}</b> (${wc} воинов)</span>
+        <button class="btn btn-s" data-a="equalizeWarFronts" title="Распределить войска поровну">⚖️ Поровну</button>
         <button class="btn btn-s" style="margin-left:auto" data-a="toggleWarBanner">▲ Свернуть все</button>
       </div>
       ${cards}

@@ -345,6 +345,8 @@ function entWar(e, r, fail) {
   if (cd > 0) return fail(`Объявить войну этому народу можно через ${cd} сез.`);
 
   e.status = "war";
+  e.isRebel = false;
+  e.warStartTick = S.tick;
   e.defeatWarned = false;
   S.warScore[e.id] = 0;
   e.rel = clamp(e.rel - 40, -100, 100);
@@ -362,20 +364,64 @@ function entWar(e, r, fail) {
   return;
 }
 
+function canAcceptPeace(e) {
+  if (!e || e.status !== "war") return { ok: false, why: "Война не ведётся" };
+  const sc = (S && S.warScore && S.warScore[e.id]) || 0;
+
+  if (sc < 0) {
+    return { ok: false, why: "Враг побеждает по счёту (нужен счёт больше 0)" };
+  }
+
+  const our =
+    typeof militaryPowerOnFront === "function"
+      ? militaryPowerOnFront(e)
+      : typeof militaryPower === "function"
+        ? militaryPower()
+        : 0;
+  const their =
+    typeof aiDefensePower === "function" ? aiDefensePower(e) : e.mil || 0;
+
+  const warDur =
+    e.warStartTick != null ? (S ? S.tick - e.warStartTick : 99) : 99;
+  if (warDur < 8 && sc < 20) {
+    const left = 3 - warDur;
+    return {
+      ok: false,
+      why: `Война только началась — враг полон решимости (переговоры через ${left} сез. или при счёте ≥ 20)`,
+    };
+  }
+
+  if (their > our * 1.1 && sc < 20) {
+    return {
+      ok: false,
+      why: `Враг видит своё превосходство в силе (${their.toFixed(1)} vs ${our.toFixed(1)}) и отвергает мир! Нанесите поражение в боях (счёт ≥ 20) или увеличьте армию.`,
+    };
+  }
+
+  if (e.isRebel && their >= our * 0.85 && sc < 30) {
+    return {
+      ok: false,
+      why: `Восставшие верят в победу (${their.toFixed(1)} vs ${our.toFixed(1)}) и требуют свободы! Переломите ход войны (счёт ≥ 30).`,
+    };
+  }
+
+  return { ok: true, why: "" };
+}
+
 function entPeace(e, r, fail) {
   if (e.status !== "war")
     return fail("Заключить мир можно только во время войны");
-  const sc = S.warScore[e.id] || 0;
-  if (sc < -20) {
-    return fail(
-      "Враг побеждает и отвергает белый мир! Отдайте дань или сражайтесь.",
-    );
-  }
+  const chk = typeof canAcceptPeace === "function" ? canAcceptPeace(e) : null;
+  if (chk && !chk.ok) return fail(chk.why);
+
   e.status = "scouted";
   e.truceUntil = S.tick + 20;
   e.rel = clamp(e.rel + 10, -100, 100);
   e.leads = false;
   e.defeatWarned = false;
+  e.isRebel = false;
+  delete e.warStartTick;
+  if (S.warAlloc) delete S.warAlloc[e.id];
   S.warScore[e.id] = 0;
   log(
     "war",
@@ -560,6 +606,10 @@ function entLead(e, r, fail) {
   )
     return fail("Возглавить поход можно только в войне с противником");
   if (!r || !r.alive) return fail("Нет правителя, чтобы возглавить поход");
+  // Правитель/регент физически может находиться только на одном фронте
+  S.world.ents.forEach((x) => {
+    x.leads = false;
+  });
   if (age(r) < 16) {
     const regent = S.regentId != null ? byId(S.regentId) : null;
     if (!regent || !regent.alive)
@@ -568,12 +618,16 @@ function entLead(e, r, fail) {
     log(
       "war",
       "👑",
-      `Регент <b>${esc(regent.name)}</b> возглавляет поход от имени юного правителя.`,
+      `Регент <b>${esc(regent.name)}</b> лично возглавляет войска в землях <b>${esc(e.name)}</b>.`,
     );
     return;
   }
   e.leads = true;
-  log("war", "👑", `${esc(r ? r.name : "Правитель")} возглавляет поход.`);
+  log(
+    "war",
+    "👑",
+    `${esc(r ? r.name : "Правитель")} лично возглавляет поход в землях <b>${esc(e.name)}</b>.`,
+  );
   return;
 }
 
@@ -871,6 +925,7 @@ function toggleAmbassador(id) {
 /* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
 if (typeof module !== "undefined" && module.exports) {
   Object.assign(globalThis, {
+    canAcceptPeace,
     entAction,
     vassalReq,
     DIP_CD_TICKS,
@@ -901,6 +956,7 @@ if (typeof module !== "undefined" && module.exports) {
     ENT_ACTION_HANDLERS,
   });
   module.exports = {
+    canAcceptPeace,
     entAction,
     vassalReq,
     DIP_CD_TICKS,

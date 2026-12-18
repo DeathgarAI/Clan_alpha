@@ -1,5 +1,122 @@
 "use strict";
 /* ============================ СОСЕДИ: РАВНЫЙ СТАРТ, СВОИ УГОДЬЯ ============================ */
+function getWarAllocations() {
+  if (!S || !S.world || !Array.isArray(S.world.ents)) return {};
+  const wars = S.world.ents.filter((x) => x.status === "war");
+  if (!wars.length) {
+    S.warAlloc = {};
+    return {};
+  }
+  if (wars.length === 1) {
+    S.warAlloc = { [wars[0].id]: 100 };
+    return S.warAlloc;
+  }
+  if (!S.warAlloc || typeof S.warAlloc !== "object") S.warAlloc = {};
+
+  const activeIds = wars.map((w) => w.id);
+  const existingKeys = Object.keys(S.warAlloc)
+    .map(Number)
+    .filter((id) => activeIds.includes(id));
+
+  // Если состав войн изменился — делим поровну
+  if (existingKeys.length !== wars.length) {
+    const base = Math.floor(100 / wars.length);
+    let rem = 100 - base * wars.length;
+    const res = {};
+    wars.forEach((w, idx) => {
+      res[w.id] = base + (idx < rem ? 1 : 0);
+    });
+    S.warAlloc = res;
+    return res;
+  }
+
+  // Проверка суммы на 100%
+  let sum = 0;
+  wars.forEach((w) => {
+    sum += Math.max(0, Math.floor(Number(S.warAlloc[w.id]) || 0));
+  });
+  if (sum === 100) return S.warAlloc;
+
+  if (sum > 0) {
+    let acc = 0;
+    const res = {};
+    wars.forEach((w, idx) => {
+      if (idx === wars.length - 1) {
+        res[w.id] = Math.max(0, 100 - acc);
+      } else {
+        const val = Math.round(
+          (Math.max(0, S.warAlloc[w.id] || 0) * 100) / sum,
+        );
+        res[w.id] = val;
+        acc += val;
+      }
+    });
+    S.warAlloc = res;
+    return res;
+  }
+
+  const base = Math.floor(100 / wars.length);
+  let rem = 100 - base * wars.length;
+  const res = {};
+  wars.forEach((w, idx) => {
+    res[w.id] = base + (idx < rem ? 1 : 0);
+  });
+  S.warAlloc = res;
+  return res;
+}
+
+function setWarAllocation(targetId, newVal) {
+  if (!S || !S.world || !Array.isArray(S.world.ents)) return;
+  const wars = S.world.ents.filter((x) => x.status === "war");
+  if (wars.length <= 1) return;
+  const alloc = getWarAllocations();
+
+  const v = Math.max(0, Math.min(100, Math.round(Number(newVal) || 0)));
+  const rem = 100 - v;
+  const otherWars = wars.filter((w) => w.id !== targetId);
+
+  let otherSum = 0;
+  otherWars.forEach((w) => {
+    otherSum += Math.max(0, alloc[w.id] || 0);
+  });
+
+  alloc[targetId] = v;
+
+  if (otherSum > 0) {
+    let allocatedOther = 0;
+    otherWars.forEach((w, idx) => {
+      if (idx === otherWars.length - 1) {
+        alloc[w.id] = Math.max(0, rem - allocatedOther);
+      } else {
+        const part = Math.round(((alloc[w.id] || 0) * rem) / otherSum);
+        alloc[w.id] = part;
+        allocatedOther += part;
+      }
+    });
+  } else {
+    const base = Math.floor(rem / otherWars.length);
+    let extra = rem - base * otherWars.length;
+    otherWars.forEach((w, idx) => {
+      alloc[w.id] = base + (idx < extra ? 1 : 0);
+    });
+  }
+
+  S.warAlloc = alloc;
+}
+
+function warFrontShare(e) {
+  if (!e) return 1;
+  const alloc =
+    typeof getWarAllocations === "function" ? getWarAllocations() : null;
+  if (!alloc || alloc[e.id] == null) return 1;
+  return (alloc[e.id] || 0) / 100;
+}
+
+function militaryPowerOnFront(e) {
+  const total = typeof militaryPower === "function" ? militaryPower() : 0;
+  return total * warFrontShare(e);
+}
+
 function aiWeapon(era) {
   return era >= 6 ? 3.2 : era >= 3 ? 2.4 : era >= 2 ? 1.7 : 1.25;
 }
@@ -382,6 +499,8 @@ function tickSubjectEntity(e, newYear, def) {
 
 function rebelSubject(e, isChain = false) {
   e.status = "war";
+  e.isRebel = true;
+  e.warStartTick = S.tick;
   e.defeatWarned = false;
   S.warScore[e.id] = 0;
   e.rel = clamp(e.rel - 25, -100, 100);
@@ -412,11 +531,13 @@ function rebelSubject(e, isChain = false) {
     S.proclaimReady = false;
     S.pendingProclaim = false;
   }
-  log(
-    "war",
-    "🔥",
-    `<b class="bad">Мятеж!</b> Подчинённый народ <b>${esc(e.name)}</b> поднял восстание и объявил войну!`,
-  );
+  if (!isChain) {
+    log(
+      "war",
+      "🔥",
+      `<b class="bad">Мятеж!</b> Подчинённый народ <b>${esc(e.name)}</b> поднял восстание и объявил войну!`,
+    );
+  }
   toast(`Восстание: ${e.name}!`, "bad", "🔥");
   SFX.war();
   if (!isChain && S.world && Array.isArray(S.world.ents)) {
@@ -780,6 +901,8 @@ function worldTick(newYear) {
         if (!aiCanReachWar(e)) return;
       }
       e.status = "war";
+      e.isRebel = false;
+      e.warStartTick = S.tick;
       e.defeatWarned = false;
       S.warScore[e.id] = 0;
       log(
@@ -1013,6 +1136,9 @@ function resolveWarVictory(e) {
   e.joinedOnce = true;
   e.rel = clamp(e.rel + 30, -100, 100);
   e.leads = false;
+  e.isRebel = false;
+  delete e.warStartTick;
+  if (S.warAlloc) delete S.warAlloc[e.id];
   e.defeatWarned = false;
   e.riverStandoff = false;
   e.standoffLogged = false;
@@ -1027,6 +1153,9 @@ function resolveWarDefeat(e) {
   e.status = "scouted";
   e.truceUntil = S.tick + 24;
   e.leads = false;
+  e.isRebel = false;
+  delete e.warStartTick;
+  if (S.warAlloc) delete S.warAlloc[e.id];
   e.defeatWarned = false;
   e.riverStandoff = false;
   e.standoffLogged = false;
@@ -1106,8 +1235,11 @@ function warsTick() {
     e.riverStandoff = false;
     e.standoffLogged = false;
     S.flags.lastCombat = S.tick;
-    const our = militaryPower(),
-      their = aiDefensePower(e);
+    const our =
+      typeof militaryPowerOnFront === "function"
+        ? militaryPowerOnFront(e)
+        : militaryPower();
+    const their = aiDefensePower(e);
     let d = ((our - their) / (our + their + 1)) * 10 + (rnd() * 6 - 3);
     const r = ruler();
     const regent =
@@ -1328,6 +1460,10 @@ function autoWorldTick(newYear) {
 /* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
 if (typeof module !== "undefined" && module.exports) {
   Object.assign(globalThis, {
+    getWarAllocations,
+    setWarAllocation,
+    warFrontShare,
+    militaryPowerOnFront,
     aiWeapon,
     aiTechIdx,
     genEntity,
@@ -1352,6 +1488,10 @@ if (typeof module !== "undefined" && module.exports) {
     loseAbstractWarriors,
   });
   module.exports = {
+    getWarAllocations,
+    setWarAllocation,
+    warFrontShare,
+    militaryPowerOnFront,
     aiWeapon,
     aiTechIdx,
     knMultAI,

@@ -815,6 +815,16 @@ document.addEventListener("click", (e) => {
       SFX.click();
       break;
     }
+    case "equalizeWarFronts": {
+      if (!S) break;
+      S.warAlloc = {};
+      if (typeof renderWarBanner === "function") renderWarBanner();
+      if (S.ui && S.ui.tab === "map" && typeof renderMapSubPanel === "function")
+        renderMapSubPanel();
+      toast("Армия разделена поровну между фронтами", "info", "⚖️");
+      SFX.click();
+      break;
+    }
     case "openEntDip": {
       const ent = S.world && S.world.ents.find((x) => x.id === +el.dataset.id);
       S.ui.tab = "map";
@@ -2163,6 +2173,66 @@ document.addEventListener("input", (e) => {
     e.target.classList.contains("lock-in")
   ) {
     e.target.dataset.typing = String(Date.now());
+  }
+  const slider = e.target.closest && e.target.closest(".war-alloc-slider");
+  if (slider && S && S.world && Array.isArray(S.world.ents)) {
+    const targetId = +slider.dataset.id;
+    if (typeof setWarAllocation === "function") {
+      setWarAllocation(targetId, slider.value);
+    }
+
+    const wars = S.world.ents.filter((x) => x.status === "war");
+    const totalMil = typeof militaryPower === "function" ? militaryPower() : 0;
+    const totalW =
+      typeof workersOf === "function" ? workersOf("warrior").count : 0;
+    const rNow = ruler(),
+      regNow =
+        S.flags && S.flags.regent && S.regentId != null
+          ? byId(S.regentId)
+          : null;
+    const ldr = S.flags && S.flags.regent ? regNow : rNow;
+    const braveB =
+      ldr && ldr.alive && ldr.traits && ldr.traits.includes("brave") ? 1.5 : 0;
+
+    wars.forEach((w) => {
+      const sh = typeof warFrontShare === "function" ? warFrontShare(w) : 1;
+      const pct = Math.round(sh * 100);
+      const fMil = totalMil * sh;
+      const fW = Math.round(totalW * sh);
+      const their =
+        typeof aiDefensePower === "function" ? aiDefensePower(w) : w.mil || 0;
+      const avgD =
+        ((fMil - their) / (fMil + their + 1)) * 10 + (w.leads ? 3 + braveB : 0);
+
+      // Синхронизируем положение всех остальных ползунков на экране
+      document
+        .querySelectorAll(`.war-alloc-slider[data-id="${w.id}"]`)
+        .forEach((s) => {
+          if (s !== slider) s.value = String(pct);
+        });
+
+      // Обновляем бейдж процентов и мощи
+      document
+        .querySelectorAll(`.alloc-val[data-id="${w.id}"]`)
+        .forEach((b) => {
+          b.textContent = `${pct}% (${fMil.toFixed(1)} ⚔️)`;
+        });
+
+      // Обновляем строку статуса и прогноз
+      document
+        .querySelectorAll(`.war-subline[data-id="${w.id}"]`)
+        .forEach((s) => {
+          s.innerHTML = `Ваша мощь: <b>${fMil.toFixed(1)}</b> (воинов: ${fW}, ${pct}%) vs Враг: <b>${their.toFixed(1)}</b> · прогноз: <b class="${avgD >= 0 ? "ok" : "bad"}">${fmt1(avgD)}/сез.</b> · автобой каждый сезон`;
+        });
+    });
+  }
+});
+document.addEventListener("change", (e) => {
+  const slider = e.target.closest && e.target.closest(".war-alloc-slider");
+  if (slider && S) {
+    if (typeof renderWarBanner === "function") renderWarBanner();
+    if (S.ui && S.ui.tab === "map" && typeof renderMapSubPanel === "function")
+      renderMapSubPanel();
   }
 });
 document.addEventListener("keydown", (e) => {

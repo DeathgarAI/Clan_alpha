@@ -295,9 +295,17 @@ function diplomacyCardHtml() {
       }
       if (e.status === "war") {
         const sc = (S.warScore && S.warScore[e.id]) || 0;
-        const our = militaryPower(),
-          their =
-            typeof aiDefensePower === "function" ? aiDefensePower(e) : e.mil;
+        const sh = typeof warFrontShare === "function" ? warFrontShare(e) : 1;
+        const our =
+          typeof militaryPowerOnFront === "function"
+            ? militaryPowerOnFront(e)
+            : militaryPower();
+        const their =
+          typeof aiDefensePower === "function" ? aiDefensePower(e) : e.mil;
+        const multiWar =
+          S.world &&
+          Array.isArray(S.world.ents) &&
+          S.world.ents.filter((x) => x.status === "war").length > 1;
         const rW = ruler(),
           regW =
             S.flags && S.flags.regent && S.regentId != null
@@ -310,9 +318,17 @@ function diplomacyCardHtml() {
             : 0;
         const avgD =
           ((our - their) / (our + their + 1)) * 10 + (e.leads ? 3 + braveB : 0);
+        const curPct = Math.round(sh * 100);
+        const sliderHtml = multiWar
+          ? `<div style="display:flex;align-items:center;gap:8px;margin:6px 0 4px;flex-wrap:wrap">
+              <span class="hint">🎯 Доля армии:</span>
+              <input type="range" class="war-alloc-slider" data-id="${e.id}" min="0" max="100" step="1" value="${curPct}" style="flex:1;min-width:120px;accent-color:var(--acc1)">
+              <b class="mono alloc-val" data-id="${e.id}" style="font-size:12px;color:var(--acc1)">${curPct}% (${our.toFixed(1)} ⚔️)</b>
+            </div>`
+          : "";
         html += e.riverStandoff
-          ? `<div class="hint warn" style="margin-top:6px">🌊 <b>Стояние у берегов:</b> счёт <b>${Math.round(sc)}</b>/100 · без моста боёв нет${e.bridgeProg > 0 ? ` · враг строит мост (${Math.min(99, Math.round(e.bridgeProg))}%)` : ""}</div>`
-          : `<div class="hint" style="margin-top:6px">Ход войны: <b class="${sc >= 0 ? "ok" : "bad"}">${Math.round(sc)}</b>/100 · ваша мощь <b>${our.toFixed(1)}</b> vs <b>${their.toFixed(1)}</b> · прогноз: <b class="${avgD >= 0 ? "ok" : "bad"}">${fmt1(avgD)}/сез.</b></div>
+          ? `${sliderHtml}<div class="hint warn" style="margin-top:6px">🌊 <b>Стояние у берегов:</b> счёт <b>${Math.round(sc)}</b>/100 · без моста боёв нет${e.bridgeProg > 0 ? ` · враг строит мост (${Math.min(99, Math.round(e.bridgeProg))}%)` : ""}</div>`
+          : `${sliderHtml}<div class="hint war-subline" data-id="${e.id}" style="margin-top:6px">Ход войны: <b class="${sc >= 0 ? "ok" : "bad"}">${Math.round(sc)}</b>/100 · мощь фронта <b>${our.toFixed(1)}</b>${multiWar ? ` (${Math.round(sh * 100)}%)` : ""} vs <b>${their.toFixed(1)}</b> · прогноз: <b class="${avgD >= 0 ? "ok" : "bad"}">${fmt1(avgD)}/сез.</b></div>
         <div class="meter ${sc >= 0 ? "m-ok" : "m-bad"}" style="margin:6px 0 8px"><i style="width:${clamp(((sc + 100) / 200) * 100, 0, 100)}%"></i></div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
           <button class="btn btn-s" data-a="tab" data-id="people">👥 Нанять воинов</button>
@@ -522,14 +538,15 @@ function diplomacyCardHtml() {
             "btn-d",
           );
         } else {
-          const scWar = (S.warScore && S.warScore[e.id]) || 0;
+          const pChk =
+            typeof canAcceptPeace === "function"
+              ? canAcceptPeace(e)
+              : { ok: (S.warScore && S.warScore[e.id]) >= 0, why: "" };
           A(
             "peace",
             "🏳️ Мир",
-            scWar < -20
-              ? "Враг побеждает (нужен счёт ≥ −20)"
-              : "Белый мир и перемирие на 20 сезонов",
-            scWar < -20,
+            pChk.ok ? "Белый мир и перемирие на 20 сезонов" : pChk.why,
+            !pChk.ok,
           );
           if (e.leads) A("unlead", "🏕️ Вернуться", "Уйти с передовой", false);
           else {
