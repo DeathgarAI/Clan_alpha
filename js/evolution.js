@@ -31,6 +31,18 @@ function autoEvolveTick() {
               if (pref) picked = pref;
             }
           }
+          const maxPlaces =
+            typeof jobCapPlaces === "function"
+              ? jobCapPlaces(picked.job)
+              : Infinity;
+          if (
+            Number.isFinite(maxPlaces) &&
+            typeof isJobUnlockedForSettlement === "function" &&
+            isJobUnlockedForSettlement(picked.job) &&
+            workersOf(picked.job).count >= maxPlaces
+          ) {
+            return;
+          }
           if (typeof evolvePersonJob === "function") {
             evolvePersonJob(p, picked.job);
           }

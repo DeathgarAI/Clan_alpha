@@ -329,7 +329,15 @@ const FOOD_ORDER = [
   "flour",
   "grain",
 ];
-const FOOD_JOBS = ["gather", "hunt", "fish", "farmer", "herder", "rancher"];
+const FOOD_JOBS = [
+  "gather",
+  "hunt",
+  "fish",
+  "farmer",
+  "baker",
+  "herder",
+  "rancher",
+];
 /* ---- ТТХ добычи: зверь ---- */
 const ANIMALS = {
   hare: {
@@ -701,7 +709,8 @@ const RECIPES = [
     in: { flour: 2 },
     t: "pottery",
     cat: "Пища",
-    d: "Выпечка у очага.",
+    auto: "bakery",
+    d: "Выпечка хлеба у очага и в пекарне.",
     need: "hearth",
   },
   {
@@ -1128,7 +1137,14 @@ const JOB_TREE = {
   },
   healer: { id: "healer", evolvesTo: [], sunsetEra: null },
   warrior: { id: "warrior", evolvesTo: [], sunsetEra: null },
-  farmer: { id: "farmer", evolvesTo: [], sunsetEra: null },
+  farmer: {
+    id: "farmer",
+    evolvesTo: [
+      { job: "baker", reqSkill: "farm", reqLvl: 40, reqTech: "pottery" },
+    ],
+    sunsetEra: null,
+  },
+  baker: { id: "baker", evolvesTo: [], sunsetEra: null },
   herder: { id: "herder", evolvesTo: [], sunsetEra: null },
   rancher: { id: "rancher", evolvesTo: [], sunsetEra: null },
   builder: { id: "builder", evolvesTo: [], sunsetEra: null },
@@ -1154,6 +1170,7 @@ const SKILLS = {
   rule: ["Правление", "👑", "dip", "law"],
   wood: ["Лесное дело", "🌳", "forestry", "forestry_t"],
   farm: ["Земледелие", "🌾", null, null],
+  bake: ["Пекарское дело", "🥖", null, null],
   herd: ["Скотоводство", "🐐", null, null],
   sail: ["Мореходство", "⛵", null, null],
   mason: ["Каменное дело", "🧱", "arch", "concrete"],
@@ -1296,6 +1313,14 @@ const JOBS = {
       berries: 1.0 * smult(s, [0.6, 1.0, 1.2, 0.4]),
       fiber: 0.6,
     }),
+  },
+  baker: {
+    n: "Пекарь",
+    i: "🥖",
+    sk: "bake",
+    t: "pottery",
+    y: () => ({}),
+    note: "Выпекает сытный хлеб из муки",
   },
   herder: {
     n: "Пастух",
@@ -1522,6 +1547,24 @@ const BUILDINGS = {
     d: "Помол 3 🌾 → 3 🥣 (+50% муки) и авто-помол",
     upkeep: {
       year: { wood: 2, stone: 1.5, cord: 1 },
+      toggleable: true,
+    },
+  },
+  bakery: {
+    n: "Пекарня",
+    i: "🥖",
+    cost: { wood: 45, stone: 35, clay: 20 },
+    time: 7,
+    t: "pottery",
+    max: 4,
+    d: "+2 места для пекарей. Авто-выпечка хлеба.",
+    upkeep: {
+      seasonAlt: [
+        ["wood", 0.5],
+        ["sticks", 1],
+        ["coal", 0.25],
+      ],
+      year: { stone: 1, clay: 1 },
       toggleable: true,
     },
   },
@@ -2331,6 +2374,7 @@ const EPITHETS = {
   rule: "Державного Слова",
   wood: "Топорных Рук",
   farm: "Полных Колосьев",
+  bake: "Хлебного Духа",
   herd: "Тучных Пастбищ",
   sail: "Попутных Ветров",
   mason: "Вечных Стен",
@@ -2355,6 +2399,8 @@ const MOTTOS = {
   war: "«Щит прежде меча»",
   rule: "«Слово тяжелее камня»",
   wood: "«Срубил — посади»",
+  farm: "«Земля щедра к труду»",
+  bake: "«Хлеб — всему голова»",
 };
 const ALIENS = ["Силь’хар", "Ксентари", "Ауриты", "Велл’дан", "Ом’рии"];
 const SEASONS = ["Весна", "Лето", "Осень", "Зима"];

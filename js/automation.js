@@ -182,6 +182,10 @@ function applyAutoPreset(mode) {
       keep,
     );
   } else if (mode === "balanced") {
+    if (S.auto) {
+      delete S.auto.flour_mill;
+      delete S.auto.bread;
+    }
     Object.assign(
       S.autoCfg,
       AUTO_DEFAULTS,
@@ -200,7 +204,10 @@ function applyAutoPreset(mode) {
       keep,
     );
   } else if (mode === "full") {
-    if (S.auto) delete S.auto.flour_mill;
+    if (S.auto) {
+      delete S.auto.flour_mill;
+      delete S.auto.bread;
+    }
     Object.assign(
       S.autoCfg,
       AUTO_DEFAULTS,

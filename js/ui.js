@@ -1088,6 +1088,20 @@ function jobEstimate(j, w) {
         BUILDINGS[S.queue[0].id].n +
         ` · ×${constructCoeff().toFixed(2)}`
       : "ожидает строек";
+  if (j === "baker") {
+    const maxP = typeof jobCapPlaces === "function" ? jobCapPlaces("baker") : 1;
+    const effCnt = Math.min(w.count, maxP);
+    const effPow = effCnt * skillMult(w.avg) * toolMult("baker");
+    const maxBread = effCnt > 0 ? Math.max(1, Math.round(effPow * 1.8)) * 3 : 0;
+    const flourNow = stock("flour");
+    const capWarn =
+      w.count > maxP ? ` <span class="warn">(лимит ${maxP})</span>` : "";
+    const flourNote =
+      flourNow < 2
+        ? `<span class="warn">нет 🥣 муки (${fmt(flourNow)})</span>`
+        : `🥣 ${fmt(flourNow)}`;
+    return `🥖 ${effCnt > 0 ? `до ${maxBread} 🍞/сез.` : "пекут хлеб"} · ${flourNote} · мест: ${w.count}/${maxP}${capWarn}`;
+  }
   if (j === "healer") {
     const perPat = Math.min(8, (has("medicine") ? 4 : 2) * skillMult(w.avg));
     out =
@@ -1410,8 +1424,13 @@ function viewCraft() {
   ];
   let html = `<div class="sect" style="margin-top:0">⚒️ Мастерская <button class="wiki-q" data-wl="resources:cat_tool" title="Об инструментах и ремёслах">?</button>${has("coin") ? `<button class="btn btn-s btn-p" data-a="openMarket" style="margin-left:auto">🪙 Рынок купцов</button>` : ""}</div><p class="hint">Каждый предмет собирается из отдельных компонентов. Автоматическое производство работает при наличии нужной постройки.</p>`;
   cats.forEach((cat) => {
+    const hideManualFlour =
+      cat === "Пища" &&
+      effBcount("mill") > 0 &&
+      RECIPES.some((x) => x.id === "flour_mill" && recUnlocked(x));
     const rs = RECIPES.filter((r) => {
       if (r.cat !== cat) return false;
+      if (hideManualFlour && r.o === "flour" && !r.id) return false;
       if (recUnlocked(r) || !r.t) return true;
       const t = TECHS.find((x) => x[0] === r.t);
       return t && t[2] <= S.era + 1;

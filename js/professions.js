@@ -334,7 +334,10 @@ function rankJobsFor(p) {
         if (toughJobs.has(j)) sc -= 18;
         if (mental.has(j)) sc += 8;
       }
-      if (needFood && FOOD_JOBS.includes(j)) sc += 18;
+      const canBake =
+        stock("flour") >= 2 || (effBcount("mill") > 0 && stock("grain") >= 3);
+      if (needFood && FOOD_JOBS.includes(j) && (j !== "baker" || canBake))
+        sc += 18;
       if (needWood && j === "forester") sc += 20;
       if (needFish && j === "fishfarmer") sc += 20;
       if (j === "builder" && S.queue && S.queue.length > 0) sc += 10;

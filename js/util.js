@@ -222,10 +222,19 @@ function jobReady(j) {
     return { ok: false, why: "🚫 дичь выбита — нужен загон" };
   if (j === "fishfarmer" && (!T || !T.water))
     return { ok: false, why: "🚫 нет водоёма" };
+  if (j === "baker") {
+    if (bcount("hearth") === 0 && bcount("bakery") === 0)
+      return { ok: false, why: "🚫 нужен очаг или пекарня" };
+  }
   return { ok: true, why: "" };
 }
 
 function jobCapPlaces(j) {
+  if (j === "baker") {
+    return (
+      (effBcount("hearth") > 0 ? 1 : 0) + Math.round(effBcount("bakery") * 2)
+    );
+  }
   if (j === "scientist") {
     return (
       2 +
@@ -250,7 +259,10 @@ function isRecAutoOn(r) {
   const rk = recId(r);
   if (S.auto && S.auto[rk] != null) return !!S.auto[rk];
   if (
-    rk === "flour_mill" &&
+    (rk === "flour_mill" ||
+      rk === "bread" ||
+      r.auto === "bakery" ||
+      r.auto === "mill") &&
     S.autoCfg &&
     S.autoCfg.master &&
     (typeof isAutoOn === "function"

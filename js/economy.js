@@ -395,6 +395,32 @@ function produce(s) {
       S.trend.planted += n;
     } else if (j === "fishfarmer") {
       stockFish(power * 4 * (1 + effBcount("fishpond")));
+    } else if (j === "baker") {
+      const flourAvail = Math.floor(stock("flour"));
+      if (flourAvail >= 2) {
+        const lim =
+          typeof isAutoOn === "function" && isAutoOn("craftLimits")
+            ? autoToolTarget("bread")
+            : Infinity;
+        const curBread = stock("bread");
+        const room = Math.max(0, lim - curBread);
+        if (room > 0) {
+          const maxBatches = Math.floor(flourAvail / 2);
+          const wantBatches = Math.min(
+            maxBatches,
+            Math.ceil(room / 3),
+            Math.max(1, Math.round(power * 1.8)),
+          );
+          if (wantBatches > 0) {
+            const spentFlour = wantBatches * 2;
+            const gotBread = wantBatches * 3;
+            addRes("flour", -spentFlour);
+            addRes("bread", gotBread);
+            foodIn += gotBread * RES.bread[4];
+            S.stats.crafts.bread = (S.stats.crafts.bread || 0) + gotBread;
+          }
+        }
+      }
     } else if (j === "herder" || j === "rancher") {
       const y = def.y(s);
       for (const r in y) {
@@ -834,6 +860,10 @@ function autoToolTarget(id) {
     return typeof toolDemand === "function" ? toolDemand("raft") : 2;
   if (id === "net") return T && T.water ? workersOf("fish").count * 4 : 0;
   if (id === "clothes") return Math.ceil(popTotal() * 0.35);
+  if (id === "bread")
+    return Math.max(getAutoLimit("bread"), Math.ceil(popTotal() * 1.5));
+  if (id === "flour")
+    return Math.max(getAutoLimit("flour"), Math.ceil(popTotal() * 1.0));
   if (id === "scraper") return has("sewing") ? toolDemand("scraper") : 0;
   if (id === "bonemeal")
     return Math.min(
@@ -878,6 +908,8 @@ function runAutoRecipe(r, targetLim, rawMin, runsCap, job) {
 
 function jobForRecipe(r) {
   if (!r) return "craft";
+  if (r.auto === "bakery" || r.o === "bread") return "baker";
+  if (r.auto === "mill" || r.o === "flour") return "craft";
   if (
     r.auto === "forge" ||
     ["copper", "tin", "bronze", "iron", "steel", "glass"].includes(r.o)
@@ -902,25 +934,56 @@ function autoCraftTick() {
   const cap =
     1 +
     Math.floor(
-      effBcount("workshop") +
-        effBcount("forge") +
-        effBcount("factory") +
-        effBcount("mill"),
+      effBcount("workshop") + effBcount("forge") + effBcount("factory"),
     );
 
-  // 1. Авто-рецепты Кузницы, Мельницы и Фабрики
+  // 1. Авто-рецепты Кузницы, Мельницы, Пекарни и Фабрики
+  const breadRecRef =
+    RECIPES.find((x) => x.o === "bread" && !x.id) ||
+    RECIPES.find((x) => x.o === "bread");
+
   RECIPES.forEach((r) => {
+    const rk = typeof recId === "function" ? recId(r) : r.id || r.o;
     const autoOn =
       typeof isRecAutoOn === "function"
         ? isRecAutoOn(r)
-        : !!(
-            r.auto &&
-            S.auto[typeof recId === "function" ? recId(r) : r.id || r.o]
-          );
+        : !!(r.auto && S.auto[rk]);
     if (!r.auto || !autoOn || !recUnlocked(r) || effBcount(r.auto) <= 0) return;
-    const runs = Math.min(8, cap) * (has("conveyor") ? 2 : 1);
+
+    let lim = useLim
+      ? r.o === "bread"
+        ? autoToolTarget("bread")
+        : getAutoLimit(r.o)
+      : null;
+
+    if (rk === "flour_mill") {
+      const breadLim = useLim ? autoToolTarget("bread") : Infinity;
+      const someoneBakes =
+        workersOf("baker").count > 0 ||
+        (effBcount("bakery") > 0 &&
+          breadRecRef &&
+          recUnlocked(breadRecRef) &&
+          isRecAutoOn(breadRecRef)) ||
+        (workersOf("craft").count > 0 && isAutoOn("autoFoodCraft"));
+      const canBakeNow =
+        breadRecRef &&
+        recUnlocked(breadRecRef) &&
+        someoneBakes &&
+        stock("bread") < breadLim;
+      if (!canBakeNow && !(S.auto && S.auto[rk] === true)) return;
+      if (!canBakeNow && S.auto && S.auto[rk] === true) {
+        lim = lim != null ? lim : getAutoLimit("flour");
+      }
+    }
+
+    const baseRuns =
+      r.auto === "mill"
+        ? Math.max(1, Math.round(effBcount("mill") * 3))
+        : r.auto === "bakery"
+          ? Math.max(1, Math.round(effBcount("bakery") * 2))
+          : Math.min(8, cap);
+    const runs = baseRuns * (has("conveyor") ? 2 : 1);
     const job = jobForRecipe(r);
-    const lim = useLim ? getAutoLimit(r.o) : null;
     runAutoRecipe(r, lim, rawMin, runs, job);
   });
 
@@ -946,9 +1009,17 @@ function autoCraftTick() {
         4,
         1 + effBcount("hearth") + effBcount("workshop"),
       );
+      const breadLim = useLim ? autoToolTarget("bread") : Infinity;
+      const canManualBake =
+        breadRecRef &&
+        recUnlocked(breadRecRef) &&
+        !(S.auto && S.auto.bread === false) &&
+        stock("bread") < breadLim;
       for (const id of ["flour", "bread", "cheese"]) {
         if (opsLeft <= 0) break;
-        if (id === "flour" && effBcount("mill") > 0) continue;
+        if (id === "flour" && (effBcount("mill") > 0 || !canManualBake))
+          continue;
+        if (id === "bread" && S.auto && S.auto.bread === false) continue;
         const r =
           RECIPES.filter(
             (x) =>
@@ -957,7 +1028,11 @@ function autoCraftTick() {
               (!x.need || effBcount(x.need) > 0),
           ).sort((a, b) => b.q - a.q)[0] ||
           RECIPES.find((x) => x.o === id && recUnlocked(x));
-        const lim = useLim ? getAutoLimit(id) : null;
+        const lim = useLim
+          ? id === "bread"
+            ? autoToolTarget("bread")
+            : getAutoLimit(id)
+          : null;
         opsLeft -= runAutoRecipe(
           r,
           lim,
@@ -1137,6 +1212,7 @@ function estJobFoodPerWorker(j, s = S ? S.tick % 4 : 0) {
   const tm = toolMult(j);
   if (j === "fish") return estFishYield(1, eraAvg(), tm).meat;
   if (j === "hunt") return estHuntYield({ count: 1, avg: eraAvg() }, tm).meat;
+  if (j === "baker") return 3.5 * tm * sm;
   if (j === "herder") return (1.8 + 0.5) * tm * sm;
   if (j === "rancher") return 2.2 * tm * sm;
   if (j === "farmer") {
@@ -1157,6 +1233,23 @@ function planNeedJobs(poolCount, opts = {}) {
   const canDo = (j) =>
     typeof jobAssignable === "function" ? jobAssignable(j) : jobReady(j).ok;
   const namedCnt = (j) => (JOBS[j] ? workersOf(j).named.length : 0);
+
+  const millFlourRec = RECIPES.find((x) => x.id === "flour_mill");
+  const canMillFlour =
+    effBcount("mill") > 0 &&
+    stock("grain") >= 3 &&
+    millFlourRec &&
+    recUnlocked(millFlourRec) &&
+    typeof isRecAutoOn === "function" &&
+    isRecAutoOn(millFlourRec);
+  const bakeableFlour =
+    stock("flour") +
+    (canMillFlour
+      ? Math.min(stock("grain"), Math.round(effBcount("mill") * 3) * 3)
+      : 0);
+  const breadNeedRoom =
+    !(typeof isAutoOn === "function" && isAutoOn("craftLimits")) ||
+    stock("bread") < autoToolTarget("bread");
 
   let rem = pool;
   const addJob = (j, n) => {
@@ -1253,6 +1346,12 @@ function planNeedJobs(poolCount, opts = {}) {
     if (j === "keeper") {
       return typeof jobCapPlaces === "function" ? jobCapPlaces("keeper") : 2;
     }
+    if (j === "baker") {
+      const maxP =
+        typeof jobCapPlaces === "function" ? jobCapPlaces("baker") : 1;
+      if (maxP <= 0 || !breadNeedRoom || bakeableFlour < 2) return 0;
+      return Math.min(maxP, Math.max(1, Math.ceil(bakeableFlour / 4)));
+    }
     return pool;
   };
   const roomFor = (j) => Math.max(0, capOf(j) - totalIn(j));
@@ -1289,7 +1388,17 @@ function planNeedJobs(poolCount, opts = {}) {
           : 0.85;
   const targetFoodIn = need * foodMult;
 
-  const estFoodYield = (j) => estJobFoodPerWorker(j, s);
+  const estFoodYield = (j) => {
+    if (j === "baker") {
+      if (!breadNeedRoom || bakeableFlour < 2) return 0;
+      const denom = Math.max(1, namedCnt("baker"));
+      return Math.min(
+        estJobFoodPerWorker("baker", s),
+        ((bakeableFlour / 2) * 2.0) / denom,
+      );
+    }
+    return estJobFoodPerWorker(j, s);
+  };
 
   let curFoodEst = 0;
   let foodAssigned = 0;
@@ -1357,6 +1466,9 @@ function planNeedJobs(poolCount, opts = {}) {
     (isAutoOn("autoFoodCraft") || isAutoOn("autoToolsCraft"))
   ) {
     addJob("craft", Math.min(1, roomFor("craft")));
+  }
+  if (rem > 0 && roomFor("baker") > 0 && bakeableFlour >= 2 && breadNeedRoom) {
+    addJob("baker", roomFor("baker"));
   }
 
   // 5. Материалы, наука, ремёсла — по текущему дефициту и весам
@@ -2066,6 +2178,10 @@ function planCostCraft(cost, preferRec = null) {
     if (!recListMap.has(r.o)) recListMap.set(r.o, []);
     recListMap.get(r.o).push(r);
   });
+  const flList = recListMap.get("flour");
+  if (flList && flList.length > 1 && effBcount("mill") > 0) {
+    flList.sort((a, b) => b.q - a.q);
+  }
   const craftNeed = (id, amt, visiting) => {
     const cands =
       preferRec && preferRec.o === id ? [preferRec] : recListMap.get(id);

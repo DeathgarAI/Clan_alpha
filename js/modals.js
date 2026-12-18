@@ -251,13 +251,16 @@ function openAutoModal() {
           const rk = typeof recId === "function" ? recId(r) : r.id || r.o;
           const lim = getAutoLimit(r.o);
           const isToggle = !!r.auto;
+          const bldReady = isToggle && effBcount(r.auto) > 0;
           const chkOn =
             isToggle &&
             (typeof isRecAutoOn === "function" ? isRecAutoOn(r) : !!S.auto[rk]);
+          const bldName =
+            isToggle && BUILDINGS[r.auto] ? BUILDINGS[r.auto].n : r.auto;
           return `<div class="card" style="padding:8px 10px;display:flex;align-items:center;gap:8px;justify-content:space-between">
             <span>${out[1]} <b>${out[0]}</b>${r.label ? ` <span class="hint">(${r.label})</span>` : ""} <span class="hint mono">(есть ${fmt(stock(r.o))})</span></span>
             <span style="display:flex;align-items:center;gap:6px">
-              ${isToggle ? `<input type="checkbox" data-ch="auto" data-id="${rk}" ${chkOn ? "checked" : ""} ${masterOff ? "disabled" : ""} title="Включить авто-производство">` : ""}
+              ${isToggle ? `<input type="checkbox" data-ch="auto" data-id="${rk}" ${chkOn ? "checked" : ""} ${masterOff || !bldReady ? "disabled" : ""} title="${bldReady ? "Включить авто-производство" : `Требуется постройка «${bldName}»`}">` : ""}
               <input type="number" min="0" max="9999" value="${lim}" data-ch="autoLim" data-id="${r.o}" ${masterOff || !c.craftLimits ? "disabled" : ""} style="width:68px;padding:3px 6px" title="Держать до N шт.">
             </span>
           </div>`;
@@ -317,7 +320,7 @@ function openAutoModal() {
           <input type="number" min="0" max="500" value="${c.craftRawMin}" data-ch="autoCfg" data-k="craftRawMin" ${masterOff || !c.craftLimits ? "disabled" : ""} style="width:60px;padding:4px 6px" title="Минимум сырья">
         </span>
       </div>
-      ${chkRow("autoFoodCraft", "🍞", "Авто-переработка пищи", `Перемалывать зерно в муку${bcount("mill") > 0 ? " (через Мельницу — без затрат рук)" : ""}, печь хлеб у очага и делать сыр (нужны 🧶 Ремесленники: ${workersOf("craft").count})`, true)}
+      ${chkRow("autoFoodCraft", "🍞", "Авто-переработка пищи", `Молоть зерно (через Мельницу), печь хлеб (Пекарня/Пекари/Очаг) и делать сыр (для ручного крафта нужны 🧶 Ремесленники: ${workersOf("craft").count})`, true)}
       ${chkRow("autoToolsCraft", "🔨", "Авто-поддержка инструментов", `Поддерживать корзины, горшки, ловушки, топоры, копья, сети и одежду (нужны 🧶 Ремесленники: ${workersOf("craft").count})`)}
     </div>
 
@@ -639,6 +642,9 @@ function openWarehouseModal(filter, search) {
         const isPinned = S.pinnedRes.includes(k);
         const pinFull = S.pinnedRes.length >= 8;
         const unlockedRecs = RECIPES.filter((x) => x.o === k && recUnlocked(x));
+        if (k === "flour" && unlockedRecs.length > 1 && effBcount("mill") > 0) {
+          unlockedRecs.sort((a, b) => b.q - a.q);
+        }
         const rec = unlockedRecs.find((x) => canPay(x.in)) || unlockedRecs[0];
         const recKey = rec ? rec.id || rec.o : k;
         const canCraft = rec && canPay(rec.in);

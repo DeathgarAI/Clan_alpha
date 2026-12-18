@@ -340,6 +340,7 @@ function migrateSave(d) {
     }
     if (p && p.sk) {
       if (p.sk.farm != null) d.unlockedJobs.farmer = true;
+      if (p.sk.bake != null) d.unlockedJobs.baker = true;
       if (p.sk.herd != null) {
         d.unlockedJobs.herder = true;
         d.unlockedJobs.rancher = true;
@@ -358,6 +359,7 @@ function migrateSave(d) {
     d.unlockedJobs.builder = true;
   if ((d.bld.mine || 0) > 0) d.unlockedJobs.miner = true;
   if ((d.bld.field || 0) > 0) d.unlockedJobs.farmer = true;
+  if ((d.bld.bakery || 0) > 0) d.unlockedJobs.baker = true;
   if ((d.bld.pen || 0) > 0) d.unlockedJobs.herder = true;
   if ((d.bld.nursery || 0) > 0) d.unlockedJobs.forester = true;
   if ((d.bld.fishpond || 0) > 0) d.unlockedJobs.fishfarmer = true;
