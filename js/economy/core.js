@@ -623,6 +623,35 @@ function consume(s) {
   }
   S.stats.peakPop = Math.max(S.stats.peakPop || 0, realmPop());
 }
+/* === Реестр сезонных тиков экономики (план 4.2) ===
+ * Порядок задаётся явными списками фаз ниже, а НЕ порядком регистрации
+ * или импортов. Симуляция зовёт реестр в двух точках сезона: фаза
+ * "production" (до досрочного выхода при game over — тот остаётся в
+ * simulation.js) и фаза "build" (после mapSeason). Годовая логика
+ * остаётся внутри upkeepTick(s, newYear). Подтики — runSubTicks(dt)
+ * из subTickStep. Привязку имён к функциям делает economy/index.js.
+ * Порядок зафиксирован тестом test/economy_tick_order.test.mjs. */
+const SEASON_PHASES = {
+  production: ["autoWorkersTick", "upkeepTick", "produce", "consume"],
+  build: ["autoCraftTick", "buildTick", "autoHousingTick"],
+};
+const SUB_TICKS = ["buildSubTick"];
+const TICK_FNS = new Map();
+
+function registerSeasonTick(name, fn) {
+  TICK_FNS.set(name, fn);
+}
+function registerSubTick(name, fn) {
+  TICK_FNS.set(name, fn);
+}
+function runSeasonTicks(phase, s, newYear) {
+  for (const name of SEASON_PHASES[phase]) TICK_FNS.get(name)(s, newYear);
+}
+function runSubTicks(dt) {
+  for (const name of SUB_TICKS) TICK_FNS.get(name)(dt);
+}
+
 export {
-  applySpoilage, constructCoeff, consume, minerYields, produce, toolMult,
+  SEASON_PHASES, applySpoilage, constructCoeff, consume, minerYields, produce,
+  registerSeasonTick, registerSubTick, runSeasonTicks, runSubTicks, toolMult,
 };

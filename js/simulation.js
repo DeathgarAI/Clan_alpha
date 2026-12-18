@@ -35,8 +35,7 @@ import {
   autoJobFor, jobAssignable, jobForSkill, mentorPass,
 } from "./professions.js";
 import {
-  autoCraftTick, autoHousingTick, autoWorkersTick, buildSubTick, buildTick, consume,
-  planNeedJobs, produce, upkeepTick,
+  planNeedJobs, runSeasonTicks, runSubTicks,
 } from "./economy/index.js";
 import {
   autoEvolveTick,
@@ -81,7 +80,9 @@ function subTickStep(dt) {
    * researchTick на границе сезона довносят остаток — итоги сезона
    * не меняются, меняется только плавность накопления. */
   if (dt > 0) {
-    if (typeof buildSubTick === "function") buildSubTick(dt);
+    /* Тики экономики (сейчас только buildSubTick) идут через реестр
+     * (раздел 4.2 плана); исследование пока прямым импортом. */
+    runSubTicks(dt);
     if (typeof researchSubTick === "function") researchSubTick(dt);
   }
   return true;
@@ -271,15 +272,15 @@ function tickSimulation(fromSubTick) {
     }
   }
 
-  if (typeof autoWorkersTick === "function") autoWorkersTick(s);
-  if (typeof upkeepTick === "function") upkeepTick(s, newYear);
-  produce(s);
-  consume(s);
+  /* Сезонные тики экономики — через реестр (план 4.2): фаза "production"
+   * (авторасстановка, содержание, производство, потребление), затем
+   * ДОСРОЧНЫЙ ВЫХОД при game over, «mapSeason», фаза "build" (автокрафт,
+   * стройка, автострой хижин). Порядок фиксирует тест порядка
+   * test/economy_tick_order.test.mjs. */
+  runSeasonTicks("production", s, newYear);
   if (S.gameOver) return false;
   if (typeof mapSeason === "function") mapSeason(s);
-  autoCraftTick();
-  buildTick();
-  if (typeof autoHousingTick === "function") autoHousingTick();
+  runSeasonTicks("build", s, newYear);
   researchTick();
   if (typeof autoEvolveTick === "function") autoEvolveTick();
   const curHeirId =
