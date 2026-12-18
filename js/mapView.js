@@ -267,9 +267,12 @@ function diplomacyCardHtml() {
     if (known) {
       const r = ruler();
       const st = AI_STRAT[e.strategy] || AI_STRAT.grow;
+      const att = typeof aiAttitude === "function" ? aiAttitude(e) : null;
+      const desires = typeof aiDesires === "function" ? aiDesires(e) : [];
       html += `<div class="hint">${e.race !== "люди" ? "👽 " + e.race + " · " : ""}${STAGES[Math.min(e.stage, 10)][0]} · ${fmt(e.pop)} душ · ${ERAS[e.era][0]}${e.laggard ? " · <span class='warn'>отстают в развитии</span>" : ""}</div>
    <div class="hint">👑 ${esc(e.rulerName)}, ${e.rulerAge} · ⚖️ ${Math.round(e.stability)} · 🍖 ${fmt(e.food)} · ⚔️ ${e.mil.toFixed(1)} · координаты ${e.mx}:${e.my}</div>
-   <div class="ai-mind"><span class="chip">${st[0]} ${st[1]}</span>${accessBadgeHtml(e)}<span class="chip">🌲 ${fmt(e.biome.trees)}</span><span class="chip">🦌 ${fmt(e.biome.animals)}</span><span class="chip ${e.biome.water ? "" : "lack"}">🐟 ${e.biome.water ? fmt(e.biome.fish) : "нет воды"}</span></div>
+   <div class="ai-mind">${att ? `<span class="chip ${att.cls || ""}" data-tip="<b>Настрой к вам: ${att.n}</b><br>${att.desc}">${att.icon} ${att.n}</span>` : ""}<span class="chip">${st[0]} ${st[1]}</span>${accessBadgeHtml(e)}<span class="chip">🌲 ${fmt(e.biome.trees)}</span><span class="chip">🦌 ${fmt(e.biome.animals)}</span><span class="chip ${e.biome.water ? "" : "lack"}">🐟 ${e.biome.water ? fmt(e.biome.fish) : "нет воды"}</span></div>
+   ${desires.length ? `<div class="ai-mind" style="margin-top:5px"><span class="hint" style="align-self:center">Интересы:</span>${desires.map((d) => `<span class="chip ${d.cls}" data-tip="${esc(d.tip)}">${d.i} ${esc(d.t)}</span>`).join("")}</div>` : ""}
    <div class="hint" style="margin-top:6px">Отношения: <b>${Math.round(e.rel)}</b></div><div class="relbar"><i style="left:${(e.rel + 100) / 2}%"></i></div>`;
       if (!subSt && !isUnion && e.status !== "war" && e.stage <= S.stage) {
         const freeK =
@@ -395,12 +398,20 @@ function diplomacyCardHtml() {
         }
       } else if (!subSt) {
         if (e.status !== "war") {
+          const gfInfo =
+            typeof aiGiftDelta === "function"
+              ? aiGiftDelta(e, false, r)
+              : { delta: 8, note: "" };
+          const gcInfo =
+            typeof aiGiftDelta === "function"
+              ? aiGiftDelta(e, true, r)
+              : { delta: 8, note: "" };
           A(
             "gift",
             "🎁 Дар",
             e.rel >= 35
               ? "Дарами нельзя поднять отношения выше +35 (дальше — торговля и брак)"
-              : `−${gCost} пищи${waterExtra ? " (×1.5 через воду без плота)" : ""} · +8 к отн. (до +35)`,
+              : `−${gCost} пищи${waterExtra ? " (×1.5 через воду без плота)" : ""} · +${gfInfo.delta} к отн. (до +35)${gfInfo.note ? ` · ${gfInfo.note}` : ""}`,
             e.rel >= 35 || foodUnits() < gCost,
           );
           if (has("coin")) {
@@ -409,7 +420,7 @@ function diplomacyCardHtml() {
               "🪙 Дар золотом",
               e.rel >= 35
                 ? "Дарами нельзя поднять отношения выше +35"
-                : `−${gCoinCost} 🪙${waterExtra ? " (×1.5 через воду без плота)" : ""} · +8 к отн. (до +35)`,
+                : `−${gCoinCost} 🪙${waterExtra ? " (×1.5 через воду без плота)" : ""} · +${gcInfo.delta} к отн. (до +35)${gcInfo.note ? ` · ${gcInfo.note}` : ""}`,
               e.rel >= 35 || stock("coins") + 1e-6 < gCoinCost,
             );
           }
@@ -428,26 +439,40 @@ function diplomacyCardHtml() {
             ).length;
             const tMax =
               typeof maxTradeRoutes === "function" ? maxTradeRoutes() : 99;
+            const tradeEv =
+              typeof aiDealEval === "function" ? aiDealEval(e, "trade") : null;
+            const tradeTipExtra =
+              tradeEv && typeof aiDealTipHtml === "function"
+                ? aiDealTipHtml(tradeEv)
+                : "";
             A(
               "trade",
               `⚖️ Торговля (${tCost} 🍖)`,
-              `Путей: ${tUsed}/${tMax} · отн. ≥ 10 · −${tCost} 🍖 на караван · растит отн. (+0.3/сез. до +65)${waterPeaceNote}`,
+              `Путей: ${tUsed}/${tMax} · отн. ≥ 10 · −${tCost} 🍖 на караван · растит отн. (+0.3/сез. до +65)${waterPeaceNote}${tradeTipExtra}`,
               !reachPeace ||
                 e.rel < 10 ||
                 e.status !== "scouted" ||
                 tUsed >= tMax ||
-                foodUnits() < tCost,
+                foodUnits() < tCost ||
+                (tradeEv && !tradeEv.ok),
             );
           }
           if (e.status === "ally")
             A("unally", "🚫 Разорвать союз", "−20 к отношениям", false);
-          else
+          else {
+            const allyEv =
+              typeof aiDealEval === "function" ? aiDealEval(e, "ally") : null;
+            const allyTipExtra =
+              allyEv && typeof aiDealTipHtml === "function"
+                ? aiDealTipHtml(allyEv)
+                : "";
             A(
               "ally",
               "🕊️ Союз",
-              `Отношения ≥ 50${waterPeaceNote}`,
-              !reachPeace || e.rel < 50,
+              `Отношения ≥ 50${waterPeaceNote}${allyTipExtra}`,
+              !reachPeace || e.rel < 50 || (allyEv && !allyEv.ok),
             );
+          }
           const vr = vassalReq(e);
           const vasMilOk = militaryPower() >= e.mil * 0.9;
           A(
@@ -753,13 +778,25 @@ function diplomacyCardHtml() {
         const tMax =
           typeof maxTradeRoutes === "function" ? maxTradeRoutes() : 99;
         const wNeedX = !rPeaceX ? " · 🌊 нужен мост или 🛶 плот" : "";
+        const tradeEvX =
+          x.status === "scouted" && typeof aiDealEval === "function"
+            ? aiDealEval(x, "trade")
+            : null;
         const quickTrade =
           x.status === "scouted" && x.rel >= 10
-            ? `<button class="btn btn-s" data-a="ent" data-id="${x.id}" data-do="trade" ${!rPeaceX || cdT > 0 || tUsed >= tMax || foodUnits() < tCost ? "disabled" : ""} data-tip="Открыть торговлю (−${tCost} 🍖 · путей ${tUsed}/${tMax})${wNeedX}${cdT > 0 ? ` · ⏳ ${cdT} сез.` : ""}">⚖️</button>`
+            ? `<button class="btn btn-s" data-a="ent" data-id="${x.id}" data-do="trade" ${!rPeaceX || cdT > 0 || tUsed >= tMax || foodUnits() < tCost || (tradeEvX && !tradeEvX.ok) ? "disabled" : ""} data-tip="Открыть торговлю (−${tCost} 🍖 · путей ${tUsed}/${tMax})${wNeedX}${cdT > 0 ? ` · ⏳ ${cdT} сез.` : ""}${tradeEvX && typeof aiDealTipHtml === "function" ? aiDealTipHtml(tradeEvX) : ""}">⚖️</button>`
             : "";
+        const allyEvX =
+          !subSt &&
+          !isUnion &&
+          x.status !== "war" &&
+          x.status !== "ally" &&
+          typeof aiDealEval === "function"
+            ? aiDealEval(x, "ally")
+            : null;
         const quickAlly =
           !subSt && !isUnion && x.status !== "war" && x.status !== "ally"
-            ? `<button class="btn btn-s" data-a="ent" data-id="${x.id}" data-do="ally" ${!rPeaceX || x.rel < 50 || cdAl > 0 ? "disabled" : ""} data-tip="Союз (нужны отн. ≥ 50)${wNeedX}${cdAl > 0 ? ` · ⏳ ${cdAl} сез.` : ""}">🕊️</button>`
+            ? `<button class="btn btn-s" data-a="ent" data-id="${x.id}" data-do="ally" ${!rPeaceX || x.rel < 50 || cdAl > 0 || (allyEvX && !allyEvX.ok) ? "disabled" : ""} data-tip="Союз (нужны отн. ≥ 50)${wNeedX}${cdAl > 0 ? ` · ⏳ ${cdAl} сез.` : ""}${allyEvX && typeof aiDealTipHtml === "function" ? aiDealTipHtml(allyEvX) : ""}">🕊️</button>`
             : "";
         const quickVassal =
           !subSt && !isUnion && x.status !== "war"
@@ -779,7 +816,13 @@ function diplomacyCardHtml() {
             : "";
         return `<div class="dip-row" style="border-left:3px solid ${col}">
           <div class="dip-meta">
-            <div><b>${STAGES[Math.min(x.stage, 10)][2]} ${esc(x.name)}</b> <span class="tag" style="color:${col};border-color:${col}55;cursor:help" data-tip="${dipStatusTip(x)}" data-wiki="mechanics:trade">${stNames[x.status]}</span></div>
+            <div><b>${STAGES[Math.min(x.stage, 10)][2]} ${esc(x.name)}</b> ${(() => {
+              const attX =
+                typeof aiAttitude === "function" ? aiAttitude(x) : null;
+              return attX
+                ? `<span title="${attX.n}: ${attX.desc}" style="cursor:help">${attX.icon}</span>`
+                : "";
+            })()} <span class="tag" style="color:${col};border-color:${col}55;cursor:help" data-tip="${dipStatusTip(x)}" data-wiki="mechanics:trade">${stNames[x.status]}</span></div>
             <div class="hint">👥 ${fmt(x.pop)} · ⚔️ ${x.mil.toFixed(1)} · отн. <b class="${x.rel >= 20 ? "ok" : x.rel < 0 ? "bad" : ""}">${Math.round(x.rel)}</b>${(() => {
               const ax = typeof entAccess === "function" ? entAccess(x) : null;
               if (!ax || ax.mode === "space" || ax.mode === "land") return "";

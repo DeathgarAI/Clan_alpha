@@ -521,6 +521,7 @@ function proclaim() {
   S.pendingProclaim = false;
   S.proclaimReady = false;
   S.prestigeSpent = 0;
+  if (S.flags) S.flags.infamy = 0;
   submitted().forEach((e) =>
     S.holdings.push({ name: e.name, pop: e.pop, stage: e.stage, spec: e.spec }),
   );

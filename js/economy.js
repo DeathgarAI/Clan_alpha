@@ -902,14 +902,22 @@ function autoCraftTick() {
   const cap =
     1 +
     Math.floor(
-      effBcount("workshop") + effBcount("forge") + effBcount("factory"),
+      effBcount("workshop") +
+        effBcount("forge") +
+        effBcount("factory") +
+        effBcount("mill"),
     );
 
-  // 1. Обычные авто-рецепты Кузницы и Фабрики (S.auto[recKey])
+  // 1. Авто-рецепты Кузницы, Мельницы и Фабрики
   RECIPES.forEach((r) => {
-    const rk = typeof recId === "function" ? recId(r) : r.id || r.o;
-    if (!r.auto || !S.auto[rk] || !recUnlocked(r) || effBcount(r.auto) <= 0)
-      return;
+    const autoOn =
+      typeof isRecAutoOn === "function"
+        ? isRecAutoOn(r)
+        : !!(
+            r.auto &&
+            S.auto[typeof recId === "function" ? recId(r) : r.id || r.o]
+          );
+    if (!r.auto || !autoOn || !recUnlocked(r) || effBcount(r.auto) <= 0) return;
     const runs = Math.min(8, cap) * (has("conveyor") ? 2 : 1);
     const job = jobForRecipe(r);
     const lim = useLim ? getAutoLimit(r.o) : null;
@@ -940,7 +948,15 @@ function autoCraftTick() {
       );
       for (const id of ["flour", "bread", "cheese"]) {
         if (opsLeft <= 0) break;
-        const r = RECIPES.find((x) => x.o === id);
+        if (id === "flour" && effBcount("mill") > 0) continue;
+        const r =
+          RECIPES.filter(
+            (x) =>
+              x.o === id &&
+              recUnlocked(x) &&
+              (!x.need || effBcount(x.need) > 0),
+          ).sort((a, b) => b.q - a.q)[0] ||
+          RECIPES.find((x) => x.o === id && recUnlocked(x));
         const lim = useLim ? getAutoLimit(id) : null;
         opsLeft -= runAutoRecipe(
           r,

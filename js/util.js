@@ -245,6 +245,22 @@ const recId = (r) => (r ? r.id || r.o : "");
 const findRecipe = (idOrOut) => RECIPES.find((x) => (x.id || x.o) === idOrOut);
 const recUnlocked = (r) =>
   (!r.t || has(r.t)) && (!r.need || bcount(r.need) > 0);
+function isRecAutoOn(r) {
+  if (!S || !r || !r.auto) return false;
+  const rk = recId(r);
+  if (S.auto && S.auto[rk] != null) return !!S.auto[rk];
+  if (
+    rk === "flour_mill" &&
+    S.autoCfg &&
+    S.autoCfg.master &&
+    (typeof isAutoOn === "function"
+      ? isAutoOn("autoFoodCraft")
+      : !!S.autoCfg.autoFoodCraft)
+  ) {
+    return true;
+  }
+  return false;
+}
 const namedWorkers = (j) =>
   alive().filter(
     (p) => p.job === j && p.id !== S.rulerId && age(p) >= 12 && age(p) < 70,
@@ -1122,6 +1138,7 @@ if (typeof module !== "undefined" && module.exports) {
     recId,
     findRecipe,
     recUnlocked,
+    isRecAutoOn,
     namedWorkers,
     workersOf,
     assigned,
@@ -1221,6 +1238,7 @@ if (typeof module !== "undefined" && module.exports) {
     recId,
     findRecipe,
     recUnlocked,
+    isRecAutoOn,
     namedWorkers,
     workersOf,
     assigned,

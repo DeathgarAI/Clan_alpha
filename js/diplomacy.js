@@ -64,13 +64,21 @@ function entGift(e, r, fail) {
   removeFood(c);
   setDipCd(e, "gift");
   e.lastPacifyTick = S.tick;
-  const dipB = r && r.alive ? Math.round(lvl(r, "dip") * 0.35) : 0;
-  const charmB = r && r.alive && r.traits.includes("charming") ? 3 : 0;
-  e.rel = clamp(Math.min(relCap, e.rel + 8 + dipB + charmB), -100, 100);
+  const gInfo =
+    typeof aiGiftDelta === "function"
+      ? aiGiftDelta(e, false, r)
+      : {
+          delta:
+            8 +
+            (r && r.alive ? Math.round(lvl(r, "dip") * 0.35) : 0) +
+            (r && r.alive && r.traits.includes("charming") ? 3 : 0),
+          note: "",
+        };
+  e.rel = clamp(Math.min(relCap, e.rel + gInfo.delta), -100, 100);
   log(
     "world",
     "🎁",
-    `Дары отправлены соседям (${esc(e.name)}, −${c} 🍖, отн.: ${Math.round(e.rel)}).`,
+    `Дары отправлены соседям (${esc(e.name)}, −${c} 🍖, отн.: ${Math.round(e.rel)}${gInfo.note ? ` — ${gInfo.note}` : ""}).`,
   );
   return;
 }
@@ -85,6 +93,14 @@ function entTrade(e, r, fail) {
   const cd = dipCdLeft(e, "trade");
   if (cd > 0) return fail(`Торговый договор можно обновить через ${cd} сез.`);
   if (e.rel < 10) return fail("Для открытия торговли нужны отношения ≥ 10");
+  if (typeof aiDealEval === "function") {
+    const ev = aiDealEval(e, "trade");
+    if (!ev.ok) {
+      return fail(
+        `Сосед не видит смысла торговать сейчас (счёт ${ev.score}) — смотрите причины в подсказке`,
+      );
+    }
+  }
   const used = S.world.ents.filter((x) => x.status === "trade").length;
   const maxR = typeof maxTradeRoutes === "function" ? maxTradeRoutes() : 99;
   if (used >= maxR) {
@@ -129,6 +145,14 @@ function entAlly(e, r, fail) {
   const cd = dipCdLeft(e, "ally");
   if (cd > 0) return fail(`Союзные переговоры доступны через ${cd} сез.`);
   if (e.rel < 50) return fail("Для союза нужны отношения ≥ 50");
+  if (typeof aiDealEval === "function") {
+    const ev = aiDealEval(e, "ally");
+    if (!ev.ok) {
+      return fail(
+        `Сосед отказывается от союза (счёт ${ev.score}) — смотрите причины в подсказке`,
+      );
+    }
+  }
   e.status = "ally";
   setDipCd(e, "ally");
   log(
@@ -195,6 +219,7 @@ function entVassal(e, r, fail) {
     );
   }
   S.prestigeSpent = (S.prestigeSpent || 0) + vr.cost;
+  if (typeof addInfamy === "function") addInfamy(6);
   setDipCd(e, "vassal");
   e.status = "vassal";
   e.vassalSince = S.tick;
@@ -236,6 +261,7 @@ function entRaid(e, r, fail) {
   removeFood(5);
   e.lastRaidTick = S.tick;
   e.rel = clamp(e.rel - 25, -100, 100);
+  if (typeof addInfamy === "function") addInfamy(5);
   S.flags.lastCombat = S.tick;
 
   const rp = militaryPower(),
@@ -310,6 +336,7 @@ function entUnally(e, r, fail) {
   const maxR = typeof maxTradeRoutes === "function" ? maxTradeRoutes() : 99;
   e.status = used < maxR ? "trade" : "scouted";
   e.rel = clamp(e.rel - 20, -100, 100);
+  if (typeof addInfamy === "function") addInfamy(8);
   setDipCd(e, "ally");
   log(
     "world",
@@ -350,6 +377,7 @@ function entWar(e, r, fail) {
   e.defeatWarned = false;
   S.warScore[e.id] = 0;
   e.rel = clamp(e.rel - 40, -100, 100);
+  if (typeof addInfamy === "function") addInfamy(10);
   setDipCd(e, "war");
   S.world.ents.forEach((o) => {
     if (o !== e && ["scouted", "trade", "ally"].includes(o.status))
@@ -692,6 +720,7 @@ function entUnunion(e, r, fail) {
   e.status = "ally";
   e.rel = clamp(e.rel - 30, -100, 100);
   S.stability = clamp(S.stability - 5, 0, 100);
+  if (typeof addInfamy === "function") addInfamy(10);
   setDipCd(e, "union");
   if (S.proclaimReady && submitted().length < S.world.ents.length) {
     S.proclaimReady = false;
@@ -831,13 +860,21 @@ function entGiftCoin(e, r, fail) {
   addRes("coins", -c);
   setDipCd(e, "gift");
   e.lastPacifyTick = S.tick;
-  const dipB = r && r.alive ? Math.round(lvl(r, "dip") * 0.35) : 0;
-  const charmB = r && r.alive && r.traits.includes("charming") ? 3 : 0;
-  e.rel = clamp(Math.min(relCap, e.rel + 8 + dipB + charmB), -100, 100);
+  const gInfo =
+    typeof aiGiftDelta === "function"
+      ? aiGiftDelta(e, true, r)
+      : {
+          delta:
+            8 +
+            (r && r.alive ? Math.round(lvl(r, "dip") * 0.35) : 0) +
+            (r && r.alive && r.traits.includes("charming") ? 3 : 0),
+          note: "",
+        };
+  e.rel = clamp(Math.min(relCap, e.rel + gInfo.delta), -100, 100);
   log(
     "world",
     "🪙",
-    `Золотые дары отправлены соседям (${esc(e.name)}, −${c} 🪙, отн.: ${Math.round(e.rel)}).`,
+    `Золотые дары отправлены соседям (${esc(e.name)}, −${c} 🪙, отн.: ${Math.round(e.rel)}${gInfo.note ? ` — ${gInfo.note}` : ""}).`,
   );
   return;
 }

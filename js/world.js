@@ -865,6 +865,7 @@ function trySpawnFrontierNeighbor(newYear) {
 }
 
 function worldTick(newYear) {
+  if (newYear && typeof decayInfamy === "function") decayInfamy();
   const def = defensePower(),
     dead = [];
   const vassalCnt = S.world.ents.filter((x) => x.status === "vassal").length;
@@ -888,6 +889,7 @@ function worldTick(newYear) {
       e.standoffLogged = false;
     }
     if (e.status === "war") return;
+    if (typeof aiBreakPactsTick === "function") aiBreakPactsTick(e);
     if (e.truceUntil && S.tick < e.truceUntil) return;
     tryNeighborRaid(e, def);
     if (
@@ -1128,6 +1130,7 @@ function resolveWarVictory(e) {
     );
   }
   if (e.status === "conquered") {
+    if (typeof addInfamy === "function") addInfamy(12);
     S.world.ents.forEach((o) => {
       if (o !== e && ["scouted", "trade", "ally"].includes(o.status))
         o.rel = clamp(o.rel - 8, -100, 100);
@@ -1395,7 +1398,8 @@ function autoWorldTick(newYear) {
       if (
         e.status === "scouted" &&
         e.rel >= 10 &&
-        (typeof canReachPeace !== "function" || canReachPeace(e))
+        (typeof canReachPeace !== "function" || canReachPeace(e)) &&
+        (typeof aiDealEval !== "function" || aiDealEval(e, "trade").ok)
       ) {
         const used = S.world.ents.filter((z) => z.status === "trade").length;
         const tCost = typeof tradeCostOf === "function" ? tradeCostOf(e) : 12;

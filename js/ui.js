@@ -1509,8 +1509,11 @@ function viewCraft() {
          salvCraftHtml = `<button class="btn btn-s btn-d" data-a="salvage" data-id="${r.o}" data-n="${ex}" ${sChk.ok ? "" : "disabled"} data-tip="${esc(sChk.ok ? `${sVerb} лишнее (${ex} шт.) → ${outEx}` : sChk.why)}">${sIcon} Лишнее (${ex})</button>`;
        }
      }
+     const recAutoChecked =
+       r.auto &&
+       (typeof isRecAutoOn === "function" ? isRecAutoOn(r) : !!S.auto[recKey]);
      return `<div class="rec-actions"><button class="btn btn-s ${afford ? "btn-p" : ""}" data-a="craft" data-id="${recKey}" data-n="1" ${afford ? "" : "disabled"}>Создать</button>${n5 > 1 ? `<button class="btn btn-s" data-a="craft" data-id="${recKey}" data-n="${n5}" ${afford ? "" : "disabled"}>${n5Label}</button>` : ""}${craftPlan ? `<button class="btn btn-s btn-g" data-a="quickCraftCost" data-kind="rec" data-id="${recKey}" data-tip="Создать недостающие детали из запасов: ${esc(craftSpendStr(craftPlan.netSpent))}">⚒️ Докрафтить</button>` : ""}${maxPlan5 ? `<button class="btn btn-s btn-g" data-a="quickCraftMax" data-id="${recKey}" data-n="5" data-tip="Скрафтить +${maxPlan5.out} шт. с докрафтом деталей из: ${esc(craftSpendStr(maxPlan5.plan.netSpent))}">⚒️ ×5</button>` : ""}${showMaxBtn ? `<button class="btn btn-s btn-g" data-a="quickCraftMax" data-id="${recKey}" data-tip="Скрафтить максимум (+${maxRes.out} шт.) с докрафтом деталей из: ${esc(craftSpendStr(maxRes.plan.netSpent))}">⚒️ Макс (+${maxRes.out})</button>` : ""}${salvCraftHtml}
-   ${r.auto ? `<label class="auto-t"><input type="checkbox" data-ch="auto" data-id="${recKey}" ${S.auto[recKey] ? "checked" : ""} ${autoOk ? "" : "disabled"}> авто${autoPaused ? " (пауза)" : typeof isAutoOn === "function" && isAutoOn("craftLimits") ? ` (до ${getAutoLimit(r.o)})` : ""}</label>` : ""}</div>`;
+   ${r.auto ? `<label class="auto-t"><input type="checkbox" data-ch="auto" data-id="${recKey}" ${recAutoChecked ? "checked" : ""} ${autoOk ? "" : "disabled"}> авто${autoPaused ? " (пауза)" : typeof isAutoOn === "function" && isAutoOn("craftLimits") ? ` (до ${getAutoLimit(r.o)})` : ""}</label>` : ""}</div>`;
    })()}</div>`;
     });
     html += `</div>`;

@@ -200,6 +200,7 @@ function applyAutoPreset(mode) {
       keep,
     );
   } else if (mode === "full") {
+    if (S.auto) delete S.auto.flour_mill;
     Object.assign(
       S.autoCfg,
       AUTO_DEFAULTS,

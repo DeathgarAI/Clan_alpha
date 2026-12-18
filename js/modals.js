@@ -234,9 +234,13 @@ function openAutoModal() {
   };
 
   // Рецепты, для которых можно задать лимит / авто-переключение
+  const hasMillRec = RECIPES.some(
+    (x) => x.id === "flour_mill" && recUnlocked(x) && bcount("mill") > 0,
+  );
   const craftRecs = RECIPES.filter(
     (r) =>
       recUnlocked(r) &&
+      !(hasMillRec && r.o === "flour" && !r.id) &&
       ((r.auto && bcount(r.auto) > 0) ||
         ["flour", "bread", "cheese", "leather", "bonemeal"].includes(r.o)),
   );
@@ -247,16 +251,19 @@ function openAutoModal() {
           const rk = typeof recId === "function" ? recId(r) : r.id || r.o;
           const lim = getAutoLimit(r.o);
           const isToggle = !!r.auto;
+          const chkOn =
+            isToggle &&
+            (typeof isRecAutoOn === "function" ? isRecAutoOn(r) : !!S.auto[rk]);
           return `<div class="card" style="padding:8px 10px;display:flex;align-items:center;gap:8px;justify-content:space-between">
             <span>${out[1]} <b>${out[0]}</b>${r.label ? ` <span class="hint">(${r.label})</span>` : ""} <span class="hint mono">(есть ${fmt(stock(r.o))})</span></span>
             <span style="display:flex;align-items:center;gap:6px">
-              ${isToggle ? `<input type="checkbox" data-ch="auto" data-id="${rk}" ${S.auto[rk] ? "checked" : ""} ${masterOff ? "disabled" : ""} title="Включить авто-производство">` : ""}
+              ${isToggle ? `<input type="checkbox" data-ch="auto" data-id="${rk}" ${chkOn ? "checked" : ""} ${masterOff ? "disabled" : ""} title="Включить авто-производство">` : ""}
               <input type="number" min="0" max="9999" value="${lim}" data-ch="autoLim" data-id="${r.o}" ${masterOff || !c.craftLimits ? "disabled" : ""} style="width:68px;padding:3px 6px" title="Держать до N шт.">
             </span>
           </div>`;
         })
         .join("")}</div>`
-    : `<p class="hint">Индивидуальные лимиты появятся после открытия Кузницы, Фабрики или пищевых ремёсел.</p>`;
+    : `<p class="hint">Индивидуальные лимиты появятся после открытия Кузницы, Мельницы, Фабрики или пищевых ремёсел.</p>`;
 
   const ambList = (S.world && Array.isArray(S.world.ents) ? S.world.ents : [])
     .filter(
@@ -310,7 +317,7 @@ function openAutoModal() {
           <input type="number" min="0" max="500" value="${c.craftRawMin}" data-ch="autoCfg" data-k="craftRawMin" ${masterOff || !c.craftLimits ? "disabled" : ""} style="width:60px;padding:4px 6px" title="Минимум сырья">
         </span>
       </div>
-      ${chkRow("autoFoodCraft", "🍞", "Авто-переработка пищи", `Перемалывать зерно в муку, печь хлеб у очага и делать сыр (нужны 🧶 Ремесленники: ${workersOf("craft").count})`)}
+      ${chkRow("autoFoodCraft", "🍞", "Авто-переработка пищи", `Перемалывать зерно в муку${bcount("mill") > 0 ? " (через Мельницу — без затрат рук)" : ""}, печь хлеб у очага и делать сыр (нужны 🧶 Ремесленники: ${workersOf("craft").count})`, true)}
       ${chkRow("autoToolsCraft", "🔨", "Авто-поддержка инструментов", `Поддерживать корзины, горшки, ловушки, топоры, копья, сети и одежду (нужны 🧶 Ремесленники: ${workersOf("craft").count})`)}
     </div>
 
