@@ -3,9 +3,39 @@
  *
  * Запуск: npx vitest run test/people.test.mjs
  */
+import { vi } from "vitest";
+vi.mock("../js/ai_diplomacy.js", () => import("./stubs/ai_diplomacy.js"));
+vi.mock("../js/events_era2.js", () => import("./stubs/events_era2.js"));
+vi.mock("../js/events_era3.js", () => import("./stubs/events_era3.js"));
+vi.mock("../js/events_era4.js", () => import("./stubs/events_era4.js"));
+vi.mock("../js/events_era5.js", () => import("./stubs/events_era5.js"));
+vi.mock("../js/events_surplus.js", () => import("./stubs/events_surplus.js"));
+vi.mock("../js/main.js", () => import("./stubs/main.js"));
+vi.mock("../js/mapView.js", () => import("./stubs/mapView.js"));
+vi.mock("../js/modals.js", () => import("./stubs/modals.js"));
+vi.mock("../js/ui.js", () => import("./stubs/ui.js"));
+
+import {
+  __setS, newGameForTests,
+} from "./helpers.js";
+import {
+  JOBS,
+} from "../js/data.js";
+import {
+  S, alive, kidsOf, mulberry32, ruler, setRng,
+} from "../js/util.js";
+import {
+  birthRoll, cadetBirths, crown, familyYear, heirPresumptive, inheritBirth,
+  isCloseKin, killPerson, newPerson, yearlyPeople,
+} from "../js/people.js";
+import {
+  assignApprentices, autoJobFor, bestJobFor, jobExp, jobForSkill, mentorPass,
+  rankJobsFor,
+} from "../js/professions.js";
+
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
-const __setS = globalThis.__setS;
+
 
 function makePerson(over) {
   return Object.assign(
@@ -105,7 +135,7 @@ describe("inheritBirth — передача мастерства", () => {
   });
 
   it("с genetics: базовый share 0.62..0.74", () => {
-    globalThis.S.tech.genetics = 1;
+    S.tech.genetics = 1;
     const child = makePerson({ sk: {} });
     const parent = makePerson({ sk: { gather: 100 } });
     const share = inheritBirth(child, [parent]);
@@ -194,7 +224,7 @@ describe("heirPresumptive — старший ребёнок правителя",
   beforeEach(() => __setS({ tick: 100, rulerId: 1 }));
 
   it("возвращает id старшего ребёнка", () => {
-    globalThis.S.people = [
+    S.people = [
       makePerson({ id: 1, alive: true }), // правитель
       makePerson({ id: 2, alive: true, parents: [1, 9], birth: 20 }), // 20 лет
       makePerson({ id: 3, alive: true, parents: [1, 9], birth: 60 }), // 10 лет
@@ -203,12 +233,12 @@ describe("heirPresumptive — старший ребёнок правителя",
   });
 
   it("нет живых детей → null", () => {
-    globalThis.S.people = [makePerson({ id: 1, alive: true })];
+    S.people = [makePerson({ id: 1, alive: true })];
     expect(heirPresumptive()).toBeNull();
   });
 
   it("не учитывает чужих детей", () => {
-    globalThis.S.people = [
+    S.people = [
       makePerson({ id: 1, alive: true }),
       makePerson({ id: 2, alive: true, parents: [5, 6], birth: 20 }), // не ребёнок правителя
     ];
@@ -216,7 +246,7 @@ describe("heirPresumptive — старший ребёнок правителя",
   });
 
   it("учитывает только ЖИВЫХ детей", () => {
-    globalThis.S.people = [
+    S.people = [
       makePerson({ id: 1, alive: true }),
       makePerson({ id: 2, alive: false, parents: [1, 9], birth: 20 }), // мёртв
       makePerson({ id: 3, alive: true, parents: [1, 9], birth: 60 }),
@@ -225,7 +255,7 @@ describe("heirPresumptive — старший ребёнок правителя",
   });
 
   it("нет правителя (rulerId === null) → null", () => {
-    globalThis.S.rulerId = null;
+    S.rulerId = null;
     expect(heirPresumptive()).toBeNull();
   });
 });
@@ -294,7 +324,7 @@ describe("isCloseKin — эпохи и генетика", () => {
 });
 
 describe("yearlyPeople / birthRoll / cadetBirths / familyYear", () => {
-  beforeEach(() => globalThis.newGameForTests({ seed: 11 }));
+  beforeEach(() => newGameForTests({ seed: 11 }));
   afterEach(() => setRng(mulberry32(0)));
 
   it("yearlyPeople: малые группы S.demo.c и S.demo.e взрослеют и умирают вероятностно (нет заморозки)", () => {
@@ -377,7 +407,7 @@ describe("yearlyPeople / birthRoll / cadetBirths / familyYear", () => {
 });
 
 describe("killPerson / crown / findBestRegent / mentorPass", () => {
-  beforeEach(() => globalThis.newGameForTests({ seed: 18 }));
+  beforeEach(() => newGameForTests({ seed: 18 }));
   afterEach(() => setRng(mulberry32(0)));
 
   it("killPerson при смерти ученика очищает связь у наставника", () => {

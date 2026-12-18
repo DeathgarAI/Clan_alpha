@@ -1,4 +1,19 @@
 "use strict";
+import {
+  ANIMALS, FISH, MAP_SCALE, REGIONS, XENOFISH,
+} from "./data.js";
+import {
+  S, addRes, canPay, chance, clamp, esc,
+  fmt, has, hasWaterCraft, irnd, log, pay,
+  pick, rnd, submitted, toast,
+} from "./util.js";
+import {
+  SFX,
+} from "./audio.js";
+import {
+  D,
+} from "./ui.js";
+
 /* ============================ КАРТА: ГЕНЕРАЦИЯ, УГОДЬЯ, ЗАПАСЫ ============================ */
 let T = null;
 function mulberry(seed) {
@@ -1402,118 +1417,18 @@ function nearestEntToTile(x, y, onlyWild = false) {
   return best;
 }
 
-/* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
-/* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
-if (typeof module !== "undefined" && module.exports) {
-  // T — let в этом модуле; без accessor соседние require() её не видели бы.
-  Object.defineProperty(globalThis, "T", {
-    get() {
-      return T;
-    },
-    set(v) {
-      T = v;
-    },
-    configurable: true,
-    enumerable: true,
-  });
-  Object.assign(globalThis, {
-    mulberry,
-    entClaimRadius,
-    entAtTile,
-    nearestEntToTile,
-    noiseGrid,
-    emptyCell,
-    makeTile,
-    genMap,
-    claimRadius,
-    claimTerritory,
-    absorbMap,
-    territoryCells,
-    rebuildTerritory,
-    rebuildReachability,
-    getReachability,
-    entAccess,
-    bestBridgeSpotFor,
-    pathToEnt,
-    BRIDGE_COSTS,
-    canBuildBridgeAt,
-    buildTileBridge,
-    destroyTileBridge,
-    aiFindBridgeSpot,
-    takeTrees,
-    takeMin,
-    takeFlora,
-    floraSeasonTick,
-    pickWeighted,
-    huntOnce,
-    fishOnce,
-    plantTrees,
-    stockFish,
-    stockAnimals,
-    regenCell,
-    tileAt,
-    pickTribeSpot,
-    biomeOf,
-    animalSum,
-    fishSum,
-    cellAnimalCap,
-    mapSeason,
-    mapWarnings,
-    fishTable,
-    mapSize,
-    mapScaleLabel,
-  });
-  module.exports = {
-    mulberry,
-    entClaimRadius,
-    entAtTile,
-    nearestEntToTile,
-    noiseGrid,
-    emptyCell,
-    makeTile,
-    genMap,
-    claimRadius,
-    claimTerritory,
-    absorbMap,
-    territoryCells,
-    rebuildTerritory,
-    rebuildReachability,
-    getReachability,
-    entAccess,
-    bestBridgeSpotFor,
-    pathToEnt,
-    BRIDGE_COSTS,
-    canBuildBridgeAt,
-    buildTileBridge,
-    destroyTileBridge,
-    aiFindBridgeSpot,
-    takeTrees,
-    takeMin,
-    takeFlora,
-    floraSeasonTick,
-    pickWeighted,
-    huntOnce,
-    fishOnce,
-    plantTrees,
-    stockFish,
-    stockAnimals,
-    regenCell,
-    tileAt,
-    pickTribeSpot,
-    biomeOf,
-    animalSum,
-    fishSum,
-    cellAnimalCap,
-    mapSeason,
-    mapWarnings,
-    fishTable,
-    mapSize,
-    mapScaleLabel,
-    get T() {
-      return T;
-    },
-    set T(v) {
-      T = v;
-    },
-  };
+/* setT — сеттер сводной территории: T переприсваивается только из main.js. */
+function setT(v) {
+  T = v;
 }
+
+export {
+  BRIDGE_COSTS, T, absorbMap, aiFindBridgeSpot, animalSum, biomeOf,
+  buildTileBridge, canBuildBridgeAt, cellAnimalCap, claimRadius, claimTerritory, destroyTileBridge,
+  emptyCell, entAccess, entAtTile, entClaimRadius, fishOnce, fishSum,
+  fishTable, floraSeasonTick, genMap, huntOnce, makeTile, mapScaleLabel,
+  mapSeason, mapWarnings, mulberry, nearestEntToTile, noiseGrid, pathToEnt,
+  pickTribeSpot, pickWeighted, plantTrees, rebuildReachability, rebuildTerritory, regenCell,
+  setT, stockAnimals, stockFish, takeFlora, takeMin, takeTrees,
+  territoryCells, tileAt,
+};

@@ -1,4 +1,22 @@
 "use strict";
+import {
+  EVOLVE_LVL, FOOD_JOBS, JOBS, JOB_TREE, SEC_EVOLVE_LVL, SKILLS,
+  TECHS,
+} from "./data.js";
+import {
+  S, age, alive, byId, chance, dynById,
+  effBcount, esc, foodUnits, has, irnd, isPlayerControlled,
+  jlvl, jobCapPlaces, jobReady, jobUnlocked, log, lvl,
+  namedWorkers, pick, popTotal, rnd, stock, toast,
+  workersOf,
+} from "./util.js";
+import {
+  T,
+} from "./map.js";
+import {
+  D,
+} from "./ui.js";
+
 
 function baseSkillFor(sk) {
   for (const parent in SKILLS) {
@@ -465,51 +483,9 @@ function mentorPass() {
   }
 }
 
-/* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
-/* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
-if (typeof module !== "undefined" && module.exports) {
-  Object.assign(globalThis, {
-    baseSkillFor,
-    isEvolvedSkill,
-    secEvolveLvl,
-    isJobObsolete,
-    isJobUnlockedForSettlement,
-    unlockJobForSettlement,
-    getAvailableEvolutions,
-    evolvePersonJob,
-    migrateObsoleteJobs,
-    jobAssignable,
-    jobUnlockHint,
-    canPersonTakeJob,
-    canPersonKeepJob,
-    jobForSkill,
-    jobExp,
-    rankJobsFor,
-    bestJobFor,
-    autoJobFor,
-    assignApprentices,
-    mentorPass,
-  });
-  module.exports = {
-    baseSkillFor,
-    isEvolvedSkill,
-    secEvolveLvl,
-    isJobObsolete,
-    isJobUnlockedForSettlement,
-    unlockJobForSettlement,
-    getAvailableEvolutions,
-    evolvePersonJob,
-    migrateObsoleteJobs,
-    jobAssignable,
-    jobUnlockHint,
-    canPersonTakeJob,
-    canPersonKeepJob,
-    jobForSkill,
-    jobExp,
-    rankJobsFor,
-    bestJobFor,
-    autoJobFor,
-    assignApprentices,
-    mentorPass,
-  };
-}
+export {
+  STARTER_JOBS, assignApprentices, autoJobFor, baseSkillFor, bestJobFor, canPersonKeepJob,
+  canPersonTakeJob, evolvePersonJob, getAvailableEvolutions, isEvolvedSkill, isJobObsolete, isJobUnlockedForSettlement,
+  jobAssignable, jobExp, jobForSkill, jobUnlockHint, mentorPass, migrateObsoleteJobs,
+  rankJobsFor, secEvolveLvl,
+};

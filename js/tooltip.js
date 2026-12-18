@@ -1,4 +1,26 @@
 "use strict";
+import {
+  RES,
+} from "./data.js";
+import {
+  $, clamp, esc,
+} from "./util.js";
+import {
+  getPref,
+} from "./storage.js";
+import {
+  pointerHeld,
+} from "./ui.js";
+import {
+  TUT_STEPS, currentTutStep, tutActive, tutIndex,
+} from "./tutorial.js";
+import {
+  WIKI, openWiki,
+} from "./wiki.js";
+import {
+  runQuickCraft,
+} from "./main.js";
+
 
 /* ============================ ТУЛТИПЫ: элемент #tip, таймеры показа/блокировки, показ/скрытие/планирование подсказок (перенесено из ui.js) ============================ */
 /* TDZ-фикс этапа ESM (7.2, п. 8): берём элемент напрямую, а не через $ из util.js —
@@ -276,49 +298,7 @@ function showTipAt(cx, cy, html) {
   tip.style.top = Math.max(8, y) + "px";
 }
 
-/* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
-/* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
-if (typeof module !== "undefined" && module.exports) {
-  Object.assign(globalThis, {
-    tip,
-    tipShowTimer,
-    tipLockTimer,
-    tipLocked,
-    tipPendingEl,
-    tipSourceEl,
-    TIP_SHOW_DELAY,
-    TIP_LOCK_DELAY,
-    SCROLL_KEYS,
-    cancelShowTip,
-    resetTipLock,
-    hideTip,
-    isImportantTip,
-    canShowTipFor,
-    showTipFor,
-    scheduleShowTip,
-    dismissTipOnScroll,
-    showTipAt,
-    syncTip,
-  });
-  module.exports = {
-    tip,
-    tipShowTimer,
-    tipLockTimer,
-    tipLocked,
-    tipPendingEl,
-    tipSourceEl,
-    TIP_SHOW_DELAY,
-    TIP_LOCK_DELAY,
-    SCROLL_KEYS,
-    cancelShowTip,
-    resetTipLock,
-    hideTip,
-    isImportantTip,
-    canShowTipFor,
-    showTipFor,
-    scheduleShowTip,
-    dismissTipOnScroll,
-    showTipAt,
-    syncTip,
-  };
-}
+export {
+  SCROLL_KEYS, cancelShowTip, dismissTipOnScroll, hideTip, scheduleShowTip, showTipAt,
+  syncTip, tip, tipLocked, tipPendingEl, tipSourceEl,
+};

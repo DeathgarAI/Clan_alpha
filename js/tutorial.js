@@ -1,4 +1,34 @@
 "use strict";
+import {
+  BUILDINGS, TECHS,
+} from "./data.js";
+import {
+  $, S, age, alive, assigned, bcount,
+  esc, foodUnits, has, housingCap, popTotal, ruler,
+  rulingDyn, stock, toast,
+} from "./util.js";
+import {
+  SFX,
+} from "./audio.js";
+import {
+  T,
+} from "./map.js";
+import {
+  heirCandidates,
+} from "./people.js";
+import {
+  techGateStatus,
+} from "./research.js";
+import {
+  hideTip,
+} from "./tooltip.js";
+import {
+  closeModal, openModal,
+} from "./modals.js";
+import {
+  D, renderPanel, renderTabs,
+} from "./ui.js";
+
 /* =======================================================================
    WELCOME + КОРОТКИЙ СТАРТОВЫЙ ТУР + СОВЕТНИК У КОСТРА
    -----------------------------------------------------------------------
@@ -896,14 +926,14 @@ document.addEventListener("click", (e) => {
   }
 });
 
-/* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
-/* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
-if (typeof module !== "undefined" && module.exports) {
-  Object.assign(globalThis, {
-    TUT_STEPS,
-    TUTORIALS,
-    TUTORIAL_META,
-    ADVISOR_TIPS,
-  });
-  module.exports = { TUT_STEPS, TUTORIALS, TUTORIAL_META, ADVISOR_TIPS };
+/* setTutIndex — сеттер шага обучения: tutIndex меняется из main.js. */
+function setTutIndex(v) {
+  tutIndex = v;
 }
+
+export {
+  ADVISOR_TIPS, TUTORIALS, TUTORIAL_META, TUT_STEPS, activeTutSteps, currentTutStep,
+  endTutorial, isFirstTimePlayer, loadAdvisorState, markOnboarded, openAdvisorSettings, openWelcome,
+  renderAdvisor, renderTutorialStep, saveAdvisorState, setTutIndex, startTutorial, tutActive,
+  tutIndex,
+};

@@ -1,49 +1,7 @@
-"use strict";
-
-// Минимальные заглушки окружения браузера для запуска модулей игры в Node
-globalThis.$ = () => ({
-  classList: { remove() {}, add() {}, toggle() {} },
-  offsetWidth: 0,
-  innerHTML: "",
-  value: "",
-});
-globalThis.document = { body: { dataset: {} }, querySelectorAll: () => [] };
-globalThis.window = { innerWidth: 1400 };
-globalThis.D = {};
-globalThis.markAll = () => {};
-globalThis.renderAll = () => {};
-globalThis.renderDecision = () => {};
-globalThis.save = () => true;
-globalThis.openProclaim = () => {};
-globalThis.openSuccession = () => {};
-globalThis.showVictory = () => {};
-globalThis.showGameOver = () => {};
-globalThis.droneEra = () => {};
-globalThis.gameOverFn = (reason) => {
-  if (globalThis.S) globalThis.S.gameOver = { reason };
-};
-globalThis.SFX = new Proxy({}, { get: () => () => {} });
-globalThis.localStorage = {
-  getItem: () => null,
-  setItem: () => {},
-  removeItem: () => {},
-};
-
-require("./js/data.js");
-require("./js/util.js");
-require("./js/automation.js");
-require("./js/storage.js");
-require("./js/map.js");
-require("./js/professions.js");
-require("./js/people.js");
-require("./js/economy.js");
-require("./js/research.js");
-require("./js/world.js");
-require("./js/diplomacy.js");
-require("./js/events_data.js");
-require("./js/events.js");
-require("./js/simulation.js");
-
+// diag_science.mjs — диагностика прогресса науки (без DOM: головастый загрузчик).
+// Среду поднимает scripts/headless.mjs: JSDOM, вся игра через импорты,
+// имена модулей в globalThis, живые мосты S/T (после ESM, этап 1 плана).
+await import("./scripts/headless.mjs");
 function makeSnap({
   era = 0,
   stage = 0,
@@ -80,7 +38,7 @@ function makeSnap({
   const adults = Math.max(2, Math.round(pop * 0.65));
   const kids = Math.max(0, pop - adults);
 
-  S = {
+  globalThis.S = {
     v: 4,
     diff: "normal",
     speed: 1,

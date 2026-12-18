@@ -31,9 +31,8 @@
 // `deathsHard >= deathsSoft`. С исходным `seed=13` это падало — скрипт
 // помог понять почему.
 
-// Загружаем тестовое окружение (оно сам всё поднимет: jsdom, моки, скрипты).
-// __dirname тут — папка debug_balance.js, то есть КОРЕНЬ проекта.
-require(__dirname + "/test/setup.js");
+// Безголовый загрузчик игры (JSDOM + вся игра через импорты + живой мост S).
+await import("./scripts/headless.mjs");
 
 const newGameForTests = globalThis.newGameForTests;
 const tickLogicOnly = globalThis.tickLogicOnly;

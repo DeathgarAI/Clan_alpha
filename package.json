@@ -8,14 +8,15 @@
     "test:ui": "vitest --ui",
     "dev": "vite --host 127.0.0.1",
     "build:web": "vite build",
-    "preview:web": "vite preview --host 127.0.0.1"
+    "preview:web": "vite preview --host 127.0.0.1",
+    "lint": "eslint ."
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/DeathgarAI/Clan_alpha.git"
   },
   "license": "ISC",
-  "type": "commonjs",
+  "type": "module",
   "bugs": {
     "url": "https://github.com/DeathgarAI/Clan_alpha/issues"
   },
@@ -26,12 +27,12 @@
   "devDependencies": {
     "@fast-check/vitest": "^0.6.2",
     "@vitest/coverage-v8": "^5.1.2",
+    "acorn": "^8.19.2",
+    "eslint": "^9.39.5",
+    "eslint-plugin-import": "^2.32.0",
     "fast-check": "^4.11.0",
     "jsdom": "^31.0.1",
     "vite": "^8.4.2",
     "vitest": "^5.1.2"
-  },
-  "dependencies": {
-    "zod": "^4.6.7"
   }
 }

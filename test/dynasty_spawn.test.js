@@ -1,25 +1,53 @@
+import { vi } from "vitest";
+vi.mock("../js/ai_diplomacy.js", () => import("./stubs/ai_diplomacy.js"));
+vi.mock("../js/events_era2.js", () => import("./stubs/events_era2.js"));
+vi.mock("../js/events_era3.js", () => import("./stubs/events_era3.js"));
+vi.mock("../js/events_era4.js", () => import("./stubs/events_era4.js"));
+vi.mock("../js/events_era5.js", () => import("./stubs/events_era5.js"));
+vi.mock("../js/events_surplus.js", () => import("./stubs/events_surplus.js"));
+vi.mock("../js/main.js", () => import("./stubs/main.js"));
+vi.mock("../js/mapView.js", () => import("./stubs/mapView.js"));
+vi.mock("../js/modals.js", () => import("./stubs/modals.js"));
+vi.mock("../js/ui.js", () => import("./stubs/ui.js"));
+
+import {
+  S, alive, mulberry32, namedByDyn, setRng, setS,
+} from "../js/util.js";
+import {
+  genMap, rebuildTerritory,
+} from "../js/map.js";
+import {
+  foundCadet, foundDynasty, newPerson, tryRiseUnnamedMaster,
+} from "../js/people.js";
+import {
+  AUTO_DEFAULTS,
+} from "../js/automation.js";
+import {
+  tickSimulation,
+} from "../js/simulation.js";
+
 import { describe, it, expect, beforeEach } from "vitest";
 
-require("../js/data.js");
-require("../js/util.js");
-require("../js/storage.js");
-require("../js/audio.js");
-require("../js/map.js");
-require("../js/people.js");
-require("../js/professions.js");
-require("../js/economy.js");
-require("../js/market.js");
-require("../js/evolution.js");
-require("../js/research.js");
-require("../js/world.js");
-require("../js/diplomacy.js");
-require("../js/automation.js");
-require("../js/events_data.js");
-require("../js/events.js");
-require("../js/events_era2.js");
-require("../js/events_era3.js");
-require("../js/events_era4.js");
-require("../js/simulation.js");
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 function initTestWorld() {
   if (typeof document !== "undefined") {
@@ -55,7 +83,7 @@ function initTestWorld() {
     launch: () => {},
   };
 
-  globalThis.S = {
+  setS({
     v: 4,
     diff: "normal",
     speed: 1,
@@ -142,7 +170,7 @@ function initTestWorld() {
     flags: { dynDemoV1: true },
     rngSeed: 12345,
     __testMode: true,
-  };
+  });
   setRng(() => 0.1); // детерминированный высокий шанс для chance()
   genMap(0);
   rebuildTerritory();

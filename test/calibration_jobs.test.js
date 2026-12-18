@@ -1,25 +1,77 @@
+import { vi } from "vitest";
+vi.mock("../js/ai_diplomacy.js", () => import("./stubs/ai_diplomacy.js"));
+vi.mock("../js/events_era2.js", () => import("./stubs/events_era2.js"));
+vi.mock("../js/events_era3.js", () => import("./stubs/events_era3.js"));
+vi.mock("../js/events_era4.js", () => import("./stubs/events_era4.js"));
+vi.mock("../js/events_era5.js", () => import("./stubs/events_era5.js"));
+vi.mock("../js/events_surplus.js", () => import("./stubs/events_surplus.js"));
+vi.mock("../js/main.js", () => import("./stubs/main.js"));
+vi.mock("../js/mapView.js", () => import("./stubs/mapView.js"));
+vi.mock("../js/modals.js", () => import("./stubs/modals.js"));
+vi.mock("../js/ui.js", () => import("./stubs/ui.js"));
+
+import {
+  BUILDINGS, JOB_TREE, TECHS,
+} from "../js/data.js";
+import {
+  S, age, alive, bcount, byId, canPay,
+  has, housingCap, invalidateDynIndex, isPlayerControlled, jobReady, lvl,
+  mulberry32, namedWorkers, pay, popTotal, setRng, setS,
+  workersOf,
+} from "../js/util.js";
+import {
+  genMap, rebuildTerritory,
+} from "../js/map.js";
+import {
+  crown, heirCandidates, newPerson,
+} from "../js/people.js";
+import {
+  bestJobFor, canPersonTakeJob,
+} from "../js/professions.js";
+import {
+  execCraftPlan, planCostCraft,
+} from "../js/economy.js";
+import {
+  queueTech,
+} from "../js/research.js";
+import {
+  genRegion,
+} from "../js/world.js";
+import {
+  AUTO_DEFAULTS, applyAutoPreset, ensureAutoCfg,
+} from "../js/automation.js";
+import {
+  EVENTS,
+} from "../js/events_data.js";
+import {
+  resolveChoice,
+} from "../js/events.js";
+import {
+  proclaim, tickSimulation,
+} from "../js/simulation.js";
+
 import { describe, it, expect } from "vitest";
 
-require("../js/data.js");
-require("../js/util.js");
-require("../js/storage.js");
-require("../js/audio.js");
-require("../js/map.js");
-require("../js/people.js");
-require("../js/professions.js");
-require("../js/economy.js");
-require("../js/market.js");
-require("../js/evolution.js");
-require("../js/research.js");
-require("../js/world.js");
-require("../js/diplomacy.js");
-require("../js/automation.js");
-require("../js/events_data.js");
-require("../js/events.js");
-require("../js/events_era2.js");
-require("../js/events_era3.js");
-require("../js/events_era4.js");
-require("../js/simulation.js");
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 function setupTestDomAndStubs() {
   if (typeof document !== "undefined") {
@@ -27,17 +79,17 @@ function setupTestDomAndStubs() {
       '<div id="eraFlash"></div><div id="modalRoot"><div id="modalBox"></div></div><div id="decision"></div><div id="toasts"></div><div id="logList"></div>';
   }
   globalThis.openProclaim = () => {
-    if (globalThis.S) globalThis.S.pendingProclaim = true;
+    if (S) S.pendingProclaim = true;
   };
   globalThis.openSuccession = (cause) => {
-    if (globalThis.S) globalThis.S.succession = { cause };
+    if (S) S.succession = { cause };
   };
   globalThis.showVictory = () => {
-    if (globalThis.S) globalThis.S.victoryShown = true;
+    if (S) S.victoryShown = true;
   };
   globalThis.showGameOver = () => {};
   globalThis.gameOverFn = (reason) => {
-    if (globalThis.S) globalThis.S.gameOver = { reason };
+    if (S) S.gameOver = { reason };
   };
   globalThis.renderDecision = () => {};
   globalThis.closeModal = () => {};
@@ -119,7 +171,7 @@ const TARGET_PROBES = [
 
 function createSimGame(seed, strategy) {
   setupTestDomAndStubs();
-  globalThis.S = {
+  setS({
     v: 4,
     diff: "normal",
     speed: 1,
@@ -250,7 +302,7 @@ function createSimGame(seed, strategy) {
     flags: { lastCombat: -99, heatLogged: false, dynDemoV1: true },
     rngSeed: seed >>> 0,
     __testMode: true,
-  };
+  });
   setRng(mulberry32(seed));
   const r = newPerson({
     name: "Вождь",

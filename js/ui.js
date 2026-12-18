@@ -1,4 +1,70 @@
 "use strict";
+import {
+  BUILDINGS, ERAS, EVOLVE_LVL, ITEM_CAPS, JOBS, JOB_TREE,
+  LOGCATS, RECIPES, REGIONS, RES, SALVAGE, SEASONS,
+  SEASON_I, SKILLS, STAGES, TECHS, TRAITS,
+} from "./data.js";
+import {
+  $, S, age, alive, assigned, bcount,
+  bldCond, buildQueueMax, byId, canPay, clamp, defensePower,
+  dynById, effBcount, eraAvg, esc, fmt, fmt1,
+  foodUnits, has, housingCap, isBldPaused, isLogCatVisible, isPlayerControlled,
+  isRecAutoOn, jlvl, jobCapPlaces, jobLock, jobReady, jobUnlocked,
+  kidsOf, knMult, lvl, militaryPower, overcrowdPenalty, popTotal,
+  prestige, realmPop, recId, recUnlocked, ruler, rulingDyn,
+  sanitizeLogHtml, skillMult, spouseOf, stabilityState, stock, toast,
+  toolDemand, totalDemo, totalLentAdults, warHeat, workersOf,
+} from "./util.js";
+import {
+  T, mapScaleLabel,
+} from "./map.js";
+import {
+  getSuccLaw, heirCandidates, heirReasonTip,
+} from "./people.js";
+import {
+  STARTER_JOBS, baseSkillFor, canPersonTakeJob, getAvailableEvolutions, isEvolvedSkill, isJobObsolete,
+  isJobUnlockedForSettlement, jobUnlockHint, secEvolveLvl,
+} from "./professions.js";
+import {
+  canDemolishBuilding, canSalvageItem, constructCoeff, craftSupportStats, demolishRefund, estFishYield,
+  estHuntYield, farmerFertilizerReq, farmerFertilizerShare, getUpkeepYearRecipe, leatherScraperChance, maxDemolishCount,
+  minerYields, planCostCraft, planCraft, planMaxCraft, salvageExcessCount, toolMult,
+} from "./economy.js";
+import {
+  dynTechBonus, eraProgressInfo, techGateStatus, techPrereqChain, techSeqValid,
+} from "./research.js";
+import {
+  aiDefensePower, militaryPowerOnFront, warFrontShare,
+} from "./world.js";
+import {
+  canAcceptPeace,
+} from "./diplomacy.js";
+import {
+  getAutoLimit, isAutoOn,
+} from "./automation.js";
+import {
+  EVENTS,
+} from "./events_data.js";
+import {
+  skipBrokenDecision,
+} from "./events.js";
+import {
+  calcStabilityTarget, nextStageName, objDesc,
+} from "./simulation.js";
+import {
+  SCROLL_KEYS, cancelShowTip, dismissTipOnScroll, hideTip, scheduleShowTip, syncTip,
+  tip, tipLocked, tipPendingEl, tipSourceEl,
+} from "./tooltip.js";
+import {
+  bindMapCanvas, drawMap, mapHeaderHtml, mapOwnedCount, mapSubPanelHtml, viewMap,
+} from "./mapView.js";
+import {
+  renderAdvisor,
+} from "./tutorial.js";
+import {
+  save,
+} from "./main.js";
+
 const D = {};
 function markAll() {
   [
@@ -2125,3 +2191,9 @@ document.addEventListener("keydown", (e) => {
   }
   dismissTipOnScroll();
 });
+
+export {
+  AI_STRAT, D, appendLogNode, chronVisible, layout, markAll,
+  pointerHeld, rebuildLog, renderAll, renderDecision, renderFilters, renderPanel,
+  renderStatus, renderTabs, renderWarBanner, resChips, rescueNodes,
+};

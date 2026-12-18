@@ -1,4 +1,90 @@
 "use strict";
+import {
+  BUILDINGS, DIFF, ERAS, EVOLVE_LVL, ITEM_CAPS, JOBS,
+  LOGCATS, NAMES_F, NAMES_M, RECIPES, RES, SAVE_KEY,
+  SET_NAMES, SKILLS, SUB_TICKS, TECHS, TICK_MS,
+} from "./data.js";
+import {
+  $, S, addRes, age, alive, assigned,
+  bcount, bldCond, buildQueueMax, byId, canPay, clamp,
+  esc, findRecipe, floaty, fmt1, foodUnits, getRng,
+  has, invalidateDynIndex, isBldPaused, isPlayerControlled, jlvl, jobCapPlaces,
+  jobLock, jobReady, log, lvl, militaryPower, mulberry32,
+  namedWorkers, pay, pick, popTotal, recUnlocked, reconcileJobsBySource,
+  ruler, sanitizeName, setRng, setS, stock, submitted,
+  toast, uiRnd, workersOf,
+} from "./util.js";
+import {
+  loadGamePrefs, migrateSave, resetPrefs, saveGamePrefs, setPref, validateSaveData,
+} from "./storage.js";
+import {
+  AU, SFX, audioInit, droneEra, setMusicEnabled, setSfxEnabled,
+} from "./audio.js";
+import {
+  T, buildTileBridge, destroyTileBridge, genMap, rebuildTerritory, setT,
+} from "./map.js";
+import {
+  crown, getSuccLaw, marryWithLocal, marryWithOutside, newPerson, releaseDynWorkers,
+  requestDynWorkers,
+} from "./people.js";
+import {
+  autoJobFor, baseSkillFor, canPersonTakeJob, evolvePersonJob, getAvailableEvolutions, isEvolvedSkill,
+  jobAssignable,
+} from "./professions.js";
+import {
+  completeBuildHead, craftLeatherBatch, demolishBuilding, enforceJobLocks, execCraftPlan, jobForRecipe,
+  moveBuildQueue, planCostCraft, planCraft, planMaxCraft, repairAllBuildings, salvageItem,
+} from "./economy.js";
+import {
+  marketBuy, marketMaxBuy, marketMaxSell, marketSell, openMarketModal,
+} from "./market.js";
+import "./evolution.js";
+import {
+  clearTechQueue, moveQueueTech, queueTech, researchTick, unqueueTech,
+} from "./research.js";
+import {
+  aiDefensePower, genRegion, setWarAllocation, warFrontShare,
+} from "./world.js";
+import {
+  entAction, entMarryForPerson, toggleAmbassador,
+} from "./diplomacy.js";
+import "./ai_diplomacy.js";
+import {
+  AUTO_DEFAULTS, applyAutoPreset, ensureAutoCfg, setAutoLimit,
+} from "./automation.js";
+import "./events_data.js";
+import {
+  enqueueDecision, resolveChoice,
+} from "./events.js";
+import "./events_era2.js";
+import "./events_era3.js";
+import "./events_era4.js";
+import "./events_era5.js";
+import "./events_surplus.js";
+import {
+  checkObjectives, distribute, proclaim, subTickSimulation, tickSimulation,
+} from "./simulation.js";
+import "./tooltip.js";
+import {
+  animateMapTo, centerOffsetFor, drawMap, mapGeom, renderMapSubPanel, updateMapCenterBtn,
+  zoomMap,
+} from "./mapView.js";
+import {
+  closeModal, modalDismissable, openAutoModal, openBonusesModal, openBorrowModal, openMarriageModal,
+  openModal, openProclaim, openSettingsModal, openSuccession, openWarehouseModal, showGameOver,
+  showHelp,
+} from "./modals.js";
+import {
+  D, layout, markAll, rebuildLog, renderAll, renderDecision,
+  renderFilters, renderPanel, renderStatus, renderTabs, renderWarBanner, rescueNodes,
+} from "./ui.js";
+import {
+  TUTORIALS, TUTORIAL_META, TUT_STEPS, activeTutSteps, endTutorial, isFirstTimePlayer,
+  loadAdvisorState, markOnboarded, openAdvisorSettings, openWelcome, renderAdvisor, renderTutorialStep,
+  saveAdvisorState, setTutIndex, startTutorial, tutActive, tutIndex,
+} from "./tutorial.js";
+import "./wiki.js";
+
 let titleDiff = "normal",
   titleSex = "m";
 function requestStartGame() {
@@ -23,7 +109,7 @@ function newGame() {
   const nm = sanitizeName($("inName").value, 18) || pick(NAMES_M);
   const st = sanitizeName($("inSet").value, 22) || pick(SET_NAMES);
   const gp = typeof loadGamePrefs === "function" ? loadGamePrefs() : {};
-  S = {
+  setS({
     v: 4,
     diff: titleDiff,
     speed: 0,
@@ -156,7 +242,7 @@ function newGame() {
     flags: { lastCombat: -99, heatLogged: false, dynDemoV1: true },
     rngSeed: (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0,
     __testMode: false,
-  };
+  });
   setRng(mulberry32(S.rngSeed));
   const r = newPerson({
     name: nm,
@@ -344,7 +430,7 @@ function loadSaveFromJsonText(text) {
       toast("Повреждённое или неподходящее сохранение", "bad");
       return false;
     }
-    S = d;
+    setS(d);
     rebuildTerritory();
     save(true);
     closeModal();
@@ -501,7 +587,7 @@ function readStoredSave() {
 function loadSave() {
   const d = readStoredSave();
   if (!d) return false;
-  S = d;
+  setS(d);
   rebuildTerritory();
   return true;
 }
@@ -549,8 +635,8 @@ function resumeGame() {
   else if (S.pendingDecision) renderDecision();
 }
 function goTitle() {
-  S = null;
-  T = null;
+  setS(null);
+  setT(null);
   acc = 0;
   mapAcc = 0;
   $("app").classList.remove("on");
@@ -1177,7 +1263,7 @@ document.addEventListener("click", (e) => {
       break;
     case "tutorialNext": {
       if (!tutActive) break;
-      tutIndex++;
+      setTutIndex(tutIndex + 1);
       const totalLen =
         typeof activeTutSteps !== "undefined" && activeTutSteps
           ? activeTutSteps.length
@@ -1190,7 +1276,7 @@ document.addEventListener("click", (e) => {
     case "tutorialPrev": {
       if (!tutActive) break;
       if (tutIndex > 0) {
-        tutIndex--;
+        setTutIndex(tutIndex - 1);
         renderTutorialStep();
       }
       break;
@@ -2610,3 +2696,8 @@ window.addEventListener("beforeunload", () => {
   sizeCanvas();
   requestAnimationFrame(frame);
 })();
+
+export {
+  buildSavePayload, gameOverFn, loadSaveFromJsonText, newGame, pauseGame, runQuickCraft,
+  save, subTick, tick,
+};

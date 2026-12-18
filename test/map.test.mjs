@@ -8,10 +8,39 @@
  *
  * Запуск: npx vitest run test/map.test.mjs
  */
+import { vi } from "vitest";
+vi.mock("../js/ai_diplomacy.js", () => import("./stubs/ai_diplomacy.js"));
+vi.mock("../js/events_era2.js", () => import("./stubs/events_era2.js"));
+vi.mock("../js/events_era3.js", () => import("./stubs/events_era3.js"));
+vi.mock("../js/events_era4.js", () => import("./stubs/events_era4.js"));
+vi.mock("../js/events_era5.js", () => import("./stubs/events_era5.js"));
+vi.mock("../js/events_surplus.js", () => import("./stubs/events_surplus.js"));
+vi.mock("../js/main.js", () => import("./stubs/main.js"));
+vi.mock("../js/mapView.js", () => import("./stubs/mapView.js"));
+vi.mock("../js/modals.js", () => import("./stubs/modals.js"));
+vi.mock("../js/ui.js", () => import("./stubs/ui.js"));
+
+import {
+  __setS, newGameForTests, tickLogicOnly,
+} from "./helpers.js";
+import {
+  REGIONS, XENOFISH,
+} from "../js/data.js";
+import {
+  S,
+} from "../js/util.js";
+import {
+  T, absorbMap, animalSum, biomeOf, claimRadius, claimTerritory,
+  emptyCell, fishOnce, fishSum, floraSeasonTick, genMap, huntOnce,
+  makeTile, mapSeason, mapWarnings, mulberry, noiseGrid, pickTribeSpot,
+  pickWeighted, plantTrees, rebuildTerritory, regenCell, stockAnimals, stockFish,
+  takeFlora, takeMin, takeTrees, territoryCells, tileAt,
+} from "../js/map.js";
+
 import { describe, it, expect, beforeEach } from "vitest";
 
-const __setS = globalThis.__setS;
-const newGameForTests = globalThis.newGameForTests;
+
+
 
 /* ============================================================
  * 1. mulberry — локальный ГПСЧ (отдельный от mulberry32 в util.js)
@@ -247,7 +276,7 @@ describe("makeTile — фабрика клетки", () => {
   it("space stage → water клетка содержит XENOFISH (через fishTable)", () => {
     const r = freshRng();
     // fishTable() читает S.stage — выставим >=8 чтобы получить FISH+XENOFISH.
-    globalThis.S.stage = 8;
+    S.stage = 8;
     const t = makeTile(0, 0, "water", r, 8);
     const fishKeys = Object.keys(t.fish);
     // Должна быть хотя бы одна запись из XENOFISH (plankton или hydroworm)
@@ -1274,7 +1303,7 @@ describe("интеграция: полный цикл карты (smoke)", () =>
     });
   });
   it("100 тиков не ломают карту (через tickLogicOnly)", () => {
-    for (let i = 0; i < 100; i++) globalThis.tickLogicOnly();
+    for (let i = 0; i < 100; i++) tickLogicOnly();
     expect(S.map).not.toBeNull();
     expect(T).not.toBeNull();
     expect(T.trees).toBeGreaterThanOrEqual(0);

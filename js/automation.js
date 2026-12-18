@@ -1,4 +1,8 @@
 "use strict";
+import {
+  S,
+} from "./util.js";
+
 
 /* ============================ АВТОМАТИЗАЦИЯ: конфигурация (умолчания, правила открытия, рубильники, лимиты, пресеты) (перенесено из util.js) ============================ */
 /* === ОСНОВА СИСТЕМЫ АВТОМАТИЗАЦИИ === */
@@ -234,27 +238,7 @@ function applyAutoPreset(mode) {
   }
 }
 
-/* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
-/* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
-if (typeof module !== "undefined" && module.exports) {
-  Object.assign(globalThis, {
-    AUTO_DEFAULTS,
-    AUTO_RULES,
-    ensureAutoCfg,
-    autoUnlocked,
-    isAutoOn,
-    getAutoLimit,
-    setAutoLimit,
-    applyAutoPreset,
-  });
-  module.exports = {
-    AUTO_DEFAULTS,
-    AUTO_RULES,
-    ensureAutoCfg,
-    autoUnlocked,
-    isAutoOn,
-    getAutoLimit,
-    setAutoLimit,
-    applyAutoPreset,
-  };
-}
+export {
+  AUTO_DEFAULTS, applyAutoPreset, autoUnlocked, ensureAutoCfg, getAutoLimit, isAutoOn,
+  setAutoLimit,
+};

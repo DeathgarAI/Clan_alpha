@@ -1,4 +1,41 @@
 "use strict";
+import {
+  ANIMALS, FOOD_ORDER, JOBS, NAMES_F, NAMES_M, RES,
+  SKILLS, TRAITS,
+} from "./data.js";
+import {
+  S, addRes, age, alive, bcount, byId,
+  capJobsToAdults, chance, clamp, esc, foodUnits, has,
+  housingCap, irnd, isPlayerControlled, jlvl, jobReady, kidsOf,
+  knMult, log, lvl, militaryPower, namedWorkers, pick,
+  popTotal, removeFood, ruler, rulingDyn, stock, toast,
+  workersOf,
+} from "./util.js";
+import {
+  saveGamePrefs,
+} from "./storage.js";
+import {
+  SFX,
+} from "./audio.js";
+import {
+  T, claimRadius, huntOnce, nearestEntToTile, rebuildTerritory, takeTrees,
+} from "./map.js";
+import {
+  heirCandidates, heirRelationLabel, killPerson, newPerson,
+} from "./people.js";
+import {
+  assignApprentices, bestJobFor, evolvePersonJob, rankJobsFor,
+} from "./professions.js";
+import {
+  ensureAutoCfg,
+} from "./automation.js";
+import {
+  hasEventPressure, triggerEventById,
+} from "./events.js";
+import {
+  D,
+} from "./ui.js";
+
 
 /* ============================ ДАННЫЕ ИВЕНТОВ: массив EVENTS + хелперы волчьих рейдов wolfRaidStock/wolfInflictInjury (перенесено из events.js; оркестратор triggerEventById/maybeEvent/resolveChoice + era-инфра остаются в events.js) ============================ */
 const EVENTS = [
@@ -2796,17 +2833,6 @@ function wolfInflictInjury(shielded = false, note = "") {
   triggerEventById("wolfInjury", { pid: victim.id, dmg: actualDmg });
 }
 
-/* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
-/* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
-if (typeof module !== "undefined" && module.exports) {
-  Object.assign(globalThis, {
-    EVENTS,
-    wolfRaidStock,
-    wolfInflictInjury,
-  });
-  module.exports = {
-    EVENTS,
-    wolfRaidStock,
-    wolfInflictInjury,
-  };
-}
+export {
+  EVENTS,
+};

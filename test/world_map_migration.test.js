@@ -1,9 +1,34 @@
+import { vi } from "vitest";
+vi.mock("../js/ai_diplomacy.js", () => import("./stubs/ai_diplomacy.js"));
+vi.mock("../js/events_era2.js", () => import("./stubs/events_era2.js"));
+vi.mock("../js/events_era3.js", () => import("./stubs/events_era3.js"));
+vi.mock("../js/events_era4.js", () => import("./stubs/events_era4.js"));
+vi.mock("../js/events_era5.js", () => import("./stubs/events_era5.js"));
+vi.mock("../js/events_surplus.js", () => import("./stubs/events_surplus.js"));
+vi.mock("../js/main.js", () => import("./stubs/main.js"));
+vi.mock("../js/mapView.js", () => import("./stubs/mapView.js"));
+vi.mock("../js/modals.js", () => import("./stubs/modals.js"));
+vi.mock("../js/ui.js", () => import("./stubs/ui.js"));
+
+import {
+  S, foodUnits, setS,
+} from "../js/util.js";
+import {
+  migrateSave,
+} from "../js/storage.js";
+import {
+  entAtTile, nearestEntToTile, rebuildTerritory,
+} from "../js/map.js";
+import {
+  entAction,
+} from "../js/diplomacy.js";
+
 import { describe, it, expect, beforeEach } from "vitest";
 
 // Подгружаем модули в том же порядке, что и в проекте (через CommonJS-экспорт)
-require("../js/data.js");
-require("../js/util.js");
-require("../js/map.js");
+
+
+
 
 function makeMinimalState(overrides = {}) {
   return {
@@ -138,7 +163,7 @@ describe("Миграция сохранений при объединении М
 
 describe("Дипломатия на основной карте (неизвестные и известные участки)", () => {
   beforeEach(() => {
-    globalThis.S = makeMinimalState();
+    setS(makeMinimalState());
     S.world.ents = [
       {
         id: 10,

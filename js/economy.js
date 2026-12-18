@@ -1,4 +1,42 @@
 "use strict";
+import {
+  ANIMALS, BUILDINGS, DIFF, FISH, FOOD_JOBS, FOOD_ORDER,
+  ITEM_CAPS, JOBS, RECIPES, RES, SALVAGE, SKILLS,
+} from "./data.js";
+import {
+  S, addRes, age, alive, assigned, bcount,
+  bldCond, buildQueueMax, byId, canPay, chance, clamp,
+  defensePower, effBcount, ensureDynFields, eraAvg, esc, findRecipe,
+  foodUnits, has, housingCap, irnd, isBldPaused, isPlayerControlled,
+  isRecAutoOn, jlvl, jobCapPlaces, jobLock, jobReady, knMult,
+  log, lvl, maybeAutoPause, namedWorkers, pay, playerDemoAdults,
+  popTotal, realmPop, recId, recUnlocked, reconcileJobsBySource, removeFood,
+  rnd, ruler, rulingDyn, skillMult, spouseOf, stabilityState,
+  stock, toast, toolDemand, totalDemo, warHeat, workersOf,
+} from "./util.js";
+import {
+  SFX,
+} from "./audio.js";
+import {
+  T, entAccess, fishOnce, fishTable, floraSeasonTick, huntOnce,
+  plantTrees, stockAnimals, stockFish, takeFlora, takeMin, takeTrees,
+} from "./map.js";
+import {
+  awaitsChildWindow, killPerson,
+} from "./people.js";
+import {
+  autoJobFor, jobAssignable,
+} from "./professions.js";
+import {
+  getAutoLimit, isAutoOn,
+} from "./automation.js";
+import {
+  D,
+} from "./ui.js";
+import {
+  gameOverFn,
+} from "./main.js";
+
 /* ============================ ДОБЫЧА И СТРОЙКА ============================ */
 function craftSupportStats() {
   if (!S) return { count: 0, ops: 0, wearSave: 0, toolBoost: 1 };
@@ -2666,101 +2704,13 @@ function salvageItem(id, count = 1) {
   }
   return { ok: true, count: n, got, forge: !!sp.forge };
 }
-/* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
-/* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
-if (typeof module !== "undefined" && module.exports) {
-  Object.assign(globalThis, {
-    toolMult,
-    getUpkeepYearRecipe,
-    upkeepTick,
-    repairAllBuildings,
-    demolishRefund,
-    maxDemolishCount,
-    canDemolishBuilding,
-    demolishBuilding,
-    salvageExcessCount,
-    canSalvageItem,
-    salvageItem,
-    constructCoeff,
-    applySpoilage,
-    minerYields,
-    produce,
-    consume,
-    autoCraftTick,
-    applyBuildWork,
-    buildTick,
-    buildSubTick,
-    buildSpeedNow,
-    completeBuildHead,
-    moveBuildQueue,
-    RAW_RESERVE_KEYS,
-    canPayWithReserve,
-    autoToolTarget,
-    estHuntYield,
-    estFishYield,
-    estJobFoodPerWorker,
-    planNeedJobs,
-    autoWorkersTick,
-    autoHousingTick,
-    toolWearTick,
-    planCostCraft,
-    planCraft,
-    planMaxCraft,
-    execCraftPlan,
-    jobForRecipe,
-    craftSupportStats,
-    leatherScraperChance,
-    craftLeatherBatch,
-    farmerFertilizerReq,
-    farmerFertilizerShare,
-    enforceJobLocks,
-    syncForeignDynJobs,
-  });
-  module.exports = {
-    toolMult,
-    getUpkeepYearRecipe,
-    upkeepTick,
-    repairAllBuildings,
-    demolishRefund,
-    maxDemolishCount,
-    canDemolishBuilding,
-    demolishBuilding,
-    salvageExcessCount,
-    canSalvageItem,
-    salvageItem,
-    constructCoeff,
-    applySpoilage,
-    minerYields,
-    produce,
-    consume,
-    autoCraftTick,
-    applyBuildWork,
-    buildTick,
-    buildSubTick,
-    buildSpeedNow,
-    completeBuildHead,
-    moveBuildQueue,
-    RAW_RESERVE_KEYS,
-    canPayWithReserve,
-    autoToolTarget,
-    estHuntYield,
-    estFishYield,
-    estJobFoodPerWorker,
-    planNeedJobs,
-    autoWorkersTick,
-    autoHousingTick,
-    toolWearTick,
-    planCostCraft,
-    planCraft,
-    planMaxCraft,
-    execCraftPlan,
-    jobForRecipe,
-    craftSupportStats,
-    leatherScraperChance,
-    craftLeatherBatch,
-    farmerFertilizerReq,
-    farmerFertilizerShare,
-    enforceJobLocks,
-    syncForeignDynJobs,
-  };
-}
+
+export {
+  applySpoilage, autoCraftTick, autoHousingTick, autoWorkersTick, buildSpeedNow, buildSubTick,
+  buildTick, canDemolishBuilding, canSalvageItem, completeBuildHead, constructCoeff, consume,
+  craftLeatherBatch, craftSupportStats, demolishBuilding, demolishRefund, enforceJobLocks, estFishYield,
+  estHuntYield, execCraftPlan, farmerFertilizerReq, farmerFertilizerShare, getUpkeepYearRecipe, jobForRecipe,
+  leatherScraperChance, maxDemolishCount, minerYields, moveBuildQueue, planCostCraft, planCraft,
+  planMaxCraft, planNeedJobs, produce, repairAllBuildings, salvageExcessCount, salvageItem,
+  toolMult, toolWearTick, upkeepTick,
+};

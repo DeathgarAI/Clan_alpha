@@ -1,16 +1,14 @@
 // vitest.config.mjs — ESM-конфиг для Vitest 5.
 //
-// Игра написана классическими <script>-тегами (без ES-модулей), поэтому
-// все функции и данные живут в глобальной области. Чтобы Vitest мог их
-// тестировать, мы:
-//   1) используем jsdom environment (есть document, window, localStorage);
-//   2) в test/setup.js (CommonJS) по порядку загружаем те же скрипты,
-//      что и index.html, через require();
-//   3) внизу каждого js-файла стоит безопасный экспорт вида
-//        if (typeof module !== 'undefined') module.exports = { ... }
-//      который копирует имена в globalThis (для соседних require) и в
-//      module.exports (для прямого импорта в тестах).
-//      В браузере module не определён, блок пропускается — игра не ломается.
+// После этапа 1 (переход на ES-модули) тесты импортируют игровые модули
+// напрямую; эта конфигурация только готовит окружение:
+//   1) jsdom environment (document, window, localStorage);
+//   2) test/setup.js — моки окружения (AudioContext, requestAnimationFrame,
+//      фиксация Date.now) и минимальные DOM-элементы; игровые модули он
+//      больше не грузит (мосты globalThis и require-загрузчик удалены);
+//   3) DOM-зависимые модули (ui.js/main.js/modals.js/mapView.js и паки
+//      событий) в тестах заменены стабами через vi.mock в каждом тестовом
+//      файле (см. test/stubs/), хелперы состояний — в test/helpers.js.
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({

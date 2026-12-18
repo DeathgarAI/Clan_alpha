@@ -2,9 +2,31 @@
  *
  * Запуск: npx vitest run test/diplomacy.test.mjs
  */
+import { vi } from "vitest";
+vi.mock("../js/ai_diplomacy.js", () => import("./stubs/ai_diplomacy.js"));
+vi.mock("../js/events_era2.js", () => import("./stubs/events_era2.js"));
+vi.mock("../js/events_era3.js", () => import("./stubs/events_era3.js"));
+vi.mock("../js/events_era4.js", () => import("./stubs/events_era4.js"));
+vi.mock("../js/events_era5.js", () => import("./stubs/events_era5.js"));
+vi.mock("../js/events_surplus.js", () => import("./stubs/events_surplus.js"));
+vi.mock("../js/main.js", () => import("./stubs/main.js"));
+vi.mock("../js/mapView.js", () => import("./stubs/mapView.js"));
+vi.mock("../js/modals.js", () => import("./stubs/modals.js"));
+vi.mock("../js/ui.js", () => import("./stubs/ui.js"));
+
+import {
+  newGameForTests,
+} from "./helpers.js";
+import {
+  S, foodUnits, ruler,
+} from "../js/util.js";
+import {
+  entAction, vassalReq,
+} from "../js/diplomacy.js";
+
 import { describe, it, expect, beforeEach } from "vitest";
 
-const newGameForTests = globalThis.newGameForTests;
+
 
 describe("DIPLOMACY — vassalReq", () => {
   beforeEach(() => newGameForTests({ seed: 0, diff: "normal" }));

@@ -238,35 +238,7 @@
 
     <!-- Примечание! js/events_data.js должен всегда идти ДО js/events.js в списке ниже: -->
 
-    <script src="js/data.js"></script>
-    <script src="js/util.js"></script>
-    <script src="js/storage.js"></script>
-    <script src="js/audio.js"></script>
-    <script src="js/map.js"></script>
-    <script src="js/people.js"></script>
-    <script src="js/professions.js"></script>
-    <script src="js/economy.js"></script>
-    <script src="js/market.js"></script>
-    <script src="js/evolution.js"></script>
-    <script src="js/research.js"></script>
-    <script src="js/world.js"></script>
-    <script src="js/diplomacy.js"></script>
-    <script src="js/ai_diplomacy.js"></script>
-    <script src="js/automation.js"></script>
-    <script src="js/events_data.js"></script>
-    <script src="js/events.js"></script>
-    <script src="js/events_era2.js"></script>
-    <script src="js/events_era3.js"></script>
-    <script src="js/events_era4.js"></script>
-    <script src="js/events_era5.js"></script>
-    <script src="js/events_surplus.js"></script>
-    <script src="js/simulation.js"></script>
-    <script src="js/tooltip.js"></script>
-    <script src="js/mapView.js"></script>
-    <script src="js/modals.js"></script>
-    <script src="js/ui.js"></script>
-    <script src="js/tutorial.js"></script>
-    <script src="js/wiki.js"></script>
-    <script src="js/main.js"></script>
+    <!-- После перехода на ES-модули (этап 1): единая точка входа, порядок загрузки задаётся импортами main.js -->
+    <script type="module" src="./js/main.js"></script>
   </body>
 </html>

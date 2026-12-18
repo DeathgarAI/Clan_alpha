@@ -1,4 +1,29 @@
 "use strict";
+import {
+  FOOD_ORDER, JOBS, RES, SKILLS,
+} from "./data.js";
+import {
+  S, addRes, age, alive, bcount, chance,
+  clamp, esc, foodUnits, has, irnd, knMult,
+  log, militaryPower, namedWorkers, pick, popTotal, removeFood,
+  rulingDyn, stock, workersOf,
+} from "./util.js";
+import {
+  SFX,
+} from "./audio.js";
+import {
+  T, plantTrees, rebuildTerritory, stockAnimals, stockFish, takeTrees,
+} from "./map.js";
+import {
+  killPerson,
+} from "./people.js";
+import {
+  eraFoodCost, eraMetalOffer, eraScale, eraXpGain, hasEventPressure, registerEvents,
+} from "./events.js";
+import {
+  D,
+} from "./ui.js";
+
 
 function applyForeignMasterLesson() {
   const pool = alive().filter(
@@ -1626,8 +1651,3 @@ const EVENTS_ERA2 = [
 ];
 
 if (typeof registerEvents === "function") registerEvents(EVENTS_ERA2);
-
-if (typeof module !== "undefined" && module.exports) {
-  Object.assign(globalThis, { EVENTS_ERA2 });
-  module.exports = { EVENTS_ERA2 };
-}

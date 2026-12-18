@@ -1,4 +1,42 @@
 "use strict";
+import {
+  AI_EVENTS, AI_PATH, ALIENS, DIFF, ERAS, ERA_GATES,
+  FOOD_ORDER, NAMES_F, NAMES_M, NAME_POOLS, RES, SKILLS,
+  TECHS, smult,
+} from "./data.js";
+import {
+  S, addRes, age, alive, byId, canReachPeace,
+  capJobsToAdults, chance, clamp, defensePower, esc, fmt,
+  foodUnits, giftCostFor, giftCostOf, has, hasNavalWar, housingCap,
+  irnd, isWaterCrossExtraCost, log, lvl, maxTradeRoutes, maybeAutoPause,
+  militaryPower, namedWorkers, pick, popTotal, prestige, realmPop,
+  reconcileJobsBySource, removeFood, rnd, ruler, rulingDyn, scoutCost,
+  scoutCostFor, stageBasePop, stock, submitted, toast, totalLentAdults,
+  tradeCostOf,
+} from "./util.js";
+import {
+  SFX,
+} from "./audio.js";
+import {
+  aiFindBridgeSpot, biomeOf, claimTerritory, entAccess, entClaimRadius, pickTribeSpot,
+  rebuildReachability, rebuildTerritory, tileAt,
+} from "./map.js";
+import {
+  killPerson,
+} from "./people.js";
+import {
+  addInfamy, aiBreakPactsTick, aiDealEval, decayInfamy,
+} from "./ai_diplomacy.js";
+import {
+  isAutoOn,
+} from "./automation.js";
+import {
+  triggerEventById,
+} from "./events.js";
+import {
+  D,
+} from "./ui.js";
+
 /* ============================ СОСЕДИ: РАВНЫЙ СТАРТ, СВОИ УГОДЬЯ ============================ */
 function getWarAllocations() {
   if (!S || !S.world || !Array.isArray(S.world.ents)) return {};
@@ -1460,58 +1498,8 @@ function autoWorldTick(newYear) {
   }
 }
 
-/* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
-/* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
-if (typeof module !== "undefined" && module.exports) {
-  Object.assign(globalThis, {
-    getWarAllocations,
-    setWarAllocation,
-    warFrontShare,
-    militaryPowerOnFront,
-    aiWeapon,
-    aiTechIdx,
-    genEntity,
-    genRegion,
-    aiTick,
-    knMultAI,
-    worldTick,
-    warsTick,
-    applyFrontlineCasualties,
-    resolveWarVictory,
-    resolveWarDefeat,
-    autoWorldTick,
-    tickSubjectEntity,
-    rebelSubject,
-    tryNeighborRaid,
-    cleanupDeadNeighbors,
-    tickAiSkirmishes,
-    trySpawnFrontierNeighbor,
-    aiDefensePower,
-    aiCanReachWar,
-    tryAiBuildBridge,
-    loseAbstractWarriors,
-  });
-  module.exports = {
-    getWarAllocations,
-    setWarAllocation,
-    warFrontShare,
-    militaryPowerOnFront,
-    aiWeapon,
-    aiTechIdx,
-    knMultAI,
-    autoWorldTick,
-    applyFrontlineCasualties,
-    resolveWarVictory,
-    resolveWarDefeat,
-    tickSubjectEntity,
-    rebelSubject,
-    tryNeighborRaid,
-    cleanupDeadNeighbors,
-    tickAiSkirmishes,
-    trySpawnFrontierNeighbor,
-    aiDefensePower,
-    aiCanReachWar,
-    tryAiBuildBridge,
-    loseAbstractWarriors,
-  };
-}
+export {
+  aiDefensePower, aiTechIdx, aiTick, aiWeapon, autoWorldTick, genEntity,
+  genRegion, knMultAI, loseAbstractWarriors, militaryPowerOnFront, setWarAllocation, warFrontShare,
+  warsTick, worldTick,
+};

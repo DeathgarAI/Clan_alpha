@@ -1,4 +1,15 @@
 "use strict";
+import {
+  RES,
+} from "./data.js";
+import {
+  $, S, addRes, effBcount, fmt, fmt1,
+  has, log, stock, toast,
+} from "./util.js";
+import {
+  openModal,
+} from "./modals.js";
+
 /* ============================ КУПЕЧЕСКАЯ ЛАВКА / РЫНОК ============================ */
 
 const MARKET_GOODS = [
@@ -293,33 +304,7 @@ function openMarketModal(filter) {
   }
 }
 
-if (typeof module !== "undefined" && module.exports) {
-  Object.assign(globalThis, {
-    MARKET_GOODS,
-    marketUnlocked,
-    marketGoodsList,
-    marketRates,
-    marketPrice,
-    marketAnnualCap,
-    marketRemaining,
-    marketMaxBuy,
-    marketMaxSell,
-    marketBuy,
-    marketSell,
-    openMarketModal,
-  });
-  module.exports = {
-    MARKET_GOODS,
-    marketUnlocked,
-    marketGoodsList,
-    marketRates,
-    marketPrice,
-    marketAnnualCap,
-    marketRemaining,
-    marketMaxBuy,
-    marketMaxSell,
-    marketBuy,
-    marketSell,
-    openMarketModal,
-  };
-}
+export {
+  marketAnnualCap, marketBuy, marketGoodsList, marketMaxBuy, marketMaxSell, marketPrice,
+  marketRates, marketRemaining, marketSell, marketUnlocked, openMarketModal,
+};

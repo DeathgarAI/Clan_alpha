@@ -9,9 +9,34 @@
  * в порядке index.html и копирует имена в globalThis. Здесь берём их прямо
  * оттуда — точно так же, как в браузере они были бы глобальными.
  */
+import { vi } from "vitest";
+vi.mock("../js/ai_diplomacy.js", () => import("./stubs/ai_diplomacy.js"));
+vi.mock("../js/events_era2.js", () => import("./stubs/events_era2.js"));
+vi.mock("../js/events_era3.js", () => import("./stubs/events_era3.js"));
+vi.mock("../js/events_era4.js", () => import("./stubs/events_era4.js"));
+vi.mock("../js/events_era5.js", () => import("./stubs/events_era5.js"));
+vi.mock("../js/events_surplus.js", () => import("./stubs/events_surplus.js"));
+vi.mock("../js/main.js", () => import("./stubs/main.js"));
+vi.mock("../js/mapView.js", () => import("./stubs/mapView.js"));
+vi.mock("../js/modals.js", () => import("./stubs/modals.js"));
+vi.mock("../js/ui.js", () => import("./stubs/ui.js"));
+
+import {
+  __setS,
+} from "./helpers.js";
+import {
+  S, addRes, age, alive, assigned, bcount,
+  byId, canPay, chance, clamp, defensePower, eraAvg,
+  esc, fmt, fmt1, foodUnits, has, housingCap,
+  irnd, jlvl, jobUnlocked, kidsOf, knMult, lvl,
+  militaryPower, namedWorkers, pay, pick, popTotal, prestige,
+  realmPop, recUnlocked, removeFood, ruler, setS, spouseOf,
+  stageBasePop, stock, submittedPop, warHeat, workersOf,
+} from "../js/util.js";
+
 import { describe, it, expect, beforeEach } from "vitest";
 
-const __setS = globalThis.__setS;
+
 
 /* ============================================================
  * 1. Чистые математические утилиты
@@ -235,11 +260,11 @@ describe("stock / addRes / canPay / pay", () => {
   });
   it('addRes: помечает ресурс как "виденный" если >0.05', () => {
     addRes("flint", 1);
-    expect(globalThis.S.seen.flint).toBe(1);
+    expect(S.seen.flint).toBe(1);
   });
   it("addRes: НЕ помечает как seen если <=0.05", () => {
     addRes("flint", 0.04);
-    expect(globalThis.S.seen.flint).toBeUndefined();
+    expect(S.seen.flint).toBeUndefined();
   });
   it("addRes: не даёт уйти в минус (обрезает в 0)", () => {
     addRes("berries", 5);
@@ -337,14 +362,14 @@ describe("has / bcount", () => {
     expect(has("fire")).toBe(false);
   });
   it("has: есть tech → true", () => {
-    globalThis.S.tech.fire = 1;
+    S.tech.fire = 1;
     expect(has("fire")).toBe(true);
   });
   it("bcount: нет здания → 0", () => {
     expect(bcount("hut")).toBe(0);
   });
   it("bcount: есть здание → количество", () => {
-    globalThis.S.bld.hut = 3;
+    S.bld.hut = 3;
     expect(bcount("hut")).toBe(3);
   });
 });
@@ -360,7 +385,7 @@ describe("jobUnlocked", () => {
     expect(jobUnlocked("farmer")).toBe(false);
   });
   it("работа с tech-требованием и tech — разблокирована", () => {
-    globalThis.S.tech.farming = 1;
+    S.tech.farming = 1;
     expect(jobUnlocked("farmer")).toBe(true);
   });
 });
@@ -379,13 +404,13 @@ describe("recUnlocked — рецепты", () => {
   });
   it("рецепт с tech, но без need-здания — залочен", () => {
     // bread: t:'pottery', need:'hearth'
-    globalThis.S.tech.pottery = 1;
+    S.tech.pottery = 1;
     const r = { o: "bread", q: 3, in: {}, t: "pottery", need: "hearth" };
     expect(recUnlocked(r)).toBe(false);
   });
   it("рецепт с tech и need-зданием — разблокирован", () => {
-    globalThis.S.tech.pottery = 1;
-    globalThis.S.bld.hearth = 1;
+    S.tech.pottery = 1;
+    S.bld.hearth = 1;
     const r = { o: "bread", q: 3, in: {}, t: "pottery", need: "hearth" };
     expect(recUnlocked(r)).toBe(true);
   });
@@ -429,15 +454,15 @@ describe("popTotal / realmPop / submittedPop", () => {
     expect(popTotal()).toBe(0);
   });
   it("popTotal: считает demo + живых людей", () => {
-    globalThis.S.demo = { a: 5, c: 3, e: 2 };
-    globalThis.S.people = [
+    S.demo = { a: 5, c: 3, e: 2 };
+    S.people = [
       makePerson({ id: 1, alive: true }),
       makePerson({ id: 2, alive: false }),
     ];
     expect(popTotal()).toBe(5 + 3 + 2 + 1); // только живые
   });
   it("submittedPop: считает только conquered/assimilated/vassal", () => {
-    globalThis.S.world.ents = [
+    S.world.ents = [
       { status: "wild", pop: 10 },
       { status: "conquered", pop: 5 },
       { status: "assimilated", pop: 3 },
@@ -447,10 +472,10 @@ describe("popTotal / realmPop / submittedPop", () => {
     expect(submittedPop()).toBe(5 + 3 + 7);
   });
   it("realmPop: popTotal + holdings + submitted", () => {
-    globalThis.S.demo = { a: 5, c: 0, e: 0 };
-    globalThis.S.people = [makePerson({ id: 1, alive: true })];
-    globalThis.S.holdings = [{ pop: 20 }];
-    globalThis.S.world.ents = [{ status: "vassal", pop: 8 }];
+    S.demo = { a: 5, c: 0, e: 0 };
+    S.people = [makePerson({ id: 1, alive: true })];
+    S.holdings = [{ pop: 20 }];
+    S.world.ents = [{ status: "vassal", pop: 8 }];
     // popTotal = 5 + 0 + 0 + 1 = 6; holdings 20; submitted 8 → 34
     expect(realmPop()).toBe(34);
   });
@@ -464,7 +489,7 @@ describe("age / lvl / jlvl", () => {
     expect(age(p)).toBe(10); // (40-0)/4 = 10
   });
   it("age: 0 тиков = 0 лет", () => {
-    globalThis.S.tick = 0;
+    S.tick = 0;
     const p = makePerson({ birth: 0 });
     expect(age(p)).toBe(0);
   });
@@ -496,15 +521,15 @@ describe("byId / alive / ruler / kidsOf / spouseOf", () => {
   beforeEach(() => __setS());
 
   it("byId: находит по id", () => {
-    globalThis.S.people = [makePerson({ id: 7, name: "Семь" })];
+    S.people = [makePerson({ id: 7, name: "Семь" })];
     expect(byId(7).name).toBe("Семь");
   });
   it("byId: не находит → undefined", () => {
-    globalThis.S.people = [makePerson({ id: 7 })];
+    S.people = [makePerson({ id: 7 })];
     expect(byId(99)).toBeUndefined();
   });
   it("alive: фильтрует только живых", () => {
-    globalThis.S.people = [
+    S.people = [
       makePerson({ id: 1, alive: true }),
       makePerson({ id: 2, alive: false }),
       makePerson({ id: 3, alive: true }),
@@ -512,15 +537,15 @@ describe("byId / alive / ruler / kidsOf / spouseOf", () => {
     expect(alive()).toHaveLength(2);
   });
   it("ruler: возвращает правителя", () => {
-    globalThis.S.rulerId = 5;
-    globalThis.S.people = [makePerson({ id: 5, name: "Вождь" })];
+    S.rulerId = 5;
+    S.people = [makePerson({ id: 5, name: "Вождь" })];
     expect(ruler().name).toBe("Вождь");
   });
   it("ruler: rulerId === null → null", () => {
     expect(ruler()).toBeNull();
   });
   it("kidsOf: находит детей по parents", () => {
-    globalThis.S.people = [
+    S.people = [
       makePerson({ id: 1, alive: true }),
       makePerson({ id: 2, alive: true, parents: [1, 3] }),
       makePerson({ id: 4, alive: true, parents: [1, 3] }),
@@ -531,7 +556,7 @@ describe("byId / alive / ruler / kidsOf / spouseOf", () => {
   it("spouseOf: находит супруга", () => {
     const a = makePerson({ id: 1, spouse: 2 });
     const b = makePerson({ id: 2, spouse: 1 });
-    globalThis.S.people = [a, b];
+    S.people = [a, b];
     expect(spouseOf(a).id).toBe(2);
   });
   it("spouseOf: spouse === null → null", () => {
@@ -549,11 +574,11 @@ describe("housingCap", () => {
     expect(housingCap()).toBe(2);
   });
   it("+4 за каждую хижину", () => {
-    globalThis.S.bld.hut = 3;
+    S.bld.hut = 3;
     expect(housingCap()).toBe(2 + 12);
   });
   it("+10 за каждую стадию", () => {
-    globalThis.S.stage = 2;
+    S.stage = 2;
     expect(housingCap()).toBe(2 + 20);
   });
 });
@@ -562,30 +587,30 @@ describe("eraAvg / knMult", () => {
   beforeEach(() => __setS());
 
   it("eraAvg: 2 + era*2", () => {
-    globalThis.S.era = 0;
+    S.era = 0;
     expect(eraAvg()).toBe(2);
-    globalThis.S.era = 5;
+    S.era = 5;
     expect(eraAvg()).toBe(12);
-    globalThis.S.era = 11;
+    S.era = 11;
     expect(eraAvg()).toBe(24);
   });
   it("knMult: 1 + min(4.5, log10(1+pop/35)*1.85), с лимитом 5.5", () => {
-    globalThis.S.demo = { a: 0, c: 0, e: 0 };
-    globalThis.S.people = [];
-    globalThis.S.holdings = [];
-    globalThis.S.world.ents = [];
+    S.demo = { a: 0, c: 0, e: 0 };
+    S.people = [];
+    S.holdings = [];
+    S.world.ents = [];
     // popTotal = 0 → knMult = 1 + min(4.5, log10(1)*1.85) = 1 + 0 = 1
     expect(knMult()).toBe(1);
   });
   it("knMult: растёт с населением по логарифму, ограничен 5.5", () => {
-    globalThis.S.demo = { a: 100, c: 0, e: 0 };
-    globalThis.S.people = [];
-    globalThis.S.holdings = [];
-    globalThis.S.world.ents = [];
+    S.demo = { a: 100, c: 0, e: 0 };
+    S.people = [];
+    S.holdings = [];
+    S.world.ents = [];
     // realmPop = 100 → 1 + min(4.5, log10(1+100/35)*1.85) ≈ 2.0846
     const kn100 = 1 + Math.min(4.5, Math.log10(1 + 100 / 35) * 1.85);
     expect(knMult()).toBeCloseTo(kn100, 5);
-    globalThis.S.demo.a = 1000; // ≈ 3.72 (кап 5.5 ещё не достигнут)
+    S.demo.a = 1000; // ≈ 3.72 (кап 5.5 ещё не достигнут)
     const kn1000 = 1 + Math.min(4.5, Math.log10(1 + 1000 / 35) * 1.85);
     expect(knMult()).toBeCloseTo(kn1000, 5);
     expect(kn1000).toBeGreaterThan(kn100); // растёт с населением
@@ -602,21 +627,21 @@ describe("warHeat", () => {
     expect(warHeat()).toBe(1);
   });
   it("есть война → 2.5", () => {
-    globalThis.S.world.ents = [{ status: "war" }];
+    S.world.ents = [{ status: "war" }];
     expect(warHeat()).toBe(2.5);
   });
   it("недавний бой (последние 6 тиков) → 2.5", () => {
-    globalThis.S.flags.lastCombat = 4;
-    globalThis.S.tick = 8;
+    S.flags.lastCombat = 4;
+    S.tick = 8;
     expect(warHeat()).toBe(2.5);
   });
   it("старый бой (>6 тиков назад) → 1", () => {
-    globalThis.S.flags.lastCombat = 0;
-    globalThis.S.tick = 10;
+    S.flags.lastCombat = 0;
+    S.tick = 10;
     expect(warHeat()).toBe(1);
   });
   it("S === null → 1 (защита от падения)", () => {
-    globalThis.S = null;
+    setS(null);
     expect(warHeat()).toBe(1);
   });
 });
@@ -625,25 +650,25 @@ describe("prestige", () => {
   beforeEach(() => __setS());
 
   it("минимальный: только stage и tech", () => {
-    globalThis.S.stage = 0;
+    S.stage = 0;
     expect(prestige()).toBe(0);
   });
   it("растёт от stage (×25)", () => {
-    globalThis.S.stage = 3;
+    S.stage = 3;
     expect(prestige()).toBe(75);
   });
   it("растёт от зданий (palace +15, temple +5)", () => {
-    globalThis.S.bld.palace = 1;
-    globalThis.S.bld.temple = 2;
+    S.bld.palace = 1;
+    S.bld.temple = 2;
     // 0 (stage) + 15 + 10 = 25
     expect(prestige()).toBe(25);
   });
   it("+50 за warp", () => {
-    globalThis.S.res = { warp: 1 };
+    S.res = { warp: 1 };
     expect(prestige()).toBe(50);
   });
   it("+20 за fusion (плюс 0.6 за сам факт открытия tech)", () => {
-    globalThis.S.tech.fusion = 1;
+    S.tech.fusion = 1;
     // prestige = stage*25 + dyn*.4 + palace*15 + temple*5 + tech.length*0.6 + submitted*5 + fusion?+20
     // 0 + 0 + 0 + 0 + 1*0.6 + 0 + 20 = 20.6
     expect(prestige()).toBeCloseTo(20.6, 5);
@@ -654,16 +679,16 @@ describe("militaryPower / defensePower", () => {
   beforeEach(() => __setS());
 
   it("militaryPower: нет воинов → 0", () => {
-    globalThis.S.jobs = {};
-    globalThis.S.people = [];
+    S.jobs = {};
+    S.people = [];
     expect(militaryPower()).toBe(0);
   });
   it("militaryPower: 10 абстрактных воинов без оружия", () => {
-    globalThis.S.jobs.warrior = 10;
-    globalThis.S.people = [];
-    globalThis.S.rulerId = 99;
-    globalThis.S.stage = 0;
-    globalThis.S.stability = 100;
+    S.jobs.warrior = 10;
+    S.people = [];
+    S.rulerId = 99;
+    S.stage = 0;
+    S.stability = 100;
     // w.count=10, w.avg=eraAvg()=2 (для era=0)
     // p = 10 * skillMult(2) = 10 * (1 + 2*0.05) = 10 * 1.1 = 11
     // множитель stability: 0.7 + 100/100*0.5 = 1.2
@@ -671,10 +696,10 @@ describe("militaryPower / defensePower", () => {
     expect(militaryPower()).toBeCloseTo(13.2, 5);
   });
   it("defensePower: больше militaryPower (стены + stage + база)", () => {
-    globalThis.S.jobs = {};
-    globalThis.S.people = [];
-    globalThis.S.bld.walls = 3; // +24
-    globalThis.S.stage = 2; // +6
+    S.jobs = {};
+    S.people = [];
+    S.bld.walls = 3; // +24
+    S.stage = 2; // +6
     // 0 (mil) + 24 + 0 (armor) + 6 + 2 = 32
     expect(defensePower()).toBe(32);
   });
@@ -687,8 +712,8 @@ describe("namedWorkers / workersOf / assigned", () => {
   beforeEach(() => __setS({ tick: 80 })); // 20 лет — все взрослые
 
   it("namedWorkers: фильтрует по job и возрасту 12-70, не правитель", () => {
-    globalThis.S.rulerId = 1;
-    globalThis.S.people = [
+    S.rulerId = 1;
+    S.people = [
       makePerson({ id: 1, job: "gather", birth: 0 }), // правитель — исключён
       makePerson({ id: 2, job: "gather", birth: 0 }), // 20 лет — подходит
       makePerson({ id: 3, job: "gather", birth: 60 }), // 5 лет — слишком мал
@@ -699,14 +724,14 @@ describe("namedWorkers / workersOf / assigned", () => {
   });
 
   it("workersOf: объединяет named + abstract, считает avg", () => {
-    globalThis.S.rulerId = 99;
-    globalThis.S.people = [
+    S.rulerId = 99;
+    S.people = [
       // gather: 24 опыта → jlvl = 2 (SKILLS.gather[2]='farm', lvl(p,'farm')=0)
       makePerson({ id: 1, job: "gather", birth: 0, sk: { gather: 24 } }),
     ];
-    globalThis.S.jobs.gather = 3;
-    globalThis.S.demo.a = 10;
-    globalThis.S.stage = 0;
+    S.jobs.gather = 3;
+    S.demo.a = 10;
+    S.stage = 0;
     const w = workersOf("gather");
     expect(w.count).toBe(4); // 1 named + 3 abstract
     expect(w.ab).toBe(3);
@@ -716,28 +741,28 @@ describe("namedWorkers / workersOf / assigned", () => {
   });
 
   it("assigned: abstractFree = max(0, demo.a - sum(jobs))", () => {
-    globalThis.S.demo.a = 10;
-    globalThis.S.jobs = { gather: 3, wood: 2 }; // сумма 5
-    globalThis.S.rulerId = 99;
-    globalThis.S.people = [];
+    S.demo.a = 10;
+    S.jobs = { gather: 3, wood: 2 }; // сумма 5
+    S.rulerId = 99;
+    S.people = [];
     const a = assigned();
     expect(a.abstractFree).toBe(5);
     expect(a.namedIdle).toBe(0);
   });
 
   it("assigned: abstractFree не уходит в минус", () => {
-    globalThis.S.demo.a = 2;
-    globalThis.S.jobs = { gather: 5 }; // сумма 5 > 2
-    globalThis.S.rulerId = 99;
-    globalThis.S.people = [];
+    S.demo.a = 2;
+    S.jobs = { gather: 5 }; // сумма 5 > 2
+    S.rulerId = 99;
+    S.people = [];
     expect(assigned().abstractFree).toBe(0);
   });
 
   it("assigned: считает namedIdle — взрослые без работы", () => {
-    globalThis.S.demo.a = 0;
-    globalThis.S.jobs = {};
-    globalThis.S.rulerId = 99;
-    globalThis.S.people = [
+    S.demo.a = 0;
+    S.jobs = {};
+    S.rulerId = 99;
+    S.people = [
       makePerson({ id: 1, job: null, birth: 0 }), // взрослый без работы
       makePerson({ id: 2, job: "gather", birth: 0 }), // работает
     ];

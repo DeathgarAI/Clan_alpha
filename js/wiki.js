@@ -1,4 +1,20 @@
 "use strict";
+import {
+  ANIMALS, BUILDINGS, ERAS, ERA_GATES, EVOLVE_LVL, FISH,
+  JOBS, JOB_TREE, MAP_SCALE, RECIPES, RES, SAVE_KEY,
+  SEASONS, SKILLS, STAGES, TECHS, TERRAIN, TICK_MS,
+  TRAITS, XENOFISH,
+} from "./data.js";
+import {
+  $, esc, fmt, stageBasePop,
+} from "./util.js";
+import {
+  secEvolveLvl,
+} from "./professions.js";
+import {
+  closeModal, openModal,
+} from "./modals.js";
+
 /* =======================================================================
    ВНУТРИИГРОВАЯ ВИКИПЕДИЯ (КОДЕКС МИРА)
    -----------------------------------------------------------------------
@@ -1018,3 +1034,7 @@ document.addEventListener("click", (e) => {
     }
   }
 });
+
+export {
+  WIKI, openWiki,
+};

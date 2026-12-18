@@ -16,11 +16,33 @@
  *   npx vitest run test/property.test.mjs
  *   npx vitest run  # весь набор
  */
+import { vi } from "vitest";
+vi.mock("../js/ai_diplomacy.js", () => import("./stubs/ai_diplomacy.js"));
+vi.mock("../js/events_era2.js", () => import("./stubs/events_era2.js"));
+vi.mock("../js/events_era3.js", () => import("./stubs/events_era3.js"));
+vi.mock("../js/events_era4.js", () => import("./stubs/events_era4.js"));
+vi.mock("../js/events_era5.js", () => import("./stubs/events_era5.js"));
+vi.mock("../js/events_surplus.js", () => import("./stubs/events_surplus.js"));
+vi.mock("../js/main.js", () => import("./stubs/main.js"));
+vi.mock("../js/mapView.js", () => import("./stubs/mapView.js"));
+vi.mock("../js/modals.js", () => import("./stubs/modals.js"));
+vi.mock("../js/ui.js", () => import("./stubs/ui.js"));
+
+import {
+  __setS, newGameForTests, tickLogicOnly,
+} from "./helpers.js";
+import {
+  S, clamp, mulberry32, popTotal,
+} from "../js/util.js";
+import {
+  T, genMap, rebuildTerritory, takeMin, tileAt,
+} from "../js/map.js";
+
 import { describe, it, expect, beforeEach } from "vitest";
 import fc from "fast-check";
 
-const __setS = globalThis.__setS;
-const newGameForTests = globalThis.newGameForTests;
+
+
 
 /* ============================================================
  * 1. clamp — чистая функция, классика property testing
@@ -371,13 +393,13 @@ describe("инварианты игры после N тиков (smoke property)
         (seed, ticks, diff) => {
           newGameForTests({ seed, diff });
           for (let i = 0; i < ticks; i++) {
-            globalThis.tickLogicOnly();
-            if (globalThis.S.gameOver) break;
+            tickLogicOnly();
+            if (S.gameOver) break;
           }
-          const S = globalThis.S;
+          const S = S;
           // Инварианты
           if (S.stability < 0 || S.stability > 100) return false;
-          if (globalThis.popTotal() < 0) return false;
+          if (popTotal() < 0) return false;
           // Ни один ресурс не NaN и не отрицательный
           for (const k in S.res) {
             const v = S.res[k];

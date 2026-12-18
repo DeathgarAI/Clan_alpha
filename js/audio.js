@@ -1,4 +1,11 @@
 "use strict";
+import {
+  S, uiRnd,
+} from "./util.js";
+import {
+  getPref,
+} from "./storage.js";
+
 const MUSIC_VOL = 0.8;
 const AU = {
   ctx: null,
@@ -348,27 +355,7 @@ const SFX = {
     tone(60, 1.2, "sawtooth", 0.12, 0, 220);
   },
 };
-/* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
-/* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
-if (typeof module !== "undefined" && module.exports) {
-  Object.assign(globalThis, {
-    AU,
-    audioInit,
-    droneEra,
-    tone,
-    noiseHit,
-    SFX,
-    setMusicEnabled,
-    setSfxEnabled,
-  });
-  module.exports = {
-    AU,
-    audioInit,
-    droneEra,
-    tone,
-    noiseHit,
-    SFX,
-    setMusicEnabled,
-    setSfxEnabled,
-  };
-}
+
+export {
+  AU, SFX, audioInit, droneEra, setMusicEnabled, setSfxEnabled,
+};

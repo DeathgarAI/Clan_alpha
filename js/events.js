@@ -1,4 +1,30 @@
 "use strict";
+import {
+  RES,
+} from "./data.js";
+import {
+  $, S, alive, foodUnits, irnd, knMult,
+  popTotal, rnd, stock, toast,
+} from "./util.js";
+import {
+  SFX,
+} from "./audio.js";
+import {
+  rebuildTerritory,
+} from "./map.js";
+import {
+  EVENTS,
+} from "./events_data.js";
+import {
+  evalSurplusSlot,
+} from "./events_surplus.js";
+import {
+  markAll, renderAll, renderDecision,
+} from "./ui.js";
+import {
+  save,
+} from "./main.js";
+
 
 /* === ИНФРАСТРУКТУРА ПОДКЛЮЧАЕМЫХ ПО ЭПОХАМ ПАКОВ ИВЕНТОВ === */
 /* Событие может (опционально) нести поле `era` — тогда оно работает только в указанных эпохах.
@@ -392,46 +418,8 @@ function resolveChoice(i) {
   if (typeof save === "function") save(true);
 }
 
-/* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST === */
-if (typeof module !== "undefined" && module.exports) {
-  Object.assign(globalThis, {
-    prepareEventVars,
-    addEventPressure,
-    hasEventPressure,
-    consumeEventPressure,
-    clearEventPressure,
-    evalEventWeight,
-    enqueueDecision,
-    triggerEventById,
-    maybeEvent,
-    advanceDecisionQueue,
-    skipBrokenDecision,
-    resolveChoice,
-    eraMatches,
-    registerEvents,
-    eraMetalOffer,
-    eraScale,
-    eraFoodCost,
-    eraXpGain,
-  });
-  module.exports = {
-    prepareEventVars,
-    addEventPressure,
-    hasEventPressure,
-    consumeEventPressure,
-    clearEventPressure,
-    evalEventWeight,
-    enqueueDecision,
-    triggerEventById,
-    maybeEvent,
-    advanceDecisionQueue,
-    skipBrokenDecision,
-    resolveChoice,
-    eraMatches,
-    registerEvents,
-    eraMetalOffer,
-    eraScale,
-    eraFoodCost,
-    eraXpGain,
-  };
-}
+export {
+  addEventPressure, clearEventPressure, enqueueDecision, eraFoodCost, eraMatches, eraMetalOffer,
+  eraScale, eraXpGain, hasEventPressure, maybeEvent, registerEvents, resolveChoice,
+  skipBrokenDecision, triggerEventById,
+};

@@ -1,4 +1,30 @@
 "use strict";
+import {
+  JOBS, RES, SKILLS,
+} from "./data.js";
+import {
+  S, addRes, age, alive, bcount, capJobsToAdults,
+  clamp, foodUnits, has, housingCap, knMult, livingDynasties,
+  log, lvl, namedWorkers, pick, popTotal, removeFood,
+  ruler, rulingDyn, stock,
+} from "./util.js";
+import {
+  SFX,
+} from "./audio.js";
+import {
+  T,
+} from "./map.js";
+import {
+  completeBuildHead,
+} from "./economy.js";
+import {
+  addEventPressure, clearEventPressure, eraFoodCost, eraMetalOffer, eraScale, eraXpGain,
+  registerEvents,
+} from "./events.js";
+import {
+  D,
+} from "./ui.js";
+
 
 const EVENTS_ERA4 = [
   {
@@ -1125,8 +1151,3 @@ const EVENTS_ERA4 = [
 ];
 
 if (typeof registerEvents === "function") registerEvents(EVENTS_ERA4);
-
-if (typeof module !== "undefined" && module.exports) {
-  Object.assign(globalThis, { EVENTS_ERA4 });
-  module.exports = { EVENTS_ERA4 };
-}

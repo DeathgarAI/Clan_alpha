@@ -1,4 +1,18 @@
 "use strict";
+import {
+  S, addRes, bcount, clamp, has, knMult,
+  log, lvl, ruler, rulingDyn, stock,
+} from "./util.js";
+import {
+  SFX,
+} from "./audio.js";
+import {
+  registerEvents,
+} from "./events.js";
+import {
+  D,
+} from "./ui.js";
+
 
 const EVENTS_ERA3 = [
   {
@@ -167,8 +181,3 @@ const EVENTS_ERA3 = [
 ];
 
 if (typeof registerEvents === "function") registerEvents(EVENTS_ERA3);
-
-if (typeof module !== "undefined" && module.exports) {
-  Object.assign(globalThis, { EVENTS_ERA3 });
-  module.exports = { EVENTS_ERA3 };
-}

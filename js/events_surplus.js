@@ -1,4 +1,31 @@
 "use strict";
+import {
+  BUILDINGS, ITEM_CAPS, JOBS, RES, SKILLS,
+} from "./data.js";
+import {
+  S, addRes, age, alive, bcount, bldCond,
+  clamp, esc, foodUnits, has, isBldPaused, knMult,
+  log, popTotal, removeFood, rnd, rulingDyn, stock,
+} from "./util.js";
+import {
+  SFX,
+} from "./audio.js";
+import {
+  T, stockAnimals, stockFish,
+} from "./map.js";
+import {
+  completeBuildHead,
+} from "./economy.js";
+import {
+  getAutoLimit,
+} from "./automation.js";
+import {
+  addEventPressure, clearEventPressure, eraMatches, registerEvents,
+} from "./events.js";
+import {
+  D,
+} from "./ui.js";
+
 
 /* ============================ ИВЕНТЫ ИЗЛИШКОВ И СКРЫТЫЕ ЦЕПОЧКИ ============================ */
 
@@ -1652,23 +1679,6 @@ function evalSurplusSlot() {
 
 if (typeof registerEvents === "function") registerEvents(SURPLUS_EVENTS);
 
-if (typeof module !== "undefined" && module.exports) {
-  Object.assign(globalThis, {
-    SURPLUS_CFG,
-    SURPLUS_EVENTS,
-    reservedRes,
-    calcResSurplus,
-    calcFoodSurplus,
-    surplusPickRes,
-    evalSurplusSlot,
-  });
-  module.exports = {
-    SURPLUS_CFG,
-    SURPLUS_EVENTS,
-    reservedRes,
-    calcResSurplus,
-    calcFoodSurplus,
-    surplusPickRes,
-    evalSurplusSlot,
-  };
-}
+export {
+  evalSurplusSlot,
+};

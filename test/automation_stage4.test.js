@@ -1,19 +1,53 @@
+import { vi } from "vitest";
+vi.mock("../js/ai_diplomacy.js", () => import("./stubs/ai_diplomacy.js"));
+vi.mock("../js/events_era2.js", () => import("./stubs/events_era2.js"));
+vi.mock("../js/events_era3.js", () => import("./stubs/events_era3.js"));
+vi.mock("../js/events_era4.js", () => import("./stubs/events_era4.js"));
+vi.mock("../js/events_era5.js", () => import("./stubs/events_era5.js"));
+vi.mock("../js/events_surplus.js", () => import("./stubs/events_surplus.js"));
+vi.mock("../js/main.js", () => import("./stubs/main.js"));
+vi.mock("../js/mapView.js", () => import("./stubs/mapView.js"));
+vi.mock("../js/modals.js", () => import("./stubs/modals.js"));
+vi.mock("../js/ui.js", () => import("./stubs/ui.js"));
+
+import {
+  S, assigned, has, setS, stock,
+} from "../js/util.js";
+import {
+  T, setT,
+} from "../js/map.js";
+import {
+  autoCraftTick, autoWorkersTick,
+} from "../js/economy.js";
+import {
+  researchTick,
+} from "../js/research.js";
+import {
+  autoWorldTick,
+} from "../js/world.js";
+import {
+  AUTO_DEFAULTS, applyAutoPreset, setAutoLimit,
+} from "../js/automation.js";
+import {
+  TUT_STEPS,
+} from "../js/tutorial.js";
+
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
-require("../js/data.js");
-require("../js/util.js");
-require("../js/map.js");
-require("../js/economy.js");
-require("../js/world.js");
-require("../js/tutorial.js");
+
+
+
+
+
+
 
 describe("Этап 4: обучение и сквозная настройка автоматизации", () => {
   afterEach(() => {
-    globalThis.S = null;
-    T = null;
+    setS(null);
+    setT(null);
   });
   beforeEach(() => {
-    globalThis.S = {
+    setS({
       v: 4,
       diff: "normal",
       speed: 1,
@@ -73,8 +107,8 @@ describe("Этап 4: обучение и сквозная настройка а
       ui: { tab: "map", overlay: "diplomacy" },
       flags: {},
       __testMode: true,
-    };
-    T = {
+    });
+    setT({
       trees: 200,
       animalTotal: 50,
       fishTotal: 0,
@@ -87,7 +121,7 @@ describe("Этап 4: обучение и сквозная настройка а
       cells: [],
       owned: 9,
       area: 225,
-    };
+    });
   });
 
   it("в обучении (TUT_STEPS) есть шаг про настройки и автоматизацию", () => {

@@ -1,4 +1,46 @@
 "use strict";
+import {
+  DIFF, DYN_COLORS, EPITHETS, JOBS, JOB_TREE, MOTTOS,
+  NAMES_F, NAMES_M, SKILLS, TRAITS,
+} from "./data.js";
+import {
+  S, addRes, age, alive, byId, canAddNamedToDyn,
+  capJobsToAdults, chance, clamp, dynById, ensureDynFields, esc,
+  foodUnits, has, housingCap, invalidateDynIndex, irnd, isPlayerControlled,
+  jlvl, jobReady, kidsOf, livingDynasties, log, lvl,
+  maybeAutoPause, namedByDyn, pick, popTotal, reconcileJobsBySource, removeFood,
+  rnd, ruler, rulingDyn, sanitizeName, spouseOf, stabilityState,
+  stock, syncRulerDemo, toast, trimSourceToCap,
+} from "./util.js";
+import {
+  getPref,
+} from "./storage.js";
+import {
+  SFX,
+} from "./audio.js";
+import {
+  T,
+} from "./map.js";
+import {
+  assignApprentices, bestJobFor, canPersonKeepJob, canPersonTakeJob, isJobObsolete, jobAssignable,
+  jobForSkill,
+} from "./professions.js";
+import {
+  isAutoOn,
+} from "./automation.js";
+import {
+  enqueueDecision,
+} from "./events.js";
+import {
+  closeModal, openSuccession,
+} from "./modals.js";
+import {
+  D, markAll, renderAll,
+} from "./ui.js";
+import {
+  gameOverFn, save,
+} from "./main.js";
+
 /* ============================ ЛЮДИ И РОДА ============================ */
 function newPerson(o) {
   const p = {
@@ -1960,85 +2002,11 @@ function crown(p, fromDyn) {
   renderAll();
   save(true);
 }
-/* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
-/* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
-if (typeof module !== "undefined" && module.exports) {
-  Object.assign(globalThis, {
-    newPerson,
-    autoResolveSuccession,
-    inheritBirth,
-    foundDynasty,
-    foundCadet,
-    isCloseKin,
-    getSuccLaw,
-    heirRelationLabel,
-    heirReasonTip,
-    heirPresumptive,
-    personFertility,
-    coupleFertility,
-    birthRoll,
-    cadetBirths,
-    familyYear,
-    killPerson,
-    yearlyPeople,
-    heirCandidates,
-    crown,
-    tickNamedMortality,
-    stepAbstractDemographics,
-    tryRescueLonelyRuler,
-    tryFormAdultMarriages,
-    assignMissingJobs,
-    awaitsChildWindow,
-    detachMentorshipOnDeath,
-    growChildAptitude,
-    marriageCandidatesFor,
-    marryWithLocal,
-    marryWithOutside,
-    processMigrantQueues,
-    cleanupExtinctDynasties,
-    evolveDynastySpecs,
-    dynastyPoliticsYear,
-    tryRiseUnnamedMaster,
-    dynMaxLendable,
-    dynBorrowEval,
-    requestDynWorkers,
-    releaseDynWorkers,
-    revokeDynWorkers,
-    yearlyDynLaborCheck,
-  });
-  module.exports = {
-    newPerson,
-    inheritBirth,
-    isCloseKin,
-    getSuccLaw,
-    heirRelationLabel,
-    heirReasonTip,
-    heirPresumptive,
-    personFertility,
-    coupleFertility,
-    birthRoll,
-    heirCandidates,
-    tickNamedMortality,
-    stepAbstractDemographics,
-    tryRescueLonelyRuler,
-    tryFormAdultMarriages,
-    assignMissingJobs,
-    awaitsChildWindow,
-    detachMentorshipOnDeath,
-    growChildAptitude,
-    marriageCandidatesFor,
-    marryWithLocal,
-    marryWithOutside,
-    processMigrantQueues,
-    cleanupExtinctDynasties,
-    evolveDynastySpecs,
-    dynastyPoliticsYear,
-    tryRiseUnnamedMaster,
-    dynMaxLendable,
-    dynBorrowEval,
-    requestDynWorkers,
-    releaseDynWorkers,
-    revokeDynWorkers,
-    yearlyDynLaborCheck,
-  };
-}
+
+export {
+  assignMissingJobs, autoResolveSuccession, awaitsChildWindow, birthRoll, cadetBirths, crown,
+  dynBorrowEval, dynMaxLendable, familyYear, foundCadet, foundDynasty, getSuccLaw,
+  growChildAptitude, heirCandidates, heirPresumptive, heirReasonTip, heirRelationLabel, inheritBirth,
+  isCloseKin, killPerson, marriageCandidatesFor, marryWithLocal, marryWithOutside, newPerson,
+  releaseDynWorkers, requestDynWorkers, tryRiseUnnamedMaster, yearlyPeople,
+};

@@ -1,11 +1,42 @@
+import { vi } from "vitest";
+vi.mock("../js/ai_diplomacy.js", () => import("./stubs/ai_diplomacy.js"));
+vi.mock("../js/events_era2.js", () => import("./stubs/events_era2.js"));
+vi.mock("../js/events_era3.js", () => import("./stubs/events_era3.js"));
+vi.mock("../js/events_era4.js", () => import("./stubs/events_era4.js"));
+vi.mock("../js/events_era5.js", () => import("./stubs/events_era5.js"));
+vi.mock("../js/events_surplus.js", () => import("./stubs/events_surplus.js"));
+vi.mock("../js/main.js", () => import("./stubs/main.js"));
+vi.mock("../js/mapView.js", () => import("./stubs/mapView.js"));
+vi.mock("../js/modals.js", () => import("./stubs/modals.js"));
+vi.mock("../js/ui.js", () => import("./stubs/ui.js"));
+
+import {
+  S, militaryPower, mulberry32, setRng, setS,
+} from "../js/util.js";
+import {
+  setT,
+} from "../js/map.js";
+import {
+  produce, upkeepTick,
+} from "../js/economy.js";
+import {
+  marketAnnualCap, marketBuy, marketPrice, marketSell,
+} from "../js/market.js";
+import {
+  dipCdLeft, entGiftCoin,
+} from "../js/diplomacy.js";
+import {
+  AUTO_DEFAULTS,
+} from "../js/automation.js";
+
 import { describe, it, expect, beforeEach } from "vitest";
 
-require("../js/data.js");
-require("../js/util.js");
-require("../js/automation.js");
-require("../js/economy.js");
-require("../js/market.js");
-require("../js/diplomacy.js");
+
+
+
+
+
+
 
 function makeTestState(overrides = {}) {
   return {
@@ -85,8 +116,8 @@ function makeTestState(overrides = {}) {
 describe("Шаг 4Б: рынок, жалование элиты и содержание монетами", () => {
   beforeEach(() => {
     setRng(mulberry32(314));
-    globalThis.S = makeTestState();
-    globalThis.T = {
+    setS(makeTestState());
+    setT({
       water: false,
       trees: 100,
       animalTotal: 50,
@@ -95,7 +126,7 @@ describe("Шаг 4Б: рынок, жалование элиты и содерж�
       fiberCap: 10,
       herbCap: 10,
       cells: [],
-    };
+    });
   });
 
   it("покупка и продажа на рынке соблюдают спред и годовую квоту", () => {

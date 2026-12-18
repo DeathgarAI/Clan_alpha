@@ -1,4 +1,24 @@
 "use strict";
+import {
+  EVOLVE_LVL, JOBS, JOB_TREE, SKILLS,
+} from "./data.js";
+import {
+  S, age, alive, dynById, esc, has,
+  isPlayerControlled, jobCapPlaces, log, lvl, workersOf,
+} from "./util.js";
+import {
+  evolvePersonJob, getAvailableEvolutions, isJobUnlockedForSettlement, secEvolveLvl,
+} from "./professions.js";
+import {
+  isAutoOn,
+} from "./automation.js";
+import {
+  enqueueDecision,
+} from "./events.js";
+import {
+  D,
+} from "./ui.js";
+
 
 /* ============================ ЭВОЛЮЦИЯ НАВЫКОВ (перенесено из economy.js) ============================ */
 function autoEvolveTick() {
@@ -96,13 +116,6 @@ function autoEvolveTick() {
   });
 }
 
-/* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
-/* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
-if (typeof module !== "undefined" && module.exports) {
-  Object.assign(globalThis, {
-    autoEvolveTick,
-  });
-  module.exports = {
-    autoEvolveTick,
-  };
-}
+export {
+  autoEvolveTick,
+};

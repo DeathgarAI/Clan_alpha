@@ -1,4 +1,48 @@
 "use strict";
+import {
+  BUILDINGS, DIFF, EVOLVE_LVL, ITEM_CAPS, JOBS, RECIPES,
+  RES, SALVAGE, SKILLS, STAGES, TRAITS,
+} from "./data.js";
+import {
+  $, S, age, alive, bcount, byId,
+  canAddNamedToDyn, canPay, clamp, dynById, effBcount, esc,
+  fmt, foodUnits, has, housingCap, isPlayerControlled, isRecAutoOn,
+  jobUnlocked, knMult, log, lvl, popTotal, prestige,
+  realmPop, recId, recUnlocked, ruler, rulingDyn, stabilityState,
+  stock, toast, workersOf,
+} from "./util.js";
+import {
+  loadPrefs,
+} from "./storage.js";
+import {
+  SFX,
+} from "./audio.js";
+import {
+  T,
+} from "./map.js";
+import {
+  dynBorrowEval, getSuccLaw, heirCandidates, marriageCandidatesFor,
+} from "./people.js";
+import {
+  canSalvageItem, constructCoeff, craftSupportStats, farmerFertilizerReq, farmerFertilizerShare, leatherScraperChance,
+  salvageExcessCount,
+} from "./economy.js";
+import {
+  autoUnlocked, ensureAutoCfg, getAutoLimit,
+} from "./automation.js";
+import {
+  nextStageName,
+} from "./simulation.js";
+import {
+  loadAdvisorState,
+} from "./tutorial.js";
+import {
+  openWiki,
+} from "./wiki.js";
+import {
+  gameOverFn, pauseGame,
+} from "./main.js";
+
 
 /* ============================ МОДАЛЫ: openModal/closeModal, престолонаследие/провозглашение/победа/гейм-овер, настройки/авто/бонусы/склад/справка (перенесено из ui.js) ============================ */
 let modalDismissable = true;
@@ -956,43 +1000,8 @@ function showHelp() {
  <div style="text-align:center"><button class="btn btn-p" data-a="modalClose">Вернуться к костру</button></div>`);
 }
 
-/* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
-/* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
-if (typeof module !== "undefined" && module.exports) {
-  Object.assign(globalThis, {
-    modalDismissable,
-    openModal,
-    closeModal,
-    openSuccession,
-    openProclaim,
-    showGameOver,
-    showVictory,
-    openSettingsModal,
-    openAutoModal,
-    openBonusesModal,
-    whFilter,
-    whSearch,
-    openWarehouseModal,
-    showHelp,
-    openMarriageModal,
-    openBorrowModal,
-  });
-  module.exports = {
-    modalDismissable,
-    openModal,
-    closeModal,
-    openSuccession,
-    openProclaim,
-    showGameOver,
-    showVictory,
-    openSettingsModal,
-    openAutoModal,
-    openBonusesModal,
-    whFilter,
-    whSearch,
-    openWarehouseModal,
-    showHelp,
-    openMarriageModal,
-    openBorrowModal,
-  };
-}
+export {
+  closeModal, modalDismissable, openAutoModal, openBonusesModal, openBorrowModal, openMarriageModal,
+  openModal, openProclaim, openSettingsModal, openSuccession, openWarehouseModal, showGameOver,
+  showHelp, showVictory,
+};

@@ -1,4 +1,43 @@
 "use strict";
+import {
+  ANIMALS, ERAS, REGIONS, RES, STAGES, TERRAIN,
+} from "./data.js";
+import {
+  $, S, age, byId, canPay, canReachPeace,
+  canReachWar, clamp, esc, fmt, fmt1, foodUnits,
+  giftCostFor, giftCostOf, has, isWaterCrossExtraCost, kidsOf, maxTradeRoutes,
+  militaryPower, prestige, realmPop, ruler, scoutCost, scoutCostFor,
+  stock, submitted, tradeCostOf, workersOf,
+} from "./util.js";
+import {
+  SFX,
+} from "./audio.js";
+import {
+  BRIDGE_COSTS, animalSum, canBuildBridgeAt, cellAnimalCap, entAccess, entAtTile,
+  fishSum, fishTable, mapScaleLabel, nearestEntToTile, pathToEnt, tileAt,
+} from "./map.js";
+import {
+  aiDefensePower, militaryPowerOnFront, warFrontShare,
+} from "./world.js";
+import {
+  assimilationCost, canAcceptPeace, dipCdLeft, giftCoinCostOf, vassalReq,
+} from "./diplomacy.js";
+import {
+  aiAttitude, aiDealEval, aiDealTipHtml, aiDesires, aiGiftDelta,
+} from "./ai_diplomacy.js";
+import {
+  autoUnlocked, isAutoOn,
+} from "./automation.js";
+import {
+  nextStageName, reqEraForStage,
+} from "./simulation.js";
+import {
+  hideTip, showTipAt,
+} from "./tooltip.js";
+import {
+  AI_STRAT, resChips,
+} from "./ui.js";
+
 
 /* ============================ КАРТА: рендер canvas-карты, дипломатия/тайл-инфо, панель карты, зум/драг/анимация (перенесено из ui.js) ============================ */
 /* ---------- КАРТА ---------- */
@@ -1579,57 +1618,7 @@ function drawMap() {
     ms.textContent = `${mapScaleLabel(m.stage)} · ${Math.round((S.ui.mv.z || 1) * 100)}% · под контролем ${mapOwnedCount()}/${m.size * m.size}`;
 }
 
-/* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
-/* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
-if (typeof module !== "undefined" && module.exports) {
-  Object.assign(globalThis, {
-    OVERLAYS,
-    entStatusColor,
-    dipStatusTip,
-    mapHeaderHtml,
-    diplomacyGuideHtml,
-    diplomacyCardHtml,
-    ttxTable,
-    tileInfoHtml,
-    mapSubPanelHtml,
-    renderMapSubPanel,
-    mapOwnedCount,
-    viewMap,
-    mapDrag,
-    mapEntAt,
-    bindMapCanvas,
-    mapAnim,
-    centerOffsetFor,
-    animateMapTo,
-    mapGeom,
-    mapTileAt,
-    zoomMap,
-    drawMap,
-    updateMapCenterBtn,
-  });
-  module.exports = {
-    OVERLAYS,
-    entStatusColor,
-    dipStatusTip,
-    mapHeaderHtml,
-    diplomacyGuideHtml,
-    diplomacyCardHtml,
-    ttxTable,
-    tileInfoHtml,
-    mapSubPanelHtml,
-    renderMapSubPanel,
-    mapOwnedCount,
-    viewMap,
-    mapDrag,
-    mapEntAt,
-    bindMapCanvas,
-    mapAnim,
-    centerOffsetFor,
-    animateMapTo,
-    mapGeom,
-    mapTileAt,
-    zoomMap,
-    drawMap,
-    updateMapCenterBtn,
-  };
-}
+export {
+  animateMapTo, bindMapCanvas, centerOffsetFor, drawMap, mapGeom, mapHeaderHtml,
+  mapOwnedCount, mapSubPanelHtml, renderMapSubPanel, updateMapCenterBtn, viewMap, zoomMap,
+};

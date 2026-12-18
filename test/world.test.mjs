@@ -3,6 +3,39 @@
  *
  * Запуск: npx vitest run test/world.test.mjs
  */
+import { vi } from "vitest";
+vi.mock("../js/ai_diplomacy.js", () => import("./stubs/ai_diplomacy.js"));
+vi.mock("../js/events_era2.js", () => import("./stubs/events_era2.js"));
+vi.mock("../js/events_era3.js", () => import("./stubs/events_era3.js"));
+vi.mock("../js/events_era4.js", () => import("./stubs/events_era4.js"));
+vi.mock("../js/events_era5.js", () => import("./stubs/events_era5.js"));
+vi.mock("../js/events_surplus.js", () => import("./stubs/events_surplus.js"));
+vi.mock("../js/main.js", () => import("./stubs/main.js"));
+vi.mock("../js/mapView.js", () => import("./stubs/mapView.js"));
+vi.mock("../js/modals.js", () => import("./stubs/modals.js"));
+vi.mock("../js/ui.js", () => import("./stubs/ui.js"));
+
+import {
+  newGameForTests,
+} from "./helpers.js";
+import {
+  AI_PATH,
+} from "../js/data.js";
+import {
+  S, addRes, mulberry32, realmPop, ruler, setRng,
+  stock,
+} from "../js/util.js";
+import {
+  entAccess, genMap, rebuildTerritory, tileAt,
+} from "../js/map.js";
+import {
+  aiTechIdx, aiTick, aiWeapon, genEntity, knMultAI, warsTick,
+  worldTick,
+} from "../js/world.js";
+import {
+  entAction,
+} from "../js/diplomacy.js";
+
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 describe("aiWeapon — множитель силы оружия по эпохам", () => {
@@ -80,7 +113,7 @@ describe("knMultAI — множитель знаний ИИ", () => {
 });
 
 describe("genRegion / genEntity / aiTick — соседи и развитие ИИ", () => {
-  beforeEach(() => globalThis.newGameForTests({ seed: 15 }));
+  beforeEach(() => newGameForTests({ seed: 15 }));
   afterEach(() => setRng(mulberry32(0)));
 
   it("genRegion(0) создаёт 5 соседей в границах карты", () => {
@@ -136,7 +169,7 @@ describe("genRegion / genEntity / aiTick — соседи и развитие И
 });
 
 describe("entAction — дипломатия, вассалитет, брак, набеги и война", () => {
-  beforeEach(() => globalThis.newGameForTests({ seed: 25 }));
+  beforeEach(() => newGameForTests({ seed: 25 }));
   afterEach(() => setRng(mulberry32(0)));
 
   it("scout открывает племя, а без еды не срабатывает", () => {
@@ -277,7 +310,7 @@ describe("entAction — дипломатия, вассалитет, брак, н
 });
 
 describe("warsTick и worldTick — победы, разгромы, мятежи и угасание", () => {
-  beforeEach(() => globalThis.newGameForTests({ seed: 30 }));
+  beforeEach(() => newGameForTests({ seed: 30 }));
   afterEach(() => setRng(mulberry32(0)));
 
   it("warsTick: победа при warScore >= 100 забирает земли и увеличивает warsWon", () => {

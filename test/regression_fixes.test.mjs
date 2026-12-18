@@ -5,9 +5,41 @@
  *
  * Запуск: npx vitest run test/regression_fixes.test.mjs
  */
+import { vi } from "vitest";
+vi.mock("../js/ai_diplomacy.js", () => import("./stubs/ai_diplomacy.js"));
+vi.mock("../js/events_era2.js", () => import("./stubs/events_era2.js"));
+vi.mock("../js/events_era3.js", () => import("./stubs/events_era3.js"));
+vi.mock("../js/events_era4.js", () => import("./stubs/events_era4.js"));
+vi.mock("../js/events_era5.js", () => import("./stubs/events_era5.js"));
+vi.mock("../js/events_surplus.js", () => import("./stubs/events_surplus.js"));
+vi.mock("../js/main.js", () => import("./stubs/main.js"));
+vi.mock("../js/mapView.js", () => import("./stubs/mapView.js"));
+vi.mock("../js/modals.js", () => import("./stubs/modals.js"));
+vi.mock("../js/ui.js", () => import("./stubs/ui.js"));
+
+import {
+  __setS, newGameForTests,
+} from "./helpers.js";
+import {
+  S, alive, assigned, kidsOf, militaryPower, ruler,
+  setRng,
+} from "../js/util.js";
+import {
+  T, genMap, plantTrees, rebuildTerritory, setT,
+} from "../js/map.js";
+import {
+  birthRoll, newPerson,
+} from "../js/people.js";
+import {
+  autoWorkersTick,
+} from "../js/economy.js";
+import {
+  AUTO_DEFAULTS, isAutoOn,
+} from "../js/automation.js";
+
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
-const newGameForTests = globalThis.newGameForTests;
+
 
 /* ============================================================
  * 1. plantTrees (js/map.js) — регресс ротации посадки
@@ -130,7 +162,7 @@ describe("planNeedJobs — craft-рабочий при авто-крафте (js
       flags: {},
       __testMode: true,
     });
-    globalThis.T = {
+    setT({
       trees: 200,
       animalTotal: 50,
       fishTotal: 0,
@@ -143,10 +175,10 @@ describe("planNeedJobs — craft-рабочий при авто-крафте (js
       cells: [],
       owned: 9,
       area: 225,
-    };
+    });
   });
   afterEach(() => {
-    globalThis.T = null;
+    setT(null);
   });
 
   it("при autoFoodCraft=ON planNeedJobs резервирует craft-рабочего (фикс секции 4b)", () => {

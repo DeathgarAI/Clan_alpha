@@ -19,10 +19,50 @@
  *
  * Запуск: npx vitest run test/child_job_window.test.mjs
  */
+import { vi } from "vitest";
+vi.mock("../js/ai_diplomacy.js", () => import("./stubs/ai_diplomacy.js"));
+vi.mock("../js/events_era2.js", () => import("./stubs/events_era2.js"));
+vi.mock("../js/events_era3.js", () => import("./stubs/events_era3.js"));
+vi.mock("../js/events_era4.js", () => import("./stubs/events_era4.js"));
+vi.mock("../js/events_era5.js", () => import("./stubs/events_era5.js"));
+vi.mock("../js/events_surplus.js", () => import("./stubs/events_surplus.js"));
+vi.mock("../js/main.js", () => import("./stubs/main.js"));
+vi.mock("../js/mapView.js", () => import("./stubs/mapView.js"));
+vi.mock("../js/modals.js", () => import("./stubs/modals.js"));
+vi.mock("../js/ui.js", () => import("./stubs/ui.js"));
+
+import {
+  __setS, newGameForTests,
+} from "./helpers.js";
+import {
+  S, bcount, jobReady, mulberry32, ruler, setRng,
+} from "../js/util.js";
+import {
+  genMap, rebuildTerritory,
+} from "../js/map.js";
+import {
+  assignMissingJobs, awaitsChildWindow, newPerson,
+} from "../js/people.js";
+import {
+  canPersonKeepJob, canPersonTakeJob,
+} from "../js/professions.js";
+import {
+  autoWorkersTick, buildSpeedNow, buildTick,
+} from "../js/economy.js";
+import {
+  dynTechBonus, researchTick,
+} from "../js/research.js";
+import {
+  AUTO_DEFAULTS,
+} from "../js/automation.js";
+import {
+  subTickSimulation, subTickStep,
+} from "../js/simulation.js";
+
 import { describe, it, expect, beforeEach } from "vitest";
 
-const __setS = globalThis.__setS;
-const newGameForTests = globalThis.newGameForTests;
+
+
 
 function makeDyn(id, name) {
   return {
@@ -114,7 +154,7 @@ describe("окно выбора профессии (childGrown) — детям �
   });
 
   it("autoChildJob выбирает дело автоматически (без окна) детям семьи игрока", () => {
-    S.autoCfg = Object.assign({}, globalThis.AUTO_DEFAULTS || {}, {
+    S.autoCfg = Object.assign({}, AUTO_DEFAULTS || {}, {
       master: true,
       autoChildJob: true,
     });

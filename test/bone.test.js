@@ -1,9 +1,35 @@
+import { vi } from "vitest";
+vi.mock("../js/ai_diplomacy.js", () => import("./stubs/ai_diplomacy.js"));
+vi.mock("../js/events_era2.js", () => import("./stubs/events_era2.js"));
+vi.mock("../js/events_era3.js", () => import("./stubs/events_era3.js"));
+vi.mock("../js/events_era4.js", () => import("./stubs/events_era4.js"));
+vi.mock("../js/events_era5.js", () => import("./stubs/events_era5.js"));
+vi.mock("../js/events_surplus.js", () => import("./stubs/events_surplus.js"));
+vi.mock("../js/main.js", () => import("./stubs/main.js"));
+vi.mock("../js/mapView.js", () => import("./stubs/mapView.js"));
+vi.mock("../js/modals.js", () => import("./stubs/modals.js"));
+vi.mock("../js/ui.js", () => import("./stubs/ui.js"));
+
+import {
+  S, mulberry32, setRng, setS,
+} from "../js/util.js";
+import {
+  setT,
+} from "../js/map.js";
+import {
+  autoCraftTick, execCraftPlan, farmerFertilizerShare, planCostCraft, planMaxCraft, produce,
+  toolMult,
+} from "../js/economy.js";
+import {
+  AUTO_DEFAULTS,
+} from "../js/automation.js";
+
 import { describe, it, expect, beforeEach } from "vitest";
 
-require("../js/data.js");
-require("../js/util.js");
-require("../js/automation.js");
-require("../js/economy.js");
+
+
+
+
 
 function makeTestState(overrides = {}) {
   return {
@@ -69,8 +95,8 @@ function makeTestState(overrides = {}) {
 describe("Кость: альтернативные рецепты и костяная мука", () => {
   beforeEach(() => {
     setRng(mulberry32(777));
-    globalThis.S = makeTestState();
-    globalThis.T = {
+    setS(makeTestState());
+    setT({
       water: true,
       trees: 100,
       animalTotal: 50,
@@ -79,7 +105,7 @@ describe("Кость: альтернативные рецепты и костя�
       fiberCap: 10,
       herbCap: 10,
       cells: [],
-    };
+    });
   });
 
   it("planCostCraft и planMaxCraft находят альтернативы clothes_bone и net_bone без loom/herbs", () => {

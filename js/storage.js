@@ -1,4 +1,14 @@
 "use strict";
+import {
+  BUILDINGS, DYN_COLORS, JOBS, LOGCATS, RES, SUB_TICKS,
+} from "./data.js";
+import {
+  S, clamp, ensureDynFields, invalidateDynIndex, sanitizeLogHtml, sanitizeName,
+} from "./util.js";
+import {
+  ensureAutoCfg,
+} from "./automation.js";
+
 
 /* ============================ ХРАНЕНИЕ: настройки игрока (prefs), prefs игры, сериализация и миграция сохранений (перенесено из util.js) ============================ */
 const PREFS_KEY = "rod_prefs_v1";
@@ -514,37 +524,7 @@ function migrateSave(d) {
   return d;
 }
 
-/* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
-/* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
-if (typeof module !== "undefined" && module.exports) {
-  Object.assign(globalThis, {
-    PREFS_KEY,
-    DEFAULT_PREFS,
-    loadPrefs,
-    savePrefs,
-    getPref,
-    setPref,
-    resetPrefs,
-    GAME_PREFS_KEY,
-    loadGamePrefs,
-    saveGamePrefs,
-    VALID_OVERLAYS,
-    validateSaveData,
-    migrateSave,
-  });
-  module.exports = {
-    PREFS_KEY,
-    DEFAULT_PREFS,
-    loadPrefs,
-    savePrefs,
-    getPref,
-    setPref,
-    resetPrefs,
-    GAME_PREFS_KEY,
-    loadGamePrefs,
-    saveGamePrefs,
-    VALID_OVERLAYS,
-    validateSaveData,
-    migrateSave,
-  };
-}
+export {
+  PREFS_KEY, getPref, loadGamePrefs, loadPrefs, migrateSave, resetPrefs,
+  saveGamePrefs, savePrefs, setPref, validateSaveData,
+};

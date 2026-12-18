@@ -3,74 +3,43 @@
  * корректность шагов TUT_STEPS и советов ADVISOR_TIPS.
  *
  * Запуск: npx vitest run test/wiki.test.mjs
+ *
+ * После перехода на ESM данные Кодекса и обучения импортируются напрямую
+ * (раньше тест поднимал JSDOM и инлайнил все 30 скриптов из index.html).
+ * DOM-зависимые модули (ui/modals/main) заменены стабами через vi.mock —
+ * как в остальных тестах; wiki/tutorial/tooltip загружаются настоящими.
  */
-import { describe, it, expect, beforeAll } from "vitest";
-const { JSDOM } = require("jsdom");
-const fs = require("fs");
-const path = require("path");
+import { vi } from "vitest";
+vi.mock("../js/ai_diplomacy.js", () => import("./stubs/ai_diplomacy.js"));
+vi.mock("../js/events_era2.js", () => import("./stubs/events_era2.js"));
+vi.mock("../js/events_era3.js", () => import("./stubs/events_era3.js"));
+vi.mock("../js/events_era4.js", () => import("./stubs/events_era4.js"));
+vi.mock("../js/events_era5.js", () => import("./stubs/events_era5.js"));
+vi.mock("../js/events_surplus.js", () => import("./stubs/events_surplus.js"));
+vi.mock("../js/main.js", () => import("./stubs/main.js"));
+vi.mock("../js/mapView.js", () => import("./stubs/mapView.js"));
+vi.mock("../js/modals.js", () => import("./stubs/modals.js"));
+vi.mock("../js/ui.js", () => import("./stubs/ui.js"));
+
+import { describe, it, expect } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  ANIMALS, BUILDINGS, ERAS, FISH, JOBS, RES,
+  SKILLS, STAGES, TECHS, TRAITS, XENOFISH,
+} from "../js/data.js";
+import { WIKI } from "../js/wiki.js";
+import { ADVISOR_TIPS, TUT_STEPS } from "../js/tutorial.js";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+// DOM из index.html — для проверки селекторов шагов обучения
+const __html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+document.body.innerHTML = __html
+  .match(/<body[^>]*>([\s\S]*)<\/body>/)[1]
+  .replace(/<script[\s\S]*?<\/script>/g, "");
 
 describe("Кодекс (WIKI) и Обучение (tutorial.js)", () => {
-  let w,
-    WIKI,
-    RES,
-    JOBS,
-    BUILDINGS,
-    TECHS,
-    SKILLS,
-    TRAITS,
-    ANIMALS,
-    FISH,
-    XENOFISH,
-    ERAS,
-    STAGES,
-    TUT_STEPS,
-    ADVISOR_TIPS;
-  const root = path.resolve(__dirname, "..");
-
-  beforeAll(() => {
-    let html = fs.readFileSync(path.join(root, "index.html"), "utf8");
-    html = html.replace(/<link[^>]*>/g, "");
-    html = html.replace(
-      /<script src="js\/([a-zA-Z0-9_.-]+\.js)"><\/script>/g,
-      (_, name) => {
-        const code = fs.readFileSync(path.join(root, "js", name), "utf8");
-        return `<script>\n${code}\n</script>`;
-      },
-    );
-    const dom = new JSDOM(html, {
-      runScripts: "dangerously",
-      url: "http://localhost/",
-      pretendToBeVisual: true,
-      beforeParse(win) {
-        win.requestAnimationFrame = () => 0;
-        win.cancelAnimationFrame = () => {};
-        win.matchMedia = () => ({ matches: false, addEventListener() {} });
-        win.HTMLCanvasElement.prototype.getContext = () => ({
-          clearRect() {},
-          fillRect() {},
-          beginPath() {},
-          arc() {},
-          fill() {},
-          setTransform() {},
-        });
-      },
-    });
-    w = dom.window;
-    WIKI = w.eval("WIKI");
-    RES = w.eval("RES");
-    JOBS = w.eval("JOBS");
-    BUILDINGS = w.eval("BUILDINGS");
-    TECHS = w.eval("TECHS");
-    SKILLS = w.eval("SKILLS");
-    TRAITS = w.eval("TRAITS");
-    ANIMALS = w.eval("ANIMALS");
-    FISH = w.eval("FISH");
-    XENOFISH = w.eval("XENOFISH");
-    ERAS = w.eval("ERAS");
-    STAGES = w.eval("STAGES");
-    TUT_STEPS = w.eval("TUT_STEPS");
-    ADVISOR_TIPS = w.eval("ADVISOR_TIPS");
-  });
 
   it("ни одна статья в WIKI не содержит NaN или undefined в тексте", () => {
     for (const [catKey, cat] of Object.entries(WIKI)) {
@@ -184,7 +153,7 @@ describe("Кодекс (WIKI) и Обучение (tutorial.js)", () => {
       expect(typeof step.text).toBe("string");
       if (step.target) {
         expect(
-          w.document.querySelector(step.target),
+          document.querySelector(step.target),
           `Селектор обучения не найден в index.html: ${step.target}`,
         ).not.toBeNull();
       }

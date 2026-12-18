@@ -3,9 +3,49 @@
  *
  * Запуск: npx vitest run test/economy.test.mjs
  */
+import { vi } from "vitest";
+vi.mock("../js/ai_diplomacy.js", () => import("./stubs/ai_diplomacy.js"));
+vi.mock("../js/events_era2.js", () => import("./stubs/events_era2.js"));
+vi.mock("../js/events_era3.js", () => import("./stubs/events_era3.js"));
+vi.mock("../js/events_era4.js", () => import("./stubs/events_era4.js"));
+vi.mock("../js/events_era5.js", () => import("./stubs/events_era5.js"));
+vi.mock("../js/events_surplus.js", () => import("./stubs/events_surplus.js"));
+vi.mock("../js/main.js", () => import("./stubs/main.js"));
+vi.mock("../js/mapView.js", () => import("./stubs/mapView.js"));
+vi.mock("../js/modals.js", () => import("./stubs/modals.js"));
+vi.mock("../js/ui.js", () => import("./stubs/ui.js"));
+
+import {
+  __setS, newGameForTests,
+} from "./helpers.js";
+import {
+  ITEM_CAPS,
+} from "../js/data.js";
+import {
+  S, bcount, has, mulberry32, ruler, setRng,
+  stock,
+} from "../js/util.js";
+import {
+  T, rebuildTerritory, tileAt,
+} from "../js/map.js";
+import {
+  newPerson,
+} from "../js/people.js";
+import {
+  applySpoilage, autoCraftTick, autoWorkersTick, buildTick, constructCoeff, consume,
+  minerYields, planCraft, produce, toolMult, toolWearTick,
+} from "../js/economy.js";
+import {
+  clearTechQueue, moveQueueTech, queueTech, researchTick, techPrereqChain, unqueueTech,
+  updateEra,
+} from "../js/research.js";
+import {
+  setAutoLimit,
+} from "../js/automation.js";
+
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
-const __setS = globalThis.__setS;
+
 
 describe("toolMult — множитель инструментов для работы", () => {
   beforeEach(() =>
@@ -13,7 +53,7 @@ describe("toolMult — множитель инструментов для раб
   );
 
   it("база для gather = 1 (без бонусов)", () => {
-    globalThis.S.diff = "normal"; // DIFF.normal.food = 1
+    S.diff = "normal"; // DIFF.normal.food = 1
     // workersOf('gather').count = 0 → Math.max(1, 0) = 1
     // axes = 0, m = 1
     // все бонусы по нулям → 1 * 1 (food diff)
@@ -21,87 +61,87 @@ describe("toolMult — множитель инструментов для раб
   });
 
   it("hard сложность: множитель DIFF.hard.food = 0.9", () => {
-    globalThis.S.diff = "hard";
+    S.diff = "hard";
     expect(toolMult("gather")).toBeCloseTo(0.9, 5);
   });
 
   it("soft сложность: множитель DIFF.soft.food = 1.15", () => {
-    globalThis.S.diff = "soft";
+    S.diff = "soft";
     expect(toolMult("gather")).toBeCloseTo(1.15, 5);
   });
 
   it("топоры ускоряют лесорубов: +20% * min(2, axes/workers)", () => {
-    globalThis.S.diff = "normal";
-    globalThis.S.jobs.wood = 2; // 2 абстрактных лесоруба
-    globalThis.S.bld = {};
-    globalThis.S.res = { axe: 2 }; // 2 топора на 2 лесорубов → axes/w = 1 → 1 + 0.2*1 = 1.2
+    S.diff = "normal";
+    S.jobs.wood = 2; // 2 абстрактных лесоруба
+    S.bld = {};
+    S.res = { axe: 2 }; // 2 топора на 2 лесорубов → axes/w = 1 → 1 + 0.2*1 = 1.2
     expect(toolMult("wood")).toBeCloseTo(1.2, 5);
   });
 
   it("кап топоров: 2 (axes/w > 2 всё равно даёт 1 + 0.2*2 = 1.4)", () => {
-    globalThis.S.diff = "normal";
-    globalThis.S.jobs.wood = 1;
-    globalThis.S.res = { axe: 10 }; // 10 топоров на 1 лесоруба → axes/w=10 → min(2,10)=2 → 1+0.2*2=1.4
+    S.diff = "normal";
+    S.jobs.wood = 1;
+    S.res = { axe: 10 }; // 10 топоров на 1 лесоруба → axes/w=10 → min(2,10)=2 → 1+0.2*2=1.4
     expect(toolMult("wood")).toBeCloseTo(1.4, 5);
   });
 
   it("бронзовые орудия считаются как 2 каменных топора", () => {
-    globalThis.S.diff = "normal";
-    globalThis.S.jobs.knap = 1;
-    globalThis.S.res = { bronzetool: 1 }; // axes = 0 + 1*2 = 2 → 1 + 0.2*min(2,2/1=2) = 1.4
+    S.diff = "normal";
+    S.jobs.knap = 1;
+    S.res = { bronzetool: 1 }; // axes = 0 + 1*2 = 2 → 1 + 0.2*min(2,2/1=2) = 1.4
     expect(toolMult("knap")).toBeCloseTo(1.4, 5);
   });
 
   it("копьё +25% к охоте (полное оснащение)", () => {
-    globalThis.S.diff = "normal";
-    globalThis.S.jobs.hunt = 2;
-    globalThis.S.res = { spear: 2 }; // spear/w = 1 → 1 + 0.25*1 = 1.25
+    S.diff = "normal";
+    S.jobs.hunt = 2;
+    S.res = { spear: 2 }; // spear/w = 1 → 1 + 0.25*1 = 1.25
     expect(toolMult("hunt")).toBeCloseTo(1.25, 5);
   });
 
   it("собака +15% к охоте", () => {
-    globalThis.S.diff = "normal";
-    globalThis.S.jobs.hunt = 1;
-    globalThis.S.tech.dog = 1; // no spear, but dog → 1 * 1.15
+    S.diff = "normal";
+    S.jobs.hunt = 1;
+    S.tech.dog = 1; // no spear, but dog → 1 * 1.15
     expect(toolMult("hunt")).toBeCloseTo(1.15, 5);
   });
 
   it("шахта x1.5 для miner", () => {
-    globalThis.S.diff = "normal";
-    globalThis.S.jobs.miner = 1;
-    globalThis.S.bld = { mine: 1 };
+    S.diff = "normal";
+    S.jobs.miner = 1;
+    S.bld = { mine: 1 };
     expect(toolMult("miner")).toBeCloseTo(1.5, 5);
   });
 
   it("порт x1.5 для sailor", () => {
-    globalThis.S.diff = "normal";
-    globalThis.S.jobs.sailor = 1;
-    globalThis.S.bld = { port: 1 };
+    S.diff = "normal";
+    S.jobs.sailor = 1;
+    S.bld = { port: 1 };
     expect(toolMult("sailor")).toBeCloseTo(1.5, 5);
   });
 
   it("электростанция +15% * min(2, count)", () => {
-    globalThis.S.diff = "normal";
-    globalThis.S.jobs.gather = 1;
-    globalThis.S.bld = { power: 2 }; // 1 + 0.15*2 = 1.3
+    S.diff = "normal";
+    S.jobs.gather = 1;
+    S.bld = { power: 2 }; // 1 + 0.15*2 = 1.3
     expect(toolMult("gather")).toBeCloseTo(1.3, 5);
   });
 
   it("robotics +20%", () => {
-    globalThis.S.diff = "normal";
-    globalThis.S.jobs.gather = 1;
-    globalThis.S.tech.robotics = 1;
+    S.diff = "normal";
+    S.jobs.gather = 1;
+    S.tech.robotics = 1;
     expect(toolMult("gather")).toBeCloseTo(1.2, 5);
   });
 
   it("regent штраф -15% (S.flags.regent = true)", () => {
-    globalThis.S.diff = "normal";
-    globalThis.S.flags.regent = true; // m *= 0.85
+    S.diff = "normal";
+    S.flags.regent = true; // m *= 0.85
     expect(toolMult("gather")).toBeCloseTo(0.85, 5);
   });
 
   it('edge: work === "wood" с 0 топоров и 0 рабочих — не падает', () => {
-    globalThis.S.diff = "normal";
+    S.diff = "normal";
     expect(toolMult("wood")).toBeCloseTo(1, 5); // axes=0, w=max(1,0)=1, 1+0.2*0=1
   });
 });
@@ -118,7 +158,7 @@ describe("minerYields — доход шахтёров по техам", () => {
   });
 
   it("mining открывает copperOre, tinOre, coal", () => {
-    globalThis.S.tech.mining = 1;
+    S.tech.mining = 1;
     const y = minerYields();
     expect(y.copperOre).toBe(1.2);
     expect(y.tinOre).toBe(0.7);
@@ -126,34 +166,34 @@ describe("minerYields — доход шахтёров по техам", () => {
   });
 
   it("iron_t открывает ironOre", () => {
-    globalThis.S.tech.iron_t = 1;
+    S.tech.iron_t = 1;
     expect(minerYields().ironOre).toBe(1.2);
   });
 
   it("gunpowder открывает saltpeter и sulfur", () => {
-    globalThis.S.tech.gunpowder = 1;
+    S.tech.gunpowder = 1;
     const y = minerYields();
     expect(y.saltpeter).toBe(0.7);
     expect(y.sulfur).toBe(0.4);
   });
 
   it("petrochem открывает oil", () => {
-    globalThis.S.tech.petrochem = 1;
+    S.tech.petrochem = 1;
     expect(minerYields().oil).toBe(1.4);
   });
 
   it("electricity открывает bauxite", () => {
-    globalThis.S.tech.electricity = 1;
+    S.tech.electricity = 1;
     expect(minerYields().bauxite).toBe(1);
   });
 
   it("atom_t открывает uranium", () => {
-    globalThis.S.tech.atom_t = 1;
+    S.tech.atom_t = 1;
     expect(minerYields().uranium).toBe(0.6);
   });
 
   it("все техи сразу — все ресурсы есть", () => {
-    Object.assign(globalThis.S.tech, {
+    Object.assign(S.tech, {
       mining: 1,
       iron_t: 1,
       gunpowder: 1,
@@ -181,7 +221,7 @@ describe("minerYields — доход шахтёров по техам", () => {
 });
 
 describe("constructCoeff / buildTick", () => {
-  beforeEach(() => globalThis.newGameForTests({ seed: 33 }));
+  beforeEach(() => newGameForTests({ seed: 33 }));
 
   it("constructCoeff учитывает только строителей и камнетёсов (праздные игнорируются)", () => {
     newPerson({
@@ -221,7 +261,7 @@ describe("constructCoeff / buildTick", () => {
 });
 
 describe("produce / consume / applySpoilage / toolWearTick", () => {
-  beforeEach(() => globalThis.newGameForTests({ seed: 35 }));
+  beforeEach(() => newGameForTests({ seed: 35 }));
   afterEach(() => setRng(mulberry32(0)));
 
   it("produce: лесоруб валит деревья, лесничий с питомником сажает лес, лидер качает dip", () => {
@@ -326,7 +366,7 @@ describe("produce / consume / applySpoilage / toolWearTick", () => {
 });
 
 describe("queueTech / researchTick / updateEra / autoCraftTick (потолок и уголь)", () => {
-  beforeEach(() => globalThis.newGameForTests({ seed: 40 }));
+  beforeEach(() => newGameForTests({ seed: 40 }));
 
   it("queueTech(id, true) выстраивает всю цепочку, а moveQueueTech не даёт обогнать зависимость", () => {
     [

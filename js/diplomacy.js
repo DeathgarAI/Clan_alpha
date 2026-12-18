@@ -1,4 +1,38 @@
 "use strict";
+import {
+  NAMES_F, NAMES_M, SKILLS, STAGES,
+} from "./data.js";
+import {
+  S, addRes, age, alive, byId, canAddNamedToDyn,
+  canReachPeace, canReachWar, chance, clamp, esc, fmt,
+  foodUnits, giftCostFor, giftCostOf, has, housingCap, irnd,
+  isPlayerControlled, kidsOf, log, lvl, maxTradeRoutes, militaryPower,
+  namedWorkers, pick, popTotal, prestige, realmPop, removeFood,
+  ruler, rulingDyn, scoutCost, scoutCostFor, stock, submitted,
+  toast, tradeCostOf, workersOf,
+} from "./util.js";
+import {
+  SFX,
+} from "./audio.js";
+import {
+  claimTerritory,
+} from "./map.js";
+import {
+  killPerson, newPerson,
+} from "./people.js";
+import {
+  aiDefensePower, aiWeapon, genEntity, loseAbstractWarriors, militaryPowerOnFront,
+} from "./world.js";
+import {
+  addInfamy, aiDealEval, aiGiftDelta,
+} from "./ai_diplomacy.js";
+import {
+  ensureAutoCfg,
+} from "./automation.js";
+import {
+  D, markAll, renderAll,
+} from "./ui.js";
+
 
 /* ============================ ДИПЛОМАТИЯ: действия игрока по сущностям (перенесено из world.js) ============================ */
 const DIP_CD_TICKS = 4; // 1 год (4 сезона)
@@ -958,69 +992,8 @@ function toggleAmbassador(id) {
   return true;
 }
 
-/* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
-/* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
-if (typeof module !== "undefined" && module.exports) {
-  Object.assign(globalThis, {
-    canAcceptPeace,
-    entAction,
-    vassalReq,
-    DIP_CD_TICKS,
-    dipCdLeft,
-    setDipCd,
-    assimilationCost,
-    toggleAmbassador,
-    entScout,
-    entGift,
-    giftCoinCostOf,
-    entGiftCoin,
-    entTrade,
-    entUntrade,
-    entAlly,
-    entVassal,
-    entRaid,
-    entUnally,
-    entWar,
-    entPeace,
-    entAssimilate,
-    entMarry,
-    entMarryForPerson,
-    entLead,
-    entUnlead,
-    entUnion,
-    entUnunion,
-    entSubvert,
-    ENT_ACTION_HANDLERS,
-  });
-  module.exports = {
-    canAcceptPeace,
-    entAction,
-    vassalReq,
-    DIP_CD_TICKS,
-    dipCdLeft,
-    setDipCd,
-    assimilationCost,
-    toggleAmbassador,
-    entScout,
-    entGift,
-    giftCoinCostOf,
-    entGiftCoin,
-    entTrade,
-    entUntrade,
-    entAlly,
-    entVassal,
-    entRaid,
-    entUnally,
-    entWar,
-    entPeace,
-    entAssimilate,
-    entMarry,
-    entMarryForPerson,
-    entLead,
-    entUnlead,
-    entUnion,
-    entUnunion,
-    entSubvert,
-    ENT_ACTION_HANDLERS,
-  };
-}
+export {
+  assimilationCost, canAcceptPeace, dipCdLeft, entAction, entGiftCoin, entMarryForPerson,
+  entRaid, entSubvert, entUnion, entUnunion, giftCoinCostOf, setDipCd,
+  toggleAmbassador, vassalReq,
+};

@@ -1,4 +1,58 @@
 "use strict";
+import {
+  DIFF, ERAS, FOOD_JOBS, JOBS, SKILLS, STAGES,
+  SUB_TICKS,
+} from "./data.js";
+import {
+  $, S, addRes, age, alive, bcount,
+  bldCond, byId, chance, clamp, effBcount, esc,
+  fmt, foodUnits, has, isPlayerControlled, jobReady, livingDynasties,
+  log, lvl, maybeAutoPause, namedByDyn, overcrowdPenalty, playerDemoAdults,
+  popTotal, prestige, realmPop, reconcileJobsBySource, ruler, rulingDyn,
+  stabilityState, stageBasePop, submitted, toast, workersOf,
+} from "./util.js";
+import {
+  SFX,
+} from "./audio.js";
+import {
+  T, absorbMap, genMap, mapSeason, mapWarnings, rebuildTerritory,
+} from "./map.js";
+import {
+  autoResolveSuccession, foundCadet, foundDynasty, heirCandidates, heirPresumptive, killPerson,
+  yearlyPeople,
+} from "./people.js";
+import {
+  autoJobFor, jobAssignable, jobForSkill, mentorPass,
+} from "./professions.js";
+import {
+  autoCraftTick, autoHousingTick, autoWorkersTick, buildSubTick, buildTick, consume,
+  planNeedJobs, produce, upkeepTick,
+} from "./economy.js";
+import {
+  autoEvolveTick,
+} from "./evolution.js";
+import {
+  researchSubTick, researchTick,
+} from "./research.js";
+import {
+  autoWorldTick, genRegion, warsTick, worldTick,
+} from "./world.js";
+import {
+  isAutoOn,
+} from "./automation.js";
+import {
+  maybeEvent,
+} from "./events.js";
+import {
+  closeModal, openProclaim, showVictory,
+} from "./modals.js";
+import {
+  D, markAll, renderAll,
+} from "./ui.js";
+import {
+  save,
+} from "./main.js";
+
 
 /* ============================ СИМУЛЯЦИЯ: чистый игровой цикл (tick без рендера/аудио/сохранения), цели, провозглашение, распределение рабочих (перенесено из main.js) ============================ */
 
@@ -709,31 +763,7 @@ function distribute() {
   if (typeof reconcileJobsBySource === "function") reconcileJobsBySource();
 }
 
-/* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
-/* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
-if (typeof module !== "undefined" && module.exports) {
-  Object.assign(globalThis, {
-    subTickStep,
-    subTickSimulation,
-    tickSimulation,
-    calcStabilityTarget,
-    objDesc,
-    reqEraForStage,
-    checkObjectives,
-    nextStageName,
-    proclaim,
-    distribute,
-  });
-  module.exports = {
-    subTickStep,
-    subTickSimulation,
-    tickSimulation,
-    calcStabilityTarget,
-    objDesc,
-    reqEraForStage,
-    checkObjectives,
-    nextStageName,
-    proclaim,
-    distribute,
-  };
-}
+export {
+  calcStabilityTarget, checkObjectives, distribute, nextStageName, objDesc, proclaim,
+  reqEraForStage, subTickSimulation, subTickStep, tickSimulation,
+};

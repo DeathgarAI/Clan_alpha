@@ -1,4 +1,23 @@
 "use strict";
+import {
+  ERAS, ERA_GATES, TECHS,
+} from "./data.js";
+import {
+  $, S, has, log, maybeAutoPause, toast,
+} from "./util.js";
+import {
+  SFX, droneEra,
+} from "./audio.js";
+import {
+  migrateObsoleteJobs,
+} from "./professions.js";
+import {
+  isAutoOn,
+} from "./automation.js";
+import {
+  markAll,
+} from "./ui.js";
+
 
 /* ============================ ИССЛЕДОВАНИЯ И ОЧЕРЕДЬ ТЕХНОЛОГИЙ (перенесено из economy.js) ============================ */
 const ERA_GATE_SHARE = 0.7;
@@ -436,37 +455,7 @@ function updateEra() {
   }
 }
 
-/* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
-/* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
-if (typeof module !== "undefined" && module.exports) {
-  Object.assign(globalThis, {
-    ERA_GATE_SHARE,
-    eraProgressInfo,
-    techGateStatus,
-    techPrereqChain,
-    pruneTechQueue,
-    queueTech,
-    unqueueTech,
-    moveQueueTech,
-    clearTechQueue,
-    researchTick,
-    researchSubTick,
-    updateEra,
-    dynTechBonus,
-  });
-  module.exports = {
-    ERA_GATE_SHARE,
-    eraProgressInfo,
-    techGateStatus,
-    techPrereqChain,
-    pruneTechQueue,
-    queueTech,
-    unqueueTech,
-    moveQueueTech,
-    clearTechQueue,
-    researchTick,
-    researchSubTick,
-    updateEra,
-    dynTechBonus,
-  };
-}
+export {
+  clearTechQueue, dynTechBonus, eraProgressInfo, moveQueueTech, queueTech, researchSubTick,
+  researchTick, techGateStatus, techPrereqChain, techSeqValid, unqueueTech, updateEra,
+};

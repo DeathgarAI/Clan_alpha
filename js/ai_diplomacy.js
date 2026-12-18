@@ -1,4 +1,18 @@
 "use strict";
+import {
+  RES,
+} from "./data.js";
+import {
+  S, chance, clamp, defensePower, effBcount, esc,
+  has, log, lvl, militaryPower, ruler, toast,
+} from "./util.js";
+import {
+  setDipCd,
+} from "./diplomacy.js";
+import {
+  D,
+} from "./ui.js";
+
 /* ============================ ИИ ДИПЛОМАТИИ СОСЕДЕЙ ============================ */
 
 function playerInfamy() {
@@ -411,29 +425,7 @@ function aiBreakPactsTick(e) {
   }
 }
 
-/* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
-/* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
-if (typeof module !== "undefined" && module.exports) {
-  Object.assign(globalThis, {
-    playerInfamy,
-    addInfamy,
-    decayInfamy,
-    aiAttitude,
-    aiDesires,
-    aiGiftDelta,
-    aiDealEval,
-    aiDealTipHtml,
-    aiBreakPactsTick,
-  });
-  module.exports = {
-    playerInfamy,
-    addInfamy,
-    decayInfamy,
-    aiAttitude,
-    aiDesires,
-    aiGiftDelta,
-    aiDealEval,
-    aiDealTipHtml,
-    aiBreakPactsTick,
-  };
-}
+export {
+  addInfamy, aiAttitude, aiBreakPactsTick, aiDealEval, aiDealTipHtml, aiDesires,
+  aiGiftDelta, decayInfamy,
+};
