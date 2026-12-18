@@ -1169,6 +1169,26 @@ const ITEM_CAPS = {
   ark: 1,
   warp: 1,
 };
+const SALVAGE = {
+  axe: { out: { flint: 1, sticks: 1 } },
+  spear: { out: { flint: 1, sticks: 1 } },
+  scraper: { out: { flint: 1 } },
+  trap: { out: { sticks: 1, fiber: 1 } },
+  net: { out: { fiber: 2 } },
+  basket: { out: { fiber: 2 } },
+  raft: { out: { wood: 2, sticks: 2 } },
+  pot: { out: { clay: 1 } },
+  clothes: { out: { hides: 1 } },
+  wheel: { out: { wood: 1 } },
+  sail: { out: { cloth: 2, wood: 1 } },
+  bronzetool: { out: { bronze: 1 }, forge: true },
+  plow: { out: { bronze: 1, wood: 1 }, forge: true },
+  bronzesword: { out: { bronze: 1 }, forge: true },
+  steelsword: { out: { steel: 1 }, forge: true },
+  armor: { out: { steel: 1 }, forge: true },
+  spyglass: { out: { glass: 1 }, forge: true },
+  musket: { out: { steel: 1, flint: 1 }, forge: true },
+};
 
 function smult(s, arr) {
   return arr[typeof s === "number" ? s : 0];
@@ -1359,6 +1379,7 @@ const BUILDINGS = {
     time: 6,
     t: null,
     max: 999,
+    seats: 4,
     d: "+4 жилых места",
     upkeep: {
       year: { sticks: 1.5, cord: 0.5 },
@@ -1374,10 +1395,27 @@ const BUILDINGS = {
     time: 9,
     t: "construction",
     max: 999,
+    seats: 8,
     d: "+8 жилых мест",
     upkeep: {
       year: { wood: 2.5, stone: 1.5, clay: 1 },
       yearRoads: { wood: 2, stone: 1, flint: 2 },
+      graceYears: 3,
+    },
+  },
+  quarter: {
+    n: "Жилой квартал",
+    i: "🏘️",
+    cost: { wood: 140, stone: 110, flint: 25, iron: 8 },
+    time: 16,
+    t: "construction",
+    stage: 3,
+    max: 999,
+    seats: 24,
+    d: "+24 жилых места",
+    upkeep: {
+      year: { wood: 4, stone: 3, flint: 4 },
+      yearRoads: { wood: 3, stone: 2, flint: 4 },
       graceYears: 3,
     },
   },
@@ -2453,6 +2491,7 @@ if (typeof module !== "undefined" && module.exports) {
     MAP_SCALE,
     RECIPES,
     ITEM_CAPS,
+    SALVAGE,
     SKILLS,
     JOBS,
     BUILDINGS,
@@ -2495,6 +2534,7 @@ if (typeof module !== "undefined" && module.exports) {
     MAP_SCALE,
     RECIPES,
     ITEM_CAPS,
+    SALVAGE,
     SKILLS,
     JOBS,
     BUILDINGS,

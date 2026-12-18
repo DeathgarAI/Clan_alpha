@@ -1468,6 +1468,8 @@ document.addEventListener("click", (e) => {
       const queued = S.queue.filter((q) => q.id === el.dataset.id).length;
       if (
         !b ||
+        (b.t && !has(b.t)) ||
+        (b.stage && S.stage < b.stage) ||
         S.queue.length >= qMax ||
         bcount(el.dataset.id) + queued >= b.max
       )
@@ -1519,6 +1521,67 @@ document.addEventListener("click", (e) => {
       } else {
         SFX.error();
         toast("Не хватает материалов для ремонта", "warn", "⚠️");
+      }
+      break;
+    }
+    case "demolish": {
+      if (!S) break;
+      if (S.pendingDecision) {
+        toast("Сначала примите решение по текущему событию!", "warn", "⏸");
+        SFX.error();
+        break;
+      }
+      const id = el.dataset.id;
+      const n = Math.max(1, Math.floor(Number(el.dataset.n || 1) || 1));
+      const res =
+        typeof demolishBuilding === "function"
+          ? demolishBuilding(id, n)
+          : { ok: false, why: "Недоступно" };
+      if (res.ok) {
+        const b = BUILDINGS[id];
+        SFX.chop();
+        toast(
+          `${b && b.seats ? "Расселено" : "Разобрано"}: ${b ? b.n : id}${res.count > 1 ? ` ×${res.count}` : ""}`,
+          "info",
+          "🧹",
+        );
+        markAll();
+        renderAll();
+        save(true);
+      } else {
+        toast(res.why, "warn", "⚠️");
+        SFX.error();
+      }
+      break;
+    }
+    case "salvage": {
+      if (!S) break;
+      if (S.pendingDecision) {
+        toast("Сначала примите решение по текущему событию!", "warn", "⏸");
+        SFX.error();
+        break;
+      }
+      const id = el.dataset.id;
+      const n = Math.max(1, Math.floor(Number(el.dataset.n || 1) || 1));
+      const res =
+        typeof salvageItem === "function"
+          ? salvageItem(id, n)
+          : { ok: false, why: "Недоступно" };
+      if (res.ok) {
+        SFX.craft();
+        toast(
+          `${res.forge ? "Переплавлено" : "Разобрано"}: ${RES[id] ? RES[id][0] : id} ×${res.count}`,
+          "info",
+          res.forge ? "🔥" : "♻️",
+        );
+        markAll();
+        renderAll();
+        if ($("whGrid") && typeof openWarehouseModal === "function")
+          openWarehouseModal();
+        save(true);
+      } else {
+        toast(res.why, "warn", "⚠️");
+        SFX.error();
       }
       break;
     }

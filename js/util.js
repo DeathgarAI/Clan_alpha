@@ -532,8 +532,18 @@ function assigned() {
   });
   return { abstractFree, namedIdle };
 }
-const housingCap = () =>
-  2 + bcount("hut") * 4 + bcount("house") * 8 + S.stage * 10;
+const housingSeatsOf = (id) =>
+  (typeof BUILDINGS !== "undefined" && BUILDINGS[id] && BUILDINGS[id].seats) ||
+  0;
+const housingCap = () => {
+  let cap = 2 + (S ? S.stage || 0 : 0) * 10;
+  if (typeof BUILDINGS !== "undefined" && S) {
+    for (const id in BUILDINGS) {
+      if (BUILDINGS[id].seats) cap += bcount(id) * BUILDINGS[id].seats;
+    }
+  }
+  return cap;
+};
 function overcrowdPenalty(house = popTotal(), cap = housingCap()) {
   const over = Math.max(0, house - cap);
   return over > 0
@@ -805,6 +815,15 @@ function toolDemand(id) {
     case "plow":
       return Math.min(3, Math.max(farmers > 0 ? 1 : 0, farmers));
     case "raft": {
+      if (
+        stock("sail") >= 1 ||
+        effBcount("port") >= 1 ||
+        has("trireme") ||
+        has("ocean") ||
+        has("aviation")
+      ) {
+        return 0;
+      }
       const hasWaterNb =
         S.world &&
         Array.isArray(S.world.ents) &&
@@ -822,7 +841,9 @@ function toolDemand(id) {
     case "scraper":
       return Math.max(has("sewing") ? 1 : 0, workersOf("craft").count);
     case "bronzesword":
+      return Math.max(0, wc - (stock("steelsword") + stock("musket")));
     case "steelsword":
+      return Math.max(0, wc - stock("musket"));
     case "musket":
       return wc;
     case "armor":
@@ -1104,6 +1125,7 @@ if (typeof module !== "undefined" && module.exports) {
     namedWorkers,
     workersOf,
     assigned,
+    housingSeatsOf,
     housingCap,
     overcrowdPenalty,
     rulingDyn,
@@ -1202,6 +1224,7 @@ if (typeof module !== "undefined" && module.exports) {
     namedWorkers,
     workersOf,
     assigned,
+    housingSeatsOf,
     housingCap,
     overcrowdPenalty,
     rulingDyn,

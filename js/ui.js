@@ -707,8 +707,18 @@ function viewBuild() {
   html += `<div class="sect">🏛️ Здания и сооружения <span class="hint">(цена ≈ 16 сез. труда)</span>${hasDamaged ? `<button class="btn btn-s btn-p" data-a="repairAllBld" style="margin-left:auto">🔧 Починить все</button>` : ""}</div><div class="grid-cards">`;
   for (const id in BUILDINGS) {
     const b = BUILDINGS[id],
-      un = !b.t || has(b.t);
-    if (!un && TECHS.find((t) => t[0] === b.t)[2] > S.era + 1) continue;
+      techOk = !b.t || has(b.t),
+      stageOk = !b.stage || S.stage >= b.stage,
+      un = techOk && stageOk;
+    if (!techOk && TECHS.find((t) => t[0] === b.t)[2] > S.era + 1) continue;
+    if (!stageOk && S.stage + 1 < b.stage) continue;
+    const lockReasons = [];
+    if (!techOk) lockReasons.push(TECHS.find((t) => t[0] === b.t)[1]);
+    if (!stageOk) {
+      const stName =
+        (STAGES[Math.min(b.stage, STAGES.length - 1)] || [])[0] || "Предел";
+      lockReasons.push(`Строй: ${stName}`);
+    }
     const cnt = bcount(id),
       queued = S.queue.filter((q) => q.id === id).length,
       maxed = cnt + queued >= b.max,
@@ -717,9 +727,41 @@ function viewBuild() {
       un && !afford && !maxed && typeof planCostCraft === "function"
         ? planCostCraft(b.cost)
         : null;
+    let demHtml = "";
+    if (cnt > 0 && id !== "hearth") {
+      const seats = b.seats || 0;
+      const freeSeats = Math.max(0, housingCap() - popTotal());
+      const demChk =
+        typeof canDemolishBuilding === "function"
+          ? canDemolishBuilding(id, 1)
+          : { ok: true, why: "" };
+      const ref1 =
+        typeof demolishRefund === "function" ? demolishRefund(id, 1) : {};
+      const refStr = Object.entries(ref1)
+        .map(([k, v]) => `${v} ${RES[k][1]}`)
+        .join(", ");
+      const demTip = demChk.ok
+        ? `${seats > 0 ? "Расселить и разобрать" : "Разобрать"} 1 шт.${refStr ? ` (возврат 35% с учётом прочности: ${refStr})` : ""}`
+        : demChk.why;
+      demHtml += `<button class="btn btn-s btn-d" data-a="demolish" data-id="${id}" data-n="1" ${demChk.ok ? "" : "disabled"} data-tip="${esc(demTip)}">🧹 Разобрать</button>`;
+      if (
+        seats > 0 &&
+        freeSeats >= 8 &&
+        typeof maxDemolishCount === "function"
+      ) {
+        const maxDem = maxDemolishCount(id);
+        if (maxDem >= 2) {
+          const refAll = demolishRefund(id, maxDem);
+          const refAllStr = Object.entries(refAll)
+            .map(([k, v]) => `${v} ${RES[k][1]}`)
+            .join(", ");
+          demHtml += `<button class="btn btn-s btn-d" data-a="demolish" data-id="${id}" data-n="${maxDem}" data-tip="${esc(`Расселить и разобрать лишние (${maxDem} шт., возврат: ${refAllStr || "нет"})`)}">🧹 Все лишние (${maxDem})</button>`;
+        }
+      }
+    }
     const pausedBld = cnt > 0 && isBldPaused(id);
     html += `<div class="bld-card ${un ? "" : "locked"}" style="${pausedBld ? "opacity:.68;border-style:dashed" : ""}" data-tip="<b>${b.n}</b><br>${b.d}" data-wiki="buildings:${id}"><div class="rec-head"><span class="ri">${b.i}</span>${b.n} ${cnt ? `<span class="tag">×${cnt}</span>` : ""}</div><div class="hint" style="margin-bottom:7px">${b.d} · ${b.time} сез. работы</div> ${bldUpkeepLine(id, b, cnt)}
-  ${un ? `<div class="chain">${resChips(b.cost)}</div><div class="rec-actions"><button class="btn btn-s ${afford && !maxed && S.queue.length < qMax ? "btn-p" : ""}" data-a="build" data-id="${id}" ${!afford || maxed || S.queue.length >= qMax ? "disabled" : ""}>${maxed ? (cnt >= b.max ? "Предел" : "В очереди") : S.queue.length >= qMax ? "Очередь полна" : "Построить"}</button>${craftPlan ? `<button class="btn btn-s btn-g" data-a="quickCraftCost" data-kind="bld" data-id="${id}" data-tip="Создать недостающие детали из запасов: ${esc(craftSpendStr(craftPlan.netSpent))}">⚒️ Докрафтить</button>` : ""}</div>` : `<div class="lockline">🔒 ${TECHS.find((t) => t[0] === b.t)[1]}</div>`}</div>`;
+  ${un ? `<div class="chain">${resChips(b.cost)}</div><div class="rec-actions"><button class="btn btn-s ${afford && !maxed && S.queue.length < qMax ? "btn-p" : ""}" data-a="build" data-id="${id}" ${!afford || maxed || S.queue.length >= qMax ? "disabled" : ""}>${maxed ? (cnt >= b.max ? "Предел" : "В очереди") : S.queue.length >= qMax ? "Очередь полна" : "Построить"}</button>${craftPlan ? `<button class="btn btn-s btn-g" data-a="quickCraftCost" data-kind="bld" data-id="${id}" data-tip="Создать недостающие детали из запасов: ${esc(craftSpendStr(craftPlan.netSpent))}">⚒️ Докрафтить</button>` : ""}${demHtml}</div>` : `<div class="lockline">🔒 ${lockReasons.join(" · ")}</div>`}</div>`;
   }
   html += `</div>`;
   return html;
@@ -1448,7 +1490,26 @@ function viewCraft() {
        maxRes &&
        (maxRes.batches > 1 || (!afford && maxRes.batches === 1)) &&
        !(afford && maxRes.batches <= 5 && directMax === maxRes.batches);
-     return `<div class="rec-actions"><button class="btn btn-s ${afford ? "btn-p" : ""}" data-a="craft" data-id="${recKey}" data-n="1" ${afford ? "" : "disabled"}>Создать</button>${n5 > 1 ? `<button class="btn btn-s" data-a="craft" data-id="${recKey}" data-n="${n5}" ${afford ? "" : "disabled"}>${n5Label}</button>` : ""}${craftPlan ? `<button class="btn btn-s btn-g" data-a="quickCraftCost" data-kind="rec" data-id="${recKey}" data-tip="Создать недостающие компоненты на 1 шт.: ${esc(craftSpendStr(craftPlan.netSpent))}">⚒️ Докрафтить</button>` : ""}${maxPlan5 ? `<button class="btn btn-s btn-g" data-a="quickCraftMax" data-id="${recKey}" data-n="5" data-tip="Скрафтить +${maxPlan5.out} шт. с докрафтом деталей из: ${esc(craftSpendStr(maxPlan5.plan.netSpent))}">⚒️ ×5</button>` : ""}${showMaxBtn ? `<button class="btn btn-s btn-g" data-a="quickCraftMax" data-id="${recKey}" data-tip="Скрафтить максимум (+${maxRes.out} шт.) с докрафтом деталей из: ${esc(craftSpendStr(maxRes.plan.netSpent))}">⚒️ Макс (+${maxRes.out})</button>` : ""}
+     let salvCraftHtml = "";
+     if (
+       !r.id &&
+       typeof SALVAGE !== "undefined" &&
+       SALVAGE[r.o] &&
+       typeof salvageExcessCount === "function"
+     ) {
+       const ex = salvageExcessCount(r.o);
+       if (ex >= 1) {
+         const sp = SALVAGE[r.o];
+         const sChk = canSalvageItem(r.o, ex);
+         const outEx = Object.entries(sp.out)
+           .map(([ok, ov]) => `${ov * ex} ${RES[ok][1]}`)
+           .join(", ");
+         const sIcon = sp.forge ? "🔥" : "♻️";
+         const sVerb = sp.forge ? "Переплавить" : "Разобрать";
+         salvCraftHtml = `<button class="btn btn-s btn-d" data-a="salvage" data-id="${r.o}" data-n="${ex}" ${sChk.ok ? "" : "disabled"} data-tip="${esc(sChk.ok ? `${sVerb} лишнее (${ex} шт.) → ${outEx}` : sChk.why)}">${sIcon} Лишнее (${ex})</button>`;
+       }
+     }
+     return `<div class="rec-actions"><button class="btn btn-s ${afford ? "btn-p" : ""}" data-a="craft" data-id="${recKey}" data-n="1" ${afford ? "" : "disabled"}>Создать</button>${n5 > 1 ? `<button class="btn btn-s" data-a="craft" data-id="${recKey}" data-n="${n5}" ${afford ? "" : "disabled"}>${n5Label}</button>` : ""}${craftPlan ? `<button class="btn btn-s btn-g" data-a="quickCraftCost" data-kind="rec" data-id="${recKey}" data-tip="Создать недостающие детали из запасов: ${esc(craftSpendStr(craftPlan.netSpent))}">⚒️ Докрафтить</button>` : ""}${maxPlan5 ? `<button class="btn btn-s btn-g" data-a="quickCraftMax" data-id="${recKey}" data-n="5" data-tip="Скрафтить +${maxPlan5.out} шт. с докрафтом деталей из: ${esc(craftSpendStr(maxPlan5.plan.netSpent))}">⚒️ ×5</button>` : ""}${showMaxBtn ? `<button class="btn btn-s btn-g" data-a="quickCraftMax" data-id="${recKey}" data-tip="Скрафтить максимум (+${maxRes.out} шт.) с докрафтом деталей из: ${esc(craftSpendStr(maxRes.plan.netSpent))}">⚒️ Макс (+${maxRes.out})</button>` : ""}${salvCraftHtml}
    ${r.auto ? `<label class="auto-t"><input type="checkbox" data-ch="auto" data-id="${recKey}" ${S.auto[recKey] ? "checked" : ""} ${autoOk ? "" : "disabled"}> авто${autoPaused ? " (пауза)" : typeof isAutoOn === "function" && isAutoOn("craftLimits") ? ` (до ${getAutoLimit(r.o)})` : ""}</label>` : ""}</div>`;
    })()}</div>`;
     });

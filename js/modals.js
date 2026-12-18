@@ -646,6 +646,30 @@ function openWarehouseModal(filter, search) {
           isFood && r[4] > 0
             ? `· <span class="inf">сытность ${r[4]}</span>`
             : "";
+        let salvHtml = "";
+        const haveInt = Math.floor(stock(k) + 1e-6);
+        if (typeof SALVAGE !== "undefined" && SALVAGE[k] && haveInt >= 1) {
+          const sp = SALVAGE[k];
+          const sChk =
+            typeof canSalvageItem === "function"
+              ? canSalvageItem(k, 1)
+              : { ok: true, why: "" };
+          const out1 = Object.entries(sp.out)
+            .map(([ok, ov]) => `${ov} ${RES[ok][1]}`)
+            .join(", ");
+          const verb = sp.forge ? "Переплавить" : "Разобрать";
+          const sIcon = sp.forge ? "🔥" : "♻️";
+          salvHtml += `<button class="btn btn-s btn-d" data-a="salvage" data-id="${k}" data-n="1" ${sChk.ok ? "" : "disabled"} data-tip="${esc(sChk.ok ? `${verb} 1 шт. → ${out1}` : sChk.why)}">${sIcon} ${verb}</button>`;
+          if (sChk.ok && typeof salvageExcessCount === "function") {
+            const ex = salvageExcessCount(k);
+            if (ex >= 2) {
+              const outAll = Object.entries(sp.out)
+                .map(([ok, ov]) => `${ov * ex} ${RES[ok][1]}`)
+                .join(", ");
+              salvHtml += `<button class="btn btn-s btn-d" data-a="salvage" data-id="${k}" data-n="${ex}" data-tip="${esc(`${verb} все лишние (${ex} шт.) → ${outAll}`)}">${sIcon} Лишнее (${ex})</button>`;
+            }
+          }
+        }
 
         return `<div class="card wh-card ${isPinned ? "pinned" : ""}">
           <div class="wh-top">
@@ -660,9 +684,10 @@ function openWarehouseModal(filter, search) {
               ${isMaxed ? `<div class="tag ok" style="margin-top:2px;font-size:10px">предел</div>` : ""}
             </div>
           </div>
-          <div class="wh-actions">
+          <div class="wh-actions" style="flex-wrap:wrap">
             <button class="btn btn-s ${isPinned ? "btn-p" : ""}" data-a="togglePin" data-id="${k}" ${!isPinned && pinFull ? "disabled" : ""} data-tip="${isPinned ? "Снять с верхней панели" : pinFull ? "Лимит 8/8 достигнут" : "Закрепить на верхней панели"}">${isPinned ? "📌 В шапке" : "📌 Закрепить"}</button>
             ${rec ? (isMaxed ? `<button class="btn btn-s" disabled title="Достигнут предел бонуса">Предел (${cap})</button>` : `<button class="btn btn-s ${canCraft ? "btn-g" : ""}" data-a="craft" data-id="${recKey}" data-n="1" ${canCraft ? "" : "disabled"} data-tip="Создать 1 шт.">⚒️ Скрафтить</button>`) : ""}
+            ${salvHtml}
           </div>
         </div>`;
       })

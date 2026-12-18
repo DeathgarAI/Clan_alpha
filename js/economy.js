@@ -827,7 +827,11 @@ function autoToolTarget(id) {
         stock("bronzetool") * 2,
     );
   if (id === "spear")
-    return Math.max(1, workersOf("hunt").count + workersOf("warrior").count);
+    return typeof toolDemand === "function"
+      ? toolDemand("spear")
+      : Math.max(1, workersOf("hunt").count + workersOf("warrior").count);
+  if (id === "raft")
+    return typeof toolDemand === "function" ? toolDemand("raft") : 2;
   if (id === "net") return T && T.water ? workersOf("fish").count * 4 : 0;
   if (id === "clothes") return Math.ceil(popTotal() * 0.35);
   if (id === "scraper") return has("sewing") ? toolDemand("scraper") : 0;
@@ -1988,17 +1992,31 @@ function autoHousingTick() {
   const qMax = typeof buildQueueMax === "function" ? buildQueueMax() : 3;
   if (S.queue.length >= qMax) return;
 
-  const queuedHuts = S.queue.filter((q) => q.id === "hut").length;
-  const queuedHouses = S.queue.filter((q) => q.id === "house").length;
-  const projectedCap = housingCap() + queuedHuts * 4 + queuedHouses * 8;
+  const queuedCap = S.queue.reduce(
+    (sum, q) => sum + ((BUILDINGS[q.id] && BUILDINGS[q.id].seats) || 0),
+    0,
+  );
+  const projectedCap = housingCap() + queuedCap;
   if (popTotal() < projectedCap) return;
 
-  // Предпочитаем каменный Дом (+8 мест), если изучено Строительство и хватает ресурсов
-  const preferHouse = has("construction") && BUILDINGS.house;
+  const canBld = (id) => {
+    const b = BUILDINGS[id];
+    const q = S.queue.filter((x) => x.id === id).length;
+    return (
+      b &&
+      (!b.t || has(b.t)) &&
+      (!b.stage || S.stage >= b.stage) &&
+      bcount(id) + q < b.max
+    );
+  };
+
   let targetType = "hut";
   let bldDef = BUILDINGS.hut;
 
-  if (preferHouse && canPay(BUILDINGS.house.cost)) {
+  if (canBld("quarter") && canPay(BUILDINGS.quarter.cost)) {
+    targetType = "quarter";
+    bldDef = BUILDINGS.quarter;
+  } else if (canBld("house") && canPay(BUILDINGS.house.cost)) {
     targetType = "house";
     bldDef = BUILDINGS.house;
   } else if (
@@ -2381,6 +2399,141 @@ function repairAllBuildings() {
   }
   return fixed;
 }
+
+function demolishRefund(id, count = 1) {
+  const b = BUILDINGS[id];
+  if (!b || !b.cost || count <= 0) return {};
+  const condMult = (typeof bldCond === "function" ? bldCond(id) : 100) / 100;
+  const rate = 0.35 * condMult;
+  const out = {};
+  for (const k in b.cost) {
+    const perOne = Math.floor(b.cost[k] * rate);
+    if (perOne > 0) out[k] = perOne * count;
+  }
+  return out;
+}
+
+function maxDemolishCount(id) {
+  if (!S || !BUILDINGS[id]) return 0;
+  const cnt = bcount(id);
+  if (cnt <= 0 || id === "hearth") return 0;
+  if (id === "launchpad" && S.voyage > 0) return 0;
+  const seats = BUILDINGS[id].seats || 0;
+  if (seats > 0) {
+    const freeSeats = Math.max(0, housingCap() - popTotal());
+    return Math.min(cnt, Math.floor(freeSeats / seats));
+  }
+  return cnt;
+}
+
+function canDemolishBuilding(id, count = 1) {
+  if (!S) return { ok: false, why: "Нет активной игры" };
+  const b = BUILDINGS[id];
+  if (!b) return { ok: false, why: "Неизвестная постройка" };
+  const n = Math.floor(Number(count) || 0);
+  if (n <= 0) return { ok: false, why: "Некорректное количество" };
+  if (id === "hearth") {
+    return { ok: false, why: "Очаг нельзя разобрать — это сердце поселения" };
+  }
+  if (id === "launchpad" && S.voyage > 0) {
+    return {
+      ok: false,
+      why: "Ковчег уже в пути — нельзя разбирать космодром",
+    };
+  }
+  if (bcount(id) < n) return { ok: false, why: "Недостаточно построек" };
+  const seats = b.seats || 0;
+  if (seats > 0) {
+    const free = housingCap() - popTotal();
+    const need = seats * n;
+    if (free < need) {
+      return {
+        ok: false,
+        why: `Нужно ещё ${need - Math.max(0, free)} свободных мест для расселения`,
+      };
+    }
+  }
+  return { ok: true, why: "" };
+}
+
+function demolishBuilding(id, count = 1) {
+  const chk = canDemolishBuilding(id, count);
+  if (!chk.ok) return chk;
+  const n = Math.floor(Number(count) || 0);
+  const b = BUILDINGS[id];
+  const refund = demolishRefund(id, n);
+  S.bld[id] = Math.max(0, (S.bld[id] || 0) - n);
+  for (const k in refund) addRes(k, refund[k]);
+  if (S.bld[id] <= 0) {
+    if (S.bldCond) S.bldCond[id] = 100;
+    if (S.bldPaused) delete S.bldPaused[id];
+    if (S.bldActive) S.bldActive[id] = 1;
+  }
+  const retStr = Object.entries(refund)
+    .map(([k, v]) => `${v} ${RES[k][1]}`)
+    .join(", ");
+  if (typeof log === "function") {
+    log(
+      "people",
+      "🧹",
+      `${b.seats ? "Расселено и разобрано" : "Разобрано"}: <b>${b.n}</b>${n > 1 ? ` ×${n}` : ""}${retStr ? ` (возврат: ${retStr})` : ""}.`,
+    );
+  }
+  return { ok: true, count: n, refund };
+}
+
+function salvageExcessCount(id) {
+  if (!S || typeof SALVAGE === "undefined" || !SALVAGE[id]) return 0;
+  const have = Math.floor(stock(id) + 1e-6);
+  if (have <= 0) return 0;
+  const dem =
+    typeof toolDemand === "function"
+      ? Math.max(0, Math.ceil(toolDemand(id)))
+      : 0;
+  return Math.max(0, have - dem);
+}
+
+function canSalvageItem(id, count = 1) {
+  if (!S) return { ok: false, why: "Нет активной игры" };
+  const sp = typeof SALVAGE !== "undefined" ? SALVAGE[id] : null;
+  if (!sp) return { ok: false, why: "Этот предмет нельзя разобрать" };
+  const n = Math.floor(Number(count) || 0);
+  if (n <= 0) return { ok: false, why: "Некорректное количество" };
+  if (sp.forge && bcount("forge") <= 0) {
+    return { ok: false, why: "Для переплавки требуется Кузница" };
+  }
+  if (Math.floor(stock(id) + 1e-6) < n) {
+    return { ok: false, why: "Недостаточно предметов на складе" };
+  }
+  return { ok: true, why: "" };
+}
+
+function salvageItem(id, count = 1) {
+  const chk = canSalvageItem(id, count);
+  if (!chk.ok) return chk;
+  const n = Math.floor(Number(count) || 0);
+  const sp = SALVAGE[id];
+  addRes(id, -n);
+  const got = {};
+  for (const k in sp.out) {
+    const amt = sp.out[k] * n;
+    if (amt > 0) {
+      addRes(k, amt);
+      got[k] = amt;
+    }
+  }
+  const outStr = Object.entries(got)
+    .map(([k, v]) => `${v} ${RES[k][1]}`)
+    .join(", ");
+  if (typeof log === "function") {
+    log(
+      "people",
+      sp.forge ? "🔥" : "♻️",
+      `${sp.forge ? "Переплавлено" : "Разобрано"}: <b>${RES[id][1]} ${RES[id][0]}</b> ×${n} → ${outStr}.`,
+    );
+  }
+  return { ok: true, count: n, got, forge: !!sp.forge };
+}
 /* === БЕЗОПАСНЫЙ ЭКСПОРТ ДЛЯ VITEST (в браузере module не определён, блок пропускается) === */
 /* === НЕ УДАЛЯТЬ, НУЖНО ДЛЯ ТЕСТИРОВАНИЯ === */
 if (typeof module !== "undefined" && module.exports) {
@@ -2389,6 +2542,13 @@ if (typeof module !== "undefined" && module.exports) {
     getUpkeepYearRecipe,
     upkeepTick,
     repairAllBuildings,
+    demolishRefund,
+    maxDemolishCount,
+    canDemolishBuilding,
+    demolishBuilding,
+    salvageExcessCount,
+    canSalvageItem,
+    salvageItem,
     constructCoeff,
     applySpoilage,
     minerYields,
@@ -2429,6 +2589,13 @@ if (typeof module !== "undefined" && module.exports) {
     getUpkeepYearRecipe,
     upkeepTick,
     repairAllBuildings,
+    demolishRefund,
+    maxDemolishCount,
+    canDemolishBuilding,
+    demolishBuilding,
+    salvageExcessCount,
+    canSalvageItem,
+    salvageItem,
     constructCoeff,
     applySpoilage,
     minerYields,
