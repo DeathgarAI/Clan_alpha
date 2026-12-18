@@ -1,0 +1,3348 @@
+{
+ "date": "2026-12-18",
+ "jsFiles": 30,
+ "totalLoc": 34863,
+ "exportedNamesUnique": 513,
+ "exportedNamesTotal": 513,
+ "duplicateExportNames": {},
+ "futureImportStatements": 1107,
+ "newExportNeeds": {
+  "ui.js": [
+   "AI_STRAT",
+   "D",
+   "appendLogNode",
+   "chronVisible",
+   "layout",
+   "markAll",
+   "pointerHeld",
+   "rebuildLog",
+   "renderAll",
+   "renderDecision",
+   "renderFilters",
+   "renderPanel",
+   "renderStatus",
+   "renderTabs",
+   "renderWarBanner",
+   "resChips",
+   "rescueNodes"
+  ],
+  "util.js": [
+   "S",
+   "buildQueueMax"
+  ],
+  "main.js": [
+   "cv",
+   "gameOverFn",
+   "last",
+   "parts",
+   "pauseGame",
+   "runQuickCraft",
+   "save",
+   "tick"
+  ],
+  "map.js": [
+   "T"
+  ],
+  "tutorial.js": [
+   "activeTutSteps",
+   "currentTutStep",
+   "endTutorial",
+   "isFirstTimePlayer",
+   "loadAdvisorState",
+   "markOnboarded",
+   "openAdvisorSettings",
+   "openWelcome",
+   "renderAdvisor",
+   "renderTutorialStep",
+   "saveAdvisorState",
+   "startTutorial",
+   "tutActive",
+   "tutIndex"
+  ],
+  "wiki.js": [
+   "WIKI",
+   "openWiki"
+  ],
+  "professions.js": [
+   "STARTER_JOBS"
+  ],
+  "research.js": [
+   "techSeqValid"
+  ]
+ },
+ "hiddenEdgeCount": 83,
+ "hiddenEdges": {
+  "ai_diplomacy.js→ui.js": 1,
+  "ai_diplomacy.js→util.js": 1,
+  "audio.js→util.js": 1,
+  "automation.js→util.js": 1,
+  "data.js→main.js": 1,
+  "diplomacy.js→ui.js": 3,
+  "diplomacy.js→util.js": 1,
+  "economy.js→main.js": 1,
+  "economy.js→map.js": 1,
+  "economy.js→ui.js": 1,
+  "economy.js→util.js": 2,
+  "events.js→main.js": 1,
+  "events.js→ui.js": 3,
+  "events.js→util.js": 1,
+  "events_data.js→main.js": 1,
+  "events_data.js→map.js": 1,
+  "events_data.js→ui.js": 1,
+  "events_data.js→util.js": 1,
+  "events_era2.js→map.js": 1,
+  "events_era2.js→ui.js": 1,
+  "events_era2.js→util.js": 1,
+  "events_era3.js→ui.js": 1,
+  "events_era3.js→util.js": 1,
+  "events_era4.js→map.js": 1,
+  "events_era4.js→ui.js": 1,
+  "events_era4.js→util.js": 1,
+  "events_era5.js→map.js": 1,
+  "events_era5.js→ui.js": 1,
+  "events_era5.js→util.js": 1,
+  "events_surplus.js→main.js": 2,
+  "events_surplus.js→map.js": 1,
+  "events_surplus.js→ui.js": 1,
+  "events_surplus.js→util.js": 1,
+  "evolution.js→ui.js": 1,
+  "evolution.js→util.js": 1,
+  "main.js→map.js": 1,
+  "main.js→tutorial.js": 13,
+  "main.js→ui.js": 12,
+  "main.js→util.js": 2,
+  "map.js→ui.js": 1,
+  "map.js→util.js": 1,
+  "mapView.js→main.js": 1,
+  "mapView.js→ui.js": 2,
+  "mapView.js→util.js": 1,
+  "market.js→util.js": 1,
+  "modals.js→main.js": 2,
+  "modals.js→tutorial.js": 1,
+  "modals.js→util.js": 1,
+  "modals.js→wiki.js": 1,
+  "people.js→main.js": 2,
+  "people.js→map.js": 1,
+  "people.js→ui.js": 3,
+  "people.js→util.js": 1,
+  "professions.js→map.js": 1,
+  "professions.js→ui.js": 1,
+  "professions.js→util.js": 1,
+  "research.js→ui.js": 1,
+  "research.js→util.js": 1,
+  "simulation.js→main.js": 1,
+  "simulation.js→map.js": 1,
+  "simulation.js→ui.js": 3,
+  "simulation.js→util.js": 1,
+  "storage.js→util.js": 1,
+  "tooltip.js→main.js": 1,
+  "tooltip.js→tutorial.js": 3,
+  "tooltip.js→ui.js": 1,
+  "tooltip.js→wiki.js": 2,
+  "tutorial.js→map.js": 1,
+  "tutorial.js→ui.js": 3,
+  "tutorial.js→util.js": 1,
+  "ui.js→main.js": 2,
+  "ui.js→map.js": 1,
+  "ui.js→professions.js": 1,
+  "ui.js→research.js": 1,
+  "ui.js→tutorial.js": 1,
+  "ui.js→util.js": 2,
+  "util.js→main.js": 2,
+  "util.js→map.js": 1,
+  "util.js→tutorial.js": 1,
+  "util.js→ui.js": 3,
+  "wiki.js→main.js": 1,
+  "world.js→ui.js": 1,
+  "world.js→util.js": 1
+ },
+ "hiddenNameConsumers": {
+  "ui/D": 18,
+  "util/S": 26,
+  "main/parts": 4,
+  "ui/markAll": 6,
+  "ui/renderAll": 5,
+  "main/gameOverFn": 3,
+  "map/T": 13,
+  "util/buildQueueMax": 3,
+  "main/save": 5,
+  "ui/renderDecision": 2,
+  "main/last": 1,
+  "tutorial/isFirstTimePlayer": 1,
+  "tutorial/markOnboarded": 1,
+  "tutorial/openWelcome": 1,
+  "tutorial/startTutorial": 1,
+  "tutorial/endTutorial": 1,
+  "tutorial/renderTutorialStep": 1,
+  "tutorial/loadAdvisorState": 2,
+  "tutorial/saveAdvisorState": 1,
+  "tutorial/renderAdvisor": 2,
+  "tutorial/openAdvisorSettings": 1,
+  "tutorial/activeTutSteps": 1,
+  "tutorial/tutIndex": 2,
+  "tutorial/tutActive": 3,
+  "ui/rebuildLog": 1,
+  "ui/renderStatus": 1,
+  "ui/renderTabs": 2,
+  "ui/renderPanel": 2,
+  "ui/rescueNodes": 1,
+  "ui/layout": 1,
+  "ui/renderWarBanner": 1,
+  "ui/renderFilters": 1,
+  "main/cv": 1,
+  "ui/resChips": 1,
+  "ui/AI_STRAT": 1,
+  "main/pauseGame": 2,
+  "wiki/openWiki": 2,
+  "main/runQuickCraft": 1,
+  "tutorial/currentTutStep": 1,
+  "ui/pointerHeld": 1,
+  "wiki/WIKI": 1,
+  "professions/STARTER_JOBS": 1,
+  "research/techSeqValid": 1,
+  "main/tick": 1,
+  "ui/appendLogNode": 1,
+  "ui/chronVisible": 1
+ },
+ "moduleSideEffects": {
+  "main.js": [
+   "document.addEventListener",
+   "window.addEventListener",
+   "window.matchMedia"
+  ],
+  "tutorial.js": [
+   "document.addEventListener",
+   "window.addEventListener"
+  ],
+  "ui.js": [
+   "document.addEventListener",
+   "tip.addEventListener"
+  ],
+  "wiki.js": [
+   "document.addEventListener"
+  ]
+ },
+ "sccCyclesFull": [
+  [
+   "main.js",
+   "map.js",
+   "professions.js",
+   "research.js",
+   "tutorial.js",
+   "ui.js",
+   "util.js"
+  ]
+ ],
+ "typeofFunctionChecks": 615,
+ "stockCalls": 572,
+ "bareSAssignments": {
+  "main.js": 4,
+  "util.js": 1
+ },
+ "bareTAssignments": {
+  "main.js": 1,
+  "map.js": 2
+ },
+ "globalThisRefsInCode": {
+  "util.js": 3
+ },
+ "sccCycles": [
+  [
+   "audio.js",
+   "map.js",
+   "storage.js",
+   "util.js"
+  ],
+  [
+   "economy.js",
+   "events.js",
+   "events_data.js",
+   "events_surplus.js",
+   "modals.js",
+   "people.js",
+   "tooltip.js",
+   "tutorial.js"
+  ],
+  [
+   "ai_diplomacy.js",
+   "diplomacy.js",
+   "world.js"
+  ]
+ ],
+ "twoCycles": [
+  [
+   "ai_diplomacy.js",
+   "diplomacy.js"
+  ],
+  [
+   "events.js",
+   "events_data.js"
+  ],
+  [
+   "events.js",
+   "events_surplus.js"
+  ],
+  [
+   "map.js",
+   "util.js"
+  ],
+  [
+   "modals.js",
+   "people.js"
+  ],
+  [
+   "storage.js",
+   "util.js"
+  ],
+  [
+   "tooltip.js",
+   "tutorial.js"
+  ]
+ ],
+ "graph": {
+  "ai_diplomacy.js": {
+   "data.js": {
+    "names": [
+     "RES"
+    ],
+    "refs": 3
+   },
+   "diplomacy.js": {
+    "names": [
+     "setDipCd"
+    ],
+    "refs": 4
+   },
+   "tooltip.js": {
+    "names": [
+     "tip"
+    ],
+    "refs": 7
+   },
+   "util.js": {
+    "names": [
+     "chance",
+     "clamp",
+     "ruler",
+     "lvl",
+     "effBcount",
+     "has",
+     "militaryPower",
+     "defensePower",
+     "log",
+     "toast"
+    ],
+    "refs": 28
+   }
+  },
+  "audio.js": {
+   "storage.js": {
+    "names": [
+     "getPref"
+    ],
+    "refs": 10
+   },
+   "util.js": {
+    "names": [
+     "uiRnd"
+    ],
+    "refs": 4
+   }
+  },
+  "automation.js": {},
+  "data.js": {},
+  "diplomacy.js": {
+   "ai_diplomacy.js": {
+    "names": [
+     "addInfamy",
+     "aiGiftDelta",
+     "aiDealEval"
+    ],
+    "refs": 18
+   },
+   "audio.js": {
+    "names": [
+     "SFX"
+    ],
+    "refs": 14
+   },
+   "automation.js": {
+    "names": [
+     "ensureAutoCfg"
+    ],
+    "refs": 2
+   },
+   "data.js": {
+    "names": [
+     "SKILLS",
+     "NAMES_M",
+     "NAMES_F"
+    ],
+    "refs": 10
+   },
+   "map.js": {
+    "names": [
+     "claimTerritory"
+    ],
+    "refs": 2
+   },
+   "people.js": {
+    "names": [
+     "newPerson",
+     "killPerson"
+    ],
+    "refs": 3
+   },
+   "util.js": {
+    "names": [
+     "$",
+     "irnd",
+     "pick",
+     "chance",
+     "clamp",
+     "stock",
+     "addRes",
+     "foodUnits",
+     "removeFood",
+     "byId",
+     "alive",
+     "ruler",
+     "age",
+     "lvl",
+     "kidsOf",
+     "popTotal",
+     "realmPop",
+     "has",
+     "namedWorkers",
+     "workersOf",
+     "housingCap",
+     "rulingDyn",
+     "submitted",
+     "prestige",
+     "militaryPower",
+     "log",
+     "toast",
+     "scoutCost",
+     "giftCostOf",
+     "tradeCostOf",
+     "maxTradeRoutes",
+     "canReachPeace",
+     "canReachWar",
+     "scoutCostFor",
+     "giftCostFor",
+     "isPlayerControlled",
+     "canAddNamedToDyn"
+    ],
+    "refs": 158
+   },
+   "world.js": {
+    "names": [
+     "militaryPowerOnFront",
+     "aiWeapon",
+     "genEntity",
+     "aiDefensePower",
+     "loseAbstractWarriors"
+    ],
+    "refs": 10
+   }
+  },
+  "economy.js": {
+   "audio.js": {
+    "names": [
+     "SFX"
+    ],
+    "refs": 1
+   },
+   "automation.js": {
+    "names": [
+     "isAutoOn",
+     "getAutoLimit"
+    ],
+    "refs": 40
+   },
+   "data.js": {
+    "names": [
+     "RES",
+     "FOOD_ORDER",
+     "FOOD_JOBS",
+     "ANIMALS",
+     "FISH",
+     "RECIPES",
+     "ITEM_CAPS",
+     "SALVAGE",
+     "SKILLS",
+     "JOBS",
+     "BUILDINGS",
+     "DIFF"
+    ],
+    "refs": 120
+   },
+   "map.js": {
+    "names": [
+     "entAccess",
+     "takeTrees",
+     "takeMin",
+     "takeFlora",
+     "floraSeasonTick",
+     "huntOnce",
+     "fishOnce",
+     "plantTrees",
+     "stockFish",
+     "stockAnimals",
+     "fishTable"
+    ],
+    "refs": 20
+   },
+   "people.js": {
+    "names": [
+     "killPerson",
+     "awaitsChildWindow"
+    ],
+    "refs": 4
+   },
+   "professions.js": {
+    "names": [
+     "jobAssignable",
+     "autoJobFor"
+    ],
+    "refs": 30
+   },
+   "util.js": {
+    "names": [
+     "$",
+     "rnd",
+     "irnd",
+     "chance",
+     "clamp",
+     "esc",
+     "stock",
+     "addRes",
+     "canPay",
+     "pay",
+     "foodUnits",
+     "removeFood",
+     "byId",
+     "alive",
+     "ruler",
+     "age",
+     "lvl",
+     "jlvl",
+     "spouseOf",
+     "popTotal",
+     "realmPop",
+     "eraAvg",
+     "bcount",
+     "bldCond",
+     "isBldPaused",
+     "effBcount",
+     "has",
+     "skillMult",
+     "jobReady",
+     "jobCapPlaces",
+     "recId",
+     "findRecipe",
+     "recUnlocked",
+     "isRecAutoOn",
+     "namedWorkers",
+     "workersOf",
+     "assigned",
+     "housingCap",
+     "rulingDyn",
+     "knMult",
+     "warHeat",
+     "stabilityState",
+     "defensePower",
+     "log",
+     "toast",
+     "maybeAutoPause",
+     "toolDemand",
+     "jobLock",
+     "ensureDynFields",
+     "totalDemo",
+     "isPlayerControlled",
+     "playerDemoAdults",
+     "reconcileJobsBySource"
+    ],
+    "refs": 531
+   }
+  },
+  "events.js": {
+   "audio.js": {
+    "names": [
+     "SFX"
+    ],
+    "refs": 3
+   },
+   "data.js": {
+    "names": [
+     "RES"
+    ],
+    "refs": 6
+   },
+   "events_data.js": {
+    "names": [
+     "EVENTS"
+    ],
+    "refs": 6
+   },
+   "events_surplus.js": {
+    "names": [
+     "evalSurplusSlot"
+    ],
+    "refs": 2
+   },
+   "map.js": {
+    "names": [
+     "rebuildTerritory"
+    ],
+    "refs": 6
+   },
+   "util.js": {
+    "names": [
+     "$",
+     "rnd",
+     "irnd",
+     "stock",
+     "foodUnits",
+     "alive",
+     "popTotal",
+     "knMult",
+     "toast"
+    ],
+    "refs": 48
+   }
+  },
+  "events_data.js": {
+   "audio.js": {
+    "names": [
+     "SFX"
+    ],
+    "refs": 4
+   },
+   "automation.js": {
+    "names": [
+     "ensureAutoCfg"
+    ],
+    "refs": 2
+   },
+   "data.js": {
+    "names": [
+     "RES",
+     "FOOD_ORDER",
+     "ANIMALS",
+     "SKILLS",
+     "JOBS",
+     "NAMES_M",
+     "NAMES_F",
+     "TRAITS"
+    ],
+    "refs": 52
+   },
+   "events.js": {
+    "names": [
+     "hasEventPressure",
+     "triggerEventById"
+    ],
+    "refs": 12
+   },
+   "map.js": {
+    "names": [
+     "nearestEntToTile",
+     "claimRadius",
+     "rebuildTerritory",
+     "takeTrees",
+     "huntOnce"
+    ],
+    "refs": 11
+   },
+   "people.js": {
+    "names": [
+     "newPerson",
+     "heirRelationLabel",
+     "killPerson",
+     "heirCandidates"
+    ],
+    "refs": 17
+   },
+   "professions.js": {
+    "names": [
+     "evolvePersonJob",
+     "rankJobsFor",
+     "bestJobFor",
+     "assignApprentices"
+    ],
+    "refs": 10
+   },
+   "storage.js": {
+    "names": [
+     "saveGamePrefs"
+    ],
+    "refs": 2
+   },
+   "util.js": {
+    "names": [
+     "$",
+     "irnd",
+     "pick",
+     "chance",
+     "clamp",
+     "esc",
+     "stock",
+     "addRes",
+     "foodUnits",
+     "removeFood",
+     "byId",
+     "alive",
+     "ruler",
+     "age",
+     "lvl",
+     "jlvl",
+     "capJobsToAdults",
+     "kidsOf",
+     "popTotal",
+     "bcount",
+     "has",
+     "jobReady",
+     "namedWorkers",
+     "workersOf",
+     "housingCap",
+     "rulingDyn",
+     "knMult",
+     "militaryPower",
+     "log",
+     "toast",
+     "isPlayerControlled"
+    ],
+    "refs": 651
+   }
+  },
+  "events_era2.js": {
+   "audio.js": {
+    "names": [
+     "SFX"
+    ],
+    "refs": 24
+   },
+   "data.js": {
+    "names": [
+     "FOOD_ORDER",
+     "SKILLS",
+     "JOBS"
+    ],
+    "refs": 71
+   },
+   "events.js": {
+    "names": [
+     "hasEventPressure",
+     "registerEvents",
+     "eraMetalOffer",
+     "eraScale",
+     "eraFoodCost",
+     "eraXpGain"
+    ],
+    "refs": 126
+   },
+   "map.js": {
+    "names": [
+     "rebuildTerritory",
+     "takeTrees",
+     "plantTrees",
+     "stockFish",
+     "stockAnimals"
+    ],
+    "refs": 5
+   },
+   "people.js": {
+    "names": [
+     "killPerson"
+    ],
+    "refs": 1
+   },
+   "util.js": {
+    "names": [
+     "$",
+     "irnd",
+     "pick",
+     "chance",
+     "clamp",
+     "stock",
+     "addRes",
+     "foodUnits",
+     "removeFood",
+     "alive",
+     "age",
+     "popTotal",
+     "bcount",
+     "has",
+     "namedWorkers",
+     "workersOf",
+     "rulingDyn",
+     "knMult",
+     "militaryPower",
+     "log"
+    ],
+    "refs": 412
+   }
+  },
+  "events_era3.js": {
+   "audio.js": {
+    "names": [
+     "SFX"
+    ],
+    "refs": 3
+   },
+   "events.js": {
+    "names": [
+     "registerEvents"
+    ],
+    "refs": 2
+   },
+   "util.js": {
+    "names": [
+     "clamp",
+     "stock",
+     "addRes",
+     "ruler",
+     "lvl",
+     "bcount",
+     "has",
+     "rulingDyn",
+     "knMult",
+     "log"
+    ],
+    "refs": 45
+   }
+  },
+  "events_era4.js": {
+   "audio.js": {
+    "names": [
+     "SFX"
+    ],
+    "refs": 18
+   },
+   "data.js": {
+    "names": [
+     "RES",
+     "SKILLS",
+     "JOBS"
+    ],
+    "refs": 38
+   },
+   "economy.js": {
+    "names": [
+     "completeBuildHead"
+    ],
+    "refs": 2
+   },
+   "events.js": {
+    "names": [
+     "addEventPressure",
+     "clearEventPressure",
+     "registerEvents",
+     "eraMetalOffer",
+     "eraScale",
+     "eraFoodCost",
+     "eraXpGain"
+    ],
+    "refs": 68
+   },
+   "util.js": {
+    "names": [
+     "$",
+     "pick",
+     "clamp",
+     "stock",
+     "addRes",
+     "foodUnits",
+     "removeFood",
+     "alive",
+     "ruler",
+     "age",
+     "lvl",
+     "capJobsToAdults",
+     "popTotal",
+     "bcount",
+     "has",
+     "namedWorkers",
+     "housingCap",
+     "rulingDyn",
+     "knMult",
+     "log",
+     "livingDynasties"
+    ],
+    "refs": 300
+   }
+  },
+  "events_era5.js": {
+   "audio.js": {
+    "names": [
+     "SFX"
+    ],
+    "refs": 10
+   },
+   "data.js": {
+    "names": [
+     "SKILLS",
+     "JOBS"
+    ],
+    "refs": 19
+   },
+   "economy.js": {
+    "names": [
+     "completeBuildHead"
+    ],
+    "refs": 2
+   },
+   "events.js": {
+    "names": [
+     "addEventPressure",
+     "clearEventPressure",
+     "registerEvents",
+     "eraScale",
+     "eraFoodCost",
+     "eraXpGain"
+    ],
+    "refs": 42
+   },
+   "util.js": {
+    "names": [
+     "$",
+     "pick",
+     "chance",
+     "clamp",
+     "stock",
+     "addRes",
+     "foodUnits",
+     "removeFood",
+     "alive",
+     "bcount",
+     "has",
+     "namedWorkers",
+     "workersOf",
+     "rulingDyn",
+     "knMult",
+     "log"
+    ],
+    "refs": 218
+   }
+  },
+  "events_surplus.js": {
+   "audio.js": {
+    "names": [
+     "SFX"
+    ],
+    "refs": 20
+   },
+   "automation.js": {
+    "names": [
+     "getAutoLimit"
+    ],
+    "refs": 2
+   },
+   "data.js": {
+    "names": [
+     "RES",
+     "ITEM_CAPS",
+     "SKILLS",
+     "JOBS",
+     "BUILDINGS"
+    ],
+    "refs": 10
+   },
+   "economy.js": {
+    "names": [
+     "completeBuildHead"
+    ],
+    "refs": 2
+   },
+   "events.js": {
+    "names": [
+     "addEventPressure",
+     "clearEventPressure",
+     "eraMatches",
+     "registerEvents"
+    ],
+    "refs": 37
+   },
+   "map.js": {
+    "names": [
+     "stockFish",
+     "stockAnimals"
+    ],
+    "refs": 2
+   },
+   "util.js": {
+    "names": [
+     "$",
+     "rnd",
+     "pick",
+     "clamp",
+     "esc",
+     "stock",
+     "addRes",
+     "foodUnits",
+     "removeFood",
+     "alive",
+     "age",
+     "popTotal",
+     "bcount",
+     "bldCond",
+     "isBldPaused",
+     "has",
+     "rulingDyn",
+     "knMult",
+     "log"
+    ],
+    "refs": 269
+   }
+  },
+  "evolution.js": {
+   "automation.js": {
+    "names": [
+     "isAutoOn"
+    ],
+    "refs": 2
+   },
+   "data.js": {
+    "names": [
+     "JOB_TREE",
+     "SKILLS",
+     "JOBS",
+     "EVOLVE_LVL"
+    ],
+    "refs": 8
+   },
+   "events.js": {
+    "names": [
+     "enqueueDecision"
+    ],
+    "refs": 2
+   },
+   "professions.js": {
+    "names": [
+     "secEvolveLvl",
+     "isJobUnlockedForSettlement",
+     "getAvailableEvolutions",
+     "evolvePersonJob"
+    ],
+    "refs": 8
+   },
+   "util.js": {
+    "names": [
+     "alive",
+     "age",
+     "lvl",
+     "has",
+     "jobCapPlaces",
+     "workersOf",
+     "log",
+     "dynById",
+     "isPlayerControlled"
+    ],
+    "refs": 14
+   }
+  },
+  "main.js": {
+   "audio.js": {
+    "names": [
+     "AU",
+     "audioInit",
+     "droneEra",
+     "SFX",
+     "setMusicEnabled",
+     "setSfxEnabled"
+    ],
+    "refs": 136
+   },
+   "automation.js": {
+    "names": [
+     "AUTO_DEFAULTS",
+     "ensureAutoCfg",
+     "setAutoLimit",
+     "applyAutoPreset"
+    ],
+    "refs": 9
+   },
+   "data.js": {
+    "names": [
+     "RES",
+     "RECIPES",
+     "ITEM_CAPS",
+     "SKILLS",
+     "JOBS",
+     "BUILDINGS",
+     "TECHS",
+     "NAMES_M",
+     "NAMES_F",
+     "SET_NAMES",
+     "DIFF",
+     "LOGCATS",
+     "TICK_MS",
+     "SUB_TICKS",
+     "SAVE_KEY"
+    ],
+    "refs": 59
+   },
+   "diplomacy.js": {
+    "names": [
+     "entAction",
+     "toggleAmbassador",
+     "entMarryForPerson"
+    ],
+    "refs": 5
+   },
+   "economy.js": {
+    "names": [
+     "repairAllBuildings",
+     "demolishBuilding",
+     "salvageItem",
+     "completeBuildHead",
+     "moveBuildQueue",
+     "planCostCraft",
+     "planCraft",
+     "planMaxCraft",
+     "execCraftPlan",
+     "jobForRecipe",
+     "craftLeatherBatch",
+     "enforceJobLocks"
+    ],
+    "refs": 34
+   },
+   "events.js": {
+    "names": [
+     "enqueueDecision",
+     "resolveChoice"
+    ],
+    "refs": 3
+   },
+   "map.js": {
+    "names": [
+     "genMap",
+     "rebuildTerritory",
+     "buildTileBridge",
+     "destroyTileBridge"
+    ],
+    "refs": 9
+   },
+   "mapView.js": {
+    "names": [
+     "renderMapSubPanel",
+     "centerOffsetFor",
+     "animateMapTo",
+     "mapGeom",
+     "zoomMap",
+     "drawMap",
+     "updateMapCenterBtn"
+    ],
+    "refs": 16
+   },
+   "market.js": {
+    "names": [
+     "marketMaxBuy",
+     "marketMaxSell",
+     "marketBuy",
+     "marketSell",
+     "openMarketModal"
+    ],
+    "refs": 15
+   },
+   "modals.js": {
+    "names": [
+     "modalDismissable",
+     "openModal",
+     "closeModal",
+     "openSuccession",
+     "openProclaim",
+     "showGameOver",
+     "openSettingsModal",
+     "openAutoModal",
+     "openBonusesModal",
+     "openWarehouseModal",
+     "showHelp",
+     "openMarriageModal",
+     "openBorrowModal"
+    ],
+    "refs": 62
+   },
+   "people.js": {
+    "names": [
+     "newPerson",
+     "getSuccLaw",
+     "crown",
+     "marryWithLocal",
+     "marryWithOutside",
+     "requestDynWorkers",
+     "releaseDynWorkers"
+    ],
+    "refs": 16
+   },
+   "professions.js": {
+    "names": [
+     "baseSkillFor",
+     "isEvolvedSkill",
+     "getAvailableEvolutions",
+     "evolvePersonJob",
+     "jobAssignable",
+     "canPersonTakeJob",
+     "autoJobFor"
+    ],
+    "refs": 15
+   },
+   "research.js": {
+    "names": [
+     "queueTech",
+     "unqueueTech",
+     "moveQueueTech",
+     "clearTechQueue",
+     "researchTick"
+    ],
+    "refs": 6
+   },
+   "simulation.js": {
+    "names": [
+     "subTickSimulation",
+     "tickSimulation",
+     "checkObjectives",
+     "proclaim",
+     "distribute"
+    ],
+    "refs": 8
+   },
+   "storage.js": {
+    "names": [
+     "setPref",
+     "resetPrefs",
+     "loadGamePrefs",
+     "saveGamePrefs",
+     "validateSaveData",
+     "migrateSave"
+    ],
+    "refs": 32
+   },
+   "tutorial.js": {
+    "names": [
+     "TUT_STEPS",
+     "TUTORIALS",
+     "TUTORIAL_META"
+    ],
+    "refs": 6
+   },
+   "util.js": {
+    "names": [
+     "$",
+     "mulberry32",
+     "setRng",
+     "getRng",
+     "uiRnd",
+     "pick",
+     "clamp",
+     "sanitizeName",
+     "stock",
+     "addRes",
+     "canPay",
+     "pay",
+     "foodUnits",
+     "byId",
+     "alive",
+     "ruler",
+     "age",
+     "lvl",
+     "jlvl",
+     "popTotal",
+     "bcount",
+     "bldCond",
+     "isBldPaused",
+     "has",
+     "jobReady",
+     "jobCapPlaces",
+     "findRecipe",
+     "recUnlocked",
+     "namedWorkers",
+     "workersOf",
+     "assigned",
+     "submitted",
+     "prestige",
+     "militaryPower",
+     "log",
+     "toast",
+     "floaty",
+     "jobLock",
+     "invalidateDynIndex",
+     "isPlayerControlled",
+     "reconcileJobsBySource"
+    ],
+    "refs": 272
+   },
+   "world.js": {
+    "names": [
+     "setWarAllocation",
+     "warFrontShare",
+     "genRegion",
+     "aiDefensePower"
+    ],
+    "refs": 7
+   }
+  },
+  "map.js": {
+   "audio.js": {
+    "names": [
+     "SFX"
+    ],
+    "refs": 1
+   },
+   "data.js": {
+    "names": [
+     "ANIMALS",
+     "FISH",
+     "XENOFISH",
+     "MAP_SCALE",
+     "REGIONS"
+    ],
+    "refs": 21
+   },
+   "util.js": {
+    "names": [
+     "$",
+     "rnd",
+     "irnd",
+     "pick",
+     "chance",
+     "clamp",
+     "addRes",
+     "canPay",
+     "pay",
+     "has",
+     "submitted",
+     "log",
+     "toast",
+     "hasWaterCraft"
+    ],
+    "refs": 53
+   }
+  },
+  "mapView.js": {
+   "ai_diplomacy.js": {
+    "names": [
+     "aiAttitude",
+     "aiDesires",
+     "aiGiftDelta",
+     "aiDealEval",
+     "aiDealTipHtml"
+    ],
+    "refs": 18
+   },
+   "audio.js": {
+    "names": [
+     "SFX"
+    ],
+    "refs": 2
+   },
+   "automation.js": {
+    "names": [
+     "autoUnlocked",
+     "isAutoOn"
+    ],
+    "refs": 4
+   },
+   "data.js": {
+    "names": [
+     "RES",
+     "TERRAIN",
+     "STAGES"
+    ],
+    "refs": 13
+   },
+   "diplomacy.js": {
+    "names": [
+     "canAcceptPeace",
+     "vassalReq",
+     "dipCdLeft",
+     "assimilationCost",
+     "giftCoinCostOf"
+    ],
+    "refs": 11
+   },
+   "map.js": {
+    "names": [
+     "entAtTile",
+     "nearestEntToTile",
+     "entAccess",
+     "pathToEnt",
+     "BRIDGE_COSTS",
+     "canBuildBridgeAt",
+     "tileAt",
+     "animalSum",
+     "fishSum"
+    ],
+    "refs": 31
+   },
+   "simulation.js": {
+    "names": [
+     "reqEraForStage"
+    ],
+    "refs": 2
+   },
+   "tooltip.js": {
+    "names": [
+     "tip",
+     "hideTip",
+     "showTipAt"
+    ],
+    "refs": 19
+   },
+   "util.js": {
+    "names": [
+     "$",
+     "clamp",
+     "esc",
+     "fmt",
+     "stock",
+     "canPay",
+     "foodUnits",
+     "byId",
+     "ruler",
+     "age",
+     "kidsOf",
+     "realmPop",
+     "has",
+     "workersOf",
+     "submitted",
+     "prestige",
+     "militaryPower",
+     "scoutCost",
+     "giftCostOf",
+     "tradeCostOf",
+     "maxTradeRoutes",
+     "canReachPeace",
+     "canReachWar",
+     "isWaterCrossExtraCost",
+     "scoutCostFor",
+     "giftCostFor"
+    ],
+    "refs": 156
+   },
+   "world.js": {
+    "names": [
+     "warFrontShare",
+     "militaryPowerOnFront",
+     "aiDefensePower"
+    ],
+    "refs": 6
+   }
+  },
+  "market.js": {
+   "data.js": {
+    "names": [
+     "RES"
+    ],
+    "refs": 3
+   },
+   "modals.js": {
+    "names": [
+     "openModal"
+    ],
+    "refs": 1
+   },
+   "util.js": {
+    "names": [
+     "$",
+     "stock",
+     "addRes",
+     "effBcount",
+     "has",
+     "log",
+     "toast"
+    ],
+    "refs": 27
+   }
+  },
+  "modals.js": {
+   "audio.js": {
+    "names": [
+     "SFX"
+    ],
+    "refs": 2
+   },
+   "automation.js": {
+    "names": [
+     "ensureAutoCfg",
+     "autoUnlocked"
+    ],
+    "refs": 3
+   },
+   "data.js": {
+    "names": [
+     "RES",
+     "RECIPES",
+     "ITEM_CAPS",
+     "SALVAGE",
+     "SKILLS",
+     "JOBS",
+     "STAGES",
+     "TRAITS",
+     "DIFF",
+     "EVOLVE_LVL"
+    ],
+    "refs": 23
+   },
+   "economy.js": {
+    "names": [
+     "salvageExcessCount",
+     "canSalvageItem",
+     "constructCoeff"
+    ],
+    "refs": 5
+   },
+   "people.js": {
+    "names": [
+     "getSuccLaw",
+     "heirCandidates",
+     "marriageCandidatesFor",
+     "dynBorrowEval"
+    ],
+    "refs": 7
+   },
+   "storage.js": {
+    "names": [
+     "loadPrefs"
+    ],
+    "refs": 2
+   },
+   "tooltip.js": {
+    "names": [
+     "tip"
+    ],
+    "refs": 1
+   },
+   "util.js": {
+    "names": [
+     "$",
+     "esc",
+     "fmt",
+     "stock",
+     "canPay",
+     "pay",
+     "foodUnits",
+     "byId",
+     "alive",
+     "ruler",
+     "age",
+     "lvl",
+     "popTotal",
+     "realmPop",
+     "bcount",
+     "effBcount",
+     "has",
+     "jobUnlocked",
+     "recUnlocked",
+     "workersOf",
+     "housingCap",
+     "rulingDyn",
+     "knMult",
+     "prestige",
+     "log",
+     "toast",
+     "dynById",
+     "isPlayerControlled",
+     "canAddNamedToDyn"
+    ],
+    "refs": 214
+   }
+  },
+  "people.js": {
+   "audio.js": {
+    "names": [
+     "SFX"
+    ],
+    "refs": 8
+   },
+   "automation.js": {
+    "names": [
+     "isAutoOn"
+    ],
+    "refs": 2
+   },
+   "data.js": {
+    "names": [
+     "JOB_TREE",
+     "SKILLS",
+     "JOBS",
+     "NAMES_M",
+     "NAMES_F",
+     "TRAITS",
+     "EPITHETS",
+     "MOTTOS",
+     "DIFF",
+     "DYN_COLORS"
+    ],
+    "refs": 39
+   },
+   "events.js": {
+    "names": [
+     "enqueueDecision"
+    ],
+    "refs": 2
+   },
+   "modals.js": {
+    "names": [
+     "closeModal",
+     "openSuccession"
+    ],
+    "refs": 3
+   },
+   "professions.js": {
+    "names": [
+     "isJobObsolete",
+     "jobAssignable",
+     "canPersonTakeJob",
+     "canPersonKeepJob",
+     "jobForSkill",
+     "bestJobFor",
+     "assignApprentices"
+    ],
+    "refs": 18
+   },
+   "storage.js": {
+    "names": [
+     "getPref"
+    ],
+    "refs": 2
+   },
+   "util.js": {
+    "names": [
+     "$",
+     "rnd",
+     "irnd",
+     "pick",
+     "chance",
+     "clamp",
+     "esc",
+     "sanitizeName",
+     "stock",
+     "addRes",
+     "foodUnits",
+     "removeFood",
+     "byId",
+     "alive",
+     "ruler",
+     "age",
+     "lvl",
+     "jlvl",
+     "capJobsToAdults",
+     "kidsOf",
+     "spouseOf",
+     "popTotal",
+     "has",
+     "jobReady",
+     "housingCap",
+     "rulingDyn",
+     "stabilityState",
+     "log",
+     "toast",
+     "maybeAutoPause",
+     "ensureDynFields",
+     "invalidateDynIndex",
+     "dynById",
+     "namedByDyn",
+     "livingDynasties",
+     "isPlayerControlled",
+     "canAddNamedToDyn",
+     "syncRulerDemo",
+     "trimSourceToCap",
+     "reconcileJobsBySource"
+    ],
+    "refs": 394
+   }
+  },
+  "professions.js": {
+   "data.js": {
+    "names": [
+     "JOB_TREE",
+     "FOOD_JOBS",
+     "SKILLS",
+     "JOBS",
+     "TECHS",
+     "EVOLVE_LVL",
+     "SEC_EVOLVE_LVL"
+    ],
+    "refs": 62
+   },
+   "util.js": {
+    "names": [
+     "$",
+     "rnd",
+     "irnd",
+     "pick",
+     "chance",
+     "esc",
+     "stock",
+     "foodUnits",
+     "byId",
+     "alive",
+     "age",
+     "lvl",
+     "jlvl",
+     "popTotal",
+     "effBcount",
+     "has",
+     "jobUnlocked",
+     "jobReady",
+     "jobCapPlaces",
+     "namedWorkers",
+     "workersOf",
+     "log",
+     "toast",
+     "dynById",
+     "isPlayerControlled"
+    ],
+    "refs": 88
+   }
+  },
+  "research.js": {
+   "audio.js": {
+    "names": [
+     "droneEra",
+     "SFX"
+    ],
+    "refs": 3
+   },
+   "automation.js": {
+    "names": [
+     "isAutoOn"
+    ],
+    "refs": 2
+   },
+   "data.js": {
+    "names": [
+     "TECHS",
+     "ERA_GATES"
+    ],
+    "refs": 13
+   },
+   "professions.js": {
+    "names": [
+     "migrateObsoleteJobs"
+    ],
+    "refs": 2
+   },
+   "util.js": {
+    "names": [
+     "$",
+     "has",
+     "log",
+     "toast",
+     "maybeAutoPause"
+    ],
+    "refs": 27
+   }
+  },
+  "simulation.js": {
+   "audio.js": {
+    "names": [
+     "SFX"
+    ],
+    "refs": 2
+   },
+   "automation.js": {
+    "names": [
+     "isAutoOn"
+    ],
+    "refs": 2
+   },
+   "data.js": {
+    "names": [
+     "FOOD_JOBS",
+     "JOBS",
+     "ERAS",
+     "STAGES",
+     "DIFF",
+     "SUB_TICKS"
+    ],
+    "refs": 22
+   },
+   "economy.js": {
+    "names": [
+     "upkeepTick",
+     "produce",
+     "consume",
+     "autoCraftTick",
+     "buildTick",
+     "buildSubTick",
+     "planNeedJobs",
+     "autoWorkersTick",
+     "autoHousingTick"
+    ],
+    "refs": 14
+   },
+   "events.js": {
+    "names": [
+     "maybeEvent"
+    ],
+    "refs": 1
+   },
+   "evolution.js": {
+    "names": [
+     "autoEvolveTick"
+    ],
+    "refs": 2
+   },
+   "map.js": {
+    "names": [
+     "genMap",
+     "absorbMap",
+     "rebuildTerritory",
+     "mapSeason",
+     "mapWarnings"
+    ],
+    "refs": 9
+   },
+   "modals.js": {
+    "names": [
+     "closeModal",
+     "openProclaim",
+     "showVictory"
+    ],
+    "refs": 4
+   },
+   "people.js": {
+    "names": [
+     "autoResolveSuccession",
+     "foundDynasty",
+     "foundCadet",
+     "heirPresumptive",
+     "killPerson",
+     "yearlyPeople",
+     "heirCandidates"
+    ],
+    "refs": 9
+   },
+   "professions.js": {
+    "names": [
+     "jobAssignable",
+     "jobForSkill",
+     "autoJobFor",
+     "mentorPass"
+    ],
+    "refs": 5
+   },
+   "research.js": {
+    "names": [
+     "researchTick",
+     "researchSubTick"
+    ],
+    "refs": 3
+   },
+   "tooltip.js": {
+    "names": [
+     "tip"
+    ],
+    "refs": 10
+   },
+   "util.js": {
+    "names": [
+     "$",
+     "chance",
+     "clamp",
+     "esc",
+     "addRes",
+     "foodUnits",
+     "byId",
+     "alive",
+     "ruler",
+     "age",
+     "lvl",
+     "popTotal",
+     "realmPop",
+     "bcount",
+     "bldCond",
+     "effBcount",
+     "has",
+     "jobReady",
+     "workersOf",
+     "overcrowdPenalty",
+     "rulingDyn",
+     "submitted",
+     "stageBasePop",
+     "prestige",
+     "stabilityState",
+     "log",
+     "toast",
+     "maybeAutoPause",
+     "namedByDyn",
+     "livingDynasties",
+     "isPlayerControlled",
+     "playerDemoAdults",
+     "reconcileJobsBySource"
+    ],
+    "refs": 101
+   },
+   "world.js": {
+    "names": [
+     "genRegion",
+     "worldTick",
+     "warsTick",
+     "autoWorldTick"
+    ],
+    "refs": 5
+   }
+  },
+  "storage.js": {
+   "automation.js": {
+    "names": [
+     "ensureAutoCfg"
+    ],
+    "refs": 1
+   },
+   "data.js": {
+    "names": [
+     "RES",
+     "JOBS",
+     "BUILDINGS",
+     "DYN_COLORS",
+     "LOGCATS",
+     "SUB_TICKS"
+    ],
+    "refs": 28
+   },
+   "util.js": {
+    "names": [
+     "$",
+     "clamp",
+     "sanitizeName",
+     "sanitizeLogHtml",
+     "ruler",
+     "ensureDynFields",
+     "invalidateDynIndex"
+    ],
+    "refs": 30
+   }
+  },
+  "tooltip.js": {
+   "data.js": {
+    "names": [
+     "RES"
+    ],
+    "refs": 1
+   },
+   "storage.js": {
+    "names": [
+     "getPref"
+    ],
+    "refs": 4
+   },
+   "tutorial.js": {
+    "names": [
+     "TUT_STEPS"
+    ],
+    "refs": 2
+   },
+   "util.js": {
+    "names": [
+     "$",
+     "clamp"
+    ],
+    "refs": 4
+   }
+  },
+  "tutorial.js": {
+   "audio.js": {
+    "names": [
+     "SFX"
+    ],
+    "refs": 6
+   },
+   "data.js": {
+    "names": [
+     "BUILDINGS",
+     "TECHS"
+    ],
+    "refs": 4
+   },
+   "modals.js": {
+    "names": [
+     "openModal",
+     "closeModal"
+    ],
+    "refs": 6
+   },
+   "people.js": {
+    "names": [
+     "heirCandidates"
+    ],
+    "refs": 1
+   },
+   "research.js": {
+    "names": [
+     "techGateStatus"
+    ],
+    "refs": 2
+   },
+   "tooltip.js": {
+    "names": [
+     "hideTip"
+    ],
+    "refs": 4
+   },
+   "util.js": {
+    "names": [
+     "$",
+     "stock",
+     "foodUnits",
+     "alive",
+     "ruler",
+     "age",
+     "popTotal",
+     "bcount",
+     "has",
+     "assigned",
+     "housingCap",
+     "rulingDyn",
+     "toast"
+    ],
+    "refs": 54
+   }
+  },
+  "ui.js": {
+   "automation.js": {
+    "names": [
+     "getAutoLimit"
+    ],
+    "refs": 1
+   },
+   "data.js": {
+    "names": [
+     "JOB_TREE",
+     "RES",
+     "RECIPES",
+     "ITEM_CAPS",
+     "SKILLS",
+     "JOBS",
+     "BUILDINGS",
+     "TECHS",
+     "STAGES",
+     "TRAITS",
+     "LOGCATS",
+     "EVOLVE_LVL"
+    ],
+    "refs": 94
+   },
+   "economy.js": {
+    "names": [
+     "toolMult",
+     "getUpkeepYearRecipe",
+     "demolishRefund",
+     "maxDemolishCount",
+     "canDemolishBuilding",
+     "constructCoeff",
+     "minerYields",
+     "estHuntYield",
+     "estFishYield",
+     "planCostCraft",
+     "planCraft",
+     "craftSupportStats",
+     "leatherScraperChance",
+     "farmerFertilizerReq",
+     "farmerFertilizerShare"
+    ],
+    "refs": 28
+   },
+   "events.js": {
+    "names": [
+     "skipBrokenDecision"
+    ],
+    "refs": 4
+   },
+   "events_data.js": {
+    "names": [
+     "EVENTS"
+    ],
+    "refs": 1
+   },
+   "mapView.js": {
+    "names": [
+     "mapHeaderHtml",
+     "mapSubPanelHtml",
+     "viewMap",
+     "bindMapCanvas",
+     "drawMap"
+    ],
+    "refs": 7
+   },
+   "people.js": {
+    "names": [
+     "getSuccLaw",
+     "heirCandidates"
+    ],
+    "refs": 5
+   },
+   "professions.js": {
+    "names": [
+     "baseSkillFor",
+     "isEvolvedSkill",
+     "secEvolveLvl",
+     "isJobObsolete",
+     "isJobUnlockedForSettlement",
+     "getAvailableEvolutions",
+     "jobUnlockHint",
+     "canPersonTakeJob"
+    ],
+    "refs": 22
+   },
+   "research.js": {
+    "names": [
+     "eraProgressInfo",
+     "techGateStatus",
+     "techPrereqChain",
+     "dynTechBonus"
+    ],
+    "refs": 16
+   },
+   "simulation.js": {
+    "names": [
+     "calcStabilityTarget",
+     "objDesc"
+    ],
+    "refs": 3
+   },
+   "tooltip.js": {
+    "names": [
+     "tip",
+     "tipLocked",
+     "tipPendingEl",
+     "tipSourceEl",
+     "SCROLL_KEYS",
+     "cancelShowTip",
+     "hideTip",
+     "scheduleShowTip",
+     "dismissTipOnScroll",
+     "syncTip"
+    ],
+    "refs": 46
+   },
+   "util.js": {
+    "names": [
+     "$",
+     "clamp",
+     "esc",
+     "sanitizeLogHtml",
+     "fmt",
+     "fmt1",
+     "stock",
+     "canPay",
+     "foodUnits",
+     "byId",
+     "alive",
+     "ruler",
+     "age",
+     "lvl",
+     "kidsOf",
+     "spouseOf",
+     "popTotal",
+     "bcount",
+     "bldCond",
+     "isBldPaused",
+     "effBcount",
+     "has",
+     "skillMult",
+     "jobUnlocked",
+     "jobReady",
+     "jobCapPlaces",
+     "recId",
+     "recUnlocked",
+     "workersOf",
+     "assigned",
+     "housingCap",
+     "overcrowdPenalty",
+     "rulingDyn",
+     "warHeat",
+     "stabilityState",
+     "isLogCatVisible",
+     "militaryPower",
+     "defensePower",
+     "toast",
+     "toolDemand",
+     "jobLock",
+     "totalDemo",
+     "isPlayerControlled",
+     "totalLentAdults"
+    ],
+    "refs": 398
+   },
+   "world.js": {
+    "names": [
+     "warFrontShare",
+     "militaryPowerOnFront",
+     "aiDefensePower"
+    ],
+    "refs": 6
+   }
+  },
+  "util.js": {
+   "automation.js": {
+    "names": [
+     "isAutoOn"
+    ],
+    "refs": 2
+   },
+   "data.js": {
+    "names": [
+     "RES",
+     "FOOD_ORDER",
+     "FOOD_JOBS",
+     "RECIPES",
+     "ITEM_CAPS",
+     "SKILLS",
+     "JOBS",
+     "BUILDINGS",
+     "TECHS",
+     "SUB_TICKS"
+    ],
+    "refs": 32
+   },
+   "map.js": {
+    "names": [
+     "entAccess"
+    ],
+    "refs": 8
+   },
+   "storage.js": {
+    "names": [
+     "loadPrefs"
+    ],
+    "refs": 1
+   }
+  },
+  "wiki.js": {
+   "data.js": {
+    "names": [
+     "JOB_TREE",
+     "RES",
+     "ANIMALS",
+     "FISH",
+     "XENOFISH",
+     "SKILLS",
+     "JOBS",
+     "BUILDINGS",
+     "TECHS",
+     "ERAS",
+     "ERA_GATES",
+     "STAGES",
+     "TRAITS",
+     "EVOLVE_LVL"
+    ],
+    "refs": 41
+   },
+   "modals.js": {
+    "names": [
+     "openModal",
+     "closeModal"
+    ],
+    "refs": 2
+   },
+   "professions.js": {
+    "names": [
+     "secEvolveLvl"
+    ],
+    "refs": 2
+   },
+   "simulation.js": {
+    "names": [
+     "proclaim"
+    ],
+    "refs": 1
+   },
+   "util.js": {
+    "names": [
+     "$",
+     "esc",
+     "prestige"
+    ],
+    "refs": 60
+   }
+  },
+  "world.js": {
+   "ai_diplomacy.js": {
+    "names": [
+     "addInfamy",
+     "decayInfamy",
+     "aiDealEval",
+     "aiBreakPactsTick"
+    ],
+    "refs": 8
+   },
+   "audio.js": {
+    "names": [
+     "SFX"
+    ],
+    "refs": 6
+   },
+   "automation.js": {
+    "names": [
+     "isAutoOn"
+    ],
+    "refs": 6
+   },
+   "data.js": {
+    "names": [
+     "RES",
+     "FOOD_ORDER",
+     "SKILLS",
+     "TECHS",
+     "AI_PATH",
+     "ERA_GATES",
+     "NAME_POOLS",
+     "NAMES_M",
+     "NAMES_F",
+     "ALIENS",
+     "DIFF",
+     "AI_EVENTS",
+     "smult"
+    ],
+    "refs": 42
+   },
+   "events.js": {
+    "names": [
+     "triggerEventById"
+    ],
+    "refs": 1
+   },
+   "map.js": {
+    "names": [
+     "entClaimRadius",
+     "claimTerritory",
+     "rebuildTerritory",
+     "rebuildReachability",
+     "entAccess",
+     "aiFindBridgeSpot",
+     "tileAt",
+     "pickTribeSpot",
+     "biomeOf"
+    ],
+    "refs": 16
+   },
+   "people.js": {
+    "names": [
+     "killPerson"
+    ],
+    "refs": 3
+   },
+   "util.js": {
+    "names": [
+     "$",
+     "rnd",
+     "irnd",
+     "pick",
+     "chance",
+     "clamp",
+     "esc",
+     "fmt",
+     "stock",
+     "addRes",
+     "foodUnits",
+     "removeFood",
+     "byId",
+     "alive",
+     "ruler",
+     "age",
+     "lvl",
+     "capJobsToAdults",
+     "popTotal",
+     "realmPop",
+     "has",
+     "namedWorkers",
+     "housingCap",
+     "rulingDyn",
+     "submitted",
+     "stageBasePop",
+     "prestige",
+     "militaryPower",
+     "defensePower",
+     "log",
+     "toast",
+     "maybeAutoPause",
+     "scoutCost",
+     "giftCostOf",
+     "tradeCostOf",
+     "maxTradeRoutes",
+     "hasNavalWar",
+     "canReachPeace",
+     "isWaterCrossExtraCost",
+     "scoutCostFor",
+     "giftCostFor",
+     "totalLentAdults",
+     "reconcileJobsBySource"
+    ],
+    "refs": 222
+   }
+  }
+ },
+ "perFile": {
+  "ai_diplomacy.js": {
+   "loc": 440,
+   "codeLoc": 370,
+   "exported": 9,
+   "definedLocally": 9,
+   "hasShim": true
+  },
+  "audio.js": {
+   "loc": 375,
+   "codeLoc": 345,
+   "exported": 8,
+   "definedLocally": 11,
+   "hasShim": true
+  },
+  "automation.js": {
+   "loc": 261,
+   "codeLoc": 221,
+   "exported": 8,
+   "definedLocally": 8,
+   "hasShim": true
+  },
+  "data.js": {
+   "loc": 2647,
+   "codeLoc": 2543,
+   "exported": 41,
+   "definedLocally": 37,
+   "hasShim": true
+  },
+  "diplomacy.js": {
+   "loc": 1027,
+   "codeLoc": 886,
+   "exported": 29,
+   "definedLocally": 29,
+   "hasShim": true
+  },
+  "economy.js": {
+   "loc": 2767,
+   "codeLoc": 2508,
+   "exported": 45,
+   "definedLocally": 48,
+   "hasShim": true
+  },
+  "events.js": {
+   "loc": 438,
+   "codeLoc": 358,
+   "exported": 18,
+   "definedLocally": 18,
+   "hasShim": true
+  },
+  "events_data.js": {
+   "loc": 2813,
+   "codeLoc": 2788,
+   "exported": 3,
+   "definedLocally": 3,
+   "hasShim": true
+  },
+  "events_era2.js": {
+   "loc": 1634,
+   "codeLoc": 1620,
+   "exported": 1,
+   "definedLocally": 2,
+   "hasShim": true
+  },
+  "events_era3.js": {
+   "loc": 175,
+   "codeLoc": 167,
+   "exported": 1,
+   "definedLocally": 1,
+   "hasShim": true
+  },
+  "events_era4.js": {
+   "loc": 1133,
+   "codeLoc": 1125,
+   "exported": 1,
+   "definedLocally": 1,
+   "hasShim": true
+  },
+  "events_era5.js": {
+   "loc": 747,
+   "codeLoc": 739,
+   "exported": 1,
+   "definedLocally": 1,
+   "hasShim": true
+  },
+  "events_surplus.js": {
+   "loc": 1675,
+   "codeLoc": 1604,
+   "exported": 7,
+   "definedLocally": 13,
+   "hasShim": true
+  },
+  "evolution.js": {
+   "loc": 109,
+   "codeLoc": 92,
+   "exported": 1,
+   "definedLocally": 1,
+   "hasShim": true
+  },
+  "main.js": {
+   "loc": 2613,
+   "codeLoc": 2569,
+   "exported": 0,
+   "definedLocally": 33,
+   "hasShim": false
+  },
+  "map.js": {
+   "loc": 1520,
+   "codeLoc": 1356,
+   "exported": 45,
+   "definedLocally": 47,
+   "hasShim": true
+  },
+  "mapView.js": {
+   "loc": 1636,
+   "codeLoc": 1371,
+   "exported": 23,
+   "definedLocally": 24,
+   "hasShim": true
+  },
+  "market.js": {
+   "loc": 326,
+   "codeLoc": 248,
+   "exported": 12,
+   "definedLocally": 13,
+   "hasShim": true
+  },
+  "modals.js": {
+   "loc": 999,
+   "codeLoc": 525,
+   "exported": 16,
+   "definedLocally": 16,
+   "hasShim": true
+  },
+  "people.js": {
+   "loc": 2045,
+   "codeLoc": 1829,
+   "exported": 41,
+   "definedLocally": 45,
+   "hasShim": true
+  },
+  "professions.js": {
+   "loc": 516,
+   "codeLoc": 421,
+   "exported": 20,
+   "definedLocally": 21,
+   "hasShim": true
+  },
+  "research.js": {
+   "loc": 473,
+   "codeLoc": 412,
+   "exported": 13,
+   "definedLocally": 16,
+   "hasShim": true
+  },
+  "simulation.js": {
+   "loc": 740,
+   "codeLoc": 661,
+   "exported": 10,
+   "definedLocally": 10,
+   "hasShim": true
+  },
+  "storage.js": {
+   "loc": 551,
+   "codeLoc": 495,
+   "exported": 13,
+   "definedLocally": 13,
+   "hasShim": true
+  },
+  "tooltip.js": {
+   "loc": 323,
+   "codeLoc": 245,
+   "exported": 19,
+   "definedLocally": 21,
+   "hasShim": true
+  },
+  "tutorial.js": {
+   "loc": 910,
+   "codeLoc": 794,
+   "exported": 4,
+   "definedLocally": 33,
+   "hasShim": true
+  },
+  "ui.js": {
+   "loc": 2128,
+   "codeLoc": 1733,
+   "exported": 0,
+   "definedLocally": 39,
+   "hasShim": false
+  },
+  "util.js": {
+   "loc": 1309,
+   "codeLoc": 1043,
+   "exported": 98,
+   "definedLocally": 102,
+   "hasShim": true
+  },
+  "wiki.js": {
+   "loc": 1015,
+   "codeLoc": 628,
+   "exported": 0,
+   "definedLocally": 7,
+   "hasShim": false
+  },
+  "world.js": {
+   "loc": 1518,
+   "codeLoc": 1404,
+   "exported": 26,
+   "definedLocally": 26,
+   "hasShim": true
+  }
+ },
+ "scriptOrder": [
+  "js/data.js",
+  "js/util.js",
+  "js/storage.js",
+  "js/audio.js",
+  "js/map.js",
+  "js/people.js",
+  "js/professions.js",
+  "js/economy.js",
+  "js/market.js",
+  "js/evolution.js",
+  "js/research.js",
+  "js/world.js",
+  "js/diplomacy.js",
+  "js/ai_diplomacy.js",
+  "js/automation.js",
+  "js/events_data.js",
+  "js/events.js",
+  "js/events_era2.js",
+  "js/events_era3.js",
+  "js/events_era4.js",
+  "js/events_era5.js",
+  "js/events_surplus.js",
+  "js/simulation.js",
+  "js/tooltip.js",
+  "js/mapView.js",
+  "js/modals.js",
+  "js/ui.js",
+  "js/tutorial.js",
+  "js/wiki.js",
+  "js/main.js"
+ ],
+ "setupRequires": [
+  "../js/data.js",
+  "../js/util.js",
+  "../js/storage.js",
+  "../js/audio.js",
+  "../js/map.js",
+  "../js/people.js",
+  "../js/professions.js",
+  "../js/economy.js",
+  "../js/evolution.js",
+  "../js/research.js",
+  "../js/world.js",
+  "../js/diplomacy.js",
+  "../js/automation.js",
+  "../js/events_data.js",
+  "../js/events.js",
+  "../js/simulation.js"
+ ],
+ "tests": {
+  "files": 35,
+  "totalTestRefs": 1808,
+  "testsInfo": [
+   {
+    "file": "map.test.mjs",
+    "gameModules": 2,
+    "gameRefs": 233,
+    "globalThis": 4,
+    "requires": 0,
+    "imports": 1
+   },
+   {
+    "file": "util.test.mjs",
+    "gameModules": 1,
+    "gameRefs": 181,
+    "globalThis": 80,
+    "requires": 1,
+    "imports": 1
+   },
+   {
+    "file": "people.test.mjs",
+    "gameModules": 4,
+    "gameRefs": 114,
+    "globalThis": 9,
+    "requires": 0,
+    "imports": 1
+   },
+   {
+    "file": "coverage_people.test.mjs",
+    "gameModules": 2,
+    "gameRefs": 111,
+    "globalThis": 2,
+    "requires": 0,
+    "imports": 1
+   },
+   {
+    "file": "coverage_helpers.test.mjs",
+    "gameModules": 6,
+    "gameRefs": 84,
+    "globalThis": 5,
+    "requires": 0,
+    "imports": 1
+   },
+   {
+    "file": "economy.test.mjs",
+    "gameModules": 7,
+    "gameRefs": 83,
+    "globalThis": 45,
+    "requires": 0,
+    "imports": 1
+   },
+   {
+    "file": "data.test.mjs",
+    "gameModules": 1,
+    "gameRefs": 82,
+    "globalThis": 0,
+    "requires": 0,
+    "imports": 1
+   },
+   {
+    "file": "child_job_window.test.mjs",
+    "gameModules": 7,
+    "gameRefs": 81,
+    "globalThis": 3,
+    "requires": 0,
+    "imports": 1
+   },
+   {
+    "file": "world.test.mjs",
+    "gameModules": 5,
+    "gameRefs": 70,
+    "globalThis": 3,
+    "requires": 0,
+    "imports": 1
+   },
+   {
+    "file": "calibration_jobs.test.js",
+    "gameModules": 12,
+    "gameRefs": 66,
+    "globalThis": 21,
+    "requires": 20,
+    "imports": 1
+   },
+   {
+    "file": "calibration_resources.test.js",
+    "gameModules": 10,
+    "gameRefs": 61,
+    "globalThis": 24,
+    "requires": 21,
+    "imports": 1
+   },
+   {
+    "file": "events.test.mjs",
+    "gameModules": 5,
+    "gameRefs": 54,
+    "globalThis": 1,
+    "requires": 0,
+    "imports": 1
+   },
+   {
+    "file": "coverage_diplomacy.test.mjs",
+    "gameModules": 2,
+    "gameRefs": 48,
+    "globalThis": 1,
+    "requires": 0,
+    "imports": 1
+   },
+   {
+    "file": "dynasty_spawn.test.js",
+    "gameModules": 5,
+    "gameRefs": 46,
+    "globalThis": 14,
+    "requires": 20,
+    "imports": 1
+   },
+   {
+    "file": "coverage_storage.test.mjs",
+    "gameModules": 1,
+    "gameRefs": 45,
+    "globalThis": 1,
+    "requires": 0,
+    "imports": 1
+   },
+   {
+    "file": "wiki.test.mjs",
+    "gameModules": 3,
+    "gameRefs": 44,
+    "globalThis": 0,
+    "requires": 3,
+    "imports": 1
+   },
+   {
+    "file": "marry_guard.test.mjs",
+    "gameModules": 3,
+    "gameRefs": 41,
+    "globalThis": 1,
+    "requires": 0,
+    "imports": 1
+   },
+   {
+    "file": "rng.test.mjs",
+    "gameModules": 1,
+    "gameRefs": 40,
+    "globalThis": 1,
+    "requires": 0,
+    "imports": 1
+   },
+   {
+    "file": "regression_fixes.test.mjs",
+    "gameModules": 5,
+    "gameRefs": 30,
+    "globalThis": 3,
+    "requires": 0,
+    "imports": 1
+   },
+   {
+    "file": "automation_base.test.js",
+    "gameModules": 2,
+    "gameRefs": 29,
+    "globalThis": 1,
+    "requires": 3,
+    "imports": 1
+   },
+   {
+    "file": "automation_stage2.test.js",
+    "gameModules": 5,
+    "gameRefs": 29,
+    "globalThis": 1,
+    "requires": 3,
+    "imports": 1
+   },
+   {
+    "file": "diplomacy.test.mjs",
+    "gameModules": 2,
+    "gameRefs": 24,
+    "globalThis": 1,
+    "requires": 0,
+    "imports": 1
+   },
+   {
+    "file": "smoke.test.mjs",
+    "gameModules": 2,
+    "gameRefs": 24,
+    "globalThis": 3,
+    "requires": 0,
+    "imports": 1
+   },
+   {
+    "file": "property.test.mjs",
+    "gameModules": 2,
+    "gameRefs": 23,
+    "globalThis": 6,
+    "requires": 0,
+    "imports": 1
+   },
+   {
+    "file": "world_map_migration.test.js",
+    "gameModules": 4,
+    "gameRefs": 22,
+    "globalThis": 1,
+    "requires": 3,
+    "imports": 1
+   },
+   {
+    "file": "automation_stage3.test.js",
+    "gameModules": 6,
+    "gameRefs": 21,
+    "globalThis": 2,
+    "requires": 6,
+    "imports": 1
+   },
+   {
+    "file": "step4b.test.js",
+    "gameModules": 5,
+    "gameRefs": 21,
+    "globalThis": 2,
+    "requires": 6,
+    "imports": 1
+   },
+   {
+    "file": "automation_stage4.test.js",
+    "gameModules": 6,
+    "gameRefs": 20,
+    "globalThis": 2,
+    "requires": 6,
+    "imports": 1
+   },
+   {
+    "file": "step4a.test.js",
+    "gameModules": 3,
+    "gameRefs": 20,
+    "globalThis": 2,
+    "requires": 4,
+    "imports": 1
+   },
+   {
+    "file": "bone.test.js",
+    "gameModules": 3,
+    "gameRefs": 17,
+    "globalThis": 2,
+    "requires": 4,
+    "imports": 1
+   },
+   {
+    "file": "flint.test.js",
+    "gameModules": 4,
+    "gameRefs": 15,
+    "globalThis": 2,
+    "requires": 4,
+    "imports": 1
+   },
+   {
+    "file": "scraper.test.js",
+    "gameModules": 3,
+    "gameRefs": 14,
+    "globalThis": 2,
+    "requires": 4,
+    "imports": 1
+   },
+   {
+    "file": "coverage_market.test.js",
+    "gameModules": 1,
+    "gameRefs": 12,
+    "globalThis": 1,
+    "requires": 1,
+    "imports": 1
+   },
+   {
+    "file": "setup.js",
+    "gameModules": 1,
+    "gameRefs": 3,
+    "globalThis": 73,
+    "requires": 16,
+    "imports": 0
+   },
+   {
+    "file": "main.test.mjs",
+    "gameModules": 0,
+    "gameRefs": 0,
+    "globalThis": 0,
+    "requires": 3,
+    "imports": 1
+   }
+  ]
+ },
+ "rootScripts": {
+  "browser_check.js": {
+   "loc": 264,
+   "require": true,
+   "moduleExports": false,
+   "dirname": true
+  },
+  "debug_balance.js": {
+   "loc": 224,
+   "require": true,
+   "moduleExports": false,
+   "dirname": true
+  },
+  "diag_science.cjs": {
+   "loc": 427,
+   "require": true,
+   "moduleExports": false,
+   "dirname": false
+  }
+ },
+ "zodUsage": [],
+ "desktopFiles": [
+  "build.bat",
+  "launcher.py"
+ ],
+ "rankedLoc": [
+  {
+   "f": "events_data.js",
+   "loc": 2813
+  },
+  {
+   "f": "economy.js",
+   "loc": 2767
+  },
+  {
+   "f": "data.js",
+   "loc": 2647
+  },
+  {
+   "f": "main.js",
+   "loc": 2613
+  },
+  {
+   "f": "ui.js",
+   "loc": 2128
+  },
+  {
+   "f": "people.js",
+   "loc": 2045
+  },
+  {
+   "f": "events_surplus.js",
+   "loc": 1675
+  },
+  {
+   "f": "mapView.js",
+   "loc": 1636
+  },
+  {
+   "f": "events_era2.js",
+   "loc": 1634
+  },
+  {
+   "f": "map.js",
+   "loc": 1520
+  },
+  {
+   "f": "world.js",
+   "loc": 1518
+  },
+  {
+   "f": "util.js",
+   "loc": 1309
+  },
+  {
+   "f": "events_era4.js",
+   "loc": 1133
+  },
+  {
+   "f": "diplomacy.js",
+   "loc": 1027
+  },
+  {
+   "f": "wiki.js",
+   "loc": 1015
+  },
+  {
+   "f": "modals.js",
+   "loc": 999
+  },
+  {
+   "f": "tutorial.js",
+   "loc": 910
+  },
+  {
+   "f": "events_era5.js",
+   "loc": 747
+  },
+  {
+   "f": "simulation.js",
+   "loc": 740
+  },
+  {
+   "f": "storage.js",
+   "loc": 551
+  },
+  {
+   "f": "professions.js",
+   "loc": 516
+  },
+  {
+   "f": "research.js",
+   "loc": 473
+  },
+  {
+   "f": "ai_diplomacy.js",
+   "loc": 440
+  },
+  {
+   "f": "events.js",
+   "loc": 438
+  },
+  {
+   "f": "audio.js",
+   "loc": 375
+  },
+  {
+   "f": "market.js",
+   "loc": 326
+  },
+  {
+   "f": "tooltip.js",
+   "loc": 323
+  },
+  {
+   "f": "automation.js",
+   "loc": 261
+  },
+  {
+   "f": "events_era3.js",
+   "loc": 175
+  },
+  {
+   "f": "evolution.js",
+   "loc": 109
+  }
+ ],
+ "importers": [
+  {
+   "f": "main.js",
+   "imports": 149
+  },
+  {
+   "f": "ui.js",
+   "imports": 108
+  },
+  {
+   "f": "economy.js",
+   "imports": 83
+  },
+  {
+   "f": "simulation.js",
+   "imports": 78
+  },
+  {
+   "f": "world.js",
+   "imports": 73
+  },
+  {
+   "f": "people.js",
+   "imports": 63
+  },
+  {
+   "f": "mapView.js",
+   "imports": 58
+  },
+  {
+   "f": "events_data.js",
+   "imports": 57
+  },
+  {
+   "f": "diplomacy.js",
+   "imports": 53
+  },
+  {
+   "f": "modals.js",
+   "imports": 51
+  },
+  {
+   "f": "events_era2.js",
+   "imports": 36
+  },
+  {
+   "f": "events_era4.js",
+   "imports": 33
+  },
+  {
+   "f": "events_surplus.js",
+   "imports": 33
+  },
+  {
+   "f": "professions.js",
+   "imports": 32
+  },
+  {
+   "f": "events_era5.js",
+   "imports": 26
+  },
+  {
+   "f": "tutorial.js",
+   "imports": 21
+  },
+  {
+   "f": "wiki.js",
+   "imports": 21
+  },
+  {
+   "f": "map.js",
+   "imports": 20
+  },
+  {
+   "f": "evolution.js",
+   "imports": 19
+  },
+  {
+   "f": "events.js",
+   "imports": 14
+  },
+  {
+   "f": "storage.js",
+   "imports": 14
+  },
+  {
+   "f": "ai_diplomacy.js",
+   "imports": 13
+  },
+  {
+   "f": "util.js",
+   "imports": 13
+  },
+  {
+   "f": "events_era3.js",
+   "imports": 12
+  },
+  {
+   "f": "research.js",
+   "imports": 11
+  },
+  {
+   "f": "market.js",
+   "imports": 9
+  },
+  {
+   "f": "tooltip.js",
+   "imports": 5
+  },
+  {
+   "f": "audio.js",
+   "imports": 2
+  },
+  {
+   "f": "automation.js",
+   "imports": 0
+  },
+  {
+   "f": "data.js",
+   "imports": 0
+  }
+ ],
+ "exporters": [
+  {
+   "f": "util.js",
+   "exported": 98,
+   "usedBy": 27
+  },
+  {
+   "f": "economy.js",
+   "exported": 45,
+   "usedBy": 7
+  },
+  {
+   "f": "map.js",
+   "exported": 45,
+   "usedBy": 11
+  },
+  {
+   "f": "data.js",
+   "exported": 41,
+   "usedBy": 26
+  },
+  {
+   "f": "people.js",
+   "exported": 41,
+   "usedBy": 10
+  },
+  {
+   "f": "diplomacy.js",
+   "exported": 29,
+   "usedBy": 3
+  },
+  {
+   "f": "world.js",
+   "exported": 26,
+   "usedBy": 5
+  },
+  {
+   "f": "mapView.js",
+   "exported": 23,
+   "usedBy": 2
+  },
+  {
+   "f": "professions.js",
+   "exported": 20,
+   "usedBy": 9
+  },
+  {
+   "f": "tooltip.js",
+   "exported": 19,
+   "usedBy": 6
+  },
+  {
+   "f": "events.js",
+   "exported": 18,
+   "usedBy": 12
+  },
+  {
+   "f": "modals.js",
+   "exported": 16,
+   "usedBy": 6
+  },
+  {
+   "f": "research.js",
+   "exported": 13,
+   "usedBy": 4
+  },
+  {
+   "f": "storage.js",
+   "exported": 13,
+   "usedBy": 7
+  },
+  {
+   "f": "market.js",
+   "exported": 12,
+   "usedBy": 1
+  },
+  {
+   "f": "simulation.js",
+   "exported": 10,
+   "usedBy": 4
+  },
+  {
+   "f": "ai_diplomacy.js",
+   "exported": 9,
+   "usedBy": 3
+  },
+  {
+   "f": "audio.js",
+   "exported": 8,
+   "usedBy": 18
+  },
+  {
+   "f": "automation.js",
+   "exported": 8,
+   "usedBy": 15
+  },
+  {
+   "f": "events_surplus.js",
+   "exported": 7,
+   "usedBy": 1
+  },
+  {
+   "f": "tutorial.js",
+   "exported": 4,
+   "usedBy": 2
+  },
+  {
+   "f": "events_data.js",
+   "exported": 3,
+   "usedBy": 2
+  },
+  {
+   "f": "events_era2.js",
+   "exported": 1,
+   "usedBy": 0
+  },
+  {
+   "f": "events_era3.js",
+   "exported": 1,
+   "usedBy": 0
+  },
+  {
+   "f": "events_era4.js",
+   "exported": 1,
+   "usedBy": 0
+  },
+  {
+   "f": "events_era5.js",
+   "exported": 1,
+   "usedBy": 0
+  },
+  {
+   "f": "evolution.js",
+   "exported": 1,
+   "usedBy": 1
+  },
+  {
+   "f": "main.js",
+   "exported": 0,
+   "usedBy": 0
+  },
+  {
+   "f": "ui.js",
+   "exported": 0,
+   "usedBy": 0
+  },
+  {
+   "f": "wiki.js",
+   "exported": 0,
+   "usedBy": 0
+  }
+ ]
+}
