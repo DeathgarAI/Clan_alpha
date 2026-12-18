@@ -249,7 +249,7 @@ describe("entAction — дипломатия, вассалитет, брак, н
     expect(S.stats.deaths).toBe(deathsBefore + 1);
   });
 
-  it("war / peace / lead: белый мир запрещён при счёте < -20 и доступен при ≥ -20", () => {
+  it("war / peace / lead: белый мир требует счёт ≥ 20, при счёте < 0 — отказ", () => {
     const e = S.world.ents[0];
     e.status = "scouted";
     S.demo.a = 3;
@@ -258,11 +258,18 @@ describe("entAction — дипломатия, вассалитет, брак, н
     entAction(e.id, "war");
     expect(e.status).toBe("war");
 
+    // Отрицательный счёт: враг побеждает и отвергает белый мир.
     S.warScore[e.id] = -30;
     entAction(e.id, "peace");
-    expect(e.status).toBe("war"); // отказ при счёте < -20
+    expect(e.status).toBe("war"); // отказ при счёте < 0
 
-    S.warScore[e.id] = -10;
+    // Счёт < 20 в начале войны: враг полон решимости — тоже отказ.
+    S.warScore[e.id] = 10;
+    entAction(e.id, "peace");
+    expect(e.status).toBe("war");
+
+    // Счёт 20 сламывает решимость врага — мир заключается.
+    S.warScore[e.id] = 20;
     entAction(e.id, "peace");
     expect(e.status).toBe("scouted");
     expect(e.truceUntil).toBe(S.tick + 20);
@@ -274,7 +281,10 @@ describe("warsTick и worldTick — победы, разгромы, мятежи
   afterEach(() => setRng(mulberry32(0)));
 
   it("warsTick: победа при warScore >= 100 забирает земли и увеличивает warsWon", () => {
-    const e = S.world.ents[0];
+    // Война через водную преграду «стоит на берегах» и счёт не растёт —
+    // берём соседа с сухопутным доступом (entAccess mode === "land").
+    const e = S.world.ents.find((x) => entAccess(x).mode === "land");
+    expect(e).toBeTruthy();
     e.status = "war";
     e.rel = -20;
     S.demo.a = 5;
@@ -288,7 +298,10 @@ describe("warsTick и worldTick — победы, разгромы, мятежи
   });
 
   it("warsTick: при счёте <= -60 открывает событие defeat, при <= -100 наступает разгром", () => {
-    const e = S.world.ents[0];
+    // Сосед с сухопутным доступом: через воду warsTick лишь фиксирует
+    // «стояние на берегах», не трогая счёт войны.
+    const e = S.world.ents.find((x) => entAccess(x).mode === "land");
+    expect(e).toBeTruthy();
     e.status = "war";
     e.mil = 100;
     S.warScore[e.id] = -65;

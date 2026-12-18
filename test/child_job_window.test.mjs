@@ -286,7 +286,12 @@ describe("под-тики: стройка и наука текут внутри 
     let guard = 0;
     while (S.queue.length && guard++ < 12) subTickSimulation();
     expect(bcount("hut")).toBe(huts + 1); // стройка завершилась
-    expect(S.subAccBuild).toBe(0); // аккумулятор погашен на границе сезона
+    expect(S.subAccBuild).toBeGreaterThan(0);
+    let res = subTickSimulation();
+    let guard2 = 0;
+    while (!res.seasonDone && guard2++ < 12) res = subTickSimulation();
+    expect(res.seasonDone).toBe(true);
+    expect(S.subAccBuild).toBe(0);
   });
 
   it("пустые под-тики без стройки/науки безопасны", () => {

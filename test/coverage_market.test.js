@@ -67,13 +67,12 @@ describe("market.js — доступность, товары, курсы, ост
     expect(marketRemaining()).toBe(80); // round(80 + 0 + 0 + 0 + 0)
     S.marketUsed = 30;
     expect(marketRemaining()).toBe(50);
-    // торговые/унионные соседи увеличивают cap (по +35 за маршрут)
     S.world.ents = [
       { status: "trade" },
       { status: "union" },
       { status: "war" },
     ];
     S.marketUsed = 0;
-    expect(marketRemaining()).toBe(80 + 2 * 35);
+    expect(marketRemaining()).toBe(80 + 2 * 50);
   });
 });

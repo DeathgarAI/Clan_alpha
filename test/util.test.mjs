@@ -117,11 +117,12 @@ describe("esc — HTML-экранирование", () => {
   it("edge: число приводится к строке", () => {
     expect(esc(42)).toBe("42");
   });
-  it('edge: null → "null"', () => {
-    expect(esc(null)).toBe("null");
+  it('edge: null/undefined → "" (безопасное значение для DOM)', () => {
+    expect(esc(null)).toBe("");
+    expect(esc(undefined)).toBe("");
   });
-  it("не трогает одинарную кавычку", () => {
-    expect(esc("it's")).toBe("it's");
+  it("экранирует одинарную кавычку в &#39;", () => {
+    expect(esc("it's")).toBe("it&#39;s");
   });
 });
 

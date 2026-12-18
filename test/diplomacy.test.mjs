@@ -116,7 +116,7 @@ describe("DIPLOMACY — entAction", () => {
     expect(e.rel).toBe(40);
   });
 
-  it("war / peace: объявление войны и перемирие на 20 тиков", () => {
+  it("war / peace: сразу после начала войны мир отвергается; при счёте ≥ 20 — перемирие на 20 тиков", () => {
     S.jobs.warrior = 5;
     e.rel = 30;
     entAction(e.id, "war");
@@ -125,6 +125,9 @@ describe("DIPLOMACY — entAction", () => {
     expect(e.rel).toBe(-10);
 
     const t = S.tick;
+    entAction(e.id, "peace");
+    expect(e.status).toBe("war");
+    S.warScore[e.id] = 20;
     entAction(e.id, "peace");
     expect(e.status).toBe("scouted");
     expect(e.truceUntil).toBe(t + 20);

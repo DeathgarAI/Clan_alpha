@@ -974,13 +974,17 @@ describe("regenCell — регенерация клетки", () => {
     expect(c.animals.deer).toBeGreaterThan(10);
     expect(c.animals.deer).toBeLessThanOrEqual(26);
   });
-  it("животные с количеством < 1 затухают (v > 0 && v < 1 → v -= 0.25)", () => {
+  it("животные с количеством < 1 затухают по сезонной норме (v -= 0.25 * sMult)", () => {
     const c = emptyCell();
     c.animalCap.deer = 26;
     c.animals.deer = 0.5;
-    regenCell(c);
-    // v=0.5 < 1 → v = max(0, 0.5 - 0.25) = 0.25
-    expect(c.animals.deer).toBeCloseTo(0.25, 5);
+    regenCell(c, 3);
+    expect(c.animals.deer).toBeCloseTo(0.5 - 0.25 * 0.125, 5);
+    const c2 = emptyCell();
+    c2.animalCap.deer = 26;
+    c2.animals.deer = 0.5;
+    regenCell(c2);
+    expect(c2.animals.deer).toBeCloseTo(0.5 - 0.25 * 0.25, 5);
   });
   it("рыба регенерирует к cap если >= 2", () => {
     const c = emptyCell();
@@ -990,18 +994,21 @@ describe("regenCell — регенерация клетки", () => {
     expect(c.fish.trout).toBeGreaterThan(50);
     expect(c.fish.trout).toBeLessThanOrEqual(150);
   });
-  it("berry/fiber/herb восстанавливаются частично, не сбрасываясь сразу в cap", () => {
-    const c = emptyCell();
-    c.berryCap = 8;
-    c.fiberCap = 5;
-    c.herbCap = 3;
+  it("floraSeasonTick восстанавливает berry/fiber/herb частично, не сбрасывая сразу в cap", () => {
+    __setS();
+    genMap(0);
+    const c = S.map.tiles.find(
+      (t) => t.berryCap > 0 && t.fiberCap > 0 && t.herbCap > 0,
+    );
+    expect(c).toBeTruthy();
     c.berry = 0;
     c.fiber = 0;
     c.herb = 0;
-    regenCell(c);
-    expect(c.berry).toBeCloseTo(2, 5);
-    expect(c.fiber).toBeCloseTo(1.25, 5);
-    expect(c.herb).toBeCloseTo(0.75, 5);
+    floraSeasonTick(0);
+    expect(c.berry).toBeCloseTo(c.berryCap * 0.35, 5);
+    expect(c.fiber).toBeCloseTo(c.fiberCap * 0.35, 5);
+    expect(c.herb).toBeCloseTo(c.herbCap * 0.35, 5);
+    expect(c.berry).toBeLessThan(c.berryCap);
   });
   it("cell без animals/fish/trees — не падает", () => {
     const c = emptyCell();
@@ -1010,20 +1017,21 @@ describe("regenCell — регенерация клетки", () => {
 });
 
 /* ============================================================
- * 20. mapYear — годовой цикл регенерации
+ * 20. mapSeason + mapWarnings — сезонный цикл регенерации
+ * (годовой mapYear заменён на 4 сезонных вызова mapSeason +
+ * отдельную проверку предупреждений mapWarnings на Новый год)
  * ============================================================ */
-describe("mapYear — годовая регенерация", () => {
+describe("mapSeason / mapWarnings — сезонная регенерация", () => {
   beforeEach(() => {
     __setS();
     genMap(0);
   });
-  it("не падает и обновляет T", () => {
-    const before = T.trees;
-    expect(() => mapYear()).not.toThrow();
+  it("mapSeason не падает и обновляет T", () => {
+    expect(() => mapSeason(0)).not.toThrow();
     expect(T).not.toBeNull();
     expect(typeof T.trees).toBe("number");
   });
-  it("вызывает regenCell на всех tiles и lands", () => {
+  it("mapSeason вызывает regenCell на всех tiles и lands", () => {
     // Ставим treesMax много больше текущих деревьев — regenCell только растит.
     S.map.tiles.forEach((t) => {
       t.treesMax = 1000;
@@ -1035,42 +1043,44 @@ describe("mapYear — годовая регенерация", () => {
       (s, t) => s + (t.trees >= 1 ? t.trees : 0),
       0,
     );
-    mapYear();
+    mapSeason(0);
     const sumAfter = S.map.tiles.reduce(
       (s, t) => s + (t.trees >= 1 ? t.trees : 0),
       0,
     );
     expect(sumAfter).toBeGreaterThan(sumBefore);
   });
-  it("флаг warnWood ставится когда деревьев < 40", () => {
+  it("mapWarnings: флаг warnWood ставится когда деревьев < 40", () => {
     S.map.tiles.forEach((t) => (t.trees = 0));
     S.lands = [];
     S.flags.warnWood = 0;
-    mapYear();
+    mapSeason(0);
+    mapWarnings();
     expect(S.flags.warnWood).toBe(1);
   });
-  it("флаг warnWood сбрасывается когда деревьев > 200", () => {
+  it("mapWarnings: флаг warnWood сбрасывается когда деревьев > 200", () => {
     S.map.tiles.forEach((t) => {
       t.trees = 1000;
       t.treesMax = 1000;
     });
     S.lands = [];
     S.flags.warnWood = 1;
-    mapYear();
+    mapSeason(0);
+    mapWarnings();
     expect(S.flags.warnWood).toBe(0);
   });
-  it("флаг warnBeast ставится когда зверя < 12", () => {
+  it("mapWarnings: флаг warnBeast ставится когда зверя < 12", () => {
     S.map.tiles.forEach((t) => (t.animals = {}));
     S.lands = [];
     S.flags.warnBeast = 0;
-    mapYear();
+    mapSeason(0);
+    mapWarnings();
     expect(S.flags.warnBeast).toBe(1);
   });
   it("D.map и D.settle взводятся (через Proxy всегда true)", () => {
-    mapYear();
-    // D — Proxy, всегда возвращает 0 при чтении, но set всегда проходит
     expect(() => {
-      mapYear();
+      mapSeason(0);
+      mapWarnings();
     }).not.toThrow();
   });
 });
@@ -1270,8 +1280,8 @@ describe("интеграция: полный цикл карты (smoke)", () =>
     expect(T.trees).toBeGreaterThanOrEqual(0);
     expect(T.animalTotal).toBeGreaterThanOrEqual(0);
   });
-  it("3 года mapYear сохраняют инварианты (trees >= 0, animalTotal >= 0)", () => {
-    for (let y = 0; y < 3; y++) mapYear();
+  it("3 года (12 сезонов mapSeason) сохраняют инварианты (trees >= 0, animalTotal >= 0)", () => {
+    for (let s = 0; s < 12; s++) mapSeason(s % 4);
     expect(T.trees).toBeGreaterThanOrEqual(0);
     expect(T.animalTotal).toBeGreaterThanOrEqual(0);
     expect(T.fishTotal).toBeGreaterThanOrEqual(0);

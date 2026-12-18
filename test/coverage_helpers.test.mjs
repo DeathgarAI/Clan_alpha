@@ -237,9 +237,8 @@ describe("map.js — cellAnimalCap / mapWarnings", () => {
     // без леса вообще -> базовая вместимость
     const c3 = { treesMax: 0, animalCap: { deer: 20 } };
     expect(cellAnimalCap(c3, "deer")).toBe(20);
-    // явный animalCap приоритетнее дефолта ANIMALS.deer.cap(26)
     const c4 = { treesMax: 0, animalCap: {} };
-    expect(cellAnimalCap(c4, "deer")).toBe(26); // ANIMALS.deer.cap
+    expect(cellAnimalCap(c4, "deer")).toBe(ANIMALS.deer.cap);
   });
 
   it("mapWarnings: при T.trees<40 ставит флаг warnWood, при >200 — снимает", () => {

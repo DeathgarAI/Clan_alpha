@@ -240,7 +240,7 @@ describe("produce / consume / applySpoilage / toolWearTick", () => {
     produce(0);
 
     expect(stock("wood")).toBeGreaterThan(woodBefore);
-    expect(r.sk.dip).toBeCloseTo(62.5, 5);
+    expect(r.sk.dip).toBeCloseTo(64.5, 5);
     expect(r.sk.rule).toBe(300);
 
     // Лесничий + питомник
@@ -329,6 +329,17 @@ describe("queueTech / researchTick / updateEra / autoCraftTick (потолок �
   beforeEach(() => globalThis.newGameForTests({ seed: 40 }));
 
   it("queueTech(id, true) выстраивает всю цепочку, а moveQueueTech не даёт обогнать зависимость", () => {
+    [
+      "farming",
+      "construction",
+      "forestry_t",
+      "domestication",
+      "fishfarm_t",
+      "loom",
+      "wheel_t",
+      "sail_t",
+    ].forEach((id) => (S.tech[id] = 1));
+
     const ok = queueTech("bronze_t", true);
     expect(ok).toBe(true);
     expect(S.research).toBe("mining");
@@ -341,6 +352,13 @@ describe("queueTech / researchTick / updateEra / autoCraftTick (потолок �
     const dropped = unqueueTech("copper_t");
     expect(dropped).toBe(1);
     expect(S.resQueue).toEqual([]);
+  });
+
+  it("queueTech отклоняет гейт-технологию эпохи при <70% изученных техник предыдущей эпохи", () => {
+    const ok = queueTech("bronze_t", true);
+    expect(ok).toBe(false);
+    expect(S.research).toBe("mining");
+    expect(S.resQueue).toEqual(["copper_t"]);
   });
 
   it("researchTick без autoPourKn не трогает S.knowledge и переносит остаток в очередь", () => {
