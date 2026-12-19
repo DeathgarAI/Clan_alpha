@@ -1,11 +1,14 @@
 "use strict";
+/* js/main.js — точка входа (план «Переезд на ES», разделы 4 и 5.3,
+ * задача № 5): диспетчеры ввода (click/change/input/keydown) и подключение
+ * app/*. Игровая логика разложена по модулям: app/boot.js (сборка
+ * приложения), app/saveflow.js (сохранения), app/loop.js (цикл),
+ * app/fx/embers.js (частицы), app/title.js (экран старта). */
 import {
-  BUILDINGS, DIFF, ERAS, EVOLVE_LVL, ITEM_CAPS, JOBS,
-  LOGCATS, NAMES_F, NAMES_M, RECIPES, RES, SAVE_KEY,
-  SET_NAMES, SKILLS, SUB_TICKS, TECHS, TICK_MS,
+  BUILDINGS, DIFF, ERAS, EVOLVE_LVL, ITEM_CAPS, JOBS, LOGCATS, NAMES_F, NAMES_M, RECIPES, RES, SAVE_KEY, SET_NAMES, SKILLS, TECHS,
 } from "./data.js";
 import {
-  S, addRes, age, alive, byId, canPay, foodUnits, lvl, pay, ruler, setS, stock,
+  S, addRes, age, alive, byId, canPay, lvl, pay, ruler, stock,
 } from "./state.js";
 import {
   clamp,
@@ -14,837 +17,82 @@ import {
   $,
 } from "./core/dom.js";
 import {
-  esc, fmt1, sanitizeName,
+  esc, fmt1,
 } from "./core/format.js";
 import {
-  getRng, mulberry32, pick, setRng, uiRnd,
+  pick,
 } from "./core/rng.js";
 import {
-  assigned, bcount, bldCond, buildQueueMax, findRecipe, floaty, has, invalidateDynIndex, isBldPaused, isPlayerControlled, jlvl, jobCapPlaces, jobLock, jobReady, log, militaryPower, namedWorkers, popTotal, recUnlocked, reconcileJobsBySource, setPausePrefs, submitted, toast, workersOf,
+  assigned, bcount, bldCond, buildQueueMax, findRecipe, floaty, has, isBldPaused, isPlayerControlled, jlvl, jobCapPlaces, jobLock, jobReady, log, militaryPower, namedWorkers, recUnlocked, reconcileJobsBySource, setPausePrefs, toast, workersOf,
 } from "./util.js";
 import {
-  loadGamePrefs, loadPrefs, migrateSave, resetPrefs, saveGamePrefs, setPref, validateSaveData,
+  loadGamePrefs, resetPrefs, saveGamePrefs, setPref,
 } from "./storage.js";
 import {
-  AU, SFX, audioInit, droneEra, setMusicEnabled, setSfxEnabled,
+  AU, SFX, setMusicEnabled, setSfxEnabled,
 } from "./audio.js";
 import {
-  T, buildTileBridge, destroyTileBridge, genMap, rebuildTerritory, setT,
+  buildTileBridge, destroyTileBridge,
 } from "./map.js";
 import {
-  crown, getSuccLaw, marryWithLocal, marryWithOutside, newPerson, releaseDynWorkers,
-  requestDynWorkers,
+  crown, getSuccLaw, marryWithLocal, marryWithOutside, releaseDynWorkers, requestDynWorkers,
 } from "./people.js";
 import {
-  autoJobFor, baseSkillFor, canPersonTakeJob, evolvePersonJob, getAvailableEvolutions, isEvolvedSkill,
-  jobAssignable,
+  baseSkillFor, canPersonTakeJob, evolvePersonJob, getAvailableEvolutions, isEvolvedSkill, jobAssignable,
 } from "./professions.js";
 import {
-  completeBuildHead, craftLeatherBatch, demolishBuilding, enforceJobLocks, execCraftPlan, jobForRecipe,
-  moveBuildQueue, planCostCraft, planCraft, planMaxCraft, repairAllBuildings, salvageItem,
+  completeBuildHead, craftLeatherBatch, demolishBuilding, enforceJobLocks, execCraftPlan, jobForRecipe, moveBuildQueue, planCostCraft, planMaxCraft, repairAllBuildings, salvageItem,
 } from "./economy/index.js";
 import {
   marketBuy, marketMaxBuy, marketMaxSell, marketSell, openMarketModal,
 } from "./market.js";
-import "./evolution.js";
 import {
   clearTechQueue, moveQueueTech, queueTech, researchTick, unqueueTech,
 } from "./research.js";
 import {
-  aiDefensePower, genRegion, setWarAllocation, warFrontShare,
+  aiDefensePower, setWarAllocation, warFrontShare,
 } from "./world.js";
 import {
   entAction, entMarryForPerson, toggleAmbassador,
 } from "./diplomacy.js";
-import "./ai_diplomacy.js";
 import {
-  AUTO_DEFAULTS, applyAutoPreset, ensureAutoCfg, setAutoLimit,
+  applyAutoPreset, ensureAutoCfg, setAutoLimit,
 } from "./automation.js";
-import "./events_data.js";
 import {
   enqueueDecision, resolveChoice,
 } from "./events.js";
-import "./events_era2.js";
-import "./events_era3.js";
-import "./events_era4.js";
-import "./events_era5.js";
-import "./events_surplus.js";
 import {
-  checkObjectives, distribute, proclaim, subTickSimulation, tickSimulation,
+  checkObjectives, distribute, proclaim,
 } from "./simulation.js";
-import "./tooltip.js";
 import {
-  animateMapTo, centerOffsetFor, drawMap, mapGeom, renderMapSubPanel, updateMapCenterBtn,
-  zoomMap,
+  animateMapTo, centerOffsetFor, mapGeom, renderMapSubPanel, updateMapCenterBtn, zoomMap,
 } from "./mapView.js";
 import {
-  closeModal, modalDismissable, openAutoModal, openBonusesModal, openBorrowModal, openMarriageModal,
-  openModal, openProclaim, openSettingsModal, openSuccession, openWarehouseModal, showGameOver,
-  showHelp,
+  closeModal, modalDismissable, openAutoModal, openBonusesModal, openBorrowModal, openMarriageModal, openModal, openProclaim, openSettingsModal, openSuccession, openWarehouseModal, showHelp,
 } from "./modals.js";
 import {
-  D, layout, markAll, rebuildLog, renderAll, renderDecision,
-  renderFilters, renderPanel, renderStatus, renderTabs, renderWarBanner, rescueNodes,
+  D, markAll, rebuildLog, renderAll, renderFilters, renderPanel, renderStatus, renderTabs, renderWarBanner,
 } from "./ui.js";
 import {
-  TUTORIALS, TUTORIAL_META, TUT_STEPS, activeTutSteps, endTutorial, isFirstTimePlayer,
-  loadAdvisorState, markOnboarded, openAdvisorSettings, openWelcome, renderAdvisor, renderTutorialStep,
-  saveAdvisorState, setTutIndex, startTutorial, tutActive, tutIndex,
+  TUTORIALS, TUTORIAL_META, TUT_STEPS, activeTutSteps, endTutorial, loadAdvisorState, markOnboarded, openAdvisorSettings, renderAdvisor, renderTutorialStep, saveAdvisorState, setTutIndex, startTutorial, tutActive, tutIndex,
 } from "./tutorial.js";
-import "./wiki.js";
 
-let titleDiff = "normal",
-  titleSex = "m";
+import {
+  setTitleDiff, setTitleSex, titleDiff, titleSex,
+} from "./app/title.js";
+import {
+  assignIdle, goTitle, newGame, requestStartGame, runQuickCraft,
+} from "./app/boot.js";
+import {
+  exportSaveFile, loadSave, loadSaveFromJsonText, openImportPicker, openSavesDirModal, pickSavesFolder, readStoredSave, resumeGame, save, savesDirHandle,
+} from "./app/saveflow.js";
+import {
+  frame, setLastVisSpeed,
+} from "./app/loop.js";
+import {
+  sizeCanvas,
+} from "./app/fx/embers.js";
 
-/* Разрыв цикла storage ↔ util (раздел 6 плана, задача № 3): util.js
- * хранит снимок pause-настроек и получает свежие значения через
- * setPausePrefs. Снимок обновляется в рантайме, а НЕ при загрузке модуля:
- * вызов на верхнем уровне ломался TDZ при порядке загрузки, когда main.js
- * оценивается до завершения util.js (импорт графов из тестов). Точки
- * обновления: newGame()/resumeGame() и обработчики "pref"/"resetPrefs". */
-
-function requestStartGame() {
-  if ($("modalRoot").classList.contains("on")) return;
-  let hs = false;
-  try {
-    hs = !!localStorage.getItem(SAVE_KEY);
-  } catch (x) {}
-  if (hs) {
-    openModal(
-      `<h2>Начать заново?</h2><p class="lede">Старая летопись будет утрачена.</p><div style="display:flex;gap:10px;justify-content:center"><button class="btn btn-d" data-a="startYes">Да, разжечь новый костёр</button><button class="btn" data-a="modalClose">Отмена</button></div>`,
-    );
-  } else {
-    newGame();
-  }
-}
-function newGame() {
-  setPausePrefs(loadPrefs());
-  try {
-    const prevSave = localStorage.getItem(SAVE_KEY);
-    if (prevSave) localStorage.setItem("rod_chronicle_backup_last", prevSave);
-  } catch (x) {}
-  const nm = sanitizeName($("inName").value, 18) || pick(NAMES_M);
-  const st = sanitizeName($("inSet").value, 22) || pick(SET_NAMES);
-  const gp = typeof loadGamePrefs === "function" ? loadGamePrefs() : {};
-  setS({
-    v: 4,
-    diff: titleDiff,
-    speed: 0,
-    prevSpeed: 1,
-    muted: !!gp.muted,
-    tick: 0,
-    sub: 0,
-    era: 0,
-    stage: 0,
-    setName: st,
-    res: {
-      berries: 10,
-      meat: 4,
-      sticks: 6,
-      flint: 5,
-      stone: 2,
-      fiber: 8,
-      hides: 1,
-    },
-    seen: {
-      berries: 1,
-      meat: 1,
-      sticks: 1,
-      flint: 1,
-      stone: 1,
-      fiber: 1,
-      hides: 1,
-    },
-    knowledge: 0,
-    prestigeSpent: 0,
-    marketUsed: 0,
-    research: null,
-    resQueue: [],
-    resProg: {},
-    pinnedRes: ["wood", "flint"],
-    tech: { fire: 1, knapping: 1, weaving: 1 },
-    unlockedJobs: {
-      gather: true,
-      hunt: true,
-      wood: true,
-      knap: true,
-      craft: true,
-      keeper: true,
-      healer: true,
-      warrior: true,
-    },
-    jobs: {},
-    jobsBySource: { own: {} },
-    jobLocks: {},
-    demo: { a: 0, c: 0, e: 0 },
-    people: [],
-    nextId: 1,
-    rulerId: null,
-    dyn: [],
-    nextDyn: 1,
-    bld: { hearth: 1, hut: 1 },
-    bldCond: { hearth: 100, hut: 100 },
-    bldPaused: {},
-    bldActive: { hearth: 1, hut: 1 },
-    queue: [],
-    auto: Object.assign({}, gp.auto || {}),
-    autoLim: Object.assign({}, gp.autoLim || {}),
-    autoCfg: Object.assign({}, AUTO_DEFAULTS, gp.autoCfg || {}, {
-      ambassadors: [],
-    }),
-    autoMem: {},
-    map: null,
-    lands: [],
-    world: { region: 0, ents: [] },
-    warScore: {},
-    holdings: [],
-    stability: 62,
-    hunger: 0,
-    unrest: 0,
-    objIndex: 0,
-    proclaimReady: false,
-    pendingProclaim: false,
-    pendingDecision: null,
-    decisionQueue: [],
-    decisionBatchTotal: 0,
-    decisionBatchDone: 0,
-    succession: null,
-    gameOver: null,
-    victoryShown: false,
-    launched: false,
-    voyage: 0,
-    eventCd: 9,
-    regenUsed: {},
-    trend: {
-      food: 0,
-      kn: 0,
-      need: 0,
-      foodIn: 0,
-      spoil: 0,
-      huntMeat: 0,
-      fishMeat: 0,
-      felled: 0,
-      planted: 0,
-      caught: 0,
-      killed: 0,
-      buildSpeed: 0,
-      upkeep: {},
-      upkeepYear: {},
-      upkeepLack: [],
-      prestige: 0,
-    },
-    stats: {
-      births: 0,
-      deaths: 0,
-      crafts: {},
-      warsWon: 0,
-      generations: 1,
-      raidsRepelled: 0,
-      peakPop: 2,
-    },
-    reigns: [],
-    reignStart: 0,
-    log: [],
-    ui: {
-      tab: "settle",
-      logFilter: "all",
-      logHidden: {},
-      selEnt: null,
-      selDyn: null,
-      selTile: null,
-      unread: 0,
-      overlay: "own",
-      mv: { z: 1, ox: 0, oy: 0 },
-    },
-    flags: { lastCombat: -99, heatLogged: false, dynDemoV1: true },
-    rngSeed: (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0,
-    __testMode: false,
-  });
-  setRng(mulberry32(S.rngSeed));
-  const r = newPerson({
-    name: nm,
-    sex: titleSex,
-    age: 20,
-    sk: { gather: 60, rule: 24, wood: 12 },
-    job: null,
-    traits: [
-      pick([
-        "tough",
-        "wise",
-        "farsight",
-        "kind",
-        "lucky",
-        "diligent",
-        "thrifty",
-        "charming",
-        "brave",
-        "curious",
-      ]),
-    ],
-  });
-  const sp = newPerson({
-    name: pick(titleSex === "m" ? NAMES_F : NAMES_M),
-    sex: titleSex === "m" ? "f" : "m",
-    age: 18,
-    sk: { craft: 48, gather: 20 },
-    job: "gather",
-  });
-  r.spouse = sp.id;
-  sp.spouse = r.id;
-  S.rulerId = r.id;
-  if (typeof invalidateDynIndex === "function") invalidateDynIndex();
-  const initRng = typeof getRng === "function" ? getRng() : null;
-  if (initRng && typeof initRng.getState === "function") {
-    S.rngState = initRng.getState();
-  }
-  genMap(0);
-  genRegion(0);
-  rebuildTerritory();
-  log(
-    "sys",
-    "🔥",
-    `<b>Двое у костра.</b> ${esc(r.name)} и ${esc(sp.name)} — весь ваш народ.`,
-  );
-  log(
-    "world",
-    "🗺️",
-    `Земля вокруг: деревьев — ${T.trees.toFixed(0)}, дичи — ${T.animalTotal.toFixed(0)}. ${T.water ? "<b class='inf'>Есть водоём — рыбалка возможна.</b>" : "<b class='warn'>Водоёма во владениях нет — рыбы не будет, пока не займёте чужой берег.</b>"}`,
-  );
-  log(
-    "sys",
-    "🌍",
-    "За холмами сидят у огня такие же первопроходцы. Как и вы, они будут расти, терпеть голод и истощать свои угодья.",
-  );
-  $("title").classList.add("hidden");
-  $("app").classList.add("on");
-  document.body.dataset.era = "0";
-  audioInit();
-  if (AU.ctx && AU.ctx.state === "suspended") AU.ctx.resume();
-  droneEra(0);
-  if (AU.master) AU.master.gain.value = S.muted ? 0 : 0.5;
-  $("muteBtn").textContent = S.muted ? "🔇" : "🔊";
-
-  // === СТАРТ НА ПАУЗЕ ДЛЯ НОВИЧКОВ + WELCOME ============================
-  // см. js/tutorial.js: isFirstTimePlayer() смотрит отдельный флаг в
-  // localStorage (rod_onboarded_v1), а не сам сейв — так welcome покажется
-  // ровно один раз, даже если игрок потом удалит сохранение.
-  last = performance.now();
-  acc = 0;
-  mapAcc = 0;
-  const firstTime = isFirstTimePlayer();
-  S.speed = 0;
-  S.prevSpeed = 1;
-  document
-    .querySelectorAll(".spd")
-    .forEach((b) => b.classList.toggle("sel", +b.dataset.id === 0));
-  markAll();
-  renderFilters();
-  layout();
-  renderAll();
-  save(true);
-
-  if (firstTime) {
-    setTimeout(openWelcome, 120);
-  } else {
-    toast(
-      "Игра на паузе — осмотритесь. «Пробел» или 1–4 запустят время",
-      "info",
-      "⏸",
-    );
-  }
-}
-let savesDirHandle = null;
-function saveReplacer(key, val) {
-  if (key && key[0] === "_") return undefined;
-  return val;
-}
-function buildSavePayload() {
-  if (!S) return null;
-  const curRng = typeof getRng === "function" ? getRng() : null;
-  if (curRng && typeof curRng.getState === "function") {
-    S.rngState = curRng.getState();
-  }
-  return JSON.stringify(S, saveReplacer);
-}
-function saveFileName() {
-  const base =
-    (S && S.setName ? S.setName : "rod")
-      .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "_")
-      .trim() || "rod";
-  const y = S ? Math.floor(S.tick / 4) + 1 : 1;
-  return `rod_${base}_y${y}.json`;
-}
-async function writeSaveToDir(json, filename) {
-  if (!savesDirHandle) return false;
-  try {
-    const perm = await savesDirHandle.queryPermission({ mode: "readwrite" });
-    if (perm !== "granted") {
-      const req = await savesDirHandle.requestPermission({ mode: "readwrite" });
-      if (req !== "granted") return false;
-    }
-    const fh = await savesDirHandle.getFileHandle(filename, { create: true });
-    const w = await fh.createWritable();
-    await w.write(json);
-    await w.close();
-    return true;
-  } catch (e) {
-    return false;
-  }
-}
-async function exportSaveFile() {
-  const json = buildSavePayload();
-  if (!json) return;
-  const fname = saveFileName();
-  if (savesDirHandle && (await writeSaveToDir(json, fname))) {
-    toast(`Сохранено в папку: ${fname}`, "ok", "📁");
-    return;
-  }
-  const blob = new Blob([json], { type: "application/json;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = fname;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-  toast(`Файл скачан: ${fname}`, "ok", "📤");
-}
-async function pickSavesFolder() {
-  if (
-    typeof window.showDirectoryPicker !== "function" ||
-    location.protocol === "file:"
-  ) {
-    toast(
-      "Выбор папки напрямую работает через http://localhost (не file://)",
-      "warn",
-    );
-    return;
-  }
-  try {
-    savesDirHandle = await window.showDirectoryPicker({
-      id: "rod_saves",
-      mode: "readwrite",
-    });
-    const btn = $("btnPickSavesDir");
-    if (btn) btn.textContent = `📁 Папка: ${savesDirHandle.name}`;
-    toast(`Папка подключена: ${savesDirHandle.name}`, "ok", "📁");
-    if (S) await exportSaveFile();
-  } catch (e) {
-    if (e && e.name !== "AbortError")
-      toast("Не удалось подключить папку", "warn");
-  }
-}
-function loadSaveFromJsonText(text) {
-  try {
-    const parsed = JSON.parse(String(text || ""));
-    if (typeof validateSaveData === "function" && !validateSaveData(parsed)) {
-      toast("Этот JSON не является сохранением игры РОД", "bad");
-      return false;
-    }
-    const d = migrateSave(parsed);
-    if (!d) {
-      toast("Повреждённое или неподходящее сохранение", "bad");
-      return false;
-    }
-    setS(d);
-    rebuildTerritory();
-    save(true);
-    closeModal();
-    resumeGame();
-    toast("Летопись загружена из файла", "ok", "📂");
-    return true;
-  } catch (err) {
-    toast("Не удалось прочитать JSON-файл сохранения", "bad");
-    return false;
-  }
-}
-
-async function openImportPicker() {
-  if (
-    typeof window.showOpenFilePicker === "function" &&
-    location.protocol !== "file:"
-  ) {
-    try {
-      const [fh] = await window.showOpenFilePicker({
-        id: "rod_saves",
-        startIn: savesDirHandle || undefined,
-        types: [
-          {
-            description: "Сохранения РОД (*.json)",
-            accept: { "application/json": [".json"] },
-          },
-        ],
-        multiple: false,
-      });
-      if (!fh) return;
-      const f = await fh.getFile();
-      if (f.size <= 0 || f.size > 10 * 1024 * 1024) {
-        toast("Недопустимый размер файла сохранения", "bad");
-        return;
-      }
-      loadSaveFromJsonText(await f.text());
-      return;
-    } catch (e) {
-      if (e && e.name === "AbortError") return;
-    }
-  }
-  const inp = $("inSaveFile");
-  if (inp) {
-    inp.value = "";
-    inp.click();
-  }
-}
-
-async function openSavesDirModal() {
-  if (!savesDirHandle) {
-    await openImportPicker();
-    return;
-  }
-  try {
-    const perm = await savesDirHandle.queryPermission({ mode: "read" });
-    if (perm !== "granted") {
-      const req = await savesDirHandle.requestPermission({ mode: "read" });
-      if (req !== "granted") return;
-    }
-    const files = [];
-    for await (const [name, handle] of savesDirHandle.entries()) {
-      if (handle.kind === "file" && /\.json$/i.test(name)) files.push(name);
-    }
-    files.sort().reverse();
-    const listHtml = files.length
-      ? files
-          .map(
-            (n) =>
-              `<button class="btn" style="justify-content:flex-start;width:100%;text-align:left" data-a="loadDirSave" data-name="${esc(n)}">📜 ${esc(n)}</button>`,
-          )
-          .join("")
-      : `<p class="hint">В папке ${esc(savesDirHandle.name)} пока нет .json сохранений.</p>`;
-    openModal(
-      `<h2>📂 Сохранения (${esc(savesDirHandle.name)})</h2>
-       <div style="display:flex;flex-direction:column;gap:8px;max-height:300px;overflow:auto;margin:12px 0">${listHtml}</div>
-       <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
-         <button class="btn" data-a="importSavePicker">Выбрать другой файл…</button>
-         <button class="btn btn-p" data-a="modalClose">Отмена</button>
-       </div>`,
-      true,
-    );
-  } catch (e) {
-    await openImportPicker();
-  }
-}
-function isQuotaError(e) {
-  return !!(
-    e &&
-    (e.name === "QuotaExceededError" ||
-      e.name === "NS_ERROR_DOM_QUOTA_REACHED" ||
-      e.code === 22 ||
-      e.code === 1014)
-  );
-}
-function save(silent) {
-  if (!S) return false;
-  const tmpKey = SAVE_KEY + "_tmp";
-  let tmpWritten = false;
-  try {
-    const json = buildSavePayload();
-    if (!json) return false;
-    localStorage.setItem(tmpKey, json);
-    tmpWritten = true;
-    localStorage.removeItem(SAVE_KEY);
-    localStorage.setItem(SAVE_KEY, json);
-    localStorage.removeItem(tmpKey);
-    if (savesDirHandle) {
-      writeSaveToDir(json, silent ? "autosave.json" : saveFileName());
-    }
-    if (!silent) toast("Летопись сохранена", "ok", "💾");
-    const dot = $("saveDot");
-    if (dot) {
-      dot.classList.add("flash");
-      setTimeout(() => dot.classList.remove("flash"), 900);
-    }
-    return true;
-  } catch (e) {
-    if (tmpWritten) {
-      try {
-        if (localStorage.getItem(SAVE_KEY)) localStorage.removeItem(tmpKey);
-      } catch (_) {}
-    }
-    if (isQuotaError(e)) {
-      console.error("Ошибка сохранения (квота localStorage):", e);
-      toast("Хранилище переполнено — экспортируйте сейв в файл", "bad", "💾");
-    } else {
-      console.error("Ошибка сохранения:", e);
-      if (!silent) toast("Не удалось сохранить летопись", "bad", "💾");
-    }
-    return false;
-  }
-}
-function readStoredSave() {
-  const keys = [
-    SAVE_KEY,
-    SAVE_KEY + "_tmp",
-    "rod_chronicle_v3",
-    "rod_chronicle_v2",
-    "rod_chronicle",
-  ];
-  for (const k of keys) {
-    try {
-      const raw = localStorage.getItem(k);
-      if (!raw) continue;
-      const parsed = JSON.parse(raw);
-      if (typeof validateSaveData === "function" && !validateSaveData(parsed))
-        continue;
-      const d = migrateSave(parsed);
-      if (d) return d;
-    } catch (_) {}
-  }
-  return null;
-}
-function loadSave() {
-  const d = readStoredSave();
-  if (!d) return false;
-  setS(d);
-  rebuildTerritory();
-  return true;
-}
-function resumeGame() {
-  setPausePrefs(loadPrefs());
-  last = performance.now();
-  acc = 0;
-  mapAcc = 0;
-  $("title").classList.add("hidden");
-  $("app").classList.add("on");
-  document.body.dataset.era = String(S.era);
-  if (typeof invalidateDynIndex === "function") invalidateDynIndex();
-  if (S.rngSeed != null) setRng(mulberry32(S.rngSeed, S.rngState));
-  audioInit();
-  if (AU.ctx && AU.ctx.state === "suspended") AU.ctx.resume();
-  droneEra(S.era);
-  if (AU.master) AU.master.gain.value = S.muted ? 0 : 0.5;
-  $("muteBtn").textContent = S.muted ? "🔇" : "🔊";
-  if (
-    (!S.decisionQueue || !S.decisionQueue.length) &&
-    !S.pendingDecision &&
-    $("decision")
-  )
-    $("decision").innerHTML = "";
-  if (!S.gameOver && !S.succession && !S.pendingProclaim) closeModal();
-  if (
-    S.world &&
-    Array.isArray(S.world.ents) &&
-    S.world.ents.length > 0 &&
-    submitted().length === S.world.ents.length
-  ) {
-    S.map.tiles.forEach((t) => (t.owned = true));
-    rebuildTerritory();
-  }
-  document
-    .querySelectorAll(".spd")
-    .forEach((b) => b.classList.toggle("sel", +b.dataset.id === S.speed));
-  markAll();
-  renderFilters();
-  layout();
-  renderAll();
-  rebuildLog();
-  if (S.gameOver) showGameOver();
-  else if (S.succession) openSuccession(S.succession.cause);
-  else if (S.pendingProclaim) openProclaim();
-  else if (S.pendingDecision) renderDecision();
-}
-function goTitle() {
-  setS(null);
-  setT(null);
-  acc = 0;
-  mapAcc = 0;
-  $("app").classList.remove("on");
-  $("title").classList.remove("hidden");
-  $("contWrap").style.display = "none";
-  document.body.dataset.era = "0";
-  $("inName").value = pick(titleSex === "m" ? NAMES_M : NAMES_F);
-  $("inSet").value = pick(SET_NAMES);
-  closeModal();
-}
-function gameOverFn(reason) {
-  S.gameOver = { reason };
-  S.succession = null;
-  S.pendingDecision = null;
-  S.pendingProclaim = false;
-  save(true);
-  showGameOver();
-}
-function pauseGame(reason) {
-  if (!S || S.__testMode || S.speed === 0) return;
-  S.prevSpeed = S.speed;
-  S.speed = 0;
-  document
-    .querySelectorAll(".spd")
-    .forEach((b) => b.classList.toggle("sel", +b.dataset.id === 0));
-  if (reason) toast(reason, "info", "⏸");
-}
-
-function afterSeasonTick() {
-  if (!S || S.__testMode) return; // тестовый режим: только симуляция, без save/renderAll/D.*
-  const newYear = S.tick % 4 === 0;
-  if (newYear) {
-    save(true);
-    D.people = 1;
-    D.world = 1;
-    D.rod = 1;
-  }
-  D.status = 1;
-  D.obj = 1;
-  D.ruler = 1;
-  D.map = 1;
-  if (S.ui.tab === "craft") D.craft = 1;
-  if (S.ui.tab === "settle") D.settle = 1;
-  if (S.ui.tab === "build") D.build = 1;
-  if (S.ui.tab === "tech") D.tech = 1;
-  if (S.ui.tab === "people" && newYear) D.people = 1;
-  renderAll();
-}
-
-function subTick() {
-  const res = subTickSimulation();
-  if (res.seasonDone && res.ran) {
-    afterSeasonTick();
-  } else if (res.ran) {
-    // Под-тик: шапка (ход сезона, стройка, наука) оживает внутри сезона.
-    D.status = 1;
-    if (D.build || D.settle) renderAll();
-    else if (typeof renderStatus === "function") renderStatus();
-  }
-}
-
-function tick() {
-  const done = tickSimulation();
-  if (!done) return;
-  afterSeasonTick();
-}
-
-function assignIdle() {
-  alive().forEach((p) => {
-    if (
-      p.id !== S.rulerId &&
-      age(p) >= 12 &&
-      age(p) < 70 &&
-      !p.job &&
-      (typeof isPlayerControlled !== "function" || isPlayerControlled(p))
-    )
-      p.job = autoJobFor(p);
-  });
-  if (typeof enforceJobLocks === "function") enforceJobLocks(false);
-  let ab = assigned().abstractFree;
-  if (ab <= 0) return;
-  const maxHunt = T ? Math.floor(T.animalTotal / 15) : 0;
-  const maxFish = T && T.water ? Math.floor(T.fishTotal / 30) : 0;
-  const maxWood = T ? Math.floor(T.trees / 25) : 0;
-  const jobAtCap = (j) => {
-    const cur = workersOf(j).count;
-    if (j === "hunt") return cur >= maxHunt;
-    if (j === "fish") return cur >= maxFish;
-    if (j === "wood") return cur >= maxWood;
-    return false;
-  };
-
-  const seasonalNeed = Math.max(
-    1,
-    S.trend && S.trend.need ? S.trend.need : popTotal(),
-  );
-  const foodYears = foodUnits() / (seasonalNeed * 4);
-  const needFood = (S.trend.food || 0) < 0 || foodYears < 2.0;
-
-  const canDo = (j) =>
-    typeof jobAssignable === "function" ? jobAssignable(j) : jobReady(j).ok;
-
-  if (needFood) {
-    for (const j of ["fish", "herder", "farmer", "gather", "hunt"]) {
-      if (!canDo(j)) continue;
-      while (ab > 0 && !jobAtCap(j)) {
-        S.jobs[j] = (S.jobs[j] || 0) + 1;
-        ab--;
-        // На собирательство не тратим весь пул сразу, даём шанс распределиться
-        if (
-          j === "gather" &&
-          ab > 0 &&
-          ["fish", "herder", "farmer", "hunt"].some(
-            (x) => canDo(x) && !jobAtCap(x),
-          )
-        ) {
-          break;
-        }
-      }
-    }
-  }
-
-  // При запасе пищи >= 2 лет свободные руки направляются в стройку и добычу
-  const rot = (
-    foodYears >= 2.0
-      ? [
-          "builder",
-          "wood",
-          "knap",
-          "miner",
-          "craft",
-          "smelter",
-          "scientist",
-          "keeper",
-        ]
-      : [
-          "gather",
-          "wood",
-          "knap",
-          "craft",
-          "farmer",
-          "herder",
-          "miner",
-          "scientist",
-          "keeper",
-        ]
-  ).filter(
-    (j) => canDo(j) && !jobAtCap(j) && (j !== "builder" || S.queue.length > 0),
-  );
-
-  let i = 0;
-  while (ab > 0) {
-    const avail = rot.filter((j) => !jobAtCap(j));
-    const j = avail.length
-      ? avail[i % avail.length]
-      : canDo("gather")
-        ? "gather"
-        : canDo("farmer")
-          ? "farmer"
-          : "craft";
-    S.jobs[j] = (S.jobs[j] || 0) + 1;
-    ab--;
-    i++;
-  }
-  if (typeof reconcileJobsBySource === "function") reconcileJobsBySource();
-}
-function runQuickCraft(resId, needAmt, anchorEl) {
-  if (!S) return;
-  if (S.pendingDecision) {
-    toast("Сначала примите решение по текущему событию!", "warn", "⏸");
-    SFX.error();
-    return;
-  }
-  const plan =
-    typeof planCraft === "function" ? planCraft(resId, needAmt) : null;
-  const made =
-    plan && typeof execCraftPlan === "function" ? execCraftPlan(plan) : null;
-  if (made && made[resId]) {
-    if (anchorEl && anchorEl.isConnected)
-      floaty(anchorEl, "+" + made[resId] + " " + RES[resId][1]);
-    SFX.craft();
-    const extra = Object.entries(made)
-      .map(([k, v]) => `<b>${RES[k][0]}</b> ×${v}`)
-      .join(", ");
-    log("people", RES[resId][1], `Создано: ${extra}.`);
-    checkObjectives();
-    markAll();
-    renderAll();
-  } else SFX.error();
-}
 document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-a]");
   if (!el) {
@@ -855,7 +103,7 @@ document.addEventListener("click", (e) => {
   if (a !== "menu") $("menuDrop").classList.remove("on");
   switch (a) {
     case "diff":
-      titleDiff = el.dataset.id;
+      setTitleDiff(el.dataset.id);
       document
         .querySelectorAll(".diff")
         .forEach((d) => d.classList.toggle("sel", d === el));
@@ -864,7 +112,7 @@ document.addEventListener("click", (e) => {
       SFX.click();
       break;
     case "sex":
-      titleSex = el.dataset.id;
+      setTitleSex(el.dataset.id);
       document
         .querySelectorAll("#sexSeg button")
         .forEach((b) => b.classList.toggle("sel", b === el));
@@ -979,7 +227,7 @@ document.addEventListener("click", (e) => {
       const v = +el.dataset.id;
       if (v > 0) S.prevSpeed = v;
       S.speed = v;
-      lastVisSpeed = v;
+      setLastVisSpeed(v);
       document
         .querySelectorAll(".spd")
         .forEach((b) => b.classList.toggle("sel", +b.dataset.id === v));
@@ -2484,193 +1732,17 @@ document.addEventListener("keydown", (e) => {
     if (typeof saveGamePrefs === "function") saveGamePrefs({ muted: S.muted });
   }
 });
-const cv = $("embers"),
-  ctx = cv.getContext("2d");
-let parts = [],
-  DPR = Math.min(1.75, window.devicePixelRatio || 1);
-function spawnPart(any) {
-  return {
-    x: uiRnd() * innerWidth,
-    y: any ? uiRnd() * innerHeight : innerHeight + 10,
-    vy: 0.25 + uiRnd() * 0.7,
-    vx: (uiRnd() - 0.5) * 0.3,
-    r: 0.8 + uiRnd() * 2.2,
-    a: uiRnd() * Math.PI * 2,
-    tw: 0.5 + uiRnd() * 2,
-    c: uiRnd(),
-  };
-}
-function sizeCanvas() {
-  cv.width = innerWidth * DPR;
-  cv.height = innerHeight * DPR;
-  cv.style.width = innerWidth + "px";
-  cv.style.height = innerHeight + "px";
-  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  const n = clamp(Math.round((innerWidth * innerHeight) / 26000), 22, 70);
-  parts = [];
-  for (let i = 0; i < n; i++) parts.push(spawnPart(true));
-}
-function drawEmbers(dt) {
-  ctx.clearRect(0, 0, innerWidth, innerHeight);
-  const era = S ? S.era : 0,
-    cs = getComputedStyle(document.body);
-  const c1 = cs.getPropertyValue("--acc1").trim() || "#ff9d45",
-    c2 = cs.getPropertyValue("--acc2").trim() || "#ff5c33";
-  ctx.globalCompositeOperation = "lighter";
-  const space = era >= 11;
-  parts.forEach((p) => {
-    p.a += dt * 0.003 * p.tw;
-    if (space) {
-      p.x += p.vx * dt * 0.02;
-      p.y += Math.sin(p.a) * 0.05;
-      ctx.fillStyle = p.c > 0.5 ? c1 : c2;
-      ctx.globalAlpha = (0.25 + Math.abs(Math.sin(p.a)) * 0.55) * 0.7;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r * 0.8, 0, 7);
-      ctx.fill();
-      if (p.x < -10) p.x = innerWidth + 10;
-      if (p.x > innerWidth + 10) p.x = -10;
-    } else {
-      p.y -= p.vy * dt * 0.06;
-      p.x += p.vx * dt * 0.05 + Math.sin(p.a) * 0.2;
-      ctx.fillStyle = p.c > 0.6 ? c1 : c2;
-      ctx.globalAlpha =
-        clamp(0.15 + Math.sin(p.a) * 0.25, 0, 0.6) *
-        clamp(p.y / innerHeight + 0.3, 0, 1);
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, 7);
-      ctx.fill();
-      if (p.y < -12) Object.assign(p, spawnPart(false));
-    }
-  });
-  ctx.globalAlpha = 1;
-  ctx.globalCompositeOperation = "source-over";
-}
-window.addEventListener("resize", () => {
-  sizeCanvas();
-  if (S) {
-    rescueNodes();
-    D.tabs = 1;
-    renderTabs();
-    renderPanel(true);
-    drawMap();
-  }
-});
-let last = performance.now(),
-  acc = 0,
-  mapAcc = 0,
-  lastVisSpeed = -1;
-function frame(now) {
-  const dt = Math.min(250, now - last);
-  last = now;
-  try {
-    if (S && !S.gameOver) {
-      const blocked =
-        S.pendingDecision ||
-        (Array.isArray(S.decisionQueue) && S.decisionQueue.length > 0) ||
-        S.succession ||
-        S.pendingProclaim ||
-        $("modalRoot").classList.contains("on") ||
-        document.hidden;
-      const visSpeed = blocked ? 0 : S.speed;
-      if (visSpeed !== lastVisSpeed) {
-        lastVisSpeed = visSpeed;
-        document
-          .querySelectorAll(".spd")
-          .forEach((b) =>
-            b.classList.toggle("sel", +b.dataset.id === visSpeed),
-          );
-        if (blocked) {
-          const subMax =
-            typeof SUB_TICKS === "number" && SUB_TICKS > 1 ? SUB_TICKS : 1;
-          const bar = $("seasonBar").firstElementChild;
-          if (bar)
-            bar.style.width = clamp((S.sub || 0) / subMax, 0, 1) * 100 + "%";
-        }
-      }
-      if (!blocked && S.speed > 0) {
-        const subMax =
-          typeof SUB_TICKS === "number" && SUB_TICKS > 1 ? SUB_TICKS : 1;
-        const subMs = TICK_MS / subMax;
-        acc += dt * S.speed;
-        let guard = 0;
-        while (acc >= subMs && guard++ < 16) {
-          acc -= subMs;
-          subTick();
-          if (
-            !S ||
-            S.speed === 0 ||
-            S.pendingDecision ||
-            (Array.isArray(S.decisionQueue) && S.decisionQueue.length > 0) ||
-            S.succession ||
-            S.gameOver ||
-            S.pendingProclaim
-          ) {
-            acc = 0;
-            break;
-          }
-        }
-        const bar = $("seasonBar").firstElementChild;
-        if (bar) {
-          const frac = ((S ? S.sub || 0 : 0) + acc / subMs) / subMax;
-          bar.style.width = clamp(frac, 0, 1) * 100 + "%";
-        }
-        if (S && S.ui.tab === "map") {
-          mapAcc += dt;
-          if (mapAcc > 110) {
-            mapAcc = 0;
-            drawMap();
-          }
-        }
-      }
-    }
-    drawEmbers(dt);
-  } catch (err) {
-    console.error("Ошибка в игровом цикле:", err);
-    if (S && S.speed > 0) {
-      S.speed = 0;
-      document
-        .querySelectorAll(".spd")
-        .forEach((b) => b.classList.toggle("sel", +b.dataset.id === 0));
-      toast("Сбой в ходе сезона — игра поставлена на паузу", "bad", "⚠️");
-    }
-  }
-  requestAnimationFrame(frame);
-}
-
-window.matchMedia("(max-width:1280px)").addEventListener("change", () => {
-  if (S) {
-    rescueNodes();
-    D.tabs = 1;
-    renderTabs();
-    renderPanel(true);
-  }
-});
-window.matchMedia("(max-width:920px)").addEventListener("change", () => {
-  if (S) {
-    rescueNodes();
-    D.tabs = 1;
-    renderTabs();
-    renderPanel(true);
-  }
-});
-document.addEventListener("visibilitychange", () => {
-  last = performance.now();
-});
-window.addEventListener("beforeunload", () => {
-  if (S && !S.gameOver) save(true);
-});
 
 (function boot() {
   const gp = typeof loadGamePrefs === "function" ? loadGamePrefs() : {};
   if (gp.diff && DIFF[gp.diff]) {
-    titleDiff = gp.diff;
+    setTitleDiff(gp.diff);
     document
       .querySelectorAll(".diff")
       .forEach((d) => d.classList.toggle("sel", d.dataset.id === titleDiff));
   }
   if (gp.sex === "m" || gp.sex === "f") {
-    titleSex = gp.sex;
+    setTitleSex(gp.sex);
     document
       .querySelectorAll("#sexSeg button")
       .forEach((b) => b.classList.toggle("sel", b.dataset.id === titleSex));
@@ -2715,7 +1787,4 @@ window.addEventListener("beforeunload", () => {
   requestAnimationFrame(frame);
 })();
 
-export {
-  buildSavePayload, gameOverFn, loadSaveFromJsonText, newGame, pauseGame, runQuickCraft,
-  save, subTick, tick,
-};
+

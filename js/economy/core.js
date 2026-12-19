@@ -36,7 +36,7 @@ import {
 } from "../ui.js";
 import {
   gameOverFn,
-} from "../main.js";
+} from "../app/boot.js";
 
 import {
   autoToolTarget, craftSupportStats,

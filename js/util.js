@@ -17,7 +17,7 @@ import {
 } from "./tutorial.js";
 import {
   pauseGame,
-} from "./main.js";
+} from "./app/boot.js";
 
 import {
   S, age, alive, byId, lvl, ruler, stock,

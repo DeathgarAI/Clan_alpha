@@ -113,8 +113,9 @@ const { newPerson, foundDynasty } = await import("../js/people.js");
 const { tileAt, rebuildTerritory } = await import("../js/map.js");
 const { markAll, renderAll, renderPanel } = await import("../js/ui.js");
 const { objDesc, checkObjectives, proclaim, distribute } = await import("../js/simulation.js");
-const { newGame, tick, subTick, buildSavePayload, loadSaveFromJsonText } =
-  await import("../js/main.js");
+const { newGame } = await import("../js/app/boot.js");
+const { tick, subTick } = await import("../js/app/loop.js");
+const { buildSavePayload, loadSaveFromJsonText } = await import("../js/app/saveflow.js");
 
 /* ---------- 3. Тесты (сценарии сохранены из версии с JSDOM/eval) ------------- */
 

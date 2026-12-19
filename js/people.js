@@ -44,8 +44,11 @@ import {
   D, markAll, renderAll,
 } from "./ui.js";
 import {
-  gameOverFn, save,
-} from "./main.js";
+  gameOverFn,
+} from "./app/boot.js";
+import {
+  save,
+} from "./app/saveflow.js";
 
 /* ============================ ЛЮДИ И РОДА ============================ */
 function newPerson(o) {
