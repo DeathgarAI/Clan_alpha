@@ -302,13 +302,22 @@ autoWorkersTick
 
 ### 5.3. `main.js` → `app/`
 
-| Новый модуль | Что переносим |
-|---|---|
-| `boot.js` | `requestStartGame`, `newGame`, `goTitle`, `gameOverFn`, `pauseGame`, `assignIdle`, `runQuickCraft`. Этот файл отвечает за сборку приложения и подключение подсистем. |
-| `saveflow.js` | `saveReplacer`, `buildSavePayload`, `saveFileName`, `loadSaveFromJsonText`, `isQuotaError`, `save`, `readStoredSave`, `loadSave`, `resumeGame`, `savesDirHandle` |
-| `loop.js` | `tick`, `subTick`, `afterSeasonTick` — тонкая связка между приложением и `simulation.js` |
-| `fx/embers.js` | `spawnPart`, `sizeCanvas`, `drawEmbers`, `frame`, `parts` — визуальные частицы титульного экрана |
-| `title.js` | Экран старта: сложность, имена и начальные настройки. Выносить отдельно, если это упростит `boot.js`. |
+Выполнено (задача № 5, `ed1c155`): `js/app/{boot,saveflow,loop,fx/embers,title}.js`
+созданы генератором `scripts/main_split.mjs`, в `main.js` остались
+диспетчеры ввода (click/change/input/keydown, ~1590 строк) и стартовый
+`boot()` (TDZ, правило 11.2 — вызов на верхнем уровне `app/boot.js`
+ловил неинициализированные импорты в середине цикла загрузки).
+Присвоения уехавших имён — сеттерами владельца (16.4):
+`setTitleDiff/setTitleSex`, `resetLoopTimers/resetLoopAcc`,
+`setLastVisSpeed`.
+
+| Новый модуль | Что переносим | Примечание по реализации |
+|---|---|---|
+| `boot.js` | `requestStartGame`, `newGame`, `goTitle`, `gameOverFn`, `pauseGame`, `assignIdle`, `runQuickCraft`. Этот файл отвечает за сборку приложения и подключение подсистем. | + слушатели `resize`/`matchMedia`/`beforeunload`; `boot()`-IIFE остался в `main.js` (TDZ) |
+| `saveflow.js` | `saveReplacer`, `buildSavePayload`, `saveFileName`, `loadSaveFromJsonText`, `isQuotaError`, `save`, `readStoredSave`, `loadSave`, `resumeGame`, `savesDirHandle` | + `writeSaveToDir`, `exportSaveFile`, `pickSavesFolder`, `openImportPicker`, `openSavesDirModal` — весь домен сохранений целиком |
+| `loop.js` | `tick`, `subTick`, `afterSeasonTick` — тонкая связка между приложением и `simulation.js` | + `frame()` с накопителями `last/acc/mapAcc/lastVisSpeed`: по таблице числился в fx/embers.js, но это игровой цикл (границы уточнены по 5.2); + `visibilitychange`-слушатель |
+| `fx/embers.js` | `spawnPart`, `sizeCanvas`, `drawEmbers`, `frame`, `parts` — визуальные частицы титульного экрана | `frame()` поехал в `loop.js` (см. выше), здесь холст и частицы |
+| `title.js` | Экран старта: сложность, имена и начальные настройки. Выносить отдельно, если это упростит `boot.js`. | создан: `titleDiff/titleSex` + сеттеры — необходим, чтобы диспетчер кликов и `boot()` меняли выбор без присвоений чужих `let` |
 
 `boot.js` должен оставаться точкой сборки приложения, а не превращаться в новое место для всей игровой логики.
 
@@ -595,7 +604,7 @@ export let S;
 | 2 | Этап 1: конвертер, переход на ESM, обновление тестов и проверка запуска (ветка `es_road`) | 1–2 дня | выполнено — `cc8b332`…`7f87445`; фактически 3,5–4,5 дня (16.8) |
 | 3 | Разорвать цикл `storage ↔ util` | один вечер | выполнено — снимок настроек через `setPausePrefs` из `main.js` |
 | 4 | Разделить `economy.js` и добавить реестр тиков | 2–3 вечера | выполнено — `economy/` (7 доменов 5.1) + реестр `SEASON_PHASES` в core.js, порядок закреплён тестом `economy_tick_order` |
-| 5 | Разделить `main.js` на `app/*` | один вечер | — |
+| 5 | Разделить `main.js` на `app/*` | один вечер | выполнено — `app/` (boot/saveflow/loop/fx/title по 5.3) генератором `scripts/main_split.mjs`; main.js (2721→1791) — точка входа с диспетчерами ввода |
 | 6 | Разделить `ui.js` на `ui/render.js` и `ui/tabs/*` | 1–2 вечера | — |
 | 7 | Разделить `people.js` | 1–2 вечера | — |
 | 8 | Разделить `util.js` на `state.js` и `core/*` | один вечер | выполнено — `d143fd0` |
@@ -613,7 +622,7 @@ export let S;
 |---|---:|---|---|
 | `events_data.js` | 2 812 | Базовые события | ESM; оставить данными, не делить по размеру |
 | `economy.js` | 2 650 | Экономика и производство | ESM; разделить на 6–7 модулей |
-| `main.js` | 2 612 | Запуск, сохранения, цикл | ESM; разделить на `app/*` |
+| `main.js` | 1 791 | Точка входа: диспетчеры ввода, `boot()` | ESM; разделён на `app/*` (№ 5): остались диспетчеры — кандидат на `app/actions/*` (9+) |
 | `data.js` | 2 600 | Таблицы мира | ESM; при необходимости разложить по `data/*` |
 | `ui.js` | 2 108 | Интерфейс и вкладки | ESM; разделить на `ui/render.js` и `ui/tabs/*` |
 | `people.js` | 2 044 | Население и династии | ESM; разделить на 6 модулей |
@@ -822,4 +831,19 @@ Shim-блоки писались под тесты и покрывают не в
 `test/economy_tick_order.test.mjs`. Попутно фиксирован TDZ из задачи № 3:
 снимок `pause`-настроек берётся в `newGame()`/`resumeGame()` (рантайм),
 а не на верхнем уровне `main.js` — при загрузке графа из тестов вызов
-попадал в `PAUSE_PREFS` до инициализации `util.js`.
+попадал в `PAUSE_PREFS` до инициализации `util.js`. Задача № 5 выполнена:
+`main.js` (2721 строк) разделён на `app/` по таблице 5.3 генератором
+`scripts/main_split.mjs` (код перенесён дословно, срезами по AST):
+`boot.js` (сборка приложения), `saveflow.js` (сохранения), `loop.js`
+(подтики + rAF-цикл `frame()` — перенесён сюда из строки fx/embers.js
+таблицы 5.3: это игровой цикл, а не частицы, границы уточнены по 5.2),
+`fx/embers.js` (частицы титула), `title.js` (экран старта). `main.js`
+(1791) остаётся точкой входа: диспетчеры ввода и стартовый `boot()`.
+Присвоения уехавших имён переведены на сеттеры владельца (16.4):
+`setTitleDiff/setTitleSex`, `resetLoopTimers/resetLoopAcc`,
+`setLastVisSpeed`. TDZ-фикс по правилу 11.2: `boot()` остался в теле
+`main.js` — вызов на верхнем уровне `app/boot.js` выполнялся в середине
+цикла загрузки и ловил неинициализированные импорты. Импортёры (8)
+переведены на `app/*` напрямую (gameOverFn/pauseGame/runQuickCraft →
+boot, save → saveflow); в 34 тестах `vi.mock("../js/main.js")` заменён на
+моки `app/boot.js`+`app/saveflow.js` (стабы `test/stubs/{boot,saveflow}.js`).
